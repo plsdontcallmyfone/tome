@@ -46,6 +46,39 @@ importers:
         specifier: ^1.8.0
         version: 1.8.0
 
+  services/engine:
+    dependencies:
+      '@tome/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tome/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@tome/executor':
+        specifier: workspace:*
+        version: link:../executor
+      '@tome/signals':
+        specifier: workspace:*
+        version: link:../signals
+
+  services/executor:
+    dependencies:
+      '@noble/curves':
+        specifier: ^1.9.7
+        version: 1.9.7
+      '@tome/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tome/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@tome/hl':
+        specifier: workspace:*
+        version: link:../../packages/hl
+      '@tome/signals':
+        specifier: workspace:*
+        version: link:../signals
+
   services/signals:
     dependencies:
       '@tome/core':

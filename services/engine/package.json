@@ -1,0 +1,14 @@
+{
+  "name": "@tome/engine",
+  "private": true,
+  "type": "module",
+  "main": "src/engine.ts",
+  "exports": { ".": "./src/engine.ts" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "dependencies": {
+    "@tome/core": "workspace:*",
+    "@tome/db": "workspace:*",
+    "@tome/executor": "workspace:*",
+    "@tome/signals": "workspace:*"
+  }
+}
