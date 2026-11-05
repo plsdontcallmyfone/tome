@@ -37,3 +37,13 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 apps/web (Next 16), apps/extension (Leather fork, MV3 side panel), packages/{core,db,hl,ui-chat},
 services/{api,compiler,signals,engine,executor,agents,ideas,settle,indexer}, programs/mandate (Anchor).
+
+## Programs (programs/, Anchor 0.31.1)
+
+- `mandate` 7bpbmne9GuzU56r6Sw1LycGBJBkH2yQH8dzPmM4HBQzh, `testamm` GQtJAEEi72u8UDa2aUEms2b1iWqgT6wnKohNChfkQ7Jt (test-only venue
+  with hostile modes). Program keypairs live in `~/.config/tome/*-program-keypair.json`; copy them into
+  `programs/target/deploy/` before building. Never `cargo clean` / delete target/ without that backup.
+- Tests: `cd programs && anchor build && cd tests && npm install && npm test` (LiteSVM, no ports).
+- MAINNET GATE: the generic swap has no on-chain price reference (pearl-sol's PumpSwap version quoted the pool
+  itself). Before mainnet, add a Pyth (or Jupiter-quote attestation) bound on `min_out` so a bad route cannot bleed
+  value inside the per-trade caps.

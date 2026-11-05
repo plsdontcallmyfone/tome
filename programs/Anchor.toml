@@ -1,0 +1,21 @@
+[toolchain]
+anchor_version = "0.31.1"
+
+[workspace]
+members = ["mandate", "testamm"]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+mandate = "7bpbmne9GuzU56r6Sw1LycGBJBkH2yQH8dzPmM4HBQzh"
+testamm = "GQtJAEEi72u8UDa2aUEms2b1iWqgT6wnKohNChfkQ7Jt"
+
+[programs.devnet]
+mandate = "7bpbmne9GuzU56r6Sw1LycGBJBkH2yQH8dzPmM4HBQzh"
+testamm = "GQtJAEEi72u8UDa2aUEms2b1iWqgT6wnKohNChfkQ7Jt"
+
+[provider]
+cluster = "http://127.0.0.1:12210"
+wallet = "~/.config/tome/devnet-deployer.json"

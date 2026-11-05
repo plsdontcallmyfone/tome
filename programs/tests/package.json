@@ -1,0 +1,13 @@
+{
+  "name": "tome-programs-tests",
+  "private": true,
+  "description": "LiteSVM flow and exploit tests for the tome mandate program against the hostile test exchange",
+  "scripts": { "test": "node --test --test-concurrency=1 mandate.test.cjs" },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.31.1",
+    "@solana/spl-token": "0.4.9",
+    "@solana/web3.js": "1.98.0",
+    "bn.js": "5.2.1",
+    "litesvm": "1.4.0"
+  }
+}
