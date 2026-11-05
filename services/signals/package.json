@@ -1,0 +1,9 @@
+{
+  "name": "@tome/signals",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "dependencies": { "@tome/hl": "workspace:*", "@tome/core": "workspace:*" }
+}

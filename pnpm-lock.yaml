@@ -46,6 +46,15 @@ importers:
         specifier: ^1.8.0
         version: 1.8.0
 
+  services/signals:
+    dependencies:
+      '@tome/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tome/hl':
+        specifier: workspace:*
+        version: link:../../packages/hl
+
 packages:
 
   '@esbuild/aix-ppc64@0.28.2':
