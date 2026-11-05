@@ -1,0 +1,12 @@
+node_modules/
+.next/
+dist/
+build/
+target/
+.env
+.env.*
+*.log
+.DS_Store
+data/
+secrets/
+test-ledger/

@@ -1,0 +1,9 @@
+{
+  "name": "@tome/hl",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "dependencies": { "@noble/curves": "^1.9.7", "@noble/hashes": "^1.8.0" }
+}
