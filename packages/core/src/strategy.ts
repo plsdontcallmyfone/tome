@@ -1,0 +1,106 @@
+// A strategy is what one sentence becomes: signals to watch, triggers that must ALL be true, and
+// the actions to take when they are. The compiler produces this from the model's draft and it is
+// validated here before anything is shown to the user or run by the engine.
+import { z } from "zod";
+
+export const Venue = z.enum(["hyperliquid", "solana"]);
+export type Venue = z.infer<typeof Venue>;
+
+export const SignalKind = z.enum([
+  "price", // params: { venue, market }
+  "funding", // params: { market } hourly funding rate on Hyperliquid
+  "open_interest", // params: { market }
+  "liquidations", // params: { market?, side?: "long"|"short", window }
+  "x_posts", // params: { handle, about? } new posts by an account, optional topic filter
+  "x_mentions", // params: { query, window } mention count
+  "news", // params: { query, window } headline count
+  "polymarket", // params: { market } probability of YES
+  "wallet", // params: { address, chain } buys by a followed wallet
+  "calendar", // params: { event } e.g. FOMC, CPI, earnings:NVDA
+  "forecast", // params: { question } model forecast probability, updated on news
+  "indicator", // params: { market, name: rsi|sma|ema|macd|bbands|atr, period, timeframe }
+  "fear_greed", // params: {}
+  "time", // params: { cron } scheduled
+]);
+export type SignalKind = z.infer<typeof SignalKind>;
+
+export const Signal = z.object({
+  id: z.string().min(1),
+  kind: SignalKind,
+  label: z.string().min(1), // plain English, shown on the card
+  params: z.record(z.unknown()),
+});
+export type Signal = z.infer<typeof Signal>;
+
+export const TriggerOp = z.enum(["lt", "lte", "gt", "gte", "crosses_above", "crosses_below", "change_pct_gte", "change_pct_lte", "event"]);
+export type TriggerOp = z.infer<typeof TriggerOp>;
+
+export const Trigger = z.object({
+  id: z.string().min(1),
+  signal: z.string().min(1), // Signal.id
+  op: TriggerOp,
+  value: z.number().optional(), // threshold; absent only for "event"
+  windowSecs: z.number().int().positive().optional(), // for change_pct_* and counts
+  label: z.string().min(1),
+});
+export type Trigger = z.infer<typeof Trigger>;
+
+export const Size = z.union([
+  z.object({ usd: z.number().positive() }),
+  z.object({ pctOfBudget: z.number().positive().max(100) }),
+]);
+
+export const Action = z.object({
+  id: z.string().min(1),
+  venue: Venue,
+  kind: z.enum(["open", "close", "buy", "sell"]),
+  market: z.string().min(1), // HL coin (e.g. "ETH", "xyz:NVDA") or Solana mint
+  side: z.enum(["long", "short"]).optional(), // perps only
+  size: Size,
+  leverage: z.number().positive().max(1000).optional(),
+  stopPct: z.number().positive().max(100).optional(), // loss on the position that closes it
+  targetPct: z.number().positive().optional(),
+  label: z.string().min(1),
+});
+export type Action = z.infer<typeof Action>;
+
+export const Limits = z.object({
+  budgetUsd: z.number().positive(), // the most this strategy can ever have at work
+  maxPerTradeUsd: z.number().positive(),
+  maxLeverage: z.number().positive().max(1000),
+  dailyLossUsd: z.number().positive().optional(),
+  expiresAt: z.string().datetime().optional(),
+  maxRuns: z.number().int().positive().default(1), // how many times the action set may fire
+});
+export type Limits = z.infer<typeof Limits>;
+
+export const StrategyDraft = z
+  .object({
+    name: z.string().min(1).max(80),
+    thesis: z.string().min(1), // the user's own words
+    signals: z.array(Signal).min(1).max(8),
+    triggers: z.array(Trigger).min(1).max(8),
+    actions: z.array(Action).min(1).max(6),
+    limits: Limits,
+    checkEverySecs: z.number().int().min(15).max(3600).default(30),
+    citedIdeas: z.array(z.object({ ideaId: z.string(), w: z.number().min(0).max(1) })).default([]),
+  })
+  .superRefine((s, ctx) => {
+    const ids = new Set(s.signals.map((x) => x.id));
+    for (const t of s.triggers) {
+      if (!ids.has(t.signal)) ctx.addIssue({ code: "custom", message: `trigger ${t.id} watches unknown signal ${t.signal}` });
+      if (t.op !== "event" && t.value === undefined) ctx.addIssue({ code: "custom", message: `trigger ${t.id} needs a value` });
+      if (t.op.startsWith("change_pct") && !t.windowSecs) ctx.addIssue({ code: "custom", message: `trigger ${t.id} needs windowSecs` });
+    }
+    for (const a of s.actions) {
+      if (a.venue === "hyperliquid" && a.kind === "open" && !a.side) ctx.addIssue({ code: "custom", message: `action ${a.id} needs long or short` });
+      if (a.leverage && a.leverage > s.limits.maxLeverage) ctx.addIssue({ code: "custom", message: `action ${a.id} leverage ${a.leverage} above the limit ${s.limits.maxLeverage}` });
+      if ("usd" in a.size && a.size.usd > s.limits.maxPerTradeUsd) ctx.addIssue({ code: "custom", message: `action ${a.id} size above maxPerTradeUsd` });
+    }
+    const w = s.citedIdeas.reduce((a, c) => a + c.w, 0);
+    if (w > 1.000001) ctx.addIssue({ code: "custom", message: "cited idea weights sum above 1" });
+  });
+export type StrategyDraft = z.infer<typeof StrategyDraft>;
+
+export const StrategyMode = z.enum(["practice", "alerts", "live"]);
+export type StrategyMode = z.infer<typeof StrategyMode>;
