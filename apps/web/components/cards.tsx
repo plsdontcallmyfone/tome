@@ -1,0 +1,224 @@
+"use client";
+// Live cards the assistant answers with. Every number here comes from a tool result or the API.
+import { useEffect, useRef, useState } from "react";
+import { api, compactUsd, pct, price, usd } from "@/lib/api";
+
+export type Card = { kind: string; data: any };
+
+export function CardView({ card }: { card: Card }) {
+  switch (card.kind) {
+    case "quotes": return <Quotes rows={card.data} />;
+    case "expressions": return <Expressions data={card.data} />;
+    case "signal": return <SignalReading data={card.data} />;
+    case "strategy": return <Strategy id={card.data.id} initial={card.data.draft} />;
+    default: return null;
+  }
+}
+
+function Quotes({ rows }: { rows: any[] }) {
+  return (
+    <div className="card">
+      <div className="card-h"><span className="card-t">Markets</span><span className="faint small grow">Hyperliquid, live</span></div>
+      <div style={{ overflowX: "auto" }}>
+        <table className="tbl">
+          <thead><tr><th>Market</th><th className="r">Price</th><th className="r">24h</th><th className="r">Funding / h</th><th className="r hide-sm">Open interest</th><th className="r hide-sm">Volume 24h</th></tr></thead>
+          <tbody>
+            {rows.map((r) => r.error ? (
+              <tr key={r.market}><td>{r.market}</td><td colSpan={5} className="faint">{r.error}</td></tr>
+            ) : (
+              <tr key={r.market}>
+                <td>{r.market}</td>
+                <td className="r">{price(r.price)}</td>
+                <td className={`r ${r.change24hPct >= 0 ? "pos" : "neg"}`}>{pct(r.change24hPct)}</td>
+                <td className="r">{r.fundingPctPerHour.toFixed(5)}%</td>
+                <td className="r hide-sm">{compactUsd(r.openInterestUsd)}</td>
+                <td className="r hide-sm">{compactUsd(r.volume24hUsd)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Expressions({ data }: { data: any }) {
+  const rows = [...data.rows].sort((a: any, b: any) => (b.rewardToRisk ?? -1e9) - (a.rewardToRisk ?? -1e9));
+  return (
+    <div className="card">
+      <div className="card-h">
+        <span className="card-t">Fastest horse</span>
+        {data.pick ? <span className="chip good">{data.pick}</span> : <span className="chip">no liquid pick</span>}
+        <span className="grow" />
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table className="tbl">
+          <thead><tr><th>Market</th><th className="r">Move if right</th><th className="r">Risk</th><th className="r hide-sm">Carry cost</th><th className="r">Reward to risk</th><th className="r hide-sm">Volume 24h</th></tr></thead>
+          <tbody>
+            {rows.map((r: any) => r.error ? (
+              <tr key={r.market}><td>{r.market}</td><td colSpan={5} className="faint">{r.error}</td></tr>
+            ) : (
+              <tr key={r.market} className={r.market === data.pick ? "pick" : ""}>
+                <td>{r.market}{!r.liquid && <span className="faint small"> thin</span>}</td>
+                <td className="r">{r.expectedMovePct.toFixed(1)}%</td>
+                <td className="r">{r.riskPct.toFixed(1)}%</td>
+                <td className={`r hide-sm ${r.carryCostPct <= 0 ? "pos" : "neg"}`}>{pct(r.carryCostPct, 2)}</td>
+                <td className="r"><strong>{r.rewardToRisk.toFixed(2)}</strong></td>
+                <td className="r hide-sm">{compactUsd(r.volume24hUsd)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="card-b faint small">Move if right scales the expected move by how much each market usually moves. Risk is a typical move over the horizon. Carry cost is the funding you pay over it; green means you get paid.</div>
+    </div>
+  );
+}
+
+function SignalReading({ data }: { data: any }) {
+  const r = data.reading;
+  return (
+    <div className="card card-b row">
+      <span className="grow">{data.signal.label}</span>
+      {r.ok ? <strong className="num">{fmtValue(r.value, r.unit)}</strong> : <span className="faint">{r.reason}</span>}
+    </div>
+  );
+}
+
+function fmtValue(v: number, unit?: string) {
+  if (v === undefined || v === null || !Number.isFinite(v)) return "n/a";
+  if (unit === "usd") return v > 1e6 ? compactUsd(v) : price(v);
+  if (unit === "pct_per_hour") return `${v.toFixed(5)}% / h`;
+  if (unit === "pct") return `${v.toFixed(1)}%`;
+  if (unit === "index") return v.toFixed(1);
+  return String(+v.toFixed(4));
+}
+const UNIT: Record<string, string> = { price: "usd", funding: "pct_per_hour", open_interest: "usd", indicator: "index", fear_greed: "index", polymarket: "pct" };
+
+/** The strategy chain: Signal -> Trigger -> Action, live from the engine once it runs. */
+export function Strategy({ id, initial }: { id: string; initial?: any }) {
+  const [s, setS] = useState<any>(null);
+  const [mode, setMode] = useState<"practice" | "alerts" | "live">("practice");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => { try { setS(await api(`/api/strategies/${id}`)); } catch (e) { setErr((e as Error).message); } };
+  useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [id]);
+  const draft = s?.strategy?.draft ?? initial;
+  if (!draft) return null;
+  const status: string = s?.strategy?.status ?? "draft";
+  const running = status === "running";
+  const ev = s?.lastEval;
+  const filled = (s?.orders ?? []).filter((o: any) => o.status === "filled" || o.status === "practice");
+  const start = async () => {
+    setBusy(true); setErr(null);
+    try { await api(`/api/strategies/${id}/start`, { body: { mode } }); await load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const stop = async () => { try { await api(`/api/strategies/${id}/stop`, { body: {} }); await load(); } catch (e) { setErr((e as Error).message); } };
+  return (
+    <div className="card">
+      <div className="card-h">
+        <span className="card-t grow">{draft.name}</span>
+        <StatusChip status={status} mode={s?.strategy?.mode} />
+      </div>
+      <div className="chain">
+        {draft.signals.map((sig: any) => (
+          <div key={sig.id}>
+            <div className="node">
+              <div className="node-k"><span className="grow">Signal</span>{ev && ev.values?.[sig.id] !== undefined && <span className="num">{fmtValue(ev.values[sig.id], UNIT[sig.kind])}</span>}{ev?.met?._missing?.[sig.id] && <span className="chip warn">{ev.met._missing[sig.id]}</span>}</div>
+              <div className="node-v">{sig.label}</div>
+            </div>
+            <div className="link" />
+          </div>
+        ))}
+        {draft.triggers.map((t: any) => {
+          const met = ev?.met?.[t.id];
+          return (
+            <div key={t.id}>
+              <div className={`node ${met ? "met" : ""}`}>
+                <div className="node-k"><span className="grow">Trigger</span>{running || ev ? (met === true ? <span className="chip good">Met</span> : met === false ? <span className="chip">Not yet</span> : <span className="chip warn">Checking</span>) : null}</div>
+                <div className="node-v">{t.label}</div>
+              </div>
+              <div className="link" />
+            </div>
+          );
+        })}
+        {draft.actions.map((a: any, i: number) => (
+          <div key={a.id}>
+            <div className="node">
+              <div className="node-k"><span className="grow">Action</span>{filled[i] ? <span className={`chip ${filled[i].status === "filled" ? "good" : "info"}`}>{filled[i].status === "filled" ? "Filled" : "Practice fill"}</span> : running ? <span className="chip">Waiting</span> : null}</div>
+              <div className="node-v">{a.label}</div>
+              <dl className="kv" style={{ marginTop: 8 }}>
+                <dt>Margin</dt><dd>{"usd" in a.size ? usd(a.size.usd) : `${a.size.pctOfBudget}% of budget`}</dd>
+                {a.leverage && <><dt>Position</dt><dd>{"usd" in a.size ? usd(a.size.usd * a.leverage) : "n/a"} at {a.leverage}x</dd></>}
+                {a.stopPct && <><dt>Stop</dt><dd>-{a.stopPct}% on the position</dd></>}
+                {a.targetPct && <><dt>Target</dt><dd>+{a.targetPct}% on the position</dd></>}
+              </dl>
+            </div>
+          </div>
+        ))}
+      </div>
+      {(s?.positions ?? []).length > 0 && (
+        <div style={{ borderTop: "1px solid var(--line-soft)" }}>
+          <table className="tbl">
+            <thead><tr><th>Position</th><th className="r">Entry</th><th className="r">Exit</th><th className="r">Result</th></tr></thead>
+            <tbody>{s.positions.map((p: any) => (
+              <tr key={p.id}>
+                <td>{p.side} {Number(p.size)} {p.market} <span className="faint small">{p.mode}</span></td>
+                <td className="r">{price(Number(p.entry_px))}</td>
+                <td className="r">{p.exit_px ? price(Number(p.exit_px)) : <span className="faint">open</span>}</td>
+                <td className={`r ${Number(p.pnl_usd) >= 0 ? "pos" : "neg"}`}>{p.pnl_usd !== null ? usd(Number(p.pnl_usd)) : ""}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      <div className="actions-row">
+        {running ? (
+          <HoldButton onHold={stop}>Hold to stop and close</HoldButton>
+        ) : status === "draft" || status === "stopped" ? (
+          <>
+            <div className="seg" role="group" aria-label="Mode">
+              {(["practice", "alerts", "live"] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "practice" ? "Practice" : m === "alerts" ? "Alerts only" : "Live"}</button>)}
+            </div>
+            <button className="btn primary" disabled={busy} onClick={start}>Start</button>
+            <span className="faint small grow hint">{mode === "practice" ? "Pretend money at real prices." : mode === "alerts" ? "Tells you when it would trade." : "Trades from your own Hyperliquid account."}</span>
+          </>
+        ) : <span className="faint small">This strategy finished.</span>}
+        {err && <span className="err">{err}</span>}
+        {s?.strategy?.last_error && <span className="err">{s.strategy.last_error}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function StatusChip({ status, mode }: { status: string; mode?: string }) {
+  if (status === "running") return <span className="chip good">Running{mode ? `, ${mode === "alerts" ? "alerts" : mode}` : ""}</span>;
+  if (status === "done") return <span className="chip info">Done</span>;
+  if (status === "stopped") return <span className="chip">Stopped</span>;
+  if (status === "error") return <span className="chip bad">Error</span>;
+  return <span className="chip">Draft</span>;
+}
+
+/** Hold for 1.2 s so a stop never fires by accident. */
+export function HoldButton({ onHold, children }: { onHold: () => void; children: React.ReactNode }) {
+  const [p, setP] = useState(0);
+  const t = useRef<number | null>(null);
+  const begin = () => {
+    const t0 = performance.now();
+    const tick = () => {
+      const f = Math.min(1, (performance.now() - t0) / 1200);
+      setP(f);
+      if (f >= 1) { t.current = null; setP(0); onHold(); return; }
+      t.current = requestAnimationFrame(tick);
+    };
+    t.current = requestAnimationFrame(tick);
+  };
+  const end = () => { if (t.current) cancelAnimationFrame(t.current); t.current = null; setP(0); };
+  return (
+    <button className="btn danger hold" onPointerDown={begin} onPointerUp={end} onPointerLeave={end}
+      onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !t.current) begin(); }} onKeyUp={end}>
+      <div className="fill" style={{ transform: `scaleX(${p})` }} />
+      <span>{children}</span>
+    </button>
+  );
+}

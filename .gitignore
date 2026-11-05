@@ -10,3 +10,6 @@ target/
 data/
 secrets/
 test-ledger/
+apps/web/screenshots/
+*.tsbuildinfo
+next-env.d.ts

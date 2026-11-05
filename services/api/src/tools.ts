@@ -139,7 +139,7 @@ async function rankExpressions(x: z.infer<typeof ExpressInput>) {
   });
   const ok = rows.filter((r: any) => !r.error && r.liquid).sort((a: any, b: any) => b.rewardToRisk - a.rewardToRisk);
   return {
-    method: "beta = 30d daily vol relative to the first candidate; risk = daily vol x sqrt(horizon days, max 7); carryCostPct = funding paid over the horizon (negative means you are paid). Event-study betas replace this in M3.",
+    method: "Move if right scales your expected move by how much each market usually moves (30-day volatility). Risk is a typical move over the horizon. Carry cost is the funding you pay over the horizon; green means you get paid. Betas from real catalyst history replace the volatility scaling in a later release.",
     pick: ok[0]?.market ?? null,
     rows,
   };

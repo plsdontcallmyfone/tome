@@ -1,0 +1,106 @@
+"use client";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
+import { api, devUser, setDevUser, setTokenGetter } from "@/lib/api";
+
+const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
+
+const NAV = [
+  { href: "/", label: "New chat" },
+  { href: "/strategies", label: "Strategies" },
+  { href: "/ideas", label: "Ideas" },
+  { href: "/settings", label: "Settings" },
+];
+
+function Recent() {
+  const [chats, setChats] = useState<{ id: string; title: string | null }[]>([]);
+  const path = usePathname();
+  const params = useSearchParams();
+  useEffect(() => { api<any[]>("/api/chats").then((c) => setChats(c.slice(0, 12))).catch(() => {}); }, [path, params]);
+  if (chats.length === 0) return null;
+  return (
+    <div className="recent">
+      <div className="recent-h">Recent</div>
+      {chats.map((c) => <Link key={c.id} href={`/?c=${c.id}`} aria-current={params.get("c") === c.id ? "page" : undefined} title={c.title ?? ""}>{c.title ?? "Untitled"}</Link>)}
+    </div>
+  );
+}
+
+function Side({ who, onSignOut }: { who: string; onSignOut: () => void }) {
+  const path = usePathname();
+  const params = useSearchParams();
+  return (
+    <aside className="side">
+      <div className="brand">tome</div>
+      <nav className="nav">
+        {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={(n.href === "/" ? path === "/" && !params.get("c") : path.startsWith(n.href)) ? "page" : undefined}>{n.label}</Link>)}
+      </nav>
+      <Suspense><Recent /></Suspense>
+      <div className="side-foot">
+        <span>{who}</span>
+        <button className="btn small" onClick={onSignOut}>Sign out</button>
+        <span>Testnet. Practice by default.</span>
+      </div>
+    </aside>
+  );
+}
+
+function DevGate({ children }: { children: (who: string, out: () => void) => React.ReactNode }) {
+  const [who, setWho] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setWho(devUser()); setReady(true); }, []);
+  if (!ready) return null;
+  if (!who) {
+    return (
+      <div className="hello">
+        <h1>tome</h1>
+        <p className="muted">Google sign-in turns on once the Privy app is configured. For local testing, pick a name.</p>
+        <form className="row" style={{ marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); const n = name.trim().toLowerCase(); if (/^[a-z0-9_]{2,24}$/.test(n)) { setDevUser(n); setWho(n); } }}>
+          <input className="input" placeholder="name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Local user name" />
+          <button className="btn primary">Continue</button>
+        </form>
+      </div>
+    );
+  }
+  return <>{children(who, () => { setDevUser(null); setWho(null); })}</>;
+}
+
+function PrivyGate({ children }: { children: (who: string, out: () => void) => React.ReactNode }) {
+  const { ready, authenticated, login, logout, getAccessToken, user } = usePrivy();
+  useEffect(() => { setTokenGetter(authenticated ? () => getAccessToken() : null); }, [authenticated, getAccessToken]);
+  useEffect(() => {
+    if (!authenticated || !user) return;
+    const evm = user.wallet?.chainType === "ethereum" ? user.wallet.address : (user.linkedAccounts as any[]).find((a) => a.type === "wallet" && a.chainType === "ethereum")?.address;
+    const sol = (user.linkedAccounts as any[]).find((a) => a.type === "wallet" && a.chainType === "solana")?.address;
+    api("/api/me/wallets", { body: { evm, sol } }).catch(() => {});
+  }, [authenticated, user]);
+  if (!ready) return null;
+  if (!authenticated) {
+    return (
+      <div className="hello">
+        <h1>tome</h1>
+        <p className="muted">Say what you think will happen. tome turns it into a strategy that runs from your own wallet.</p>
+        <button className="btn primary" style={{ marginTop: 16 }} onClick={login}>Continue with Google</button>
+      </div>
+    );
+  }
+  return <>{children(user?.google?.email ?? user?.email?.address ?? "signed in", logout)}</>;
+}
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  const body = (who: string, out: () => void) => (
+    <div className="shell">
+      <Suspense><Side who={who} onSignOut={out} /></Suspense>
+      <main className="main">{children}</main>
+    </div>
+  );
+  if (!PRIVY_APP_ID) return <DevGate>{body}</DevGate>;
+  return (
+    <PrivyProvider appId={PRIVY_APP_ID} config={{ loginMethods: ["google", "email"], embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, solana: { createOnLogin: "users-without-wallets" } } }}>
+      <PrivyGate>{body}</PrivyGate>
+    </PrivyProvider>
+  );
+}

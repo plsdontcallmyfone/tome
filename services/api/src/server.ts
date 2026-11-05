@@ -108,7 +108,17 @@ const routes: [string, RegExp, Handler][] = [
   }],
 ];
 
+const ORIGINS = new Set((process.env.TOME_WEB_ORIGINS ?? "http://127.0.0.1:12200,http://localhost:12200").split(","));
+
 const server = http.createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  if (origin && (ORIGINS.has(origin) || origin.startsWith("chrome-extension://"))) {
+    res.setHeader("access-control-allow-origin", origin);
+    res.setHeader("vary", "origin");
+    res.setHeader("access-control-allow-headers", "authorization, content-type, x-tome-user");
+    res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
+  }
+  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   try {
     const url = new URL(req.url ?? "/", "http://x");
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, privy: Boolean(PRIVY_APP_ID), devAuth: process.env.TOME_DEV_AUTH === "1" });
