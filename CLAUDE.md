@@ -13,7 +13,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
-| Claude Code session f86b265f | 2026-11-05 | M0: repo, db, hl package, Privy login, mandate fork | everything (new repo) |
+| Claude Code session f86b265f | 2026-11-05 | M0 + M1 done except Privy keys and HL testnet USDC (owner): repo, db, hl, signals, executor, engine, api (chat), web; mandate + testamm LIVE on devnet. Next: M2 extension, Solana executor via mandate, M3 ideas | everything (new repo) |
 
 ## Rules
 
@@ -47,3 +47,18 @@ services/{api,compiler,signals,engine,executor,agents,ideas,settle,indexer}, pro
 - MAINNET GATE: the generic swap has no on-chain price reference (pearl-sol's PumpSwap version quoted the pool
   itself). Before mainnet, add a Pyth (or Jupiter-quote attestation) bound on `min_out` so a bad route cannot bleed
   value inside the per-trade caps.
+
+## Devnet (2026-11-05)
+
+`programs/devnet.json` has every address. Deployer + upgrade authority DrDrT1s5PyRH7B1nufcotvZac9LgLXCGJgJRFcryhtBG
+(`~/.config/tome/devnet-deployer.json`); attestor, treasury and test-mint keys in `~/.config/tome/devnet/`. Config
+initialized (protocol 10%, royalty cap 20%, challenge 600 s, venue 0 = testamm), test token pool 1M : 10 SOL.
+`cd programs/tests && node devnet.cjs cycle` runs a real open, buy, sell, settle, withdraw round trip.
+
+## Running locally
+
+- api: `cd services/api && TOME_DEV_AUTH=1 npx tsx src/server.ts` (127.0.0.1:12201; runs the engine too)
+- web: `cd apps/web && npx next dev --port 12200 --hostname 127.0.0.1`
+- screenshots: `cd apps/web && node e2e/screens.mjs <chatId>` (headless Chromium from ~/cadre-web's playwright)
+- tests: `pnpm -r test` (engine integration needs `TOME_DATABASE_URL=postgres:///tome_test`)
+- Anthropic key: read from `~/.config/units/model.env` (providers.env has it empty).
