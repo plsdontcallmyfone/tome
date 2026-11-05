@@ -1,0 +1,26 @@
+{
+  "name": "@tome/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.5.0",
+    "@privy-io/node": "^0.38.0",
+    "@tome/core": "workspace:*",
+    "@tome/db": "workspace:*",
+    "@tome/engine": "workspace:*",
+    "@tome/executor": "workspace:*",
+    "@tome/hl": "workspace:*",
+    "@tome/signals": "workspace:*",
+    "jose": "^6.1.0",
+    "zod": "^3.25.76",
+    "zod-to-json-schema": "^3.24.6"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  }
+}

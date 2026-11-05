@@ -207,7 +207,7 @@ export function readEvmKeyFile(path: string): { privateKey: string; address: str
   if (!privateKey) throw new Error(`no private key found in ${path}`);
   const derived = privateKeyToAddress(privateKey);
   const stated = raw.match(/Address:\s*(0x[0-9a-fA-F]{40})/);
-  if (stated && stated[1].toLowerCase() !== derived.toLowerCase()) {
+  if (stated && stated[1]!.toLowerCase() !== derived.toLowerCase()) {
     throw new Error(
       `${path}: the recorded address ${stated[1]} is not the one its private key derives to ` +
         `(${derived}). Refusing to use a key file that contradicts itself.`

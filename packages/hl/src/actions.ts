@@ -214,6 +214,18 @@ export interface PerpMarket {
 /** Perp asset index is the position in `meta.universe`, per Hyperliquid's "Asset IDs" doc.
  *  Never hardcoded: mainnet and testnet have different indexes for the same coin. */
 export async function loadPerpMarket(info: InfoClient, coin: string): Promise<PerpMarket> {
+  if (coin.includes(":")) {
+    // HIP-3 builder-deployed perp: asset = 100000 + dexIndex * 10000 + index in that dex's universe
+    const dex = coin.split(":")[0]!;
+    const dexes: any[] = await info.post({ type: "perpDexs" });
+    const dexIndex = dexes.findIndex((d) => d?.name === dex);
+    if (dexIndex < 1) throw new Error(`perp dex "${dex}" not on this network`);
+    const meta = await info.meta(dex);
+    const i = (meta.universe ?? []).findIndex((u: any) => u?.name === coin);
+    if (i < 0) throw new Error(`coin "${coin}" not in dex ${dex}`);
+    const u = meta.universe[i];
+    return { name: u.name, assetIndex: 100000 + dexIndex * 10000 + i, szDecimals: Number(u.szDecimals), maxLeverage: Number(u.maxLeverage) };
+  }
   const meta = await info.meta();
   const universe: any[] = meta.universe ?? [];
   const assetIndex = universe.findIndex((u) => u?.name === coin);

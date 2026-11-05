@@ -1,0 +1,130 @@
+// tome API: chat (SSE), strategies, engine events (SSE), training opt-in, Hyperliquid connect.
+// Binds to 127.0.0.1 by default (port 12201, see CLAUDE.md); the web app proxies to it.
+import http from "node:http";
+import { z } from "zod";
+import { StrategyDraft, StrategyMode } from "@tome/core";
+import { q, one } from "@tome/db";
+import { startEngine, killStrategy, type Notify } from "@tome/engine";
+import { authenticate, PRIVY_APP_ID, type Caller } from "./auth.ts";
+import { chatTurn, ensureChat } from "./chat.ts";
+import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
+
+const PORT = Number(process.env.TOME_API_PORT ?? 12201);
+const HOST = process.env.TOME_API_HOST ?? "127.0.0.1";
+
+// engine events fan out to every open /api/events stream of that user
+const listeners = new Map<string, Set<http.ServerResponse>>();
+const notify: Notify = (userId, event) => {
+  for (const res of listeners.get(userId) ?? []) res.write(`event: engine\ndata: ${JSON.stringify(event)}\n\n`);
+};
+
+function json(res: http.ServerResponse, code: number, body: unknown) {
+  res.writeHead(code, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+async function body(req: http.IncomingMessage): Promise<any> {
+  let s = "";
+  for await (const c of req) { s += c; if (s.length > 200_000) throw new Error("body too large"); }
+  return s ? JSON.parse(s) : {};
+}
+function sse(res: http.ServerResponse) {
+  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+  return (event: string, data: unknown) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+type Handler = (req: http.IncomingMessage, res: http.ServerResponse, c: Caller, m: RegExpMatchArray) => Promise<void>;
+const routes: [string, RegExp, Handler][] = [
+  ["GET", /^\/api\/me$/, async (_q, res, c) => {
+    const u = await one("select id, username, evm_address, sol_address, training_opt_in from users where id = $1", [c.userId]);
+    json(res, 200, { user: u, hyperliquid: await hlStatus(c.userId) });
+  }],
+  ["POST", /^\/api\/me\/training$/, async (req, res, c) => {
+    const { optIn } = z.object({ optIn: z.boolean() }).parse(await body(req));
+    await q("update users set training_opt_in = $2 where id = $1", [c.userId, optIn]);
+    json(res, 200, { optIn });
+  }],
+  ["POST", /^\/api\/me\/wallets$/, async (req, res, c) => {
+    const w = z.object({ evm: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional(), sol: z.string().min(32).max(44).optional() }).parse(await body(req));
+    await q("update users set evm_address = coalesce($2, evm_address), sol_address = coalesce($3, sol_address) where id = $1", [c.userId, w.evm?.toLowerCase() ?? null, w.sol ?? null]);
+    json(res, 200, { ok: true });
+  }],
+  ["GET", /^\/api\/chats$/, async (_q, res, c) => {
+    json(res, 200, await q("select c.id, c.title, c.train, c.created_at from chats c where user_id = $1 order by created_at desc limit 50", [c.userId]));
+  }],
+  ["GET", /^\/api\/chats\/([0-9a-f-]{36})$/, async (_q, res, c, m) => {
+    const chat = await one("select * from chats where id = $1 and user_id = $2", [m[1], c.userId]);
+    if (!chat) return json(res, 404, { error: "not found" });
+    json(res, 200, { chat, messages: await q("select id, role, content, created_at from messages where chat_id = $1 order by id", [m[1]]) });
+  }],
+  ["POST", /^\/api\/chat$/, async (req, res, c) => {
+    const b = z.object({ chatId: z.string().uuid().optional(), message: z.string().min(1).max(8000) }).parse(await body(req));
+    const chatId = await ensureChat(c.userId, b.chatId);
+    if (!b.chatId) await q("update chats set title = $2 where id = $1", [chatId, b.message.slice(0, 80)]);
+    const emit = sse(res);
+    emit("chat", { chatId });
+    try { await chatTurn(c.userId, chatId, b.message, emit as any); }
+    catch (e) { emit("error", (e as Error).message); }
+    res.end();
+  }],
+  ["GET", /^\/api\/strategies$/, async (_q, res, c) => {
+    json(res, 200, await q("select id, draft, mode, status, runs, created_at, started_at, last_error from strategies where user_id = $1 order by created_at desc limit 100", [c.userId]));
+  }],
+  ["GET", /^\/api\/strategies\/([0-9a-f-]{36})$/, async (_q, res, c, m) => {
+    const s = await one("select * from strategies where id = $1 and user_id = $2", [m[1], c.userId]);
+    if (!s) return json(res, 404, { error: "not found" });
+    const lastEval = await one("select at, values, met, fired from evaluations where strategy_id = $1 order by at desc limit 1", [m[1]]);
+    const positions = await q("select * from positions where strategy_id = $1 order by opened_at desc", [m[1]]);
+    const orders = await q("select id, mode, market, side, size_usd, leverage, status, fill_px, fill_sz, created_at from orders where strategy_id = $1 order by created_at desc", [m[1]]);
+    json(res, 200, { strategy: s, lastEval, positions, orders });
+  }],
+  ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/start$/, async (req, res, c, m) => {
+    const { mode } = z.object({ mode: StrategyMode }).parse(await body(req));
+    const s = await one<any>("select * from strategies where id = $1 and user_id = $2", [m[1], c.userId]);
+    if (!s) return json(res, 404, { error: "not found" });
+    StrategyDraft.parse(s.draft);
+    if (mode === "live") {
+      const st = await hlStatus(c.userId);
+      if (!st.ready) return json(res, 400, { error: "Connect Hyperliquid and approve the tome agent and builder fee before going live." });
+    }
+    await q("update strategies set mode = $2, status = 'running', started_at = now(), stopped_at = null, last_eval_at = null where id = $1", [m[1], mode]);
+    json(res, 200, { ok: true, mode });
+  }],
+  ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/stop$/, async (_q, res, c, m) => {
+    json(res, 200, { detail: await killStrategy(m[1]!, c.userId) });
+  }],
+  ["GET", /^\/api\/events$/, async (req, res, c) => {
+    sse(res)("hello", { userId: c.userId });
+    const set = listeners.get(c.userId) ?? new Set();
+    set.add(res);
+    listeners.set(c.userId, set);
+    const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
+    req.on("close", () => { clearInterval(ping); set.delete(res); });
+  }],
+  ["POST", /^\/api\/hl\/connect$/, async (req, res, c) => {
+    json(res, 200, await hlConnectStart(c.userId, z.object({ address: z.string().regex(/^0x[0-9a-fA-F]{40}$/) }).parse(await body(req)).address));
+  }],
+  ["POST", /^\/api\/hl\/connect\/finish$/, async (req, res, c) => {
+    json(res, 200, await hlConnectFinish(c.userId, await body(req)));
+  }],
+];
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url ?? "/", "http://x");
+    if (url.pathname === "/api/health") return json(res, 200, { ok: true, privy: Boolean(PRIVY_APP_ID), devAuth: process.env.TOME_DEV_AUTH === "1" });
+    for (const [method, re, h] of routes) {
+      const m = url.pathname.match(re);
+      if (!m || req.method !== method) continue;
+      const caller = await authenticate(req);
+      if (!caller) return json(res, 401, { error: "sign in first" });
+      return await h(req, res, caller, m);
+    }
+    json(res, 404, { error: "not found" });
+  } catch (e) {
+    if (!res.headersSent) json(res, e instanceof z.ZodError ? 400 : 500, { error: e instanceof z.ZodError ? e.issues : (e as Error).message });
+    else res.end();
+  }
+});
+
+server.listen(PORT, HOST, () => console.log(`tome api on http://${HOST}:${PORT} (privy ${PRIVY_APP_ID ? "on" : "off"}, dev auth ${process.env.TOME_DEV_AUTH === "1" ? "on" : "off"})`));
+if (process.env.TOME_ENGINE !== "0") startEngine(notify);

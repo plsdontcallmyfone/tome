@@ -45,8 +45,9 @@ export const Trigger = z.object({
 });
 export type Trigger = z.infer<typeof Trigger>;
 
+/** Margin committed to the trade. Position size (notional) = margin x leverage. */
 export const Size = z.union([
-  z.object({ usd: z.number().positive() }),
+  z.object({ usd: z.number().positive().describe("margin in USD; the position is this times leverage") }),
   z.object({ pctOfBudget: z.number().positive().max(100) }),
 ]);
 

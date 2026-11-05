@@ -114,7 +114,7 @@ export function packb(value: MsgpackValue): Buffer {
     const parts = [packMapHeader(keys.length)];
     for (const k of keys) {
       parts.push(packStr(k));
-      parts.push(packb((value as Record<string, MsgpackValue>)[k]));
+      parts.push(packb((value as Record<string, MsgpackValue>)[k]!));
     }
     return Buffer.concat(parts);
   }
