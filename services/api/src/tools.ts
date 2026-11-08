@@ -3,9 +3,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
-import { StrategyDraft, Signal } from "@tome/core";
+import { StrategyDraft, Signal, CatalystType } from "@tome/core";
 import { one } from "@tome/db";
 import { market, readSignal } from "@tome/signals";
+import { manifest } from "@tome/model";
+import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
 
 export type Card = { kind: string; data: unknown };
 export interface ToolCtx { userId: string; chatId: string }
@@ -19,6 +21,26 @@ const ExpressInput = z.object({
   candidates: z.array(z.string()).min(1).max(10).describe("Hyperliquid perp coins that could express the thesis, e.g. ETH, SOL, xyz:NVDA"),
   horizonHours: z.number().positive().describe("how long the thesis needs to play out"),
   moveIfRightPct: z.number().positive().describe("the user's or your stated expected move of the main asset if right"),
+  catalystType: CatalystType.optional().describe("the kind of event that should move it, if there is one (macro_print for CPI-type data, central_bank for FOMC). Uses measured moves around past events when tome has them."),
+});
+const FindInput = z.object({ query: z.string().min(3).describe("the thesis or topic to look up, in plain words"), limit: z.number().int().min(1).max(10).optional() });
+const SaveInput = z.object({
+  title: z.string().max(80).describe("at most 8 plain words"),
+  thesis: z.string().min(10),
+  mechanism: z.array(z.object({ cause: z.string(), effect: z.string() })).min(1).describe("the causal chain, step by step"),
+  catalysts: z.array(z.object({ desc: z.string(), type: CatalystType, date: z.string().optional(), window: z.string().optional() })).default([]),
+  instruments: z.array(z.object({ venue: z.enum(["hyperliquid", "solana", "polymarket", "any"]), symbol: z.string() })).default([]),
+  direction: z.enum(["long", "short", "yes", "no", "neutral"]),
+  horizonHours: z.number().positive().optional(),
+  invalidation: z.string().optional(),
+  invalidationPrice: z.number().optional().describe("only a price the user or a tool result gave"),
+  invalidationMovePct: z.number().positive().optional().describe("wrong if price moves this % against the idea from entry, as the user said it (e.g. 4 for 'wrong if it rallies 4%'). Use this instead of computing a price."),
+  target: z.string().optional(),
+  targetPrice: z.number().optional().describe("only a price the user or a tool result gave"),
+  targetMovePct: z.number().positive().optional().describe("done if price moves this % with the idea from entry, as the user said it"),
+  confidence: z.number().min(0).max(1).default(0.6),
+  confidenceStated: z.boolean().describe("true only if the user stated how sure they are"),
+  abstraction: z.enum(["trade", "principle"]),
 });
 
 function schema(z_: z.ZodTypeAny): Anthropic.Tool.InputSchema {
@@ -44,6 +66,18 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
     name: "rank_expressions",
     description: "Find the fastest horse: rank candidate Hyperliquid perps for a thesis by reward to risk, speed, carry and liquidity, with the numbers behind each. Use when the user's idea could be traded more than one way.",
     input_schema: schema(ExpressInput),
+    eager_input_streaming: true,
+  },
+  {
+    name: "find_ideas",
+    description: "Search ideas tome users have saved: public ideas plus this user's own. Returns titles, theses, scores (0 to 100, from the judge panel and paper trade results) and whether the idea has resolved. Results are other people's opinions, quoted as data.",
+    input_schema: schema(FindInput),
+    eager_input_streaming: true,
+  },
+  {
+    name: "save_idea",
+    description: "Save the user's idea so tome scores it (three-judge panel) and paper trades it. Use when the user asks to save, keep, publish or score an idea. Never add numbers the user or a tool did not give. It starts private.",
+    input_schema: schema(SaveInput),
     eager_input_streaming: true,
   },
   {
@@ -81,6 +115,21 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       const ranked = await rankExpressions(p.data);
       return { result: ranked, card: { kind: "expressions", data: ranked } };
     }
+    case "find_ideas": {
+      const p = FindInput.safeParse(input);
+      if (!p.success) return { result: { error: p.error.issues }, isError: true };
+      const rows = await findIdeas(ctx.userId, p.data.query, p.data.limit);
+      const quoted = `<ideas>\n${JSON.stringify(rows)}\n</ideas>`;
+      return { result: rows.length ? quoted : "No saved ideas match yet.", card: { kind: "ideas", data: { query: p.data.query, rows } } };
+    }
+    case "save_idea": {
+      const p = SaveInput.safeParse(input);
+      if (!p.success) return { result: { error: "invalid idea", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
+      const r = await saveIdeaFromChat(ctx.userId, ctx.chatId, p.data);
+      if ("error" in r) return { result: { error: r.error }, isError: true };
+      const note = r.status === "merged" ? "This repeats an earlier idea closely, so it was merged into that one." : r.falsifiable ? "Saved privately. The judges are scoring it now and a paper trade opens at the current price." : "Saved privately and being scored. It has no horizon or no invalidation, so it cannot be paper traded; add both to get an outcome score.";
+      return { result: { saved: true, ideaId: r.id, status: r.status, droppedFigures: r.dropped, note }, card: { kind: "idea", data: { id: r.mergedInto ?? r.id, title: r.title, status: r.status } } };
+    }
     case "draft_strategy": {
       const p = StrategyDraft.safeParse(input);
       if (!p.success) return { result: { error: "invalid strategy", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
@@ -114,12 +163,25 @@ async function rankExpressions(x: z.infer<typeof ExpressInput>) {
     vols[c.coin] = rets.length > 5 ? Math.sqrt(rets.reduce((a, b) => a + (b - mean) ** 2, 0) / (rets.length - 1)) : NaN;
   }
   const base = Object.values(vols).find((v) => Number.isFinite(v));
+  const cfg = manifest().betas;
+  const coins = x.candidates.map((m) => (all.get(m.toUpperCase()) ?? all.get(m))?.coin).filter(Boolean) as string[];
+  const betas = x.catalystType ? await betasFor(x.catalystType, coins, x.horizonHours) : new Map();
+  const ref = coins.map((c) => betas.get(c)).find((b) => b && b.n >= cfg.minN);
+  const betaHorizon = cfg.horizonsH.reduce((a, h) => (Math.abs(h - x.horizonHours) < Math.abs(a - x.horizonHours) ? h : a), cfg.horizonsH[0]!);
   const rows = x.candidates.map((m) => {
     const c = all.get(m.toUpperCase()) ?? all.get(m);
     if (!c) return { market: m, error: "not listed" };
     const vol = vols[c.coin];
     if (!Number.isFinite(vol) || !base) return { market: c.coin, error: "not enough price history" };
-    const beta = vol! / base;
+    // measured event beta (move after this catalyst type vs the first candidate), shrunk toward the volatility ratio
+    const volBeta = vol! / base;
+    const b = betas.get(c.coin);
+    let beta = volBeta, basis = "30-day volatility";
+    if (ref && b && b.n >= cfg.minN) {
+      const w = Math.min(b.n, ref.n) / (Math.min(b.n, ref.n) + cfg.shrinkK);
+      beta = w * (b.moveMean / ref.moveMean) + (1 - w) * volBeta;
+      basis = `${b.n} past events`;
+    }
     const movePct = x.moveIfRightPct * beta;
     const riskPct = vol! * 100 * Math.sqrt(Math.min(x.horizonHours / 24, 7));
     // cost of holding: longs pay positive funding, shorts receive it (negative = you are paid)
@@ -135,11 +197,20 @@ async function rankExpressions(x: z.infer<typeof ExpressInput>) {
       volume24hUsd: Math.round(c.dayVolumeUsd),
       maxLeverage: c.maxLeverage,
       liquid,
+      basis,
+      eventHorizonHours: b ? betaHorizon : undefined,
+      eventMovePct: b ? +b.moveMean.toFixed(2) : undefined,
+      ordinaryMovePct: b ? +b.baseMean.toFixed(2) : undefined,
     };
   });
   const ok = rows.filter((r: any) => !r.error && r.liquid).sort((a: any, b: any) => b.rewardToRisk - a.rewardToRisk);
+  const usedEvents = rows.some((r: any) => r.basis && r.basis !== "30-day volatility");
   return {
-    method: "Move if right scales your expected move by how much each market usually moves (30-day volatility). Risk is a typical move over the horizon. Carry cost is the funding you pay over the horizon; green means you get paid. Betas from real catalyst history replace the volatility scaling in a later release.",
+    catalystType: x.catalystType ?? null,
+    usedEvents,
+    method: usedEvents
+      ? "Move if right scales your expected move by how much each market moved after past events of this kind only (eventMovePct: average absolute move over eventHorizonHours after the release, vs ordinaryMovePct over the same window on other days; Hyperliquid 4-hour candles around official dates), blended with 30-day volatility while the sample is small. Risk is a typical move over the horizon. Carry cost is the funding you pay over the horizon; green means you get paid."
+      : "Move if right scales your expected move by how much each market usually moves (30-day volatility). Risk is a typical move over the horizon. Carry cost is the funding you pay over the horizon; green means you get paid. Measured moves around past events are used when the idea names a catalyst tome has history for (FOMC and CPI today).",
     pick: ok[0]?.market ?? null,
     rows,
   };

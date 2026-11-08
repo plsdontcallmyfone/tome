@@ -22,6 +22,8 @@ function cardFrom(name: string, input: any, result: any): Card | null {
   if (name === "rank_expressions") return { kind: "expressions", data: result };
   if (name === "read_signal") return { kind: "signal", data: { signal: input.signal, reading: result } };
   if (name === "draft_strategy" && result.strategyId) return { kind: "strategy", data: { id: result.strategyId, draft: input } };
+  if (name === "save_idea" && result.ideaId) return { kind: "idea", data: { id: result.ideaId, title: input.title, status: result.status } };
+  if (name === "find_ideas") return { kind: "ideas", data: { query: input.query, rows: Array.isArray(result) ? result : [] } };
   return null;
 }
 
@@ -38,6 +40,7 @@ function fromHistory(rows: any[]): Turn[] {
       if (b.type === "tool_result") {
         const u = uses.get(b.tool_use_id);
         let res: any = null; try { res = JSON.parse(b.content); } catch { /* not json */ }
+        if (typeof res === "string" && res.startsWith("<ideas>")) { try { res = JSON.parse(res.slice(7, res.lastIndexOf("</ideas>"))); } catch { res = []; } }
         const c = u && res ? cardFrom(u.name, u.input, res) : null;
         if (c) cur.parts.push({ t: "card", card: c });
       }

@@ -1,0 +1,168 @@
+{
+ "event": "fomc_decision",
+ "catalystType": "central_bank",
+ "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+ "method": "Statement at 2:00 pm Eastern on the last day of each scheduled meeting; notation votes skipped.",
+ "releases": [
+  {
+   "meeting": "Jan/Feb 31-1 2023",
+   "at": "2023-02-01T19:00:00Z"
+  },
+  {
+   "meeting": "March 21-22* 2023",
+   "at": "2023-03-22T18:00:00Z"
+  },
+  {
+   "meeting": "May 2-3 2023",
+   "at": "2023-05-03T18:00:00Z"
+  },
+  {
+   "meeting": "June 13-14* 2023",
+   "at": "2023-06-14T18:00:00Z"
+  },
+  {
+   "meeting": "July 25-26 2023",
+   "at": "2023-07-26T18:00:00Z"
+  },
+  {
+   "meeting": "September 19-20* 2023",
+   "at": "2023-09-20T18:00:00Z"
+  },
+  {
+   "meeting": "Oct/Nov 31-1 2023",
+   "at": "2023-11-01T18:00:00Z"
+  },
+  {
+   "meeting": "December 12-13* 2023",
+   "at": "2023-12-13T19:00:00Z"
+  },
+  {
+   "meeting": "January 30-31 2024",
+   "at": "2024-01-31T19:00:00Z"
+  },
+  {
+   "meeting": "March 19-20* 2024",
+   "at": "2024-03-20T18:00:00Z"
+  },
+  {
+   "meeting": "Apr/May 30-1 2024",
+   "at": "2024-05-01T18:00:00Z"
+  },
+  {
+   "meeting": "June 11-12* 2024",
+   "at": "2024-06-12T18:00:00Z"
+  },
+  {
+   "meeting": "July 30-31 2024",
+   "at": "2024-07-31T18:00:00Z"
+  },
+  {
+   "meeting": "September 17-18* 2024",
+   "at": "2024-09-18T18:00:00Z"
+  },
+  {
+   "meeting": "November 6-7 2024",
+   "at": "2024-11-07T19:00:00Z"
+  },
+  {
+   "meeting": "December 17-18* 2024",
+   "at": "2024-12-18T19:00:00Z"
+  },
+  {
+   "meeting": "January 28-29 2025",
+   "at": "2025-01-29T19:00:00Z"
+  },
+  {
+   "meeting": "March 18-19* 2025",
+   "at": "2025-03-19T18:00:00Z"
+  },
+  {
+   "meeting": "May 6-7 2025",
+   "at": "2025-05-07T18:00:00Z"
+  },
+  {
+   "meeting": "June 17-18* 2025",
+   "at": "2025-06-18T18:00:00Z"
+  },
+  {
+   "meeting": "July 29-30 2025",
+   "at": "2025-07-30T18:00:00Z"
+  },
+  {
+   "meeting": "September 16-17* 2025",
+   "at": "2025-09-17T18:00:00Z"
+  },
+  {
+   "meeting": "October 28-29 2025",
+   "at": "2025-10-29T18:00:00Z"
+  },
+  {
+   "meeting": "December 9-10* 2025",
+   "at": "2025-12-10T19:00:00Z"
+  },
+  {
+   "meeting": "January 27-28 2026",
+   "at": "2026-01-28T19:00:00Z"
+  },
+  {
+   "meeting": "March 17-18* 2026",
+   "at": "2026-03-18T18:00:00Z"
+  },
+  {
+   "meeting": "April 28-29 2026",
+   "at": "2026-04-29T18:00:00Z"
+  },
+  {
+   "meeting": "June 16-17* 2026",
+   "at": "2026-06-17T18:00:00Z"
+  },
+  {
+   "meeting": "July 28-29 2026",
+   "at": "2026-07-29T18:00:00Z"
+  },
+  {
+   "meeting": "September 15-16* 2026",
+   "at": "2026-09-16T18:00:00Z"
+  },
+  {
+   "meeting": "October 27-28 2026",
+   "at": "2026-10-28T18:00:00Z"
+  },
+  {
+   "meeting": "December 8-9* 2026",
+   "at": "2026-12-09T19:00:00Z"
+  },
+  {
+   "meeting": "January 26-27 2027",
+   "at": "2027-01-27T19:00:00Z"
+  },
+  {
+   "meeting": "March 16-17* 2027",
+   "at": "2027-03-17T18:00:00Z"
+  },
+  {
+   "meeting": "April 27-28 2027",
+   "at": "2027-04-28T18:00:00Z"
+  },
+  {
+   "meeting": "June 8-9* 2027",
+   "at": "2027-06-09T18:00:00Z"
+  },
+  {
+   "meeting": "July 27-28 2027",
+   "at": "2027-07-28T18:00:00Z"
+  },
+  {
+   "meeting": "September 14-15* 2027",
+   "at": "2027-09-15T18:00:00Z"
+  },
+  {
+   "meeting": "October 26-27 2027",
+   "at": "2027-10-27T18:00:00Z"
+  },
+  {
+   "meeting": "December 7-8* 2027",
+   "at": "2027-12-08T19:00:00Z"
+  }
+ ]
+}

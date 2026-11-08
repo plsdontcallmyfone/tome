@@ -1,5 +1,6 @@
 "use client";
 // Live cards the assistant answers with. Every number here comes from a tool result or the API.
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd } from "@/lib/api";
 
@@ -11,6 +12,8 @@ export function CardView({ card }: { card: Card }) {
     case "expressions": return <Expressions data={card.data} />;
     case "signal": return <SignalReading data={card.data} />;
     case "strategy": return <Strategy id={card.data.id} initial={card.data.draft} />;
+    case "ideas": return <IdeasFound data={card.data} />;
+    case "idea": return <IdeaSaved data={card.data} />;
     default: return null;
   }
 }
@@ -71,6 +74,29 @@ function Expressions({ data }: { data: any }) {
         </table>
       </div>
       <div className="card-b faint small">Move if right scales the expected move by how much each market usually moves. Risk is a typical move over the horizon. Carry cost is the funding you pay over it; green means you get paid.</div>
+    </div>
+  );
+}
+
+function IdeasFound({ data }: { data: any }) {
+  return (
+    <div className="card">
+      <div className="card-h"><span className="card-t grow">Ideas from tome users</span><span className="faint small">{data.rows.length} found</span></div>
+      {data.rows.length === 0 ? <div className="card-b faint small">Nobody has saved an idea close to this yet.</div> : data.rows.map((r: any) => (
+        <Link key={r.id} className="strip-row" href={`/ideas/${r.id}`}>
+          <span className="grow" style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 600 }}>{r.title ?? "Untitled"}</span><span className="faint small">{r.yours ? "You" : r.author}, {r.direction}{r.resolved ? ", resolved" : r.newIdea ? ", new" : ""}</span></span>
+          <strong className="num">{r.score !== null ? Math.round(r.score) : ""}</strong>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function IdeaSaved({ data }: { data: any }) {
+  return (
+    <div className="card card-b row">
+      <span className="grow"><span style={{ fontWeight: 600 }}>{data.title}</span><span className="faint small" style={{ display: "block" }}>{data.status === "merged" ? "Merged into an earlier, near identical idea" : "Saved privately. Judges are scoring it."}</span></span>
+      <Link className="btn small" href={`/ideas/${data.id}`}>Open</Link>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// tome API: chat (SSE), strategies, engine events (SSE), training opt-in, Hyperliquid connect.
+// tome API: chat (SSE), strategies, engine events (SSE), training opt-in, Hyperliquid connect, ideas (tome-1).
 // Binds to 127.0.0.1 by default (port 12201, see CLAUDE.md); the web app proxies to it.
 import http from "node:http";
 import { z } from "zod";
@@ -8,6 +8,8 @@ import { startEngine, killStrategy, type Notify } from "@tome/engine";
 import { authenticate, PRIVY_APP_ID, type Caller } from "./auth.ts";
 import { chatTurn, ensureChat } from "./chat.ts";
 import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
+import { ideaRoutes } from "./ideas-routes.ts";
+import { startIdeaLoops } from "@tome/ideas";
 
 const PORT = Number(process.env.TOME_API_PORT ?? 12201);
 const HOST = process.env.TOME_API_HOST ?? "127.0.0.1";
@@ -106,6 +108,7 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/api\/hl\/connect\/finish$/, async (req, res, c) => {
     json(res, 200, await hlConnectFinish(c.userId, await body(req)));
   }],
+  ...ideaRoutes(json, body),
 ];
 
 const ORIGINS = new Set((process.env.TOME_WEB_ORIGINS ?? "http://127.0.0.1:12200,http://localhost:12200").split(","));
@@ -138,3 +141,4 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => console.log(`tome api on http://${HOST}:${PORT} (privy ${PRIVY_APP_ID ? "on" : "off"}, dev auth ${process.env.TOME_DEV_AUTH === "1" ? "on" : "off"})`));
 if (process.env.TOME_ENGINE !== "0") startEngine(notify);
+if (process.env.TOME_IDEAS !== "0") startIdeaLoops();

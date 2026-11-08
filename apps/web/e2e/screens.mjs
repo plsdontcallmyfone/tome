@@ -1,5 +1,5 @@
 // Headless Chromium screenshots of the web app (never the owner's browser).
-// Run: node e2e/screens.mjs <chatId>   (web on :12200, api on :12201 with TOME_DEV_AUTH=1)
+// Run: node e2e/screens.mjs <chatId> [ideaId]   (web on :12200, api on :12201 with TOME_DEV_AUTH=1)
 import { createRequire } from "node:module";
 import path from "node:path";
 import os from "node:os";
@@ -38,6 +38,12 @@ if (chatId) {
 }
 await shoot("05-strategies", "/strategies");
 await shoot("06-settings", "/settings");
-await shoot("07-ideas", "/ideas", { full: false });
+await shoot("07-ideas", "/ideas");
+const ideaId = process.argv[3];
+if (ideaId) {
+  await shoot("08-idea", `/ideas/${ideaId}`, { wait: 3500 });
+  await shoot("09-idea-dark", `/ideas/${ideaId}`, { dark: true, wait: 3500 });
+  await shoot("10-idea-phone", `/ideas/${ideaId}`, { width: 390, height: 844, wait: 3500 });
+}
 await browser.close();
 console.log(errors.length ? errors.join("\n") : "no console errors");

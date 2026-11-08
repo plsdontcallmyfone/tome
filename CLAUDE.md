@@ -13,7 +13,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
-| Claude Code session f86b265f | 2026-11-05 | M0 + M1 done except Privy keys and HL testnet USDC (owner): repo, db, hl, signals, executor, engine, api (chat), web; mandate + testamm LIVE on devnet. Next: M2 extension, Solana executor via mandate, M3 ideas | everything (new repo) |
+| Claude Code session f86b265f | 2026-11-08 | tome-1 built (docs/TOME-1.md): packages/model, services/ideas, migrations 0003-0004, ideas UI, evals. Earlier: M0 + M1 (owner still owes Privy app + HL testnet USDC). Next: Solana executor via mandate, M2 extension, M4 agents + royalties | everything (new repo) |
 
 ## Rules
 
@@ -25,7 +25,8 @@ Add your row before you write a file. Update it when you start, not when you fin
 - No em dashes or en dashes anywhere (code, copy, commits). Geist sans in UI, no monospace, no tiny uppercase
   eyebrows, no hover-lift/fade-up motion.
 - No invented numbers in the UI: every figure traces to data or the screen says it does not exist yet.
-- Keys: never print or commit. LLM keys are read from `TOME_PROVIDERS_ENV` (default `~/.config/units/providers.env`).
+- Keys: never print or commit. LLM keys are read from `TOME_PROVIDERS_ENV`, then `~/.config/units/model.env`, then
+  `~/.config/units/providers.env`.
   Privy from `~/.config/tome/privy.env`. Testnet wallets in `~/.config/tome/`.
 - Never `pkill` by pattern; kill by PID after checking what it is. `solana config` is global: pass `-k`/`--url`.
 
@@ -55,10 +56,29 @@ services/{api,compiler,signals,engine,executor,agents,ideas,settle,indexer}, pro
 initialized (protocol 10%, royalty cap 20%, challenge 600 s, venue 0 = testamm), test token pool 1M : 10 SOL.
 `cd programs/tests && node devnet.cjs cycle` runs a real open, buy, sell, settle, withdraw round trip.
 
+## tome-1 (docs/TOME-1.md)
+
+tome's model = Claude Opus 5.5 core + weights tome owns. One package, `packages/model` (`@tome/model`): version
+manifest `versions/tome-1.0.json` + `prompts/*.md` (hashed; every message, idea and score stores the version),
+distiller, 3-judge panel, idea scorer (prior weights, ridge refit with a time-split holdout gate), Glicko-2,
+local embeddings (bge-small via transformers.js, no API), retrieval, merkle. `services/ideas` runs the pipeline
+(distill, dedupe, judge, score, paper trade, devnet memo commits, refit) and its loops start inside the API.
+- Claude calls go through OpenRouter's Anthropic-compatible endpoint (owner's choice 2026-11-08: the direct key in
+  `~/.config/units/model.env` was revoked). `TOME_CLAUDE_ROUTE=anthropic` switches back; the server-side fallback
+  beta is sent only on the direct route.
+- Judges: claude-opus-5-5, google/gemini-4-argon, deepseek/deepseek-v4-pro-0813 (OpenRouter).
+- Catalyst betas: `data/catalysts/{fomc,cpi}.json` (official schedules, sources inside), rebuilt with
+  `pnpm --filter @tome/ideas betas`. Refit by hand: `pnpm --filter @tome/ideas refit`.
+- Evals: `cd services/api && TOME_DATABASE_URL=postgres:///tome_test TOME_ENGINE=0 TOME_IDEAS=0 npx tsx evals/run.ts`
+  (costs real API money, about 16 chat turns); `npx tsx evals/recheck.ts` re-checks the last run for free.
+  Results in `packages/model/evals/results/`. Run before bumping the version.
+- Ideas integration test: `TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/ideas test` (live judges,
+  live prices, one devnet memo).
+
 ## Running locally
 
 - api: `cd services/api && TOME_DEV_AUTH=1 npx tsx src/server.ts` (127.0.0.1:12201; runs the engine too)
 - web: `cd apps/web && npx next dev --port 12200 --hostname 127.0.0.1`
 - screenshots: `cd apps/web && node e2e/screens.mjs <chatId>` (headless Chromium from ~/cadre-web's playwright)
 - tests: `pnpm -r test` (engine integration needs `TOME_DATABASE_URL=postgres:///tome_test`)
-- Anthropic key: read from `~/.config/units/model.env` (providers.env has it empty).
+- Claude: via OpenRouter (`OPENROUTER_API_KEY` in providers.env). The direct Anthropic key in model.env is revoked.

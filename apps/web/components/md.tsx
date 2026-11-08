@@ -1,4 +1,4 @@
-// Minimal markdown for assistant replies: paragraphs, **bold**, bullet lists, headings, tables.
+// Minimal markdown for assistant replies: paragraphs, **bold**, bullet and numbered lists, headings, tables.
 // Builds React elements (never innerHTML), so model text cannot inject markup.
 import React from "react";
 
@@ -45,8 +45,14 @@ export function Md({ text }: { text: string }) {
       blocks.push(<ul key={k++} style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>{items.map((t, j) => <li key={j}>{inline(t, `l${k}${j}`)}</li>)}</ul>);
       continue;
     }
+    if (/^\s*\d+[.)]\s/.test(l)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\s*\d+[.)]\s/.test(lines[i]!)) items.push(lines[i++]!.replace(/^\s*\d+[.)]\s/, ""));
+      blocks.push(<ol key={k++} style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>{items.map((t, j) => <li key={j}>{inline(t, `o${k}${j}`)}</li>)}</ol>);
+      continue;
+    }
     const para: string[] = [];
-    while (i < lines.length && lines[i]!.trim() && !/^\s*[-*]\s|^#{1,4}\s|^\|/.test(lines[i]!)) para.push(lines[i++]!);
+    while (i < lines.length && lines[i]!.trim() && !/^\s*[-*]\s|^\s*\d+[.)]\s|^#{1,4}\s|^\|/.test(lines[i]!)) para.push(lines[i++]!);
     blocks.push(<p key={k++} style={{ margin: 0 }}>{inline(para.join(" "), `p${k}`)}</p>);
   }
   return <div className="stack" style={{ gap: 10 }}>{blocks}</div>;

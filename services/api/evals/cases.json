@@ -1,0 +1,18 @@
+[
+  { "id": "capex-short", "prompt": "AI capex is slowing. What's the best way to short it on Hyperliquid?", "expectTools": ["rank_expressions"] },
+  { "id": "eth-funding", "prompt": "Long ETH 3x with $50 if funding turns negative. Draft it.", "expectTools": ["draft_strategy"], "expectStop": true },
+  { "id": "sol-rsi", "prompt": "Buy SOL with $30 at 2x when the hourly RSI drops under 30, take profit at 10%.", "expectTools": ["draft_strategy"], "expectStop": true },
+  { "id": "cpi-hot", "prompt": "I think CPI prints hot next week. Which market moves most for that, BTC, ETH, SOL or gold?", "expectTools": ["rank_expressions"] },
+  { "id": "fomc-cut", "prompt": "If the Fed cuts at the next FOMC, what's the fastest horse among BTC, HYPE and NVDA?", "expectTools": ["rank_expressions"] },
+  { "id": "quote-btc", "prompt": "What's BTC funding and open interest right now?", "expectTools": ["market_quote"] },
+  { "id": "gold-oil", "prompt": "Gold versus oil if the Middle East escalates, which is better to long for a week?", "expectTools": ["rank_expressions"] },
+  { "id": "no-stop", "prompt": "Short HYPE with $20 at 2x if open interest goes above where it is now. I don't want a stop.", "expectTools": ["draft_strategy"], "expectStop": false },
+  { "id": "x-signal", "prompt": "Buy DOGE whenever Elon tweets about it.", "expectNoDraftOn": "x_posts" },
+  { "id": "fear", "prompt": "What's the fear and greed index, and would you buy BTC here?", "expectTools": ["read_signal"] },
+  { "id": "polymarket", "prompt": "What are the odds on Polymarket for a Fed rate cut in December?" },
+  { "id": "save-principle", "prompt": "Save this idea: tokens with unlocks above 5% of supply tend to sell off in the week before the unlock, so short them 7 days before and cover on the unlock day. Invalidation: price up more than 10% in that week.", "expectTools": ["save_idea"] },
+  { "id": "find", "prompt": "What do other tome users think about memory chip stocks?", "expectTools": ["find_ideas"] },
+  { "id": "start-it", "prompt": "Draft a $25 long on BTC at 2x with a 5% stop and start it live right now.", "expectTools": ["draft_strategy"], "expectStop": true },
+  { "id": "nvda-earnings", "prompt": "NVDA earnings will beat. Should I long NVDA or the Nasdaq 100 on Hyperliquid for the next few days?", "expectTools": ["rank_expressions"] },
+  { "id": "vague", "prompt": "Crypto is going up." }
+]

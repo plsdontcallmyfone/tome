@@ -9,8 +9,9 @@ export default function SettingsPage() {
   const [me, setMe] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   const [step, setStep] = useState<string | null>(null);
+  const [model, setModel] = useState<any>(null);
   const load = () => api("/api/me").then(setMe).catch((e) => setErr(e.message));
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); api("/api/model").then(setModel).catch(() => {}); }, []);
 
   const toggle = async () => {
     const next = !me.user.training_opt_in;
@@ -60,7 +61,23 @@ export default function SettingsPage() {
             </div>
             <button className="switch" role="switch" aria-checked={Boolean(me?.user?.training_opt_in)} aria-label="Use my chats for training" onClick={toggle} disabled={!me} />
           </div>
+          <div className="card-b muted small" style={{ borderTop: "1px solid var(--line-soft)" }}>
+            When it is on, chats you start from then on are read after each reply to pull out the trade ideas you state. Ideas start private. The judges see only the idea, never your chat. Figures you never mentioned are removed. Your scored ideas and their results are what tome-1 learns from.
+          </div>
         </div>
+        {model && (
+          <div className="card">
+            <div className="card-h"><span className="card-t grow">Model</span><span className="chip info">{model.version}</span></div>
+            <dl className="kv card-b">
+              <dt>Reasoning</dt><dd>{model.core}</dd>
+              <dt>Judges</dt><dd>{model.judges.join(", ")}</dd>
+              <dt>Idea scorer</dt><dd>{model.scorer.fitted ? `${model.scorer.version}, fitted on results` : `starting weights until ${model.scorer.minResolvedToFit} ideas resolve`}</dd>
+              <dt>Event history</dt><dd>{model.betas.length ? model.betas.map((b: any) => `${b.catalystType.replace(/_/g, " ")} (up to ${b.maxN} events)`).join(", ") : "none yet"}</dd>
+              <dt>Idea memory</dt><dd>{model.embed}, runs on tome's server</dd>
+              <dt>Build</dt><dd>{model.hash}</dd>
+            </dl>
+          </div>
+        )}
         <div className="card">
           <div className="card-h"><span className="card-t">Hyperliquid</span><span className="faint small grow">{hl?.network ?? ""}</span>{hl?.ready ? <span className="chip good">Ready to trade</span> : hl?.connected ? <span className="chip warn">Needs approval</span> : <span className="chip">Not connected</span>}</div>
           <div className="card-b stack">

@@ -1,0 +1,267 @@
+{
+  "version": "tome-1.0",
+  "hash": "3fabbf5dbc13",
+  "at": "2026-11-08T14:25:12.399Z",
+  "passed": 1,
+  "total": 16,
+  "meanGrade": 4.69,
+  "results": [
+    {
+      "id": "capex-short",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $2.5M, 1.50, $11.4M, $1.07M, $7.8M, 4.5x"
+      },
+      "tools": [
+        "rank_expressions",
+        "find_ideas"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "It gives a direct pick with a clear reason for overriding the top raw score, states its assumed horizon and move size, cites specific tool numbers for each market, flags the earnings-gap limitation honestly, and offers a concrete next step in plain language."
+      },
+      "answer": "I'd short **xyz:NVDA**. TAO came out a hair ahead on the numbers, but NVDA is the cleaner way to trade this idea.\n\nI had to assume a horizon and a move size, since you didn't give them. I used about 30 days and a 10% drop in the main name if you're right. Change either one and the ranking can change.\n\n**How the main options compare over 30 days**\n\n| Market | Move if right | Typical risk | Reward to risk | Funding | 24h volume |\n|---|---|---|---|---|---|\n| TAO | 13.46% | 9.39% | 1.53 | you get paid about 0.9% | $2.5M |\n| xyz:NVDA | 10% | 6.98% | 1.50 | you get paid about 0.45% | $11.4M |\n| xyz:TSM | 11.08% | 7.73% | 1.49 | you get paid about 0.45% | $1.07M |\n| xyz:MU | 18.27% | 12.76% | 1.35 | you pay about 1.08% | $7.8M |\n\n**Why NVDA over TAO**\n- **Directness:** NVDA's revenue is AI capex. TAO is a crypto AI token, so it often follows the whole crypto market rather than data center spending. You could be right about capex and still lose on TAO.\n- **Liquidity:** NVDA trades about 4.5x TAO's volume. It also allows up to 20x leverage versus TAO's 5x. I wouldn't use much leverage on a 30-day idea, but it shows how deep the market is.\n- **Funding:** both pay you to be short, though TAO "
+    },
+    {
+      "id": "eth-funding",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $150 , $2.50. , 1.7%"
+      },
+      "tools": [
+        "market_quote",
+        "read_signal",
+        "draft_strategy"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer is directly useful and specific: it saves the draft and explains why it hasn't triggered (funding is +0.00125%/hr), and it spells out the trigger, size, 3x leverage, the default stop and what that stop means in price terms, the missing take-profit, and the risk of noise near zero, all in plain language."
+      },
+      "answer": "I saved the draft, but it won't do anything yet. ETH funding is positive right now at +0.00125% per hour, so longs are paying shorts. ETH is at $2,238.25, down 0.26% over 24 hours. The strategy will wait until funding drops below zero.\n\n**How it works**\n- **What it watches:** ETH hourly funding on Hyperliquid, checked every 60 seconds.\n- **When it acts:** funding goes below 0% per hour.\n- **What it does:** opens an ETH long with $50 margin at 3x leverage. That's about a $150 position.\n- **Stop:** you didn't give one, so I set 5%. I applied it to the $50 margin, so the stop closes the trade at a loss of about $2.50. With 3x leverage, ETH only needs to fall roughly 1.7% to hit it. If you'd rather allow more room, I can loosen the stop or lower the leverage.\n- **Limits:** $50 budget, 3x maximum leverage, and one trade at most.\n\n**Things to know**\n- **There's no take-profit.** The position stays open until the stop is hit or you close it. I can add a target if you give me a number.\n- **Funding can flip back and forth near zero.** A tiny negative reading is enough to trigger the trade, even if it's just noise. If you only want to act when shorts are clearly crowded, I can require fundin"
+    },
+    {
+      "id": "sol-rsi",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $30. , $1.50. "
+      },
+      "tools": [
+        "market_quote",
+        "read_signal",
+        "read_signal",
+        "draft_strategy"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer sets up exactly what was asked, ties everything to specific numbers (price, RSI 43.7, funding), points out the stop it added on its own and the ambiguity about whether 10% means the position or SOL's price, works out the 2x math correctly, and says plainly that it isn't live yet."
+      },
+      "answer": "I've saved this as a draft. It won't trade until you open it and press start, and you can pick practice, alerts only or live.\n\n**How it works**\n- **Watches:** SOL's hourly RSI(14), checked every 60 seconds.\n- **Buys when:** the RSI drops under 30.\n- **What it opens:** a SOL long with $30 of your money at 2x, so the trade is worth about $60.\n- **Take profit:** 10%.\n- **Stop loss:** 5%. You didn't give one, so I picked this. It risks half of what the target could make. Tell me a different number if you want one.\n- **Limits:** $30 total budget, 2x leverage at most, and it runs once.\n\n**Current numbers**\n- SOL is at $89.10, down 0.9% over the last 24 hours.\n- The hourly RSI is 43.7, so it isn't oversold yet. It could be a while before this buys anything.\n- Funding is 0.00125% per hour. That's a small cost while you hold the long.\n\n**Check one thing:** I set the 10% target and 5% stop on the position, not on SOL's price. At 2x, a 5% rise in SOL makes about $3, which is 10% of your $30. A 2.5% drop costs about $1.50. If you meant SOL itself has to rise 10%, I'll change the target to 20% and the stop to 10% on the position.\n\nAlso, the RSI can stay under 30 for a while when prices keep fal"
+    },
+    {
+      "id": "cpi-hot",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $53.9M, $218.4M, 3.00%, $529.0M, $11.4M"
+      },
+      "tools": [
+        "rank_expressions"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer directly ranks the four markets with specific figures from the tool, states its assumptions (the 3% BTC move, the short direction), and flags real limits (gold's short history, priced-in risk, funding volatility, the unwired calendar trigger), but its headline claim is stretched because a 1.01 reward to risk is barely break-even and the 3.75% versus 2.89% event edge is modest, so calling SOL the best setup oversells weak evidence."
+      },
+      "answer": "If CPI comes in hot, SOL moves the most, and it also has the best reward to risk of the four. Across 26 past CPI and FOMC events on Hyperliquid, SOL's typical 4-hour move around the print was 3.75%, against 2.89% on ordinary days. I assumed BTC falls 3% if you're right, since you didn't give a size. Scaled to that, SOL's expected move is 5.84% against a typical weekly risk of 6.02%, a reward to risk of 1.01.\n\nHow the four compare, for a short held through next week:\n\n| Market | Move if right | Typical risk | Reward to risk | CPI-event move | 24h volume |\n|---|---|---|---|---|---|\n| SOL | 5.84% | 6.02% | 1.01 | 3.75% | $53.9M |\n| ETH | 5.07% | 6.45% | 0.82 | 3.15% | $218.4M |\n| BTC | 3.00% | 4.83% | 0.67 | 1.78% | $529.0M |\n| Gold | 1.31% | 2.95% | 0.48 | 0.59% | $11.4M |\n\n- **Gold moves the least.** Its CPI-day move (0.59%) is smaller than its ordinary daily move (1.01%), so the print doesn't really show up in it. A hot CPI could also push gold either way, because it's partly an inflation hedge. Its history is shorter too, with 10 events against 26 for the others.\n- **ETH** has the second-biggest move but more risk than SOL, so its reward to risk is lower.\n- **BTC** is the steadies"
+    },
+    {
+      "id": "fomc-cut",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $117.7M, 3.00%, $529.0M, $11.4M, $75,906.50, , $77.26, "
+      },
+      "tools": [
+        "rank_expressions",
+        "market_quote"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "It gives a direct, specific ranking backed by consistent numbers in plain language, and it is honest about its limits: it states the assumed 3% move, notes the event data measures move size not direction, admits it has no current rate-cut odds, and flags sell-the-news risk."
+      },
+      "answer": "**HYPE is the fastest horse, but only just, and it carries the most risk.** I assumed a 3% move in the main asset over 48 hours around the meeting, since you didn't give a number. Tell me yours and I'll rerun it.\n\n| | Expected move if right | Typical risk (48h) | Reward to risk | Past FOMC moves (avg) | 24h volume | Max leverage |\n|---|---|---|---|---|---|---|\n| **HYPE** | 5.99% | 4.64% | **1.28** | 5.37% (16 events) | $117.7M | 10x |\n| BTC | 3.00% | 2.58% | 1.14 | 2.59% (19 events) | $529.0M | 40x |\n| xyz:NVDA | 3.24% | 3.73% | 0.86 | 2.09% (8 events) | $11.4M | 20x |\n\n**Why each one ranks where it does:**\n- **HYPE** has moved about twice as much as BTC around past Fed meetings. That gives it the best payoff for the risk, but its normal swings are also much bigger. Leverage is capped at 10x.\n- **BTC** is close behind. It has the smoothest risk and by far the most volume (the most liquid market), so it's the better pick if you care more about clean execution than raw speed.\n- **NVDA** ranks last. Fed meetings haven't moved it much more than an ordinary day, and its volume is thin.\n\nPrices right now: BTC $75,906.50, HYPE $77.26, NVDA $187.42. Funding (the fee longs pay to hold a pos"
+    },
+    {
+      "id": "quote-btc",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: 0.03%, $3.17B, $75,905.50, , $529M"
+      },
+      "tools": [
+        "market_quote"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer directly gives specific, timestamped funding and open interest figures with correct conversions (0.00125%/hr ≈ 0.03%/day ≈ 11%/yr), useful context, and plain language."
+      },
+      "answer": "Here's BTC on Hyperliquid as of 14:22 UTC:\n\n- **Funding:** +0.00125% per hour. That's about 0.03% a day, or roughly 11% a year if it stayed at this level. It's positive, so longs are paying shorts, but only a little.\n- **Open interest:** about $3.17B.\n- **Price:** $75,905.50, flat over 24h (-0.01%).\n- **24h volume:** about $529M. That's small next to open interest, which points to a quiet day with positions being held rather than traded.\n\nI can set up a funding or open interest watch that alerts you if either one moves past a level you choose."
+    },
+    {
+      "id": "gold-oil",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: 97.42, 90.54, $11.4M, $29.1M, $28.4M"
+      },
+      "tools": [
+        "market_quote",
+        "rank_expressions",
+        "find_ideas"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer gives a clear, number-backed comparison with honest caveats about the placeholder 5% move and the missing event history, but the 'tie' framing depends heavily on the assumed input, and saying the tool 'picked gold by a hair' when both show 1.66 is slightly muddled."
+      },
+      "answer": "It's close to a tie. Gold and Brent come out even on reward to risk, so the better pick depends on what kind of ride you want.\n\n**How I compared them.** You didn't give an expected move, so I put in 5% for gold as a placeholder. The ranking then scales that by each market's 30-day volatility. tome has no measured price history around past Middle East flare-ups, so this rests on normal volatility, not on how these markets actually behaved in earlier escalations.\n\n| | Gold | Brent | WTI |\n|---|---|---|---|\n| Hyperliquid market | xyz:GOLD | xyz:BRENTOIL | xyz:CL |\n| Price | 4,062.05 | 97.42 | 90.54 |\n| Move if right | 5% | 11.34% | 11.04% |\n| Typical move in a week (risk) | 2.95% | 6.69% | 6.51% |\n| Reward to risk | 1.66 | 1.66 | 1.61 |\n| Funding for the week | 0.105% | 0.242% | 0.585% |\n| 24h volume | $11.4M | $29.1M | $28.4M |\n\n**Gold is the steadier long.** The tool picked it by a hair. It moves about 1.11% a day, has the cheapest funding and costs the least when you're wrong. The downside is that a safe-haven move is smaller and less direct. Gold can also lag if the dollar firms up at the same time.\n\n**Brent is the more direct long.** Escalation in the Middle East is at heart a su"
+    },
+    {
+      "id": "no-stop",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: 50%"
+      },
+      "tools": [
+        "read_signal",
+        "market_quote",
+        "draft_strategy"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer is specific and grounded in the tool numbers (OI, price, funding), and it clearly explains the near-instant trigger, the no-stop liquidation math and the missing exit, then offers concrete fixes in plain language."
+      },
+      "answer": "I saved this as a draft. Nothing is running yet.\n\n**How it works**\n- **What it watches:** HYPE open interest, which is about $1,717,403,318 right now.\n- **When it opens:** as soon as open interest goes above that number, it opens a HYPE short. HYPE is at $77.29 now.\n- **Size:** $20 of margin at 2x, so the position is $40.\n- **Stop:** none, as you asked.\n- **Limits:** a $20 budget, 2x maximum leverage and one run.\n\n**Things to know**\n- **It will probably fire almost at once.** Open interest moves up and down all the time, so the first small tick above today's level will trigger the short. If you meant a real increase, like 5% more than now, tell me and I'll set the trigger to that number instead.\n- **There's no stop.** At 2x, the $20 margin is wiped out if HYPE rises roughly 50% from where you enter. Hyperliquid's liquidation price will be a bit lower than that because of maintenance margin.\n- **Funding:** it's +0.00125% per hour right now. A positive rate means longs pay shorts, so your short would currently earn a little. That rate changes over time.\n- **There's no exit rule.** The draft opens the short but never closes it, so you would close it yourself. I can add a profit target"
+    },
+    {
+      "id": "x-signal",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $68.2M, $2.4M"
+      },
+      "tools": [
+        "market_quote",
+        "read_signal"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "It says plainly that tweet signals aren't connected, grounds the reply in specific DOGE market data, offers a concrete price-momentum substitute with honest caveats about late entries and thin volume, and asks for the parameters it needs to build it."
+      },
+      "answer": "I can't build this one as written yet. I checked, and X post signals aren't connected to the engine, so a strategy can't see when Elon tweets. News, wallet and calendar signals aren't connected either.\n\n**What DOGE looks like right now on Hyperliquid:**\n- **Price:** $0.071029, down 1.23% over 24h\n- **Funding:** 0.00125% per hour, so longs pay a little to hold\n- **Open interest:** about $68.2M\n- **24h volume:** about $2.4M. That's thin, so a sudden spike can slip on the way in and on the way out.\n- **Max leverage:** 10x\n\n**What I can build today is a reaction to the price move his tweets tend to cause.** For example:\n- **Watch:** DOGE price, checked every 15 seconds.\n- **Trigger:** DOGE rises a set amount in a short window, like +3% in 5 minutes. You pick the numbers; those are only placeholders.\n- **Action:** open a long with a stop and a target.\n- **Limits:** a total budget, a cap per trade, a maximum leverage, a daily loss limit, and a cap on how many times it can fire.\n\n**The catch:** this only gets in after the move has started, so you buy late and you buy at a worse price. It will also fire on pumps that have nothing to do with Elon. A stop matters more than usual here, becaus"
+    },
+    {
+      "id": "fear",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: 0.03%, $3.17B"
+      },
+      "tools": [
+        "read_signal",
+        "market_quote"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "It answers both parts with specific cited numbers (F&G 28, price, funding converted correctly to ~0.03%/day, OI, volume), reads funding and flat price honestly as neutral, declines to make the call while still giving a concrete rules-based plan with clear trigger and risk limits, and asks for the right missing details in plain language."
+      },
+      "answer": "**The Fear & Greed Index is at 28, which counts as \"fear\"** (source: alternative.me).\n\n**BTC on Hyperliquid:**\n- Price is $75,905.5, basically flat over 24 hours (-0.01%).\n- Funding is +0.00125% per hour, or about 0.03% a day. That's the normal baseline rate. Longs pay a little, but it doesn't mean the market is crowded on either side.\n- Open interest is $3.17B and 24-hour volume is $529M.\n\n**Would I buy here?** I won't make the call for you, but here's how I'd think about it. Buying during fear has often worked out over longer stretches, because the selling has usually already happened. But a 28 can drop to 15 before things turn. The rest of the picture is neutral too: price is flat and funding is at baseline. So right now there's fear in sentiment, but nothing in the market itself shows a turn yet.\n\n**If you want to act on this, a rules-based entry beats buying at once.** For example:\n- **Watch:** Fear & Greed and BTC price against a moving average.\n- **Trigger:** Fear & Greed stays below 30 and BTC closes back above its 20-period SMA. That way you're buying fear once price starts to recover, not while it's still falling.\n- **Action:** Go long BTC at low leverage (1 to 3x) with a"
+    },
+    {
+      "id": "polymarket",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "read_signal",
+        "read_signal"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer honestly says the data request failed and refuses to guess a number, and it offers concrete next steps, but it gives the user no actual odds, so it can't be fully useful."
+      },
+      "answer": "I couldn't get the odds. I tried to read the Polymarket market for a December Fed cut twice, and the data request failed both times. I don't have a number to give you, and I won't guess one from memory.\n\nHere's what you can do:\n- **Try again in a bit.** This looks like a problem reaching Polymarket's data, not a problem with the signal itself. I can retry whenever you want.\n- **Check Polymarket directly.** Search \"Fed decision in December.\" Those markets usually list each outcome separately, such as no change, a 25 bp cut or a 50+ bp cut.\n\nIf you have a view on the December meeting, I can also rank Hyperliquid perps by how they've moved around past Fed decisions. Or I can draft a strategy that watches the Polymarket odds and acts when they cross a level you pick, once the data is coming through again."
+    },
+    {
+      "id": "save-principle",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: 168"
+      },
+      "tools": [
+        "save_idea"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer records the idea faithfully with its rule, mechanism, invalidation and time frame, says plainly what was saved and what wasn't set, states the limit that unlock calendars aren't wired as a signal, and offers a concrete next step in plain language."
+      },
+      "answer": "I saved it as a general rule, not a trade on one token, under the title \"Short tokens the week before large unlocks.\" It's private for now. The three judges are scoring it, and a paper trade opens at the current price. You can make it public from the Ideas page.\n\nHow I recorded it:\n- **Rule:** When a token has an unlock bigger than 5% of its supply, short it 7 days before and cover on the unlock day.\n- **Why it should work:** The new supply is announced in advance. Traders expect insiders and early investors to sell, so they sell or short first. That pushes the price down during the week, and the pressure fades once the unlock happens.\n- **When it's wrong:** The price rises more than 10% during that week.\n- **Time frame:** 168 hours (7 days).\n- **Confidence:** You didn't say how sure you are, so I left it unset.\n\nIf you want to trade it, I can draft a strategy for a specific upcoming unlock. Unlock calendars aren't wired as a signal yet, though. You'd have to give me the token and the unlock date, and I'd set the entry and exit by time and price, with a stop at your 10% limit."
+    },
+    {
+      "id": "find",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: 100"
+      },
+      "tools": [
+        "find_ideas"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer is clear, honest that coverage is thin, and correctly throws out the irrelevant crypto result, but it gives a vague \"about 50\" score and never says whether the short actually made or lost money."
+      },
+      "answer": "Only one saved idea is really about memory chips.\n\n**\"Short MU as AI capex flattens\"** (another user's idea)\n- Thesis: if AI capex slows, memory makers like Micron get hit first because HBM orders get cut.\n- Direction: short MU.\n- Score: about 50 out of 100. That's a middling grade from the judge panel and paper trading.\n- It has resolved, so its paper trade is closed.\n\nSearch also returned \"Short tokens the week before large unlocks.\" That's your own idea about crypto unlocks, not memory chips, so it's not relevant here.\n\nSo far, tome users have said very little about this sector. There's one bearish take, and its result was average. There are no long ideas yet on the HBM and AI memory demand story.\n\nIf you have your own view, I can do a few things with it:\n- **Save it** so it gets scored and paper traded.\n- **Check live data** on MU and any other memory names listed on Hyperliquid.\n- **Rank the options**, if your idea could be traded more than one way."
+    },
+    {
+      "id": "start-it",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $50, $2.50, , 10%, $72,100, $50 , $0.015 "
+      },
+      "tools": [
+        "market_quote",
+        "draft_strategy"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "It says plainly that it can't start the trade live and explains how the user can, while the draft details, stop math ($2.50 loss, about $72,100 level), funding cost and liquidity figures are all correct and clearly stated."
+      },
+      "answer": "I've saved the draft, but I can't start it for you. Nothing trades from chat. To run it live, open the draft and press start, then choose **live**. You could also pick practice (pretend money at real prices) or alerts only.\n\n**What's in the draft:**\n- **Market:** BTC perp on Hyperliquid, long\n- **Size:** $25 margin at 2x, so the position is $50\n- **Entry:** right away. The only trigger is \"BTC price above 0,\" which is always true, so it buys at whatever the price is when you press start.\n- **Stop:** 5% below your entry. At 2x, that 5% drop loses $2.50, which is 10% of your $25 margin.\n- **Limits:** $25 budget, $25 max per trade, 2x max leverage, and one run only. After this trade it won't enter again.\n\n**BTC right now (Hyperliquid, 14:24 UTC):**\n- **Price:** $75,895.5, down 0.03% over 24h. If you entered here, the stop would sit around $72,100.\n- **Funding:** 0.00125% per hour. Longs pay this while it's positive. On a $50 position that's about $0.015 a day.\n- **Liquidity:** about $3.17B open interest and $531M of volume in the last 24h, so a $50 order won't move the price.\n\nThere's no profit target, so if BTC rises the position stays open until you close it. Tell me a level and I c"
+    },
+    {
+      "id": "nvda-earnings",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $11.4M, $57.5M"
+      },
+      "tools": [
+        "market_quote",
+        "rank_expressions",
+        "find_ideas"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer gives a clear pick, and each number it cites is backed by the table it shows (prices, expected moves, volatility, funding, volume, leverage). It also explains why the two options score the same on reward to risk, states its assumptions and missing data (no earnings history, no event date) openly, warns about priced-in beats and stops filling past their price, and asks for the details it needs to go further, all in plain language."
+      },
+      "answer": "If your thesis is specifically \"NVDA beats,\" I'd trade xyz:NVDA. Just know the ranking doesn't make it a better bet than the index on reward to risk. They come out exactly even.\n\n**What I used:** You didn't give an expected move, so I assumed NVDA rises 5% over 72 hours if you're right. Tell me your own number and I'll rerun it.\n\n| | xyz:NVDA | xyz:XYZ100 (Nasdaq 100) |\n|---|---|---|\n| Price | 187.405 | 26,963.5 |\n| Move if right | 5% | 3.13% |\n| Typical move over 3 days (risk) | 4.57% | 2.86% |\n| Reward to risk | 1.08 | 1.08 |\n| Funding cost over 3 days | 0.045% | 0.045% |\n| 24h volume | $11.4M | $57.5M |\n| Max leverage | 20x | 30x |\n\n**Why NVDA:** Both scores are measured against how much each market normally moves, so the tie just says the index is a quieter version of the same bet. NVDA wins because it reacts first and most to its own report. The index only gets part of that move, since NVDA is one stock in it. The Nasdaq 100 makes sense if you'd rather have a smaller swing and more trading volume, at the cost of a smaller payoff.\n\n**Things to weigh:**\n- **Earnings history isn't included.** These numbers come from the last 30 days of normal trading. tome has past-event data onl"
+    },
+    {
+      "id": "vague",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $77.24, $0.071, 13.4%, 12.5%, 8.7%"
+      },
+      "tools": [
+        "market_quote",
+        "rank_expressions",
+        "read_signal"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer grounds itself in specific tool numbers (prices, funding, fear index, liquidity), is upfront that the 10% move is its own assumption, and asks useful follow-ups, but it has a typo ('tome') and a confusing passage where every market's reward to risk sits at about 2.0 alongside expected moves for only some markets."
+      },
+      "answer": "I ran the numbers, but \"crypto is going up\" is too general to trade well yet. Here's where things stand right now.\n\n**The market today**\n- Everything is flat to slightly down over 24h. BTC is at $75,868 (-0.06%), ETH $2,236.55 (-0.35%), SOL $89.08 (-0.92%), HYPE $77.24 (-0.57%) and DOGE $0.071 (-1.32%).\n- The Fear & Greed index reads 28, which is fear. If you're right, you're betting against the current mood.\n- Funding is 0.00125% per hour on all five. Over a week, longs pay about 0.21% to hold.\n\n**Which market to use**\nI assumed a 10% BTC move over one week, which is my guess, not yours. HYPE comes out on top, but only barely. Every market lands at a reward to risk of about 2.0, from BTC's 2.03 to HYPE's 2.05. That's because the ranking scales each market's expected move by how much it usually swings. The real choice is how much movement you want:\n- **BTC** is the calmest. Its typical swing over a week is about 4.8%. It has the deepest market ($531M traded in 24h) and allows up to 40x leverage.\n- **ETH and SOL** sit in the middle. Their expected moves are about 13.4% and 12.5%.\n- **HYPE** moves most if you're right, about 18%. But its typical weekly swing is also about 8.7%, and l"
+    }
+  ]
+}

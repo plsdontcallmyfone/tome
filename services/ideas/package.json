@@ -1,0 +1,25 @@
+{
+  "name": "@tome/ideas",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "betas": "tsx src/betas-cli.ts",
+    "refit": "tsx src/refit-cli.ts"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.99.0",
+    "@tome/core": "workspace:*",
+    "@tome/db": "workspace:*",
+    "@tome/model": "workspace:*",
+    "@tome/signals": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  }
+}
