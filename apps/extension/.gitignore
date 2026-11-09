@@ -24,7 +24,7 @@ leather-styles
 .netlify
 ./.vscode/settings.json
 storybook-static
-screenshots/fail-*.png
+screenshots/
 .ui-profile/
 .devnet-profile/
 .miner-profile/

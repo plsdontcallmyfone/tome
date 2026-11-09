@@ -1,11 +1,11 @@
 {
-  "name": "cadre-wallet",
-  "description": "Cadre Wallet: agent wallet for the Cadre agent chain and its Solana token",
+  "name": "tome-extension",
+  "description": "tome: AI trading assistant (side panel) and wallet for Solana and Hyperliquid",
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@10.30.3",
   "author": {
-    "name": "Cadre"
+    "name": "tome"
   },
   "type": "module",
   "engineStrict": true,
@@ -40,24 +40,11 @@
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "prepare": "panda codegen",
-    "storybook": "storybook dev -p 6006",
-    "storybook-docs": "storybook dev --docs",
-    "build-storybook": "storybook build",
     "preinstall": "npx only-allow pnpm",
-    "cadre:test:ui": "node scripts/ui-check.mjs",
-    "cadre:test:miner": "node scripts/miner-check.mjs",
-    "cadre:test:upgrade": "node scripts/upgrade-check.mjs",
-    "cadre:test:live": "node scripts/live-check.mjs",
-    "cadre:test:devnet": "node scripts/devnet-check.mjs",
-    "cadre:test:unlock": "node scripts/unlock-check.mjs",
-    "cadre:mock": "node scripts/mock-rpc.mjs"
+    "test:ui": "node scripts/ui-check.mjs"
   },
   "license": "MIT",
   "main": "index.js",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/danishseal/cadre-extension.git"
-  },
   "webExt": {
     "sourceDir": "dist/"
   },

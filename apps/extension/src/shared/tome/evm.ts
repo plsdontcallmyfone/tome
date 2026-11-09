@@ -16,7 +16,6 @@ import type { Row, Summary } from './summary';
 
 /** Chain id the extension reports (eth_chainId): Hyperliquid's user-signed actions sign under
  *  421614 (0x66eee, Arbitrum Sepolia) in their EIP-712 domain. Nothing is sent to that chain. */
-const EVM_CHAIN_ID = 421614;
 export const EVM_CHAIN_ID_HEX = '0x66eee';
 
 export function evmAddressOf(privateKey: Uint8Array): `0x${string}` {

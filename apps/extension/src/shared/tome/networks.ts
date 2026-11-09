@@ -9,6 +9,8 @@ export interface Network {
   solanaRpc: string;
   /** Hyperliquid API base (POST /info, /exchange) */
   hlApi: string;
+  /** which Hyperliquid chain hlApi serves; signatures name it ("Testnet" / "Mainnet") */
+  hlNetwork: 'testnet' | 'mainnet';
   /** tome API base (chat, Hyperliquid connect, sign-in) */
   tomeApi: string;
   builtin?: boolean;
@@ -20,6 +22,7 @@ export const TESTNET: Network = {
   solanaChain: 'solana:devnet',
   solanaRpc: 'https://api.devnet.solana.com',
   hlApi: 'https://api.hyperliquid-testnet.xyz',
+  hlNetwork: 'testnet',
   tomeApi: 'http://127.0.0.1:12201',
   builtin: true,
 };
@@ -35,5 +38,5 @@ export const SOLANA_CHAINS = [
   'solana:mainnet',
 ] as const;
 
-/** Hyperliquid mainnet or testnet, from the API host. */
-export const hlIsMainnet = (n: Network) => !/testnet/i.test(n.hlApi);
+/** Hyperliquid mainnet or testnet (a saved network without the field is testnet). */
+export const hlIsMainnet = (n: Network) => n.hlNetwork === 'mainnet';

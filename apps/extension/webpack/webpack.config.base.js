@@ -86,6 +86,7 @@ const aliases = {
   '@kit/ui-styles$': path.resolve('src/vendor/ui-styles.ts'),
   // the shared chat UI (TS source in the monorepo, compiled by the TS rule below)
   '@tome/ui-chat$': path.resolve('../../packages/ui-chat/src/index.ts'),
+  '@tome/ui-chat/styles.css$': path.resolve('../../packages/ui-chat/src/styles.css'),
   'react': path.resolve('./node_modules/react'),
   'react-dom': path.resolve('./node_modules/react-dom'),
 };
@@ -144,7 +145,8 @@ export const config = {
         test: /\.css$/i,
         use: [
           'style-loader',
-          'css-loader',
+          // absolute URLs (/assets/fonts/...) are files copied into dist, not modules
+          { loader: 'css-loader', options: { url: { filter: url => !url.startsWith('/') } } },
           {
             loader: 'postcss-loader',
             options: {

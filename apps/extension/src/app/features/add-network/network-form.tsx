@@ -24,6 +24,7 @@ interface FormValues {
   solanaRpc: string;
   solanaChain: string;
   hlApi: string;
+  hlNetwork: string;
   tomeApi: string;
 }
 
@@ -33,6 +34,7 @@ function toValues(n: Network): FormValues {
     solanaRpc: n.solanaRpc,
     solanaChain: n.solanaChain,
     hlApi: n.hlApi,
+    hlNetwork: n.hlNetwork ?? 'testnet',
     tomeApi: n.tomeApi,
   };
 }
@@ -42,6 +44,11 @@ const fields: { name: keyof FormValues; label: string; testId?: string }[] = [
   { name: 'solanaRpc', label: 'Solana RPC', testId: 'network-solana-rpc' },
   { name: 'solanaChain', label: `Solana cluster (${SOLANA_CHAINS.join(', ')})` },
   { name: 'hlApi', label: 'Hyperliquid API', testId: 'network-hl-api' },
+  {
+    name: 'hlNetwork',
+    label: 'Hyperliquid chain (testnet or mainnet)',
+    testId: 'network-hl-network',
+  },
   { name: 'tomeApi', label: 'tome API', testId: 'network-tome-api' },
 ];
 
@@ -60,6 +67,8 @@ export function NetworkForm({ isEditNetworkMode, title }: NetworkFormProps) {
     setError(null);
     try {
       if (!v.name.trim()) throw new Error('Enter a name');
+      if (!['testnet', 'mainnet'].includes(v.hlNetwork.trim()))
+        throw new Error('Hyperliquid chain must be testnet or mainnet');
       if (!(SOLANA_CHAINS as readonly string[]).includes(v.solanaChain))
         throw new Error(`Solana cluster must be one of ${SOLANA_CHAINS.join(', ')}`);
       const id =
@@ -70,6 +79,7 @@ export function NetworkForm({ isEditNetworkMode, title }: NetworkFormProps) {
         solanaChain: v.solanaChain as Network['solanaChain'],
         solanaRpc: v.solanaRpc.trim(),
         hlApi: v.hlApi.trim().replace(/\/$/, ''),
+        hlNetwork: v.hlNetwork.trim() === 'mainnet' ? 'mainnet' : 'testnet',
         tomeApi: v.tomeApi.trim().replace(/\/$/, ''),
       };
       await call('saveNetwork', { network });
