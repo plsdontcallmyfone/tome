@@ -1,0 +1,69 @@
+# tome on one machine: Postgres, a one-shot migration, the API (chat, engine, ideas and coach loops) and
+# the web app. Copy env.example to .env, put the key files in ./secrets (see docs/DEPLOY.md), then:
+#   docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
+name: tome
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: tome
+      POSTGRES_USER: tome
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tome -d tome"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    working_dir: /app
+    command: ["node", "--experimental-strip-types", "packages/db/src/migrate.ts"]
+    environment:
+      TOME_DATABASE_URL: postgres://tome:${POSTGRES_PASSWORD}@db:5432/tome
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    environment:
+      TOME_DATABASE_URL: postgres://tome:${POSTGRES_PASSWORD}@db:5432/tome
+      TOME_WEB_ORIGINS: ${TOME_WEB_ORIGINS:?set TOME_WEB_ORIGINS in deploy/.env}
+      TOME_ADMIN: ${TOME_ADMIN:-}
+      TOME_SOL_RPC: ${TOME_SOL_RPC:-https://api.devnet.solana.com}
+      PRIVY_APP_ID: ${PRIVY_APP_ID:-}
+      # key files, mounted read-only from ./secrets (never baked into the image)
+      TOME_PROVIDERS_ENV: /secrets/providers.env
+      TOME_AUTH_ENV: /secrets/auth.env
+      TOME_KEY_ENC_FILE: /secrets/key-enc
+      TOME_COMMIT_KEY: /secrets/devnet-deployer.json
+      HF_HOME: /cache/hf
+    volumes:
+      - ./secrets:/secrets:ro
+      - modelcache:/cache
+    ports: ["${API_BIND:-127.0.0.1:12201}:12201"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:12201/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+      args:
+        NEXT_PUBLIC_TOME_API: ${PUBLIC_API_URL:?set PUBLIC_API_URL in deploy/.env}
+        NEXT_PUBLIC_PRIVY_APP_ID: ${PRIVY_APP_ID:-}
+    ports: ["${WEB_BIND:-127.0.0.1:12200}:12200"]
+    depends_on: { api: { condition: service_healthy } }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  modelcache:

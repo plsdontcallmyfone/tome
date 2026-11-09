@@ -1,0 +1,63 @@
+# Running tome on a server
+
+Testnets only (Hyperliquid testnet, Solana devnet) until the owner says mainnet. Nothing here deploys by itself.
+
+## What runs
+
+`deploy/compose.yml` starts four things on one machine:
+
+- **db:** Postgres 16, data in the `pgdata` volume.
+- **migrate:** runs every new file in `packages/db/migrations` once, then exits.
+- **api:** the tome API on port 12201. It also runs the engine, ideas and coach loops, so run exactly one copy.
+- **web:** the Next.js app on port 12200.
+
+Both ports listen on 127.0.0.1 by default. Put a reverse proxy with TLS (Caddy, nginx) in front and point two names at them, for example `tome.example` to 12200 and `api.tome.example` to 12201. The chat and event routes stream, so turn response buffering off for the API name.
+
+## Secrets
+
+Key files are mounted read-only from `deploy/secrets/` (ignored by git) and never copied into an image.
+
+| File in `deploy/secrets/` | What it is | Local source |
+| --- | --- | --- |
+| `providers.env` | `OPENROUTER_API_KEY=...` (and `ANTHROPIC_API_KEY` if the direct route is used) | `~/.config/units/providers.env` |
+| `auth.env` | `TOME_AUTH_SECRET=...`, signs wallet sign-in sessions. Changing it signs everyone out. | `~/.config/tome/auth.env` |
+| `key-enc` | Encrypts the stored trading-only agent keys. Losing it means every user reconnects. | `~/.config/tome/key-enc` |
+| `devnet-deployer.json` | Pays for devnet timestamp memos. Devnet only. | `~/.config/tome/devnet-deployer.json` |
+
+Back up `key-enc` and `auth.env` somewhere other than the server.
+
+## Start
+
+```
+cp deploy/env.example deploy/.env      # fill it in
+mkdir -p deploy/secrets                # put the four files there
+docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
+curl http://127.0.0.1:12201/api/ready  # {"ready":true}
+```
+
+`PUBLIC_API_URL` is built into the web app, so changing it needs `up -d --build web`.
+
+## Settings worth knowing
+
+- `TOME_ADMIN`: a username or sign-in wallet address that becomes the first admin at start. Admins can edit every fee, limit and threshold at `/api/admin/config`; each change is recorded in `config_audit`.
+- `PRIVY_APP_ID`: Google login. Empty means wallet sign-in only.
+- `TOME_DEV_AUTH` must stay unset on a server. It lets any caller name a user and exists for local testing only.
+- Loops can be turned off per process with `TOME_ENGINE=0`, `TOME_IDEAS=0`, `TOME_COACH=0`.
+- Limits live in config, not env: `limits.chat_per_min`, `limits.api_per_min`, `limits.llm_daily_usd`.
+
+## Health
+
+- `GET /api/ready`: the API can reach the database (used by the compose health check).
+- `GET /api/health`: process is up, and which sign-in methods are on.
+- `GET /api/admin/health` (admin): uptime, which loops run, open event streams, row counts.
+- `GET /api/admin/usage` (admin): model calls and cost by day and by user, priced from the provider's own list.
+
+## Backups
+
+`deploy/backup.sh` writes a dated, gzipped dump to `deploy/backups/`. Run it from cron and copy the files off the machine. Restore command is in the script's header.
+
+## Not covered yet
+
+- More than one API copy (the loops assume one).
+- Log shipping and alerting.
+- The extension points at `http://127.0.0.1:12201` by default; a store build needs the public API address in its network preset.

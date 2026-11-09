@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/dist
+.git
+data/*
+!data/catalysts
+docs
+programs/target
+programs/tests
+apps/extension
+deploy/secrets
+deploy/.env
+**/screenshots
+**/*.log
