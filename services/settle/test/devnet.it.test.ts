@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { Keypair, PublicKey, SystemProgram, Transaction, LAMPORTS_PER_SOL as SOL } from "@solana/web3.js";
+import { Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction, LAMPORTS_PER_SOL as SOL } from "@solana/web3.js";
 import { q, one, db } from "@tome/db";
 import { MandateClient, DEVNET, keypairFromFile, mandatePda, vaultPda, configPda, type Limits } from "@tome/sol";
 import { accrueOnce, createBill, postEpochOnce, claimTx, reconcileClaims, royaltySummary, attestor, chain } from "../src/index.ts";
@@ -23,6 +23,8 @@ const c: MandateClient = chain();
 const MINT = new PublicKey(DEVNET.testMint);
 const tag = crypto.randomBytes(4).toString("hex");
 const userB = Keypair.generate(), agentB = Keypair.generate(), whale = Keypair.generate(), whaleAgent = Keypair.generate(), authorA = Keypair.generate();
+// kept on disk (mode 600, never printed) until the final sweep succeeds, so a failed cleanup is recoverable
+const KEYFILE = path.join(os.homedir(), `.config/tome/devnet/e2e-royalty-${tag}.json`);
 const idB = BigInt(Date.now()), idW = idB + 1n;
 const MB = mandatePda(userB.publicKey, idB), MW = mandatePda(whale.publicKey, idW);
 let payerId = "", authorId = "", accountId = "", ideaId = "", strategyId = "";
@@ -42,6 +44,7 @@ const setChallenge = (secs: number) => (c.program.methods as any)
 beforeAll(async () => {
   if (!RUN) return;
   if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("run with TOME_DATABASE_URL=postgres:///tome_test");
+  fs.writeFileSync(KEYFILE, JSON.stringify(Object.fromEntries(Object.entries({ userB, agentB, whale, whaleAgent, authorA }).map(([n, k]) => [n, [...k.secretKey]]))), { mode: 0o600 });
   expect((await c.config()).attestor).toBe(attestor().publicKey.toBase58());
   // the attestor pays the fees of its own settles and the rent of each epoch account
   if ((await bal(attestor().publicKey)) < 0.03 * SOL) await fund(attestor().publicKey, 0.05);
@@ -74,10 +77,20 @@ afterAll(async () => {
     const st = await c.mandate(m).catch(() => null);
     if (st && st.equity > 0n) await c.send([await c.withdrawSolIx(user.publicKey, m, st.equity)], [user]).catch(() => {});
   }
+  // A wallet must end at exactly zero (or stay above the rent minimum), so this is a plain transfer whose
+  // fee is exactly 5000 lamports, sending everything else.
+  let left = 0;
   for (const k of [userB, agentB, whale, whaleAgent, authorA]) {
     const b = await bal(k.publicKey).catch(() => 0);
-    if (b > 10_000) await c.send([SystemProgram.transfer({ fromPubkey: k.publicKey, toPubkey: deployer.publicKey, lamports: b - 5_000 - 2 })], [k]).catch(() => {});
+    if (b > 5_000) {
+      const t = new Transaction().add(SystemProgram.transfer({ fromPubkey: k.publicKey, toPubkey: deployer.publicKey, lamports: b - 5_000 }));
+      await sendAndConfirmTransaction(c.conn, t, [k]).catch((e) => console.log(`sweep failed: ${(e as Error).message}`));
+    }
+    left += await bal(k.publicKey).catch(() => b);
   }
+  // the throwaway keys are only deleted once nothing worth recovering is left in them
+  if (left < 0.01 * SOL) fs.rmSync(KEYFILE, { force: true });
+  else console.log(`leftover lamports ${left}; keys kept at ${KEYFILE}`);
   await db().end();
 });
 
