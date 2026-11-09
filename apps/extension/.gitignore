@@ -9,7 +9,7 @@ tests/screenshots/*
 .DS_Store
 .vercel
 yarn-error.log
-cadre-wallet-chromium.zip
+tome-extension-chromium.zip
 packages
 web-ext-artifacts/
 .yalc/

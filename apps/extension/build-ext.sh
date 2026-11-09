@@ -14,7 +14,7 @@ find -print | while read file; do
       exit 2
     fi
 done
-DEFAULT_DEST="../cadre-wallet-chromium.zip"
+DEFAULT_DEST="../tome-extension-chromium.zip"
 DEST=${1:-$DEFAULT_DEST}
 zip -Xro $DEST *
 if [ ! -f $DEST ]; then
