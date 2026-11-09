@@ -231,7 +231,12 @@ test('only the user moves money out', async () => {
 let royaltyPaid = 0n;
 test('settle: performance fee and royalty on profit above the high-water mark', async () => {
   // baseline settle with no profit pays nothing
-  await ok([settleIx(0)], [stranger], 'settle at a loss (permissionless)');
+  // this mandate owes royalties (royalty_bps 1000), so even a 0-attributed settle needs the attestor:
+  // otherwise the owner could settle at 0 first and erase the royalty on a gain
+  await fails([settleIx(0)], [stranger], /Unauthorized/, 'settle(0) on a royalty mandate without the attestor');
+  await fails([settleIx(0, stranger)], [stranger, stranger], /Unauthorized/, 'settle(0) on a royalty mandate signed by a stranger');
+  await fails([settleIx(0)], [user], /Unauthorized/, 'the owner cannot settle a royalty mandate either');
+  await ok([settleIx(0, attestor)], [attestor], 'attestor settles at a loss with 0 attributed');
   const m0 = decodeMandate();
   // make a profit: buy, then the pool's price doubles, then sell
   setTime(now + 10n);
@@ -284,6 +289,24 @@ test('royalty epochs: allocation cap, challenge window, claims, no double claim'
   await fails([claim(0, payeeA.publicKey, a, t.proof(0))], [stranger], /already in use|0x0/, 'double claim');
   await ok([claim(1, payeeB.publicKey, b, t.proof(1))], [stranger], 'claim B');
   assert.equal(BigInt(decodePool().totalClaimed), royaltyPaid);
+});
+
+test('settle stays permissionless on a mandate with no royalty rate', async () => {
+  const ID2 = 2n;
+  const M2 = pda(['mandate', user.publicKey, le(ID2, 8)], MP);
+  const V2 = pda(['vault', M2], MP);
+  await ok([mp.methods.open(bn(ID2), agent.publicKey, feeTo.publicKey, limits(), terms({ royaltyBps: 0 }), bn(2n * SOL))
+    .accountsStrict({ user: user.publicKey, config: CONFIG, mandate: M2, vault: V2, systemProgram: SystemProgram.programId }).instruction()], [user], 'open a zero-royalty mandate');
+  const settle2 = (bps, att = null) => mp.methods.settle(bps).accountsStrict({
+    config: CONFIG, mandate: M2, vault: V2, pool: POOLR, buybackVault: buyback.publicKey, feeTo: feeTo.publicKey,
+    attestor: att ? att.publicKey : null, systemProgram: SystemProgram.programId,
+  }).instruction();
+  const pool0 = lamports(POOLR);
+  await ok([settle2(0)], [stranger], 'anyone settles a zero-royalty mandate');
+  await fails([settle2(5000)], [stranger], /Unauthorized/, 'attributed share still needs the attestor');
+  setTime(now + 400n);
+  await ok([settle2(5000, attestor)], [attestor], 'attestor settle on a zero-royalty mandate pays no royalty');
+  assert.equal(lamports(POOLR), pool0);
 });
 
 test('user revokes; agent is dead; withdrawals still work', async () => {

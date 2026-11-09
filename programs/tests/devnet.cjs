@@ -87,7 +87,7 @@ async function cycle() {
   await swap(0, 0.2 * SOL, 'agent buys 0.2 SOL');
   const bal = BigInt((await conn.getTokenAccountBalance(VBASE)).value.amount);
   await swap(1, bal / 2n, 'agent sells half');
-  await send([await mp.methods.settle(0).accountsStrict({ config: CONFIG, mandate: M, vault: V, pool: POOLR, buybackVault: treasury.publicKey, feeTo: treasury.publicKey, attestor: null, systemProgram: SystemProgram.programId }).instruction()], [user], 'settle (permissionless)');
+  await send([await mp.methods.settle(0).accountsStrict({ config: CONFIG, mandate: M, vault: V, pool: POOLR, buybackVault: treasury.publicKey, feeTo: treasury.publicKey, attestor: attestor.publicKey, systemProgram: SystemProgram.programId }).instruction()], [user, attestor], 'settle (attestor signed: this mandate has a royalty rate)');
   const eq = (await conn.getBalance(V)) - 890_880;
   await send([await mp.methods.withdrawSol(new BN(eq)).accountsStrict({ user: user.publicKey, mandate: M, vault: V, systemProgram: SystemProgram.programId }).instruction()], [user], 'user withdraws all SOL');
   const m = await mp.account.mandate.fetch(M);

@@ -347,7 +347,10 @@ pub mod mandate {
         let now = Clock::get()?.unix_timestamp;
         let cfg = &ctx.accounts.config;
         require!(attributed_bps <= 10_000, MandateError::BadTerms);
-        if attributed_bps > 0 {
+        // A mandate that owes royalties settles only with the attestor's signature, even at 0 attributed:
+        // otherwise anyone (the owner included) could settle at 0 first, move the high-water mark and
+        // erase the royalty on that gain. Mandates with no royalty rate stay permissionless.
+        if attributed_bps > 0 || ctx.accounts.mandate.terms.royalty_bps > 0 {
             let att = ctx.accounts.attestor.as_ref().ok_or(MandateError::Unauthorized)?;
             require!(att.is_signer && att.key() == cfg.attestor, MandateError::Unauthorized);
         }
