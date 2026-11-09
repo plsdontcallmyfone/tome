@@ -209,6 +209,12 @@ importers:
 
   services/coach:
     dependencies:
+      '@noble/curves':
+        specifier: ^1.9.7
+        version: 1.9.7
+      '@noble/hashes':
+        specifier: ^1.8.0
+        version: 1.8.0
       '@tome/coach':
         specifier: workspace:*
         version: link:../../packages/coach
@@ -224,9 +230,18 @@ importers:
       '@tome/hl':
         specifier: workspace:*
         version: link:../../packages/hl
+      '@tome/ideas':
+        specifier: workspace:*
+        version: link:../ideas
+      '@tome/model':
+        specifier: workspace:*
+        version: link:../../packages/model
       '@tome/signals':
         specifier: workspace:*
         version: link:../signals
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
     devDependencies:
       tsx:
         specifier: ^4.20.5

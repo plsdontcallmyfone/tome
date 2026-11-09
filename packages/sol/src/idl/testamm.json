@@ -1,0 +1,100 @@
+{
+  "address": "GQtJAEEi72u8UDa2aUEms2b1iWqgT6wnKohNChfkQ7Jt",
+  "metadata": {
+    "name": "testamm",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Test-only constant-product exchange for the mandate tests, with hostile modes. Never deployed beyond localnet/devnet test pools."
+  },
+  "instructions": [
+    {
+      "name": "swap",
+      "discriminator": [
+        248,
+        198,
+        158,
+        145,
+        225,
+        117,
+        135,
+        200
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "user_base",
+          "writable": true
+        },
+        {
+          "name": "user_quote",
+          "writable": true
+        },
+        {
+          "name": "pool"
+        },
+        {
+          "name": "pool_base",
+          "writable": true
+        },
+        {
+          "name": "pool_quote",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "extra",
+          "writable": true,
+          "optional": true
+        }
+      ],
+      "args": [
+        {
+          "name": "dir",
+          "type": "u8"
+        },
+        {
+          "name": "mode",
+          "type": "u8"
+        },
+        {
+          "name": "amount_in",
+          "type": "u64"
+        },
+        {
+          "name": "min_out",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadPool",
+      "msg": "bad pool"
+    },
+    {
+      "code": 6001,
+      "name": "Slippage",
+      "msg": "slippage"
+    },
+    {
+      "code": 6002,
+      "name": "NeedExtra",
+      "msg": "hostile mode needs extra"
+    }
+  ]
+}

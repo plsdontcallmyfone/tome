@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import { secp256k1 } from "@noble/curves/secp256k1";
+import { Keypair } from "@solana/web3.js";
 import { privateKeyToAddress } from "@tome/hl";
 
 function encKey(): Buffer {
@@ -32,4 +33,14 @@ export function newEvmAgent(): { address: string; privateKey: string } {
   const sk = secp256k1.utils.randomPrivateKey();
   const privateKey = "0x" + Buffer.from(sk).toString("hex");
   return { address: privateKeyToAddress(privateKey).toLowerCase(), privateKey };
+}
+
+/** A fresh Solana trading key for one user's mandate. The secret is the 64-byte key, base64, sealed at rest. */
+export function newSolAgent(): { address: string; secretKey: string } {
+  const kp = Keypair.generate();
+  return { address: kp.publicKey.toBase58(), secretKey: Buffer.from(kp.secretKey).toString("base64") };
+}
+
+export function solAgentFromSealed(sealed: Buffer): Keypair {
+  return Keypair.fromSecretKey(Uint8Array.from(Buffer.from(unseal(sealed), "base64")));
 }

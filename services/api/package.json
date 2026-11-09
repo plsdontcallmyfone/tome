@@ -22,7 +22,9 @@
     "@tome/model": "workspace:*",
     "@tome/ideas": "workspace:*",
     "@tome/coach-service": "workspace:*",
-    "@tome/coach": "workspace:*"
+    "@tome/coach": "workspace:*",
+    "@tome/sol": "workspace:*",
+    "@solana/web3.js": "^1.99.0"
   },
   "devDependencies": {
     "tsx": "^4.20.5"

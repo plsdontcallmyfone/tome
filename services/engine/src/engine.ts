@@ -4,7 +4,7 @@
 import { StrategyDraft } from "@tome/core";
 import { q, one } from "@tome/db";
 import { evaluate, readSignal, market, type History, type Reading } from "@tome/signals";
-import { execute, closePosition, exitHit } from "@tome/executor";
+import { execute, closePosition, exitHit, markFor } from "@tome/executor";
 
 export type Notify = (userId: string, event: Record<string, unknown>) => void;
 
@@ -65,8 +65,9 @@ export async function watchPositions(notify: Notify): Promise<void> {
   );
   for (const p of open) {
     try {
-      const ctx = await market.perp(p.market);
-      const hit = exitHit(p.side, ctx.mark, p.stop_px === null ? null : Number(p.stop_px), p.target_px === null ? null : Number(p.target_px));
+      // Hyperliquid: the perp's mark. Solana: USD per token if the position were sold into the pool now.
+      const mark = await markFor(p);
+      const hit = exitHit(p.side, mark, p.stop_px === null ? null : Number(p.stop_px), p.target_px === null ? null : Number(p.target_px));
       if (!hit) continue;
       const note = await closePosition(p, hit);
       notify(p.user_id, { type: "exit", strategyId: p.strategy_id, positionId: p.id, reason: hit, detail: note });

@@ -8,7 +8,8 @@ import {
 } from "@tome/hl";
 import { market } from "@tome/signals";
 import { unseal } from "./keys.ts";
-import { exitPrices, iocPrice, perpOrderSize, pnlUsd } from "./sizing.ts";
+import { exitPrices, iocPrice, perpOrderSize, pnlUsd, usdOf } from "./sizing.ts";
+import { closeSolPosition, executeSol } from "./sol.ts";
 
 export interface ExecInput {
   strategyId: string;
@@ -28,12 +29,6 @@ export interface ExecResult {
 
 const PRACTICE_SLIP_BPS = 5;
 
-function usdOf(a: Action, limits: Limits): number {
-  const usd = "usd" in a.size ? a.size.usd : (limits.budgetUsd * a.size.pctOfBudget) / 100;
-  if (usd > limits.maxPerTradeUsd) throw new Error(`size $${usd} above the per-trade limit $${limits.maxPerTradeUsd}`);
-  return usd;
-}
-
 async function hlAccount(userId: string) {
   const net = await config<Network>("hl.network");
   const acct = await one<any>("select * from accounts where user_id = $1 and venue = 'hyperliquid' and network = $2 order by created_at desc limit 1", [userId, net]);
@@ -43,7 +38,9 @@ async function hlAccount(userId: string) {
 export async function execute(x: ExecInput): Promise<ExecResult> {
   const a = x.action;
   if (x.mode === "alerts") return { ok: true, status: "alert", detail: `alert: ${a.label}` };
-  if (a.venue !== "hyperliquid") return { ok: false, status: "rejected", detail: "Solana execution comes with the mandate deploy" };
+  // Solana spot goes through the user's mandate vault (sol.ts); everything below is Hyperliquid perps
+  if (a.venue === "solana") return executeSol(x);
+  if (a.venue !== "hyperliquid") return { ok: false, status: "rejected", detail: `${a.venue} is not a venue tome trades on` };
   if (a.kind !== "open") return closeStrategyPositions(x, a.label);
 
   const lev = Math.min(a.leverage ?? 1, x.limits.maxLeverage);
@@ -133,6 +130,7 @@ export async function closeStrategyPositions(x: { strategyId: string; userId: st
 }
 
 export async function closePosition(p: any, reason: string): Promise<string> {
+  if (p.venue === "solana") return closeSolPosition(p, reason);
   const isLong = p.side === "long";
   if (p.mode === "practice") {
     const ctx = await market.perp(p.market);

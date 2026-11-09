@@ -1,0 +1,13 @@
+{
+  "network": "devnet",
+  "mandate": "7bpbmne9GuzU56r6Sw1LycGBJBkH2yQH8dzPmM4HBQzh",
+  "testamm": "GQtJAEEi72u8UDa2aUEms2b1iWqgT6wnKohNChfkQ7Jt",
+  "config": "J35SCHGGwKJVQDKgkL53vWC5nHCg58mr4xF64dRFBb1D",
+  "royaltyPool": "wMMiJsUcF2aEN7ZZjwcQujNYbhW8FxYBFimN9vvYk82",
+  "attestor": "DvQfpSPgUigev7jAcCZjrJhB3jU5hTfcWhtdAuqsHxL9",
+  "treasury": "J4zfTyDwwm8x1mAMVvnXCwFQk1NG1zUuDH2RKSPU42V4",
+  "testMint": "6A7QCBjhurACYXLw1wmxjTpJz7gpH8S3Dn4rTSxqLjHP",
+  "pool": "5bFG4c7SxtM6y44cUfdjczv3KmTPSBYg9j7dAMSkixmJ",
+  "poolBase": "BzUDECwEjZ1k9BGY8FP3z9TmkrpaBViW4THxY3NZqudt",
+  "poolQuote": "D6iuRBz15X6cbWwFefVgwBPzuXoUw5UFoFQMc2KaZJsf"
+}
