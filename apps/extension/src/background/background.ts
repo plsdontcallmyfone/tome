@@ -7,11 +7,9 @@ import { handleWalletMessage, initWalletBackground } from './tome/router';
 warnUsersAboutDevToolsDangers();
 initWalletBackground();
 
-chrome.runtime.onInstalled.addListener(async details => {
-  if (details.reason === 'install' && process.env.WALLET_ENVIRONMENT !== 'testing') {
-    await chrome.tabs.create({ url: chrome.runtime.getURL(`index.html`) });
-  }
-});
+// tome lives in the side panel only: the toolbar icon (and its shortcut) opens the panel, which also
+// holds setup, the wallet and approvals (router.ts sets the panel behaviour). Nothing opens in a tab or a
+// popup window.
 
 // Extension-page calls and site requests from the content script
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

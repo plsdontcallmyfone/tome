@@ -2,11 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 
 import { RouteUrls } from '@shared/route-urls';
-import { closeWindow } from '@shared/utils';
 
 import { useKeyActions } from '@app/common/hooks/use-key-actions';
-import { isPopupMode, whenPageMode } from '@app/common/utils';
-import { openIndexPageInNewTab } from '@app/common/utils/open-in-new-tab';
 
 import { WelcomeLayout } from './welcome.layout';
 
@@ -18,11 +15,6 @@ export function WelcomePage() {
   const [isGeneratingWallet, setIsGeneratingWallet] = useState(false);
 
   const startOnboarding = useCallback(async () => {
-    if (isPopupMode()) {
-      openIndexPageInNewTab(RouteUrls.Onboarding);
-      closeWindow();
-      return;
-    }
     setIsGeneratingWallet(true);
     // #4517 signout other tabs on wallet create
     await keyActions.signOut();
@@ -35,16 +27,8 @@ export function WelcomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pageModeRoutingAction = (url: string) =>
-    whenPageMode({
-      full() {
-        return navigate(url);
-      },
-      popup() {
-        openIndexPageInNewTab(url);
-        closeWindow();
-      },
-    });
+  // setup happens right here in the side panel; nothing opens in a tab
+  const pageModeRoutingAction = (url: string) => () => navigate(url);
 
   const restoreWallet = pageModeRoutingAction(RouteUrls.SignIn);
   const importKey = pageModeRoutingAction(RouteUrls.ImportKey);

@@ -13,8 +13,10 @@ const EVM_KEY = hexToBytes('0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae
 const popups: string[] = [];
 let locked = false;
 
-vi.mock('../popup-window', () => ({
-  openPopupWindow: async (path: string) => (popups.push(path), popups.length),
+// approvals are announced to the side panel (no popup windows); `popups` counts those announcements
+vi.mock('../panel-notify', () => ({
+  announceApproval: async (id: string) => void popups.push(`/approve/${id}`),
+  announceResolved: () => {},
 }));
 vi.mock('../keyring', () => ({
   isUnlocked: async () => !locked,

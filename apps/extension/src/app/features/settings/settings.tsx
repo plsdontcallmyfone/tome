@@ -6,7 +6,6 @@ import {
   Caption,
   DropdownMenu,
   ExitIcon,
-  ExpandIcon,
   Eye1ClosedIcon,
   Eye1Icon,
   Flag,
@@ -26,7 +25,6 @@ import { autoLockLabel, nextAutoLock } from '@shared/tome/autolock';
 import { useHasKeys } from '@app/common/hooks/auth/use-has-keys';
 import { useKeyActions } from '@app/common/hooks/use-key-actions';
 import { truncateString } from '@app/common/utils';
-import { openIndexPageInNewTab } from '@app/common/utils/open-in-new-tab';
 import { AppVersion } from '@app/components/app-version';
 import { Divider } from '@app/components/layout/divider';
 import { ConnectedAppsSheet } from '@app/features/settings/connected-apps/connected-apps';
@@ -163,16 +161,6 @@ export function Settings({
                   </Flag>
                 </DropdownMenu.Item>
               )}
-              <styled.div hideFrom="md">
-                <DropdownMenu.Item
-                  data-testid={SettingsSelectors.OpenWalletInNewTab}
-                  onSelect={() => openIndexPageInNewTab(location.pathname)}
-                >
-                  <Flag img={<ExpandIcon />} textStyle="label.02" width="100%">
-                    Maximize
-                  </Flag>
-                </DropdownMenu.Item>
-              </styled.div>
 
               <DropdownMenu.Item
                 data-testid={SettingsSelectors.ChangeNetworkAction}

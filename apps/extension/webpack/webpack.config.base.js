@@ -236,6 +236,11 @@ export const config = {
   },
   watch: false,
   plugins: [
+    // the UI kit's Favicon asks a Google service for each site's icon; ours shows a letter, no request
+    new webpack.NormalModuleReplacementPlugin(
+      /[\\/]favicon[\\/]favicon\.web(\.js)?$/,
+      path.join(SRC_ROOT_PATH, 'vendor', 'site-letter.tsx')
+    ),
     new webpack.IgnorePlugin({
       resourceRegExp: /^\.\/wordlists\/(?!english)/,
       contextRegExp: /bip39\/src$/,

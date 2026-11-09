@@ -41,7 +41,7 @@
     "typecheck": "tsc --noEmit",
     "prepare": "panda codegen",
     "preinstall": "npx only-allow pnpm",
-    "test:ui": "node scripts/ui-check.mjs"
+    "test:ui": "pnpm build:ext:test && node scripts/ui-check.mjs"
   },
   "license": "MIT",
   "main": "index.js",

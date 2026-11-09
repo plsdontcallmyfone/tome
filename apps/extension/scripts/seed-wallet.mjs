@@ -32,30 +32,39 @@ export async function launchWallet({ dist, profileDir, viewport = { width: 1200,
 }
 
 /**
- * Onboards through the wallet's own pages (import base58 key, set password), then sets the
+ * Onboards through the wallet's own pages in the side panel (import key, set password), then sets the
  * network. Hooks: onWelcome(page) and onImportFilled(page) for screenshots or checks.
  */
 export async function seedWallet(
   ctx,
   { extensionId, sw, phrase, secret, password, network, onWelcome, onImportFilled, watch }
 ) {
-  const onb = await ctx.newPage();
-  watch?.(onb, 'onboarding');
-  await onb.goto(`chrome-extension://${extensionId}/index.html#/get-started`);
+  // setup runs where a user does it: in the side panel's Wallet view (tome has no tabs or popups).
+  // The hooks get the panel page (for screenshots); the steps run in the wallet frame.
+  const panel = await ctx.newPage();
+  watch?.(panel, 'onboarding');
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await panel.getByRole('tab', { name: 'Wallet' }).click();
+  await panel.locator('iframe[title=Wallet]').waitFor({ timeout: 15000 });
+  const frame = () => panel.frames().find(f => f.url().includes('/popup.html'));
+  for (let i = 0; i < 50 && !frame(); i++) await sleep(100);
+  const onb = frame();
+  if (!onb) throw new Error('the wallet did not load in the side panel');
+  await onb.goto(`chrome-extension://${extensionId}/popup.html#/get-started`);
   await onb.getByTestId('import-base58-btn').waitFor({ timeout: 15000 });
   await sleep(300);
-  await onWelcome?.(onb);
+  await onWelcome?.(panel);
   if (phrase) {
     await onb.getByTestId('sign-in-link').click();
     const words = phrase.trim().split(/\s+/);
     for (let i = 0; i < words.length; i++)
       await onb.getByTestId(`mnemonic-input-${i + 1}`).fill(words[i]);
-    await onImportFilled?.(onb);
+    await onImportFilled?.(panel);
     await onb.getByTestId('sign-in-btn').click();
   } else {
     await onb.getByTestId('import-base58-btn').click();
     await onb.getByTestId('import-base58-input').fill(secret);
-    await onImportFilled?.(onb);
+    await onImportFilled?.(panel);
     await onb.getByTestId('import-base58-submit').click();
   }
   await onb.waitForURL('**/set-password', { timeout: 15000 });
@@ -63,7 +72,7 @@ export async function seedWallet(
   await sleep(200);
   await onb.getByTestId('set-password-btn').click();
   await onb.getByTestId('home-page-container').waitFor({ timeout: 30000 });
-  await onb.close();
+  await panel.close();
   if (network) await setNetwork(sw, network);
 }
 
@@ -77,55 +86,61 @@ export async function setNetwork(sw, network) {
   }, network);
 }
 
-/**
- * Approves (or rejects) the next approval window the wallet opens. Call it before the page
- * action that triggers the request, then await both.
- */
-export async function answerNextApproval(ctx, { approve = true, timeout = 15000 } = {}) {
-  const ap = await ctx.waitForEvent('page', { timeout });
+// tome has no popup windows: approvals appear over the side panel (an iframe titled "Approval").
+// These helpers open the panel page when no test opened one, wait for a new approval there and answer it.
+const answered = new WeakMap();
+
+async function panelPage(ctx) {
+  const [sw] = ctx.serviceWorkers();
+  const id = new URL(sw.url()).host;
+  let p = ctx.pages().find(x => x.url().startsWith(`chrome-extension://${id}/sidepanel.html`));
+  if (!p) {
+    p = await ctx.newPage();
+    await p.goto(`chrome-extension://${id}/sidepanel.html`);
+  }
+  return p;
+}
+
+async function answerInPanel(ctx, { approve = true, timeout = 15000 } = {}) {
+  const done = answered.get(ctx) ?? new Set();
+  answered.set(ctx, done);
+  const p = await panelPage(ctx);
+  const frameEl = p.locator('iframe[title=Approval]');
+  const deadline = Date.now() + timeout;
+  let src = null;
+  for (;;) {
+    src = await frameEl.getAttribute('src', { timeout: 300 }).catch(() => null);
+    if (src && !done.has(src)) break;
+    if (Date.now() > deadline) throw new Error('no approval appeared in the side panel');
+    await sleep(150);
+  }
+  done.add(src);
+  const f = p.frameLocator('iframe[title=Approval]');
   const sel = approve ? '[data-testid=approve]' : '[data-testid=reject]';
-  await ap.waitForSelector(sel, { timeout });
-  await ap.waitForTimeout(300);
-  const headline = await ap.textContent('[data-testid=approval-headline]').catch(() => null);
-  const body = await ap.locator('body').innerText();
-  await ap.click(sel).catch(() => {});
+  await f.locator(sel).waitFor({ timeout });
+  await sleep(300);
+  const headline = await f
+    .locator('[data-testid=approval-headline]')
+    .textContent({ timeout: 1000 })
+    .catch(() => null);
+  const body = await f.locator('body').innerText();
+  await f.locator(sel).click();
   return { headline, body };
 }
 
-/**
- * Every approval window the wallet opens, in order, so a flow that opens two in a row cannot
- * race the waiter. `next({ approve })` answers the next one (waiting if none is open yet).
- */
+/** Answers the next approval (in the side panel). Call it before the action that asks, then await both. */
+export async function answerNextApproval(ctx, opts = {}) {
+  return answerInPanel(ctx, opts);
+}
+
+/** Approvals in the order they appear, so a flow that asks twice in a row cannot race the waiter. */
 export function approvalQueue(ctx) {
-  const seen = [];
-  const waiters = [];
-  // only approval windows (popup.html#/approve/...), not pages the check opens itself
-  ctx.on('page', p => {
-    p.waitForURL(u => u.href.includes('popup.html'), { timeout: 10000 }).then(
-      () => {
-        if (waiters.length) waiters.shift()(p);
-        else seen.push(p);
-      },
-      () => {}
-    );
-  });
-  const nextPage = timeout =>
-    seen.length
-      ? Promise.resolve(seen.shift())
-      : new Promise((resolve, reject) => {
-          const t = setTimeout(() => reject(new Error('no approval window opened')), timeout);
-          waiters.push(p => (clearTimeout(t), resolve(p)));
-        });
+  let chain = Promise.resolve();
   return {
-    async next({ approve = true, timeout = 15000 } = {}) {
-      const ap = await nextPage(timeout);
-      const sel = approve ? '[data-testid=approve]' : '[data-testid=reject]';
-      await ap.waitForSelector(sel, { timeout });
-      await ap.waitForTimeout(300);
-      const headline = await ap.textContent('[data-testid=approval-headline]').catch(() => null);
-      const body = await ap.locator('body').innerText();
-      await ap.click(sel).catch(() => {});
-      return { headline, body };
+    next(opts = {}) {
+      const r = chain.then(() => answerInPanel(ctx, opts));
+      chain = r.catch(() => {});
+      return r;
     },
   };
 }

@@ -2,7 +2,6 @@ import { BarsTwoIcon } from '@kit/ui';
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 
 import { useSwitchAccountSheet } from '@app/common/switch-account/use-switch-account-sheet-context';
-import { FullScreenButton } from '@app/components/full-screen-button';
 import { Header } from '@app/components/layout/headers/header';
 import { HeaderGrid, HeaderGridRightCol } from '@app/components/layout/headers/header-grid';
 import { LogoBox } from '@app/components/layout/headers/logo-box';
@@ -17,7 +16,6 @@ export function HomeHeader() {
         leftCol={<LogoBox hideBelow={undefined} />}
         rightCol={
           <HeaderGridRightCol>
-            <FullScreenButton />
             <Settings
               triggerButton={<BarsTwoIcon data-testid={SettingsSelectors.SettingsMenuBtn} />}
               toggleSwitchAccount={() => setIsShowingSwitchAccount(!isShowingSwitchAccount)}

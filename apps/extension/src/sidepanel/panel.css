@@ -30,6 +30,7 @@ body {
 }
 
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -60,6 +61,7 @@ body {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
 .panel .chat {
@@ -154,4 +156,13 @@ body {
 .btn.small {
   padding: 4px 10px;
   font-size: 13px;
+}
+
+.approval-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  z-index: 2;
 }

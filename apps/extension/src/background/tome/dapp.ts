@@ -31,17 +31,16 @@ import type {
 } from '@shared/tome/types';
 
 import { evmKeyFor, isUnlocked, seedFor, selectedAccount } from './keyring';
-import { openPopupWindow } from './popup-window';
+import { announceApproval, announceResolved } from './panel-notify';
 import { activeNetwork, getLocal, setLocal } from './store';
 import { ctx, recordActivity } from './wallet';
 
 interface Pending {
   req: ApprovalRequest;
   resolve(ok: boolean): void;
-  windowId?: number;
 }
 const approvals = new Map<string, Pending>();
-/** Approval windows one origin may have open at once. */
+/** Approval requests one origin may have waiting at once. */
 export const MAX_PENDING_PER_ORIGIN = 3;
 const rid = () => hex(crypto.getRandomValues(new Uint8Array(8)));
 
@@ -56,17 +55,9 @@ export function resolveApproval(id: string, ok: boolean) {
   if (!p) return false;
   approvals.delete(id);
   p.resolve(ok);
-  if (p.windowId !== undefined) chrome.windows.remove(p.windowId).catch(() => {});
+  announceResolved(approvals.size);
   return true;
 }
-
-chrome.windows?.onRemoved.addListener(wid => {
-  for (const [id, p] of approvals)
-    if (p.windowId === wid) {
-      approvals.delete(id);
-      p.resolve(false);
-    }
-});
 
 export class ProviderError extends Error {
   constructor(
@@ -105,14 +96,11 @@ async function ask(
   const ok = await new Promise<boolean>(resolve => {
     const p: Pending = { req, resolve };
     approvals.set(req.id, p);
-    openPopupWindow(`/approve/${req.id}`)
-      .then(id => {
-        p.windowId = id;
-      })
-      .catch(() => {});
+    // answered in the side panel (tome has no popup windows)
+    void announceApproval(req.id, approvals.size);
   });
   if (!ok) throw new ProviderError(4001, 'user rejected the request');
-  // the approval window shows the unlock form first when locked
+  // the approval view shows the unlock form first when locked
   if (!(await isUnlocked())) throw new ProviderError(4100, 'wallet is locked');
 }
 

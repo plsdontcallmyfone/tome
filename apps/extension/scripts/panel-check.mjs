@@ -88,6 +88,12 @@ const { ctx, sw, extensionId } = await launchWallet({
   viewport: { width: 420, height: 860 },
 });
 const errors = [];
+// tome opens no windows or tabs of its own: every page opened is recorded and checked at the end
+const opened = [];
+ctx.on('page', p => opened.push(p));
+ctx.on('response', r => {
+  if (r.status() === 404) console.log('404', r.url());
+});
 try {
   await seedWallet(ctx, {
     extensionId,
@@ -170,7 +176,35 @@ try {
   await panel.getByText('No sites yet').waitFor({ timeout: 5000 });
   check('removed the site', true);
 
-  // 5. wallet tab and dark mode
+  // 5. side panel only: a wallet page opened as a tab shows where to go; a site's request is answered in the panel
+  const tab = await ctx.newPage();
+  await tab.goto(`chrome-extension://${extensionId}/index.html#/`);
+  await tab.getByText('tome works in the side panel').waitFor({ timeout: 10000 });
+  check('a wallet page opened as a tab shows the side panel notice', true);
+  await tab.screenshot({ path: `${SHOTS}/panel-only-notice.png` });
+  await tab.close();
+  const asked = site.evaluate(() => window.ethereum.request({ method: 'eth_requestAccounts' }));
+  const ap2 = answerNextApproval(ctx);
+  await panel.locator('iframe[title=Approval]').waitFor({ timeout: 15000 });
+  await sleep(1200);
+  await panel.screenshot({ path: `${SHOTS}/panel-approval.png` });
+  await ap2;
+  const accts = await asked;
+  check(
+    'a site connect is answered inside the panel',
+    Array.isArray(accts) && /^0x[0-9a-f]{40}$/i.test(accts[0] ?? ''),
+    JSON.stringify(accts)
+  );
+  await panel.locator('iframe[title=Approval]').waitFor({ state: 'detached', timeout: 10000 });
+  check('the approval closes back to the panel', true);
+  const stray = opened.filter(p => !p.isClosed() && /popup\.html|index\.html/.test(p.url()));
+  check(
+    'tome opened no windows or tabs of its own',
+    stray.length === 0,
+    stray.map(p => p.url()).join(', ')
+  );
+
+  // 6. wallet tab and dark mode
   await panel.getByRole('tab', { name: 'Wallet' }).click();
   await sleep(2500);
   await panel.screenshot({ path: `${SHOTS}/panel-wallet.png` });

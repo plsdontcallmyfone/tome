@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Composer, Thread, configure, setDevUser, setTokenGetter, useChat } from '@tome/ui-chat';
 
+import { call } from '@app/query/tome/api';
+
 import {
   type Session,
   apiBase,
@@ -53,6 +55,7 @@ export function App() {
     })().catch(() => setReady(true));
   }, []);
 
+  const approval = usePendingApproval();
   const signedIn = Boolean(session || dev);
   const out = async () => {
     await signOut();
@@ -101,8 +104,46 @@ export function App() {
           <Sites signedIn={signedIn} who={session?.address ?? dev} onSignOut={out} />
         )}
       </main>
+      {approval && (
+        // approvals (a site or tome asking to connect or sign) cover the panel until answered; what is
+        // underneath keeps its state
+        <div className="approval-layer" role="dialog" aria-label="Approval">
+          <iframe
+            key={approval}
+            className="wallet-frame"
+            title="Approval"
+            src={`popup.html#/approve/${approval}`}
+          />
+        </div>
+      )}
     </div>
   );
+}
+
+/** The oldest approval waiting in the wallet, kept current as requests arrive and get answered. */
+function usePendingApproval(): string | null {
+  const [id, setId] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    call<{ id: string; createdAt: number }[]>('listApprovals')
+      .then(list => setId([...list].sort((a, b) => a.createdAt - b.createdAt)[0]?.id ?? null))
+      .catch(() => setId(null));
+  }, []);
+  useEffect(() => {
+    refresh();
+    const onRuntime = (m: { channel?: string }) => {
+      if (m?.channel === 'tome:panel') refresh();
+    };
+    const onFrame = (e: MessageEvent) => {
+      if (e.origin === location.origin && e.data?.type === 'tome:wallet-close') refresh();
+    };
+    chrome.runtime.onMessage.addListener(onRuntime);
+    window.addEventListener('message', onFrame);
+    return () => {
+      chrome.runtime.onMessage.removeListener(onRuntime);
+      window.removeEventListener('message', onFrame);
+    };
+  }, [refresh]);
+  return id;
 }
 
 function ChatView() {

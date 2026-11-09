@@ -86,24 +86,27 @@ try {
   watch(home, 'home');
   await home.goto(ext('index.html#/'));
 
-  await check('home: account with Solana and EVM addresses, SOL balance in USD or SOL', async () => {
-    await home.getByTestId('home-page-container').waitFor({ timeout: 15000 });
-    const st = await home.evaluate(() =>
-      chrome.runtime.sendMessage({ channel: 'tome:ui', type: 'state' })
-    );
-    expect(st.ok, st.error);
-    expect(st.result.selected.evmAddress === EVM0, `evm ${st.result.selected.evmAddress}`);
-    expect(st.result.network.id === 'mock', 'mock network selected');
-    await home.getByTestId('asset-sol').waitFor({ timeout: 15000 });
-    await home.waitForFunction(
-      () => /2\.5000/.test(document.querySelector('[data-testid=asset-sol]')?.textContent ?? ''),
-      null,
-      { timeout: 15000 }
-    );
-    const text = await home.locator('body').innerText();
-    expect(!/cadre|native coin/i.test(text), 'no Cadre wording');
-    await home.screenshot({ path: path.join(shots, 'home.png') });
-  });
+  await check(
+    'home: account with Solana and EVM addresses, SOL balance in USD or SOL',
+    async () => {
+      await home.getByTestId('home-page-container').waitFor({ timeout: 15000 });
+      const st = await home.evaluate(() =>
+        chrome.runtime.sendMessage({ channel: 'tome:ui', type: 'state' })
+      );
+      expect(st.ok, st.error);
+      expect(st.result.selected.evmAddress === EVM0, `evm ${st.result.selected.evmAddress}`);
+      expect(st.result.network.id === 'mock', 'mock network selected');
+      await home.getByTestId('asset-sol').waitFor({ timeout: 15000 });
+      await home.waitForFunction(
+        () => /2\.5000/.test(document.querySelector('[data-testid=asset-sol]')?.textContent ?? ''),
+        null,
+        { timeout: 15000 }
+      );
+      const text = await home.locator('body').innerText();
+      expect(!/cadre|native coin/i.test(text), 'no Cadre wording');
+      await home.screenshot({ path: path.join(shots, 'home.png') });
+    }
+  );
 
   await check('receive: Solana address', async () => {
     await home.goto(ext('index.html#/receive/sol'));
@@ -140,30 +143,33 @@ try {
     await home.screenshot({ path: path.join(shots, 'hyperliquid.png') });
   });
 
-  await check('internal approval: signTypedData from an extension page opens and signs', async () => {
-    const data = {
-      domain: { name: 'Test', version: '1', chainId: 421614 },
-      types: {
-        EIP712Domain: [
-          { name: 'name', type: 'string' },
-          { name: 'version', type: 'string' },
-          { name: 'chainId', type: 'uint256' },
-        ],
-        Note: [{ name: 'text', type: 'string' }],
-      },
-      primaryType: 'Note',
-      message: { text: 'hello from the wallet page' },
-    };
-    const res = home.evaluate(
-      d => chrome.runtime.sendMessage({ channel: 'tome:ui', type: 'signTypedData', data: d }),
-      data
-    );
-    const r = await approvals.next();
-    expect(/comes from tome itself/.test(r.body), 'internal label');
-    expect(/hello from the wallet page/.test(r.body), 'message shown');
-    const out = await res;
-    expect(out.ok && /^0x[0-9a-f]{130}$/i.test(out.result), JSON.stringify(out));
-  });
+  await check(
+    'internal approval: signTypedData from an extension page opens and signs',
+    async () => {
+      const data = {
+        domain: { name: 'Test', version: '1', chainId: 421614 },
+        types: {
+          EIP712Domain: [
+            { name: 'name', type: 'string' },
+            { name: 'version', type: 'string' },
+            { name: 'chainId', type: 'uint256' },
+          ],
+          Note: [{ name: 'text', type: 'string' }],
+        },
+        primaryType: 'Note',
+        message: { text: 'hello from the wallet page' },
+      };
+      const res = home.evaluate(
+        d => chrome.runtime.sendMessage({ channel: 'tome:ui', type: 'signTypedData', data: d }),
+        data
+      );
+      const r = await approvals.next();
+      expect(/comes from tome itself/.test(r.body), 'internal label');
+      expect(/hello from the wallet page/.test(r.body), 'message shown');
+      const out = await res;
+      expect(out.ok && /^0x[0-9a-f]{130}$/i.test(out.result), JSON.stringify(out));
+    }
+  );
 
   await check('Hyperliquid tab: a refused relay shows Hyperliquid own text', async () => {
     state.hlRelayError = 'User or API Wallet 0xf39f... does not exist.';
@@ -221,7 +227,12 @@ try {
     const sig = site.evaluate(addr => {
       const p = window.providers.find(x => x.info.name === 'tome').provider;
       const data = {
-        domain: { name: 'HyperliquidSignTransaction', version: '1', chainId: 421614, verifyingContract: '0x0000000000000000000000000000000000000000' },
+        domain: {
+          name: 'HyperliquidSignTransaction',
+          version: '1',
+          chainId: 421614,
+          verifyingContract: '0x0000000000000000000000000000000000000000',
+        },
         types: {
           EIP712Domain: [
             { name: 'name', type: 'string' },
@@ -237,7 +248,12 @@ try {
           ],
         },
         primaryType: 'HyperliquidTransaction:ApproveAgent',
-        message: { hyperliquidChain: 'Testnet', agentAddress: '0x3333333333333333333333333333333333333333', agentName: 'bot', nonce: 1 },
+        message: {
+          hyperliquidChain: 'Testnet',
+          agentAddress: '0x3333333333333333333333333333333333333333',
+          agentName: 'bot',
+          nonce: 1,
+        },
       };
       return p.request({ method: 'eth_signTypedData_v4', params: [addr, JSON.stringify(data)] });
     }, EVM0);
@@ -260,9 +276,14 @@ try {
     );
     const p = perms.result.find(x => x.origin === `http://127.0.0.1:${PORTS.site}`);
     expect(p?.solana && p?.evm, `permission ${JSON.stringify(p)}`);
-    await home.evaluate(o => chrome.runtime.sendMessage({ channel: 'tome:ui', type: 'revoke', origin: o }), p.origin);
+    await home.evaluate(
+      o => chrome.runtime.sendMessage({ channel: 'tome:ui', type: 'revoke', origin: o }),
+      p.origin
+    );
     const after = await site.evaluate(() =>
-      window.providers.find(x => x.info.name === 'tome').provider.request({ method: 'eth_accounts' })
+      window.providers
+        .find(x => x.info.name === 'tome')
+        .provider.request({ method: 'eth_accounts' })
     );
     expect(after.length === 0, 'revoked');
   });

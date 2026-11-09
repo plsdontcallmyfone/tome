@@ -66,7 +66,16 @@ const manifest = {
   description: `${APP_NAME}: AI trading assistant and wallet`,
   // sidePanel: the chat; tabs + scripting + activeTab: the side panel reads and acts on the
   // page you are on, only on sites you allow (per site, asked in the chat)
-  permissions: ['storage', 'unlimitedStorage', 'alarms', 'idle', 'sidePanel', 'tabs', 'scripting', 'activeTab'],
+  permissions: [
+    'storage',
+    'unlimitedStorage',
+    'alarms',
+    'idle',
+    'sidePanel',
+    'tabs',
+    'scripting',
+    'activeTab',
+  ],
   side_panel: {
     default_path: 'sidepanel.html',
   },

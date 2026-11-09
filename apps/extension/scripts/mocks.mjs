@@ -58,10 +58,16 @@ function solana() {
       case 'getLatestBlockhash':
         return ok({
           context: { slot: 1 },
-          value: { blockhash: 'EETubP5AKHgjPAhzPAFcb8BAY1hMH639CWCFTqi3hq1k', lastValidBlockHeight: 9 },
+          value: {
+            blockhash: 'EETubP5AKHgjPAhzPAFcb8BAY1hMH639CWCFTqi3hq1k',
+            lastValidBlockHeight: 9,
+          },
         });
       case 'simulateTransaction':
-        return ok({ context: { slot: 1 }, value: { err: null, accounts: [{ lamports: state.lamports - 5000 }] } });
+        return ok({
+          context: { slot: 1 },
+          value: { err: null, accounts: [{ lamports: state.lamports - 5000 }] },
+        });
       case 'sendTransaction': {
         state.sent.push(b.params[0]);
         // the signature is the first 64 bytes of the wire tx, base58
@@ -70,7 +76,11 @@ function solana() {
         return ok(base58.encode(raw.subarray(1, 65)));
       }
       default:
-        return json(res, 200, { jsonrpc: '2.0', id: b?.id ?? 1, error: { code: -32601, message: `mock: ${b?.method}` } });
+        return json(res, 200, {
+          jsonrpc: '2.0',
+          id: b?.id ?? 1,
+          error: { code: -32601, message: `mock: ${b?.method}` },
+        });
     }
   });
 }
@@ -126,13 +136,21 @@ function tome() {
   return createServer(async (req, res) => {
     if (req.method === 'OPTIONS') return json(res, 200, {});
     const b = await readBody(req);
-    state.tomeCalls.push({ path: req.url, auth: req.headers.authorization ?? req.headers['x-tome-user'] ?? null });
+    state.tomeCalls.push({
+      path: req.url,
+      auth: req.headers.authorization ?? req.headers['x-tome-user'] ?? null,
+    });
     if (req.url === '/api/health') return json(res, 200, { ok: true });
     if (req.url === '/api/me')
       return json(res, 200, {
         user: { id: 'u1' },
         hyperliquid: state.finishBody
-          ? { connected: true, ready: true, address: state.finishBody.address, agentValidUntil: '2026-05-01T00:00:00Z' }
+          ? {
+              connected: true,
+              ready: true,
+              address: state.finishBody.address,
+              agentValidUntil: '2026-05-01T00:00:00Z',
+            }
           : { connected: false, ready: false },
       });
     if (req.url === '/api/hl/connect') {
@@ -152,9 +170,21 @@ function tome() {
               { name: 'agentName', type: 'string' },
               { name: 'nonce', type: 'uint64' },
             ],
-            { hyperliquidChain: 'Testnet', agentAddress: '0x1111111111111111111111111111111111111111', agentName, nonce }
+            {
+              hyperliquidChain: 'Testnet',
+              agentAddress: '0x1111111111111111111111111111111111111111',
+              agentName,
+              nonce,
+            }
           ),
-          action: { type: 'approveAgent', agentAddress: '0x1111111111111111111111111111111111111111', agentName, nonce, signatureChainId: '0x66eee', hyperliquidChain: 'Testnet' },
+          action: {
+            type: 'approveAgent',
+            agentAddress: '0x1111111111111111111111111111111111111111',
+            agentName,
+            nonce,
+            signatureChainId: '0x66eee',
+            hyperliquidChain: 'Testnet',
+          },
         },
         approveBuilderFee: {
           nonce: nonce + 1,
@@ -167,15 +197,31 @@ function tome() {
               { name: 'builder', type: 'address' },
               { name: 'nonce', type: 'uint64' },
             ],
-            { hyperliquidChain: 'Testnet', maxFeeRate: '0.1%', builder: '0x2222222222222222222222222222222222222222', nonce: nonce + 1 }
+            {
+              hyperliquidChain: 'Testnet',
+              maxFeeRate: '0.1%',
+              builder: '0x2222222222222222222222222222222222222222',
+              nonce: nonce + 1,
+            }
           ),
-          action: { type: 'approveBuilderFee', maxFeeRate: '0.1%', builder: '0x2222222222222222222222222222222222222222', nonce: nonce + 1, signatureChainId: '0x66eee', hyperliquidChain: 'Testnet' },
+          action: {
+            type: 'approveBuilderFee',
+            maxFeeRate: '0.1%',
+            builder: '0x2222222222222222222222222222222222222222',
+            nonce: nonce + 1,
+            signatureChainId: '0x66eee',
+            hyperliquidChain: 'Testnet',
+          },
         },
       });
     }
     if (req.url === '/api/hl/connect/finish') {
       if (state.hlRelayError)
-        return json(res, 200, { ok: false, step: 'approveAgent', response: { status: 'err', response: state.hlRelayError } });
+        return json(res, 200, {
+          ok: false,
+          step: 'approveAgent',
+          response: { status: 'err', response: state.hlRelayError },
+        });
       state.finishBody = { ...b, address: state.connectAddress };
       return json(res, 200, { ok: true });
     }
@@ -210,7 +256,8 @@ export async function startMocks() {
     [tome(), PORTS.tome],
     [site(), PORTS.site],
   ];
-  for (const [s, p] of servers) await new Promise((r, j) => s.listen(p, '127.0.0.1', r).on('error', j));
+  for (const [s, p] of servers)
+    await new Promise((r, j) => s.listen(p, '127.0.0.1', r).on('error', j));
   return { close: () => Promise.all(servers.map(([s]) => new Promise(r => s.close(r)))) };
 }
 
