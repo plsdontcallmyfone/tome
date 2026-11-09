@@ -308,6 +308,16 @@ importers:
         specifier: ^4.20.5
         version: 4.23.15
 
+  services/notify:
+    dependencies:
+      '@tome/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+    devDependencies:
+      tsx:
+        specifier: ^4.20.5
+        version: 4.23.15
+
   services/signals:
     dependencies:
       '@tome/core':
