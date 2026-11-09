@@ -14,6 +14,7 @@ import { distillChat } from "@tome/ideas";
 import { TOOL_DEFS, runTool, type Card } from "./tools.ts";
 import { CLIENT_TOOL_DEFS, CLIENT_TOOL_NAMES } from "./client-tools.ts";
 import { recordUsage, usageToday } from "./ops.ts";
+import { wiredSignalsText } from "@tome/signals";
 
 export type Emit = (event: "text" | "card" | "status" | "done" | "error" | "tool_request", data: unknown) => void;
 export interface TurnOpts { client: boolean; signal?: AbortSignal }
@@ -111,7 +112,8 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
   // a chat that ever ran in the extension keeps the browser tools defined, so its history stays valid
   const browser = opts.client || Boolean(chat?.browser);
   const tools = browser ? [...TOOL_DEFS, ...CLIENT_TOOL_DEFS] : TOOL_DEFS;
-  const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: m.prompts.chat }];
+  // the list of signals comes from the reader registry, so the prompt cannot drift from what is wired
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: m.prompts.chat.replace("{{signals}}", wiredSignalsText()) }];
   if (browser) system.push({ type: "text", text: m.prompts.browser });
   const maxSteps = opts.client ? 30 : 8;
   let paused = false;

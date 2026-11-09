@@ -15,7 +15,8 @@ import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
 import { coachRoutes } from "./coach-routes.ts";
 import { opsRoutes, allow, requestLimits, applyAdminEnv } from "./ops.ts";
-import { startCoachLoops } from "@tome/coach-service";
+import { startCoachLoops, coachExtraRoutes } from "@tome/coach-service";
+import { market } from "@tome/signals";
 import { startIdeaLoops } from "@tome/ideas";
 
 const PORT = Number(process.env.TOME_API_PORT ?? 12201);
@@ -141,6 +142,7 @@ const routes: [string, RegExp, Handler][] = [
   ...ideaRoutes(json, body),
   ...solRoutes(json, body),
   ...coachRoutes(json, body, notify),
+  ...coachExtraRoutes(json, body),
   ...opsRoutes(json, body, () => ({
     uptimeSecs: Math.round(process.uptime()),
     loops: { engine: process.env.TOME_ENGINE !== "0", ideas: process.env.TOME_IDEAS !== "0", coach: process.env.TOME_COACH !== "0" },
@@ -195,6 +197,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => console.log(`tome api on http://${HOST}:${PORT} (privy ${PRIVY_APP_ID ? "on" : "off"}, dev auth ${process.env.TOME_DEV_AUTH === "1" ? "on" : "off"})`));
 void applyAdminEnv().catch((e) => console.error(`[admin] ${(e as Error).message}`));
-if (process.env.TOME_ENGINE !== "0") startEngine(notify);
+if (process.env.TOME_ENGINE !== "0") { market.startLive(); startEngine(notify); }
 if (process.env.TOME_IDEAS !== "0") startIdeaLoops();
 if (process.env.TOME_COACH !== "0") startCoachLoops(notify);

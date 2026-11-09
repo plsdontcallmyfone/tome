@@ -12,6 +12,7 @@ export function CardView({ card }: { card: Card }) {
     case "strategy": return <Strategy id={card.data.id} initial={card.data.draft} />;
     case "ideas": return <IdeasFound data={card.data} />;
     case "idea": return <IdeaSaved data={card.data} />;
+    case "rules": return <RulesProposal data={card.data} />;
     default: return null;
   }
 }
@@ -244,5 +245,39 @@ export function HoldButton({ onHold, children }: { onHold: () => void; children:
       <div className="fill" style={{ transform: `scaleX(${p})` }} />
       <span>{children}</span>
     </button>
+  );
+}
+
+const fmtRule = (v: unknown, unit?: string) => (v === undefined || v === null ? "not set" : Array.isArray(v) ? v.join(", ") : `${v}${unit ? " " + unit : ""}`);
+
+/** Rule changes tome proposes. Nothing is saved until the user confirms here. */
+function RulesProposal({ data }: { data: any }) {
+  const [state, setState] = useState<"open" | "saved" | "dismissed">("open");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const act = async (what: "confirm" | "dismiss") => {
+    setBusy(true); setErr(null);
+    try { await api(`/api/coach/rules/proposals/${data.proposalId}/${what}`, { body: {} }); setState(what === "confirm" ? "saved" : "dismissed"); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card">
+      <div className="card-h"><span className="card-t">Your rules</span>
+        {state === "saved" ? <span className="chip good">Saved</span> : state === "dismissed" ? <span className="chip">Not saved</span> : <span className="chip warn">Waiting for you</span>}
+        <span className="grow" /><a className="small muted" {...webLink("/coach")}>Coach</a></div>
+      <div style={{ overflowX: "auto" }}>
+        <table className="tbl">
+          <thead><tr><th>Rule</th><th className="r">Now</th><th className="r">New</th></tr></thead>
+          <tbody>{(data.changes ?? []).map((c: any) => <tr key={c.rule}><td>{c.label ?? c.rule}</td><td className="r faint">{fmtRule(c.from, c.unit)}</td><td className="r">{fmtRule(c.to, c.unit)}</td></tr>)}</tbody>
+        </table>
+      </div>
+      {state === "open" && (
+        <div className="actions-row">
+          <button className="btn primary" disabled={busy} onClick={() => act("confirm")}>Confirm</button>
+          <button className="btn" disabled={busy} onClick={() => act("dismiss")}>Dismiss</button>
+          {err && <span className="err">{err}</span>}
+        </div>
+      )}
+    </div>
   );
 }
