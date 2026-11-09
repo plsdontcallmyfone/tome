@@ -12,6 +12,7 @@ import { MandateClient, SIDE_BUY, SIDE_SELL, cpOut, limitsAllow, minOut, ataOf, 
 import type { ExecInput, ExecResult } from "./execute.ts";
 import { solAgentFromSealed } from "./keys.ts";
 import { exitPrices, lamportsForUsd, pnlUsd, tokenUsdFromFill, usdOf } from "./sizing.ts";
+import { guardOpenOrKill } from "./guard.ts";
 
 let client: MandateClient | null = null;
 export const solClient = () => (client ??= new MandateClient());
@@ -79,6 +80,8 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
   try { mint = new PublicKey(a.market); } catch { return { ok: false, status: "rejected", detail: `${a.market} is not a Solana token address` }; }
 
   const usd = usdOf(a, x.limits);
+  // strategy budget, daily loss and expiry, then the user's account limits (guard.ts); spot has no leverage
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode as "practice" | "live", limits: x.limits, usd, leverage: 1 });
   const [su, pool] = await Promise.all([solUsd(), poolFor(mint)]);
   const lamports = lamportsForUsd(usd, su);
   const quote = cpOut(pool.reserveQuote, pool.reserveBase, lamports);
@@ -96,9 +99,9 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
       [x.strategyId, accountId, a.market, usd, JSON.stringify({ action: a, lamportsIn: lamports.toString(), solUsd: su, solUsdSource: `Hyperliquid SOL mark (${market.network})`, priceSource: "devnet pool quote", solPerToken: f.solPerToken }), f.usd, f.tokens],
     );
     const pos = await one<{ id: string }>(
-      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px)
-       values ($1,$2,'practice','solana',$3,'long',$4,$5,$6,$7) returning id`,
-      [x.strategyId, accountId, a.market, f.usd, f.tokens, stop, target],
+      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
+       values ($1,$2,'practice','solana',$3,'long',$4,$5,$6,$7,$8) returning id`,
+      [x.strategyId, accountId, a.market, f.usd, f.tokens, stop, target, usd],
     );
     return { ok: true, status: "practice", detail: `practice buy ${f.tokens} tokens for ${sol(lamports)} SOL ($${usd}) at $${f.usd.toPrecision(6)} each`, orderId: order!.id, positionId: pos!.id };
   }
@@ -148,9 +151,9 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
   );
   const { stop, target } = exitPrices(f.usd, "long", 1, a.stopPct, a.targetPct);
   const pos = await one<{ id: string }>(
-    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px)
-     values ($1,$2,'live','solana',$3,'long',$4,$5,$6,$7) returning id`,
-    [x.strategyId, acct.id, a.market, f.usd, f.tokens, stop, target],
+    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
+     values ($1,$2,'live','solana',$3,'long',$4,$5,$6,$7,$8) returning id`,
+    [x.strategyId, acct.id, a.market, f.usd, f.tokens, stop, target, f.usd * f.tokens],
   );
   return { ok: true, status: "filled", detail: `bought ${f.tokens} tokens for ${sol(spent)} SOL at $${f.usd.toPrecision(6)} each on devnet (${signature})`, orderId: order!.id, positionId: pos!.id };
 }

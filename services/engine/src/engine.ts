@@ -3,8 +3,8 @@
 // and watch open positions for their stops and targets.
 import { StrategyDraft } from "@tome/core";
 import { q, one } from "@tome/db";
-import { evaluate, readSignal, market, type History, type Reading } from "@tome/signals";
-import { execute, closePosition, exitHit, markFor } from "@tome/executor";
+import { evaluate, readSignal, type History, type Reading } from "@tome/signals";
+import { execute, closePosition, exitHit, markFor, LimitError, dayPnl, getAccountLimits, killAll, type KillResult } from "@tome/executor";
 
 export type Notify = (userId: string, event: Record<string, unknown>) => void;
 
@@ -31,7 +31,8 @@ async function historyFor(strategyId: string): Promise<History> {
 export async function tickStrategy(s: any, notify: Notify): Promise<void> {
   const draft = StrategyDraft.parse(s.draft);
   const readings: Record<string, Reading> = {};
-  await Promise.all(draft.signals.map(async (sig) => { readings[sig.id] = await readSignal(sig); }));
+  // the strategy id lets event signals (news, posts, wallet activity) count what is new since this strategy last checked
+  await Promise.all(draft.signals.map(async (sig) => { readings[sig.id] = await readSignal(sig, { strategyId: s.id }); }));
   const prevRow = await one<{ at: Date; values: Record<string, number> }>("select at, values from evaluations where strategy_id = $1 order by at desc limit 1", [s.id]);
   const prev = prevRow ? { values: prevRow.values, at: new Date(prevRow.at).getTime() } : null;
   const e = evaluate(draft, readings, prev, await historyFor(s.id));
@@ -50,6 +51,16 @@ export async function tickStrategy(s: any, notify: Notify): Promise<void> {
     } catch (err) {
       const msg = (err as Error).message;
       await q("update strategies set last_error = $2 where id = $1", [s.id, msg]);
+      if (err instanceof LimitError) {
+        // a limit said no: say which one, and when a loss limit or the expiry is already hit, stop the strategy
+        notify(s.user_id, { type: "limit", scope: err.scope, breach: err.breach, strategyId: s.id, name: draft.name, actionId: action.id, detail: msg });
+        const killed = (err as LimitError & { killed?: KillResult }).killed;
+        if (killed) notify(s.user_id, { type: "kill", reason: "account daily loss limit", mode: s.mode, detail: `Everything in ${s.mode} was stopped and closed: ${msg}.`, ...killed });
+        if (err.breach === "strategy_daily_loss") await stopStrategy(s.id, true, "daily loss limit");
+        if (err.breach === "expired") await stopStrategy(s.id, false, "expired");
+        if (err.breach) break;
+        continue;
+      }
       notify(s.user_id, { type: "action", strategyId: s.id, actionId: action.id, ok: false, status: "rejected", detail: msg });
     }
   }
@@ -80,6 +91,60 @@ export async function watchPositions(notify: Notify): Promise<void> {
   }
 }
 
+/** Stop a running strategy; with `close`, also close what it holds. Returns the close notes. */
+async function stopStrategy(strategyId: string, close: boolean, reason: string): Promise<string[]> {
+  await q("update strategies set status = 'stopped', stopped_at = now(), last_error = $2 where id = $1 and status = 'running'", [strategyId, `stopped: ${reason}`]);
+  if (!close) return [];
+  const open = await q<any>("select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id where p.strategy_id = $1 and p.closed_at is null", [strategyId]);
+  const notes: string[] = [];
+  for (const p of open) notes.push(await closePosition(p, reason));
+  return notes;
+}
+
+/**
+ * Limits that must act even when no new trade is asked for: a strategy past its expiry stops (its open
+ * positions keep their stops and targets); a strategy at its daily loss limit stops and closes; an
+ * account at its daily loss limit has everything in that mode stopped and closed.
+ */
+export async function enforceLimits(notify: Notify): Promise<void> {
+  const running = await q<any>("select id, user_id, mode, draft from strategies where status = 'running'");
+  for (const s of running) {
+    try {
+      const L = s.draft?.limits ?? {};
+      if (L.expiresAt && Date.now() >= Date.parse(L.expiresAt)) {
+        await stopStrategy(s.id, false, "expired");
+        notify(s.user_id, { type: "limit", scope: "strategy", breach: "expired", strategyId: s.id, name: s.draft?.name, detail: `Stopped: it expired on ${String(L.expiresAt).slice(0, 10)}. Open positions keep their stops and targets.` });
+        continue;
+      }
+      if (typeof L.dailyLossUsd === "number") {
+        const d = await dayPnl({ strategyId: s.id });
+        if (d.totalUsd <= -L.dailyLossUsd) {
+          const notes = await stopStrategy(s.id, true, "daily loss limit");
+          notify(s.user_id, { type: "limit", scope: "strategy", breach: "strategy_daily_loss", strategyId: s.id, name: s.draft?.name, detail: `Stopped and closed: down $${Math.abs(d.totalUsd).toFixed(2)} today, at its daily loss limit of $${L.dailyLossUsd}. ${notes.join("; ")}`.trim() });
+        }
+      }
+    } catch (err) {
+      notify(s.user_id, { type: "error", strategyId: s.id, detail: `limit check: ${(err as Error).message}` });
+    }
+  }
+  // account daily loss: only users with something open, one mode at a time
+  const users = await q<{ user_id: string; mode: "practice" | "live" }>(
+    "select distinct s.user_id, p.mode from positions p join strategies s on s.id = p.strategy_id where p.closed_at is null and p.mode in ('practice','live')",
+  );
+  for (const u of users) {
+    try {
+      const { limits } = await getAccountLimits(u.user_id);
+      if (limits.dailyLossUsd === null) continue;
+      const d = await dayPnl({ userId: u.user_id, mode: u.mode });
+      if (d.totalUsd > -limits.dailyLossUsd) continue;
+      const r = await killAll(u.user_id, { mode: u.mode, reason: "account daily loss limit" });
+      notify(u.user_id, { type: "kill", reason: "account daily loss limit", mode: u.mode, detail: `Your ${u.mode} account is down $${Math.abs(d.totalUsd).toFixed(2)} today, at your daily loss limit of $${limits.dailyLossUsd}. Everything in ${u.mode} was stopped and closed.`, ...r });
+    } catch (err) {
+      notify(u.user_id, { type: "error", detail: `account limit check: ${(err as Error).message}` });
+    }
+  }
+}
+
 /** Hold-to-stop: close everything the strategy holds and stop it. */
 export async function killStrategy(strategyId: string, userId: string): Promise<string> {
   const s = await one<any>("select * from strategies where id = $1 and user_id = $2", [strategyId, userId]);
@@ -106,6 +171,7 @@ export function startEngine(notify: Notify, everyMs = 5_000): () => void {
         catch (err) { await q("update strategies set last_error = $2 where id = $1", [s.id, (err as Error).message]); }
       }
       await watchPositions(notify);
+      await enforceLimits(notify);
     } finally {
       busy = false;
     }

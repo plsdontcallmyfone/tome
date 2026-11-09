@@ -2,7 +2,7 @@
 // it trades for, re-checks the strategy's limits, and either simulates the fill (practice) or signs
 // with the user's trading-only agent key (live). The model never reaches this code with raw input.
 import type { Action, Limits, StrategyMode } from "@tome/core";
-import { one, q, config } from "@tome/db";
+import { one, q, config, db } from "@tome/db";
 import {
   ExchangeClient, InfoClient, assertAgentMaySend, limitOrderWire, loadPerpMarket, orderAction, updateLeverageAction, type Network,
 } from "@tome/hl";
@@ -10,6 +10,7 @@ import { market } from "@tome/signals";
 import { unseal } from "./keys.ts";
 import { exitPrices, iocPrice, perpOrderSize, pnlUsd, usdOf } from "./sizing.ts";
 import { closeSolPosition, executeSol } from "./sol.ts";
+import { guardOpenOrKill } from "./guard.ts";
 
 export interface ExecInput {
   strategyId: string;
@@ -48,6 +49,8 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
   const ctx = await market.perp(a.market);
   if (lev > ctx.maxLeverage) throw new Error(`${a.market} allows at most ${ctx.maxLeverage}x`);
   const isBuy = a.side === "long";
+  // strategy budget, daily loss and expiry, then the user's account limits (guard.ts)
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: lev });
   const { net, acct } = await hlAccount(x.userId);
 
   if (x.mode === "practice") {
@@ -62,9 +65,9 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
       [x.strategyId, accountId, a.market, a.side, usd, lev, JSON.stringify({ action: a, priceSource: market.network }), px, sz],
     );
     const pos = await one<{ id: string }>(
-      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px)
-       values ($1,$2,'practice','hyperliquid',$3,$4,$5,$6,$7,$8) returning id`,
-      [x.strategyId, accountId, a.market, a.side, px, sz, stop, target],
+      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
+       values ($1,$2,'practice','hyperliquid',$3,$4,$5,$6,$7,$8,$9) returning id`,
+      [x.strategyId, accountId, a.market, a.side, px, sz, stop, target, usd],
     );
     return { ok: true, status: "practice", detail: `practice ${a.side} ${sz} ${a.market} at ${px.toFixed(4)} (${lev}x, $${usd})`, orderId: order!.id, positionId: pos!.id };
   }
@@ -104,9 +107,10 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
   const entry = Number(filled.avgPx);
   const { stop, target } = exitPrices(entry, a.side!, lev, a.stopPct, a.targetPct);
   const pos = await one<{ id: string }>(
-    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px)
-     values ($1,$2,'live','hyperliquid',$3,$4,$5,$6,$7,$8) returning id`,
-    [x.strategyId, acct.id, a.market, a.side, entry, Number(filled.totalSz), stop, target],
+    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
+     values ($1,$2,'live','hyperliquid',$3,$4,$5,$6,$7,$8,$9) returning id`,
+    // a partial fill commits margin in proportion to what filled
+    [x.strategyId, acct.id, a.market, a.side, entry, Number(filled.totalSz), stop, target, (usd * Number(filled.totalSz)) / sz],
   );
   return { ok: true, status: "filled", detail: `${a.side} ${filled.totalSz} ${a.market} at ${entry} on ${net}`, orderId: order!.id, positionId: pos!.id };
 }
@@ -149,8 +153,41 @@ export async function closePosition(p: any, reason: string): Promise<string> {
   const res = await ex.postL1(act);
   const filled = res?.response?.data?.statuses?.[0]?.filled;
   if (!filled) return `close ${p.market} rejected: ${JSON.stringify(res?.response ?? res)}`;
-  const px = Number(filled.avgPx);
-  const pnl = pnlUsd(p.side, Number(p.entry_px), px, Number(filled.totalSz));
-  await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1", [p.id, px, pnl]);
-  return `closed ${p.market} (${reason}) at ${px}, ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
+  return applyHlClose(p, { avgPx: Number(filled.avgPx), totalSz: Number(filled.totalSz) }, reason);
+}
+
+/**
+ * Record what a reduce-only close actually filled. A full fill closes the position. A partial fill
+ * closes only that part (as its own closed row, with its realised P&L) and leaves the rest open at
+ * the same entry, stop and target, so the watcher keeps working on it.
+ */
+export async function applyHlClose(p: any, fill: { avgPx: number; totalSz: number }, reason: string): Promise<string> {
+  const size = Number(p.size), entry = Number(p.entry_px);
+  const done = Math.min(fill.totalSz, size);
+  const pnl = pnlUsd(p.side, entry, fill.avgPx, done);
+  const sign = pnl >= 0 ? "+" : "";
+  // sizes are venue lot multiples; anything within a billionth of the whole position is the whole position
+  if (size - done <= size * 1e-9) {
+    await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1", [p.id, fill.avgPx, pnl]);
+    return `closed ${p.market} (${reason}) at ${fill.avgPx}, ${sign}$${pnl.toFixed(2)}`;
+  }
+  const share = done / size;
+  const margin = p.margin_usd === null || p.margin_usd === undefined ? null : Number(p.margin_usd);
+  const c = await db().connect();
+  try {
+    await c.query("begin");
+    await c.query(
+      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, opened_at, closed_at, exit_px, pnl_usd, margin_usd)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12,$13,$14)`,
+      [p.strategy_id, p.account_id, p.mode, p.venue, p.market, p.side, entry, done, p.stop_px, p.target_px, p.opened_at, fill.avgPx, pnl, margin === null ? null : margin * share],
+    );
+    await c.query("update positions set size = $2, margin_usd = $3 where id = $1", [p.id, size - done, margin === null ? null : margin * (1 - share)]);
+    await c.query("commit");
+  } catch (e) {
+    await c.query("rollback");
+    throw e;
+  } finally {
+    c.release();
+  }
+  return `closed part of ${p.market} (${reason}): ${done} of ${size} at ${fill.avgPx}, ${sign}$${pnl.toFixed(2)}; ${+(size - done).toPrecision(12)} still open`;
 }
