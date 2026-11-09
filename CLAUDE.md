@@ -14,7 +14,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
 | Claude Code session f86b265f | 2026-11-09 | M2 extension (plan docs/M2-EXTENSION.md): apps/extension (copy of the Cadre wallet, Cadre stripped, EVM + HL tab, side panel chat with browser tools), packages/ui-chat, services/api client tools + wallet sign-in, migration 0005, tome-1.1. Done earlier: tome-1, M0 + M1 | apps/extension, packages/ui-chat, services/api, apps/web chat |
-| Claude subagent of f86b265f (coach C1) | 2026-11-09 | coach C1 (docs/COACH.md): HL info wrappers, packages/coach (round trips, 15 detectors, checkOrder), services/coach ingestion loop, migration 0006 | packages/hl, packages/coach, services/coach, packages/db/migrations/0006 |
+| Claude subagent of f86b265f (coach C1) | 2026-11-09 | coach C1 (docs/COACH.md): HL info wrappers, packages/coach (round trips, 15 detectors, checkOrder), services/coach ingestion loop, migration 0006 (DONE 2026-11-09: 7110d79; wired into the API by the session row, 5435e05) | packages/hl, packages/coach, services/coach, packages/db/migrations/0006 |
 
 ## Rules
 
@@ -60,7 +60,7 @@ initialized (protocol 10%, royalty cap 20%, challenge 600 s, venue 0 = testamm),
 ## tome-1 (docs/TOME-1.md)
 
 tome's model = Claude Opus 5.5 core + weights tome owns. One package, `packages/model` (`@tome/model`): version
-manifest `versions/tome-1.0.json` + `prompts/*.md` (hashed; every message, idea and score stores the version),
+manifest `versions/tome-1.1.json` (1.1 = 1.0 + `prompts/browser.md` for the extension) + `prompts/*.md` (hashed; every message, idea and score stores the version),
 distiller, 3-judge panel, idea scorer (prior weights, ridge refit with a time-split holdout gate), Glicko-2,
 local embeddings (bge-small via transformers.js, no API), retrieval, merkle. `services/ideas` runs the pipeline
 (distill, dedupe, judge, score, paper trade, devnet memo commits, refit) and its loops start inside the API.
@@ -75,6 +75,26 @@ local embeddings (bge-small via transformers.js, no API), retrieval, merkle. `se
   Results in `packages/model/evals/results/`. Run before bumping the version.
 - Ideas integration test: `TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/ideas test` (live judges,
   live prices, one devnet memo).
+
+## Extension (docs/M2-EXTENSION.md)
+
+`apps/extension`: copy of the Cadre wallet (Leather fork, MIT, Hiro notice kept) with the Cadre chain removed.
+Not in the pnpm workspace (own lockfile, pnpm 9): `cd apps/extension && pnpm build` (dist/), load unpacked.
+- Wallet: Solana + EVM accounts (m/44'/60'/0'/0/i), Solana Wallet Standard + window.ethereum (EIP-6963
+  "tome"), Hyperliquid typed data in plain words, Hyperliquid tab (Connect to tome).
+- Side panel (`src/sidepanel/`): the tome chat via `packages/ui-chat` (shared with the web app) with browser tools
+  run in the user's tab after a per-site ask (`tome:agent-sites`). Private fields are never read or typed.
+  Server side: `services/api/src/{client-tools,chat}.ts` (turn pauses on a browser tool, `tool-results` resumes),
+  wallet sign-in `auth-wallet.ts` (secret in `~/.config/tome/auth.env`).
+- Tests: `pnpm test:unit`, `node scripts/ui-check.mjs` (wallet, mocks on 12220-12223), `node scripts/panel-check.mjs`
+  (side panel e2e, live model, test page 12224 + its own API on 12226 against tome_test). Headless only.
+
+## Coach (docs/COACH.md)
+
+`packages/coach` (round trips, 15 detectors, pre-trade check, profile, lines) + `services/coach` (sync linked
+Hyperliquid addresses read-only, mainnet included; loops start in the API, `TOME_COACH=0` turns them off).
+Routes `/api/coach/*`, chat tool `my_trading`. Thresholds: user rules, else `coach.*` config. C1 done; next C2
+(Coach page, rules card in chat), C3 (extension watch mode), C3b (research while you browse), C4, C5 (learning).
 
 ## Running locally
 
