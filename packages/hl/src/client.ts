@@ -33,13 +33,20 @@ export class InfoClient {
     return new InfoClient(baseUrlFor(network));
   }
 
-  async post(body: Record<string, unknown>): Promise<any> {
-    const res = await fetch(`${this.baseUrl}/info`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const text = await res.text();
+  async post(body: Record<string, unknown>, retries = 4): Promise<any> {
+    let res: Response;
+    let text: string;
+    for (let attempt = 0; ; attempt++) {
+      res = await fetch(`${this.baseUrl}/info`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      text = await res.text();
+      // rate limited: back off (1 s, 2 s, 4 s, 8 s) and try again
+      if (res.status !== 429 || attempt >= retries) break;
+      await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+    }
     if (!res.ok) {
       throw new Error(`POST ${this.baseUrl}/info ${body.type}: HTTP ${res.status} ${text.slice(0, 400)}`);
     }
@@ -75,7 +82,54 @@ export class InfoClient {
   spotClearinghouseState(user: string) {
     return this.post({ type: "spotClearinghouseState", user });
   }
+  /** Fills in [startTime, endTime], oldest first, at most 2000 per call (HL keeps the latest 10000). */
+  userFillsByTime(user: string, startTime: number, endTime?: number, aggregateByTime = false) {
+    return this.post({ type: "userFillsByTime", user, startTime, ...(endTime !== undefined ? { endTime } : {}), aggregateByTime }) as Promise<HlFill[]>;
+  }
+  /** Every fill from `startTime` on, paging past the 2000-per-call limit. Fills sharing the last
+   *  timestamp of a page are fetched again and deduped by tid, so none are lost at page edges. */
+  async allFillsSince(user: string, startTime: number, endTime = Date.now(), maxPages = 20): Promise<HlFill[]> {
+    const seen = new Map<number, HlFill>();
+    let from = startTime;
+    for (let page = 0; page < maxPages; page++) {
+      const batch = await this.userFillsByTime(user, from, endTime);
+      let added = 0;
+      for (const f of batch) if (!seen.has(f.tid)) { seen.set(f.tid, f); added++; }
+      if (batch.length < 2000 || added === 0) break;
+      const last = batch[batch.length - 1]!.time;
+      // more than a page of fills on one millisecond would stall; step past it
+      from = last > from ? last : last + 1;
+    }
+    return [...seen.values()].sort((a, b) => a.time - b.time || a.tid - b.tid);
+  }
+  /** The latest 2000 orders with their final status, including trigger (TP/SL) orders and edits. */
+  historicalOrders(user: string) {
+    return this.post({ type: "historicalOrders", user }) as Promise<HlHistoricalOrder[]>;
+  }
+  /** Open orders with trigger details (isTrigger, triggerPx, reduceOnly, isPositionTpsl). */
+  frontendOpenOrders(user: string, dex = "") {
+    return this.post({ type: "frontendOpenOrders", user, dex }) as Promise<HlOrder[]>;
+  }
+  userFunding(user: string, startTime: number, endTime?: number) {
+    return this.post({ type: "userFunding", user, startTime, ...(endTime !== undefined ? { endTime } : {}) }) as Promise<HlFunding[]>;
+  }
+  portfolio(user: string) {
+    return this.post({ type: "portfolio", user }) as Promise<[string, { accountValueHistory: [number, string][]; pnlHistory: [number, string][]; vlm: string }][]>;
+  }
 }
+
+/** A fill as /info reports it (strings are decimal numbers). */
+export interface HlFill {
+  coin: string; px: string; sz: string; side: "B" | "A"; time: number; startPosition: string; dir: string;
+  closedPnl: string; hash: string; oid: number; crossed: boolean; fee: string; tid: number; feeToken?: string;
+}
+export interface HlOrder {
+  coin: string; side: "B" | "A"; limitPx: string; sz: string; oid: number; timestamp: number; triggerCondition: string;
+  isTrigger: boolean; triggerPx: string; isPositionTpsl: boolean; reduceOnly: boolean; orderType: string; origSz: string;
+  tif?: string | null; cloid?: string | null; children?: unknown[];
+}
+export interface HlHistoricalOrder { order: HlOrder; status: string; statusTimestamp: number }
+export interface HlFunding { time: number; hash: string; delta: { type: string; coin: string; usdc: string; szi: string; fundingRate: string } }
 
 export interface ExchangeResult {
   status?: string;
