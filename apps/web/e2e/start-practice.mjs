@@ -13,7 +13,7 @@ await ctx.addInitScript(() => localStorage.setItem("tome.dev.user", "owner"));
 const p = await ctx.newPage();
 const errs = [];
 p.on("pageerror", (e) => errs.push(e.message));
-await p.goto(`http://127.0.0.1:12200/?c=${chatId}`, { waitUntil: "networkidle" });
+await p.goto(`http://127.0.0.1:12200/?c=${chatId}`, { waitUntil: "load" });
 await p.waitForTimeout(3000);
 const card = p.locator(".card", { has: p.locator(".chain") }).first();
 await card.scrollIntoViewIfNeeded();

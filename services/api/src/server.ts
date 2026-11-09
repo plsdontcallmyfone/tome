@@ -13,6 +13,9 @@ import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
+import { limitsRoutes } from "./limits-routes.ts";
+import { makeNotifier, startTelegram } from "@tome/notify";
+import { startRefusal } from "@tome/executor";
 import { coachRoutes } from "./coach-routes.ts";
 import { opsRoutes, allow, requestLimits, applyAdminEnv } from "./ops.ts";
 import { startCoachLoops, coachExtraRoutes } from "@tome/coach-service";
@@ -24,9 +27,11 @@ const HOST = process.env.TOME_API_HOST ?? "127.0.0.1";
 
 // engine events fan out to every open /api/events stream of that user
 const listeners = new Map<string, Set<http.ServerResponse>>();
-const notify: Notify = (userId, event) => {
+const push: Notify = (userId, event) => {
   for (const res of listeners.get(userId) ?? []) res.write(`event: engine\ndata: ${JSON.stringify(event)}\n\n`);
 };
+// every event is also stored as a notification (and sent to Telegram when the user linked it)
+const notify: Notify = makeNotifier(push);
 
 function json(res: http.ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json" });
@@ -119,6 +124,9 @@ const routes: [string, RegExp, Handler][] = [
         if (!st.ready) return json(res, 400, { error: `Your Solana vault is not ready: ${st.why}` });
       }
     }
+    // account limits (max running strategies, a loss limit already hit today) can refuse a start
+    const no = await startRefusal(c.userId);
+    if (no) return json(res, 400, { error: no });
     await q("update strategies set mode = $2, status = 'running', started_at = now(), stopped_at = null, last_eval_at = null where id = $1", [m[1], mode]);
     json(res, 200, { ok: true, mode });
   }],
@@ -141,6 +149,7 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ...ideaRoutes(json, body),
   ...solRoutes(json, body),
+  ...limitsRoutes(json, body, notify),
   ...coachRoutes(json, body, notify),
   ...coachExtraRoutes(json, body),
   ...opsRoutes(json, body, () => ({
@@ -200,3 +209,4 @@ void applyAdminEnv().catch((e) => console.error(`[admin] ${(e as Error).message}
 if (process.env.TOME_ENGINE !== "0") { market.startLive(); startEngine(notify); }
 if (process.env.TOME_IDEAS !== "0") startIdeaLoops();
 if (process.env.TOME_COACH !== "0") startCoachLoops(notify);
+if (process.env.TOME_TELEGRAM !== "0") startTelegram();

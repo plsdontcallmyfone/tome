@@ -7,7 +7,7 @@ const pages = ["/", "/ideas", "/strategies", "/settings", ...(process.argv[2] ? 
 for (const url of pages) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(() => localStorage.setItem("tome.dev.user", "owner"));
-  const p = await ctx.newPage(); await p.goto("http://127.0.0.1:12200" + url, { waitUntil: "networkidle" }); await p.waitForTimeout(2500);
+  const p = await ctx.newPage(); await p.goto("http://127.0.0.1:12200" + url, { waitUntil: "load" }); await p.waitForTimeout(2500);
   const r = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, wide: [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > 391).slice(0, 4).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`) }));
   console.log(r.sw <= 390 ? "ok  " : "WIDE", url, r.sw, r.sw > 390 ? r.wide : "");
   await ctx.close();

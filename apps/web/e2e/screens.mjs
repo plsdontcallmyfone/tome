@@ -18,7 +18,7 @@ async function shoot(name, url, { width = 1440, height = 900, dark = false, full
   const page = await ctx.newPage();
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(`${name}: ${m.type()}: ${m.text().slice(0, 300)}`); });
   page.on("pageerror", (e) => errors.push(`${name}: pageerror: ${e.message.slice(0, 300)}`));
-  await page.goto(BASE + url, { waitUntil: "networkidle" });
+  await page.goto(BASE + url, { waitUntil: "load" });
   await page.waitForTimeout(wait);
   await page.screenshot({ path: `${OUT}${name}.png`, fullPage: width < 700 ? full : false });
   if (width >= 700 && full) {

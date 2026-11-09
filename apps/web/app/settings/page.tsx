@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, usd } from "@/lib/api";
+import { AccountLimits } from "@/components/account-limits";
 
 type Eip1193 = { request: (a: { method: string; params?: unknown[] }) => Promise<any> };
 const eth = (): Eip1193 | undefined => (window as any).ethereum;
@@ -52,6 +53,7 @@ export default function SettingsPage() {
       <p className="sub">Your data, your accounts, your limits.</p>
       {err && <p className="err">{err}</p>}
       <div className="stack">
+        <AccountLimits />
         <div className="card">
           <div className="card-h"><span className="card-t">Training data</span></div>
           <div className="setting">
