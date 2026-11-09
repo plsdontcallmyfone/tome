@@ -188,6 +188,9 @@ importers:
       '@solana/web3.js':
         specifier: ^1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)
+      '@tome/agents':
+        specifier: workspace:*
+        version: link:../agents
       '@tome/coach':
         specifier: workspace:*
         version: link:../../packages/coach
@@ -344,6 +347,28 @@ importers:
       '@tome/db':
         specifier: workspace:*
         version: link:../../packages/db
+    devDependencies:
+      tsx:
+        specifier: ^4.20.5
+        version: 4.23.15
+
+  services/settle:
+    dependencies:
+      '@solana/web3.js':
+        specifier: ^1.99.0
+        version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)
+      '@tome/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@tome/hl':
+        specifier: workspace:*
+        version: link:../../packages/hl
+      '@tome/sol':
+        specifier: workspace:*
+        version: link:../../packages/sol
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
     devDependencies:
       tsx:
         specifier: ^4.20.5
