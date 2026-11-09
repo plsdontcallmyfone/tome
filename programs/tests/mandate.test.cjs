@@ -270,7 +270,20 @@ test('settle: performance fee and royalty on profit above the high-water mark', 
 test('royalty epochs: allocation cap, challenge window, claims, no double claim', async () => {
   const a = royaltyPaid * 6n / 10n, b = royaltyPaid - a;
   const leaves = [leaf(0, 0, payeeA.publicKey, a), leaf(0, 1, payeeB.publicKey, b)];
-  const t = tree(leaves);
+  const local = tree(leaves);
+  // parity: the root and proofs used for every claim below come from the service's own helper
+  // (packages/sol/src/royalty.ts), so what tome posts and hands to authors is what the program accepts
+  const ts = await import('../../packages/sol/src/royalty.ts');
+  const built = ts.royaltyTree(0n, [{ index: 0, payee: payeeA.publicKey.toBytes(), amount: a }, { index: 1, payee: payeeB.publicKey.toBytes(), amount: b }]);
+  assert.ok(built.root.equals(local.root), 'service root equals the reference tree');
+  assert.equal(built.total, royaltyPaid);
+  const t = { root: built.root, proof: (i) => built.proofs[i] };
+  // an odd number of leaves (a carried node) must agree too
+  const three = [0, 1, 2].map((i) => ({ index: i, payee: [payeeA, payeeB, stranger][i].publicKey.toBytes(), amount: BigInt(i + 1) }));
+  const ref3 = tree(three.map((e) => leaf(7, e.index, new PublicKey(e.payee), e.amount)));
+  const got3 = ts.royaltyTree(7n, three);
+  assert.ok(got3.root.equals(ref3.root));
+  for (const e of three) assert.ok(ts.verifyRoyaltyProof(got3.root, 7n, e, got3.proofs[e.index]));
   const E0 = pda(['epoch', le(0, 8)], MP);
   const post = (id, root, total) => mp.methods.postEpoch(bn(id), [...root], bn(total)).accountsStrict({ attestor: attestor.publicKey, config: CONFIG, pool: POOLR, epoch: pda(['epoch', le(id, 8)], MP), systemProgram: SystemProgram.programId }).instruction();
   await fails([post(0, t.root, royaltyPaid + 1n)], [attestor], /OverAllocated/, 'allocate more than came in');

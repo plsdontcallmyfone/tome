@@ -254,7 +254,30 @@ export class MandateClient {
 
   // ---------------------------------------------------------------- settle and royalties
 
-  /** attributedBps 0 is open to anyone; above 0 the attestor must sign. */
+  /** The royalty pool's counters (lamports) and the id the next epoch must use. */
+  async royaltyPool(): Promise<{ totalIn: bigint; totalAllocated: bigint; totalClaimed: bigint; nextEpoch: bigint }> {
+    const info = await this.conn.getAccountInfo(royaltyPoolPda());
+    if (!info) throw new Error("the royalty pool is not set up on this network");
+    const p: any = this.program.coder.accounts.decode("royaltyPool", info.data);
+    const big = (v: any) => BigInt(v.toString());
+    return { totalIn: big(p.totalIn), totalAllocated: big(p.totalAllocated), totalClaimed: big(p.totalClaimed), nextEpoch: big(p.nextEpoch) };
+  }
+  async epoch(epochId: bigint): Promise<{ id: bigint; root: Uint8Array; total: bigint; claimed: bigint; postedTs: number; claimAfterTs: number } | null> {
+    const info = await this.conn.getAccountInfo(epochPda(epochId));
+    if (!info) return null;
+    const e: any = this.program.coder.accounts.decode("epoch", info.data);
+    const big = (v: any) => BigInt(v.toString());
+    return { id: big(e.id), root: Uint8Array.from(e.root), total: big(e.total), claimed: big(e.claimed), postedTs: Number(e.postedTs.toString()), claimAfterTs: Number(e.claimAfterTs.toString()) };
+  }
+  /** True once a leaf has been claimed (its receipt account exists). */
+  async claimed(epochId: bigint, index: number): Promise<boolean> {
+    return (await this.conn.getAccountInfo(claimPda(epochId, index))) !== null;
+  }
+
+  /**
+   * The attestor must sign when the mandate has a royalty rate (even at 0 attributed) or when
+   * attributedBps is above 0. Only a mandate with no royalty rate can be settled by anyone at 0.
+   */
   async settleIx(p: { mandate: PublicKey; feeTo: PublicKey; buybackVault: PublicKey; attributedBps: number; attestor?: PublicKey }): Promise<TransactionInstruction> {
     return this.m.settle(p.attributedBps).accountsStrict({
       config: configPda(), mandate: p.mandate, vault: vaultPda(p.mandate), pool: royaltyPoolPda(), buybackVault: p.buybackVault, feeTo: p.feeTo,
