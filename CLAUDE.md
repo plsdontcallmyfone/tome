@@ -13,7 +13,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
-| Claude Code session f86b265f | 2026-11-08 | tome-1 built (docs/TOME-1.md): packages/model, services/ideas, migrations 0003-0004, ideas UI, evals. Earlier: M0 + M1 (owner still owes Privy app + HL testnet USDC). Next: Solana executor via mandate, M2 extension, M4 agents + royalties | everything (new repo) |
+| Claude Code session f86b265f | 2026-11-09 | M2 extension (plan ~/.claude/plans/swirling-seeking-puppy.md): apps/extension (copy of the Cadre wallet, Cadre stripped, EVM + HL tab, side panel chat with browser tools), packages/ui-chat, services/api client tools + wallet sign-in, migration 0005, tome-1.1. Done earlier: tome-1, M0 + M1 | apps/extension, packages/ui-chat, services/api, apps/web chat |
 
 ## Rules
 

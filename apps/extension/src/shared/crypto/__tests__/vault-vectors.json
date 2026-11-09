@@ -1,0 +1,14 @@
+[
+  {
+    "phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "password": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+    "saltFill": 17,
+    "encrypted": "11111111111111111111111111111111efc95137aa9a058e79211ebebd1ca6a79ea40706f1df0232493e080dfd9998ee7b67f1da1b9bb79c9b381efe6a00ea2549eebf081932895337c46f2e2f9f6cda"
+  },
+  {
+    "phrase": "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth title",
+    "password": "hunter2-encryption-key",
+    "saltFill": 90,
+    "encrypted": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a734fb00caec94f265e744c9dd9c1fe1e1e1313b5caaf70180aac1aca85305b4de51f6c4c465de5a1b060df00ec7c7cdff90a8aba36adcfc08fe41326d326df97c4f2c8be95190347f8299f857794e526"
+  }
+]

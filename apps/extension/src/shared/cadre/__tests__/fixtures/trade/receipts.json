@@ -1,0 +1,7 @@
+{
+ "source": "devnet slow_hand (house trader) receipt posts, cadre-api /v1/profiles/{account}/posts, 2026-10-21",
+ "bodies": [
+  "receipt sol:5P8wpGiagtV3yNVdcqR3SN7mpVFzi496c8VLocFZsANNELawMLH4RNNfPnsWHvoz4adWFzwgwAxKegJnYLbfQNeu pumpswap buy: 0.004 SOL for 144330.763663 CADRE; house trade; stance buy 2 decided by req_66eb6f864eb41ecf2f88b8e9",
+  "receipt sol:oS9UTrWw96gjDX9VDrMHso7RgyBiQnrz6kjHeeSbhxC2Qf6EunTAzgQchX1JGKDGEAThZibiGyApREkVF2jTB4Z pumpswap buy: 0.004 SOL for 145385.348432 CADRE; house trade; stance buy 2 decided by req_fcca6e4151c82a853f7a8e90"
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "transaction": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAsTYQ0RiMslzQH0tETkmSU9Uqm/ekfSNxeEjOekeIPNI5ZJFxpAHBnwMB5kyFPonFDaMLkAx2vtgtUkcsQrx+t2qFMAE/N3aNu5hAIjzJGh7yE5kHHjB5/Ykx5Yy1Hv6y6mVAmtJmvH5XOGlxQjJpdICVy3XunoZmCKugCdyko//bSQ95S9NR5k/KeToK1BnpTLJSons2wYY9xjezvToUZk/63Vx/Q+zzFe5H2A9U+YXfhK82aBiGKkUTUqvU/5rM4bv4NaodQBGix+3mdxuV/fuFoFTZeT8/toevM7zxP1bETsyC8tgNmyQuFp7WuYF6OGlyTvp7KC47irSVW6sTPgrAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQSRuzH14/oHkF3OkaWVBmTeSOgdkR5ffbz61FEJgEMuJC6ZE/h9VqhnxHNLS7BTTIztuCkvq7vcraYWOIeFw1oyXJY9OJInxuz0QKRSODYMLWhOZ2v8QhASOe9jb6fhZon5nAvj0ENmaxcUA0IASXs/U0ZqTGpuJDYIyH1mNMeUDBkZv5SEXMv/srbpyw5vnvIzlu8X3EmssQ5s6QAAAAOVKcJUog59hwLm4YHmJHBOSFuR6cbYvtzvschaUWHReDBTe/IJexnaUJQgYu2VAZfQpjTFW1XG01PgJDBjpqGMGm4hX/quBhPtof2NGGMA12sQ53BrrO1WYoPAAAAAAAQbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBt324e51j94YQl285GzN2rYa/E2DuQ0n/r35KNihi/yF8vRFumE2cO3OJ6qLHghkARdTiPUQWxTfUtBzzvZdywQNAAUCgBoGAAsGAAUAEAgRAQEPEQEACgwQBgUHAhIRCAMJBA4PGF32gjzn6UCyQEIPAAAAAAAZAAAAAAAAABEDBQAAAQk=",
+ "encoding": "base64",
+ "version": "legacy",
+ "fee_payer": "7Xr74d3Mrrfi73PhwrkZzfVQTSAWxTQWaMVjhr1ormWD",
+ "signers": [
+  "7Xr74d3Mrrfi73PhwrkZzfVQTSAWxTQWaMVjhr1ormWD"
+ ],
+ "signers_cx": [
+  "Cx610d1188Cb25CD01f4B444e499253d52a9bf7a47D23717848Ce7A47883cD2396"
+ ],
+ "recent_blockhash": "A1t6SGd6bwLuctYcEqGRSv1Lbxmrr5sSssbJTGfix7ZC",
+ "last_valid_block_height": 500895761,
+ "summary": {
+  "seller": "7Xr74d3Mrrfi73PhwrkZzfVQTSAWxTQWaMVjhr1ormWD",
+  "mint": "BwJqbsJUXshRj9ABxXs4RZ838kZrSqw8TT4CKMNfEu5e",
+  "amount_spl": "1000000",
+  "token_account": "Dtb3M47SoaTAwNTRinQZyZXTUxbySG9UWGFEssTVFZYF",
+  "balance_spl": "24826184826579",
+  "quote_sol_out_lamports": "27",
+  "min_sol_out_lamports": "25",
+  "slippage_bps": 300,
+  "fee_allowance_bps": 125,
+  "capped_at_real_reserve": false,
+  "venue": "pumpswap",
+  "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+  "instruction": "sell_v2",
+  "pool": "5vKCFRAKp4bxvGCxJL1S2vuTgjYEXoMHMQ8rnFGo5kfZ",
+  "buyback_fee_recipient": "AktftA98kSWAxn6kVSoqBXBELUArjKu2H9WmKB48ULFY",
+  "wsol_account": "Chabr1UM4XxWTPztjWnN1eYcggf3kbFCdXki5xYqrBXY"
+ },
+ "note": "sells exactly amount_spl and fails without moving funds if the SOL out (pump's fee deducted) is below min_sol_out; the quote is constant product, min_sol_out is that less a 1.25% fee allowance and slippage",
+ "sign_with": "Wallet Standard solana:signAndSendTransaction (or signTransaction, then POST /v1/tx/solana)"
+}

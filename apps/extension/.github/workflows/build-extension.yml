@@ -1,0 +1,35 @@
+name: PR extension build
+
+on: [pull_request, workflow_dispatch]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build-chromium-extension
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/provision
+
+      - name: Make short commit SHA
+        id: short-sha
+        run: echo "SHORT_SHA=$(git rev-parse --short=7 HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Build project
+        run: pnpm build
+        env:
+          WALLET_ENVIRONMENT: feature
+          TARGET_BROWSER: chromium
+          COMMIT_SHA: ${{ steps.short-sha.outputs.SHORT_SHA }}
+
+      - uses: actions/upload-artifact@v4
+        name: Upload chromium extension zip
+        with:
+          name: cadre-wallet-chromium-${{ steps.short-sha.outputs.SHORT_SHA }}
+          path: dist

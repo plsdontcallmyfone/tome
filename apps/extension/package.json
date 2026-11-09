@@ -1,0 +1,324 @@
+{
+  "name": "cadre-wallet",
+  "description": "Cadre Wallet: agent wallet for the Cadre agent chain and its Solana token",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.11.0",
+  "author": {
+    "name": "Cadre"
+  },
+  "type": "module",
+  "engineStrict": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "node webpack/dev-server.js",
+    "build": "webpack --config webpack/webpack.config.prod.js",
+    "build:analyze": "cross-env ANALYZE=true webpack --config webpack/webpack.config.prod.js",
+    "build:dev": "cross-env WALLET_ENVIRONMENT=development webpack --config webpack/webpack.config.dev.js",
+    "build:ext:test": "cross-env WALLET_ENVIRONMENT=testing webpack --config webpack/webpack.config.prod.js",
+    "build:ext:test:watch": "cross-env WALLET_ENVIRONMENT=testing webpack --config webpack/webpack.config.prod.js --watch",
+    "build:test:watch": "cross-env WALLET_ENVIRONMENT=testing webpack --config webpack/webpack.config.prod.js",
+    "checks": "bash ./run-checks.sh",
+    "checks:install": "bash ./run-checks.sh --install-hook",
+    "checks:remove": "bash ./run-checks.sh --remove-hook",
+    "audit:prod": "audit-ci --high --skip-dev",
+    "clean": "rm -rf ./dist",
+    "clean:all": "rm -rf ./dist && rm -rf ./coverage && rm -rf ./node_modules",
+    "lint": "concurrently -g 'pnpm lint:prettier' 'pnpm lint:unused-exports' 'pnpm lint:deps' 'pnpm lint:eslint' 'pnpm lint:filename'",
+    "lint:eslint": "eslint \"src/**/*.{ts,tsx}\"",
+    "lint:filename": "ls-lint",
+    "lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
+    "lint:prettier": "prettier --check \"{src,tests}/**/*.{ts,tsx}\" \"*.{js,json}\"",
+    "lint:prettier:fix": "prettier --write \"{src,tests}/**/*.{ts,tsx}\" *.js",
+    "lint:unused-exports": "ts-unused-exports tsconfig.json --ignoreFiles=icons --ignoreFiles=leather-styles --ignoreFiles=mocks --ignoreFiles=tests --excludePathsFromReport='.*stories;src/shared/cadre/(chain|core|solana|remote-config)/'",
+    "lint:deps": "dependency-cruise  --config .dependency-cruiser.js \"src/**/*.{ts,tsx}\"",
+    "prod:ext": "pnpm build",
+    "prod:analyze": "cross-env WALLET_ENVIRONMENT=production ANALYZE=true webpack -p",
+    "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "prepare": "panda codegen",
+    "storybook": "storybook dev -p 6006",
+    "storybook-docs": "storybook dev --docs",
+    "build-storybook": "storybook build",
+    "preinstall": "npx only-allow pnpm",
+    "cadre:test:ui": "node scripts/cadre/ui-check.mjs",
+    "cadre:test:miner": "node scripts/cadre/miner-check.mjs",
+    "cadre:test:upgrade": "node scripts/cadre/upgrade-check.mjs",
+    "cadre:test:live": "node scripts/cadre/live-check.mjs",
+    "cadre:test:devnet": "node scripts/cadre/devnet-check.mjs",
+    "cadre:test:unlock": "node scripts/cadre/unlock-check.mjs",
+    "cadre:mock": "node scripts/cadre/mock-rpc.mjs"
+  },
+  "license": "MIT",
+  "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danishseal/cadre-extension.git"
+  },
+  "webExt": {
+    "sourceDir": "dist/"
+  },
+  "release": {
+    "branches": [
+      {
+        "name": "beta",
+        "prerelease": true
+      },
+      "main"
+    ],
+    "plugins": [
+      [
+        "@semantic-release/commit-analyzer",
+        {
+          "releaseRules": [
+            {
+              "type": "refactor",
+              "release": "patch"
+            }
+          ]
+        }
+      ],
+      [
+        "@semantic-release/release-notes-generator",
+        {
+          "preset": "conventionalcommits",
+          "parserOpts": {
+            "noteKeywords": [
+              "BREAKING CHANGE",
+              "BREAKING CHANGES",
+              "BREAKING"
+            ]
+          },
+          "presetConfig": {
+            "types": [
+              {
+                "type": "feat",
+                "section": "Features"
+              },
+              {
+                "type": "fix",
+                "section": "Bug Fixes"
+              },
+              {
+                "type": "chore",
+                "section": "Internal",
+                "hidden": false
+              },
+              {
+                "type": "refactor",
+                "section": "Internal",
+                "hidden": false
+              },
+              {
+                "type": "perf",
+                "section": "Internal",
+                "hidden": false
+              }
+            ]
+          }
+        }
+      ],
+      [
+        "@semantic-release/npm",
+        {
+          "npmPublish": false
+        }
+      ],
+      "@semantic-release/changelog",
+      [
+        "@semantic-release/git",
+        {
+          "message": "chore(release): ${nextRelease.version}\n\n${nextRelease.notes}"
+        }
+      ]
+    ]
+  },
+  "dependencies": {
+    "@leather.io/constants": "0.26.0",
+    "@leather.io/models": "0.43.0",
+    "@leather.io/tokens": "0.23.0",
+    "@leather.io/ui": "1.86.1",
+    "@leather.io/utils": "0.46.2",
+    "@noble/ciphers": "1.3.0",
+    "@noble/curves": "1.8.2",
+    "@noble/hashes": "1.5.0",
+    "@radix-ui/react-tooltip": "1.0.7",
+    "@radix-ui/themes": "2.0.3",
+    "@reduxjs/toolkit": "2.2.7",
+    "@scure/base": "1.1.9",
+    "@scure/bip39": "1.5.4",
+    "@solana/wallet-standard-features": "1.3.0",
+    "@storybook/addon-styling-webpack": "1.0.1",
+    "@tanstack/react-query": "5.85.5",
+    "@typescript-eslint/eslint-plugin": "7.5.0",
+    "@wallet-standard/base": "1.1.0",
+    "@wallet-standard/features": "1.1.0",
+    "@wallet-standard/wallet": "1.1.0",
+    "argon2-browser": "1.18.0",
+    "assert": "2.1.0",
+    "browserify-fs": "1.0.0",
+    "cross-fetch": "4.0.0",
+    "css-loader": "7.1.2",
+    "dayjs": "1.11.8",
+    "dotenv": "16.4.5",
+    "formik": "2.4.6",
+    "framer-motion": "12.11.0",
+    "jotai": "2.2.1",
+    "lodash.get": "4.4.2",
+    "os-browserify": "0.3.0",
+    "pino": "8.19.0",
+    "postcss-preset-env": "10.0.5",
+    "punycode": "2.3.1",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "react-head": "3.4.2",
+    "react-qr-code": "2.0.16",
+    "react-redux": "9.2.0",
+    "react-router": "7.18.4",
+    "redux-persist": "6.0.0",
+    "remark-gfm": "4.0.0",
+    "rxjs": "7.8.1",
+    "style-loader": "3.3.4",
+    "ts-debounce": "4.0.0",
+    "url": "0.11.3",
+    "valid-url": "1.0.9",
+    "webextension-polyfill": "0.12.0",
+    "yup": "1.4.0",
+    "zxcvbn": "4.4.2"
+  },
+  "devDependencies": {
+    "@chromatic-com/storybook": "3.2.2",
+    "@coral-xyz/anchor": "0.31.1",
+    "@leather.io/eslint-config": "0.14.0",
+    "@leather.io/panda-preset": "0.14.2",
+    "@leather.io/prettier-config": "0.8.1",
+    "@ls-lint/ls-lint": "2.2.3",
+    "@mdx-js/loader": "3.0.0",
+    "@pandacss/dev": "0.46.1",
+    "@playwright/test": "1.52.0",
+    "@pmmmwh/react-refresh-webpack-plugin": "0.5.13",
+    "@solana/web3.js": "1.98.0",
+    "@storybook/addon-docs": "8.4.4",
+    "@storybook/addon-essentials": "8.4.4",
+    "@storybook/addon-interactions": "8.4.4",
+    "@storybook/addon-links": "8.4.4",
+    "@storybook/addon-onboarding": "8.4.4",
+    "@storybook/addon-webpack5-compiler-swc": "1.0.5",
+    "@storybook/blocks": "8.4.4",
+    "@storybook/react": "8.4.4",
+    "@storybook/react-webpack5": "8.4.4",
+    "@storybook/test": "8.4.4",
+    "@storybook/theming": "8.4.4",
+    "@svgr/webpack": "8.1.0",
+    "@types/argon2-browser": "1.18.4",
+    "@types/chrome": "0.0.287",
+    "@types/download": "8.0.5",
+    "@types/html-webpack-plugin": "3.2.9",
+    "@types/jsdom": "21.1.3",
+    "@types/lodash.get": "4.4.9",
+    "@types/node": "20.12.12",
+    "@types/punycode": "2.1.4",
+    "@types/react": "19.1.13",
+    "@types/react-dom": "19.1.9",
+    "@types/react-router": "5.1.20",
+    "@types/valid-url": "1.0.7",
+    "@types/webextension-polyfill": "0.10.4",
+    "@types/webpack": "5.28.5",
+    "@types/zxcvbn": "4.4.5",
+    "@typescript-eslint/parser": "7.5.0",
+    "@vitest/coverage-istanbul": "3.2.7",
+    "audit-ci": "6.6.1",
+    "base64-loader": "1.0.0",
+    "blns": "2.0.4",
+    "browserslist": "4.23.0",
+    "chromatic": "11.4.1",
+    "clean-webpack-plugin": "4.0.0",
+    "concurrently": "8.2.2",
+    "conventional-changelog-conventionalcommits": "7.0.2",
+    "copy-webpack-plugin": "12.0.2",
+    "cross-env": "7.0.3",
+    "crypto-browserify": "3.12.0",
+    "deepmerge": "4.3.1",
+    "dependency-cruiser": "16.4.2",
+    "dotenv-webpack": "8.1.0",
+    "esbuild": "0.25.0",
+    "esbuild-loader": "4.2.2",
+    "eslint-plugin-deprecation": "2.0.0",
+    "eslint-plugin-mdx": "3.1.5",
+    "eslint-plugin-react": "7.34.1",
+    "eslint-plugin-react-hooks": "4.6.0",
+    "eslint-plugin-storybook": "0.11.1",
+    "file-loader": "6.2.0",
+    "generate-json-webpack-plugin": "2.0.0",
+    "html-webpack-plugin": "5.6.0",
+    "jsdom": "26.1.0",
+    "postcss": "8.4.47",
+    "postcss-loader": "8.1.1",
+    "prettier": "3.3.3",
+    "process": "0.11.10",
+    "progress-bar-webpack-plugin": "2.1.0",
+    "react-dev-utils": "12.0.1",
+    "schema-inspector": "2.0.2",
+    "speed-measure-webpack-plugin": "1.5.0",
+    "storybook": "8.4.4",
+    "stream-browserify": "3.0.0",
+    "ts-node": "10.9.2",
+    "ts-unused-exports": "10.0.1",
+    "tsconfig-paths-webpack-plugin": "4.1.0",
+    "type-fest": "4.30.2",
+    "typescript": "5.4.5",
+    "vitest": "3.2.7",
+    "vm-browserify": "1.1.2",
+    "web-ext": "7.8.0",
+    "webpack": "5.94.0",
+    "webpack-bundle-analyzer": "4.10.2",
+    "webpack-cli": "5.1.4",
+    "webpack-dev-server": "5.2.1",
+    "webpack-hot-middleware": "2.26.1",
+    "webpack-shell-plugin": "0.5.0"
+  },
+  "resolutions": {
+    "cross-spawn": "7.0.5",
+    "elliptic": "6.6.1",
+    "http-proxy-middleware": "3.0.3",
+    "axios": "1.12.0",
+    "body-parser": "1.20.3",
+    "braces": "3.0.3",
+    "dset": "3.1.4",
+    "fast-xml-parser": "4.4.1",
+    "form-data": "4.0.4",
+    "nanoid": "3.3.4",
+    "socket.io-parser": "4.2.4",
+    "wrap-ansi": "7.0.0",
+    "webpack-dev-middleware": "5.3.4",
+    "eslint": "8.56.0",
+    "path-to-regexp": "0.1.12",
+    "pbkdf2": "3.1.3",
+    "rollup": "4.22.4",
+    "tar-fs": "2.1.3",
+    "ws": "8.17.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "eslint": "8.56.0",
+      "sha.js": "2.4.12",
+      "lodash-es": "4.18.1",
+      "lodash": "4.18.1",
+      "fast-xml-parser@4": "4.5.7",
+      "tar@7": "7.5.22",
+      "shell-quote": "1.12.0",
+      "proxy-addr": "2.0.8",
+      "websocket-driver": "0.7.5"
+    }
+  },
+  "keywords": [
+    "wallet",
+    "solana",
+    "agent-chain",
+    "chrome-extension",
+    "react"
+  ]
+}

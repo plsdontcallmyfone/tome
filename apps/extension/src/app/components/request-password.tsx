@@ -1,0 +1,108 @@
+import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { SettingsSelectors } from '@tests/selectors/settings.selectors';
+import { Box, Stack, styled } from 'cadre-styles/jsx';
+
+import { Button, Input, Link } from '@cadre/ui';
+
+import { RouteUrls } from '@shared/route-urls';
+
+import { useKeyActions } from '@app/common/hooks/use-key-actions';
+import { buildEnterKeyEvent } from '@app/common/hooks/use-modifier-key';
+import { WaitingMessages, useWaitingMessage } from '@app/common/hooks/use-waiting-message';
+import { Card, Page } from '@app/components/layout';
+import { Wordmark } from '@app/components/wordmark/wordmark';
+
+import { ErrorLabel } from './error-label';
+
+const waitingMessages: WaitingMessages = {
+  '2': 'Verifying password…',
+  '10': 'Still working…',
+  '20': 'Almost there',
+};
+
+const caption =
+  'Your password is used to secure your Secret Key and is only used locally on your device.';
+
+interface RequestPasswordProps {
+  onSuccess(): void;
+  showForgotPassword?: boolean;
+}
+export function RequestPassword({ onSuccess, showForgotPassword = false }: RequestPasswordProps) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const { unlockWallet } = useKeyActions();
+  const navigate = useNavigate();
+
+  const [isRunning, waitingMessage, startWaitingMessage, stopWaitingMessage] =
+    useWaitingMessage(waitingMessages);
+
+  const submit = useCallback(async () => {
+    startWaitingMessage();
+    setError('');
+    try {
+      await unlockWallet(password);
+      onSuccess();
+    } catch (error) {
+      setError('The password you entered is invalid');
+    }
+    stopWaitingMessage();
+  }, [startWaitingMessage, stopWaitingMessage, unlockWallet, password, onSuccess]);
+
+  return (
+    <Page>
+      <Card
+        contentStyle={{
+          p: 'space.00',
+        }}
+        header={
+          <styled.h1 p="space.04" hideBelow="sm">
+            <Box px="space.02">
+              <Wordmark />
+            </Box>
+          </styled.h1>
+        }
+        footer={
+          <Button
+            data-testid={SettingsSelectors.UnlockWalletBtn}
+            disabled={isRunning || !!error}
+            aria-busy={isRunning}
+            onClick={submit}
+            variant="solid"
+            fullWidth
+          >
+            Continue
+          </Button>
+        }
+      >
+        <Stack gap="space.05" px="space.05" minHeight="330px">
+          <styled.h3 textStyle="heading.03">Enter your password</styled.h3>
+          <styled.p textStyle="label.02">{(isRunning && waitingMessage) || caption}</styled.p>
+          <Input.Root>
+            <Input.Label>Enter your password</Input.Label>
+            <Input.Field
+              autoFocus
+              autoCapitalize="off"
+              autoComplete="off"
+              type="password"
+              data-testid={SettingsSelectors.EnterPasswordInput}
+              value={password}
+              onChange={event => {
+                setError('');
+                setPassword(event.currentTarget.value);
+              }}
+              onKeyUp={buildEnterKeyEvent(submit)}
+            />
+          </Input.Root>
+          {showForgotPassword && (
+            <Link width="fit-content" onClick={() => navigate(RouteUrls.ForgotPassword)}>
+              Forgot password?
+            </Link>
+          )}
+          {error && <ErrorLabel width="100%">{error}</ErrorLabel>}
+        </Stack>
+      </Card>
+    </Page>
+  );
+}
