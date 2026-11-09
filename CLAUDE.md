@@ -13,8 +13,11 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
-| Claude Code session f86b265f | 2026-11-09 | M2 extension DONE 2026-11-09 (docs/M2-EXTENSION.md; wallet unit 72, UI 15/15, panel e2e 9/9 live). Coach C1 done + wired (docs/COACH.md). Next: coach C2 (Coach page, rules card), C3 watch mode, C3b research while you browse; tome-1.1 evals with browser cases; owner still owes Privy app + HL testnet USDC | apps/extension, packages/ui-chat, services/api, apps/web chat |
+| Claude Code session f86b265f | 2026-11-09 | M2 extension DONE 2026-11-09 (docs/M2-EXTENSION.md; wallet unit 72, UI 15/15, panel e2e 9/9 live). Coach C1 done + wired (docs/COACH.md). Now: full backend, docs/BACKEND.md (B1 to B7), wiring worker output into services/api. Then: coach C2 (Coach page, rules card), C3 watch mode, C3b research while you browse; tome-1.1 evals with browser cases; owner still owes Privy app + HL testnet USDC | apps/extension, packages/ui-chat, services/api, apps/web chat |
 | Claude subagent of f86b265f (coach C1) | 2026-11-09 | coach C1 (docs/COACH.md): HL info wrappers, packages/coach (round trips, 15 detectors, checkOrder), services/coach ingestion loop, migration 0006 (DONE 2026-11-09: 7110d79; wired into the API by the session row, 5435e05) | packages/hl, packages/coach, services/coach, packages/db/migrations/0006 |
+| Claude subagent of f86b265f (backend B1) | 2026-11-09 | docs/BACKEND.md B1: Solana trading through the mandate vault (packages/sol client, executor Solana branch, connect flow functions, migration 0007) | packages/sol, services/executor, services/engine (venue branch only), services/api/src/sol.ts + sol-routes.ts, migration 0007 |
+| Claude subagent of f86b265f (backend B3) | 2026-11-09 | docs/BACKEND.md B3: signal reader registry + new readers (Solana price, indicators, calendar, news, X, wallet, forecast), HL websocket, migration 0008 | services/signals, packages/hl (ws.ts only), packages/core signal params, migration 0008 |
+| Claude subagent of f86b265f (backend B4) | 2026-11-09 | docs/BACKEND.md B4: coach C2 + C5 server side (rules tool, address proof, profiles, trader rating, habit model, trade links, trade commits, research endpoint), Coach web page, migration 0009 | services/coach, packages/coach, packages/model (generic refitGate), services/ideas/src/commit.ts, apps/web/app/coach, migration 0009 |
 
 ## Rules
 
