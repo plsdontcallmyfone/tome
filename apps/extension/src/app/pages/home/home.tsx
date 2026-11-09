@@ -65,8 +65,6 @@ export function Home() {
       width="100%"
       bg="ink.1"
       borderRadius="lg"
-      animation="fadein"
-      animationDuration="500ms"
     >
       <Box px={{ base: 'space.05', md: 0 }} pb={{ base: 'space.05', md: 0 }}>
         <AccountCard
