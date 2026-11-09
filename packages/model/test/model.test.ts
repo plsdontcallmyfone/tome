@@ -113,3 +113,38 @@ test("a judge far from the others on most items is benched and left out of the m
   expect(vs[2]!.benched).toBe(true);
   expect(medianItems(vs)!.causal_depth).toBe(3);
 });
+
+// generic ridge + gate (used by the coach habit model), with row weights
+import { fitRidgeOn, predictOn, refitGateOn } from "../src/scorer.ts";
+
+test("generic ridge recovers weights over any feature names, and zero-weight rows are left out", () => {
+  const keys = ["a", "b"] as const;
+  const rows = Array.from({ length: 200 }, (_, i) => {
+    const a = (i * 7) % 2, b = (i * 3) % 5 === 0 ? 1 : 0;
+    return { f: { a, b }, y: 50 - 8 * a + 3 * b, t: i };
+  });
+  const p = fitRidgeOn(keys, rows, 1e-6);
+  expect(p.weights.a).toBeCloseTo(-8, 3);
+  expect(p.weights.b).toBeCloseTo(3, 3);
+  expect(predictOn(keys, p, { a: 1 })).toBeCloseTo(42, 2);
+  // rows that say the opposite but carry no weight change nothing
+  const noise = rows.map((r) => ({ ...r, y: 100 - r.y, w: 0 }));
+  const q = fitRidgeOn(keys, [...rows, ...noise], 1e-6);
+  expect(q.weights.a).toBeCloseTo(-8, 3);
+  // and heavier rows pull the fit toward themselves
+  const heavy = fitRidgeOn(keys, [...rows.map((r) => ({ ...r, w: 1 })), ...rows.map((r) => ({ ...r, y: 50 + 8 * (r.f.a ?? 0), w: 9 }))], 1e-6);
+  expect(heavy.weights.a).toBeGreaterThan(5);
+});
+
+test("generic gate counts weight toward the minimum and names its rows", () => {
+  const keys = ["a"] as const;
+  const rows = Array.from({ length: 100 }, (_, i) => ({ f: { a: i % 2 }, y: 50 - 10 * (i % 2) + ((i * 13) % 7) / 10, t: i, w: 0.25 }));
+  const nul = { bias: 50, weights: { a: 0 } };
+  const few = refitGateOn(keys, rows, nul, { lambda: 1, minGain: 0.02, minRows: 50, what: "weighted real trades" });
+  expect(few.accepted).toBe(false);
+  if (!few.accepted) expect(few.reason).toBe("only 25 weighted real trades, need 50");
+  const ok = refitGateOn(keys, rows, nul, { lambda: 1, minGain: 0.02, minRows: 20 });
+  expect(ok.accepted).toBe(true);
+  // a model that is already right is not replaced
+  if (ok.accepted) expect(refitGateOn(keys, rows, ok.params, { lambda: 1, minGain: 0.02, minRows: 20 }).accepted).toBe(false);
+});

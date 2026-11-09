@@ -55,30 +55,51 @@ export function outcomeP(x: { excessPct: number; dailyVolPct: number; horizonDay
   return { p: 0.7 * ret + 0.3 * (50 + 50 * skill), brier, z };
 }
 
-export interface Row { f: Record<Feature, number>; y: number; t: number }
+export interface Row { f: Record<Feature, number>; y: number; t: number; w?: number }
 
-/** Ridge regression with an unpenalised intercept (closed form on centred data). */
-export function fitRidge(rows: Row[], lambda: number): LinearParams {
-  const n = rows.length, d = FEATURES.length;
+/** A row for any linear model: named features, a target, a time, and an optional weight (default 1). */
+export interface RowOf<K extends string> { f: Partial<Record<K, number>>; y: number; t: number; w?: number }
+export interface LinearParamsOf<K extends string> { bias: number; weights: Record<K, number> }
+
+/**
+ * Ridge regression over any named feature list, with an unpenalised intercept (closed form on centred
+ * data). Rows may carry a weight; a weight of 0 leaves the row out, and unweighted rows count as 1.
+ */
+export function fitRidgeOn<K extends string>(keys: readonly K[], rows: RowOf<K>[], lambda: number): LinearParamsOf<K> {
+  const used = rows.filter((r) => (r.w ?? 1) > 0);
+  const n = used.length, d = keys.length;
   if (n < 2) throw new Error("need at least 2 rows");
-  const X = rows.map((r) => FEATURES.map((k) => r.f[k] ?? 0));
-  const y = rows.map((r) => r.y);
-  const xm = FEATURES.map((_, j) => X.reduce((a, row) => a + row[j]!, 0) / n);
-  const ym = y.reduce((a, b) => a + b, 0) / n;
+  const X = used.map((r) => keys.map((k) => r.f[k] ?? 0));
+  const y = used.map((r) => r.y);
+  const w = used.map((r) => r.w ?? 1);
+  const W = w.reduce((a, b) => a + b, 0);
+  const xm = keys.map((_, j) => X.reduce((a, row, r) => a + w[r]! * row[j]!, 0) / W);
+  const ym = y.reduce((a, b, r) => a + w[r]! * b, 0) / W;
   const A = Array.from({ length: d }, (_, i) => Array.from({ length: d }, (_, j) => (i === j ? lambda : 0)));
   const b = new Array(d).fill(0);
   for (let r = 0; r < n; r++) {
     const xc = X[r]!.map((v, j) => v - xm[j]!);
     const yc = y[r]! - ym;
     for (let i = 0; i < d; i++) {
-      b[i] += xc[i]! * yc;
-      for (let j = 0; j < d; j++) A[i]![j]! += xc[i]! * xc[j]!;
+      b[i] += w[r]! * xc[i]! * yc;
+      for (let j = 0; j < d; j++) A[i]![j]! += w[r]! * xc[i]! * xc[j]!;
     }
   }
-  const w = solve(A, b);
-  const weights = {} as Record<Feature, number>;
-  FEATURES.forEach((k, j) => (weights[k] = w[j]!));
-  return { bias: ym - FEATURES.reduce((a, _, j) => a + xm[j]! * w[j]!, 0), weights };
+  const sol = solve(A, b);
+  const weights = {} as Record<K, number>;
+  keys.forEach((k, j) => (weights[k] = sol[j]!));
+  return { bias: ym - keys.reduce((a, _, j) => a + xm[j]! * sol[j]!, 0), weights };
+}
+
+export function predictOn<K extends string>(keys: readonly K[], p: LinearParamsOf<K>, f: Partial<Record<K, number>>): number {
+  let y = p.bias;
+  for (const k of keys) y += (p.weights[k] ?? 0) * (f[k] ?? 0);
+  return y;
+}
+
+/** Ridge regression for the idea scorer's features. */
+export function fitRidge(rows: Row[], lambda: number): LinearParams {
+  return fitRidgeOn(FEATURES, rows, lambda);
 }
 
 function solve(A: number[][], b: number[]): number[] {
@@ -121,21 +142,35 @@ export function spearman(a: number[], b: number[]): number {
 }
 
 /**
- * Time-split refit gate: fit on the earliest 70%, compare against the active params on the latest 30%.
- * The candidate ships only if its holdout rank correlation beats the active one by at least minGain.
+ * Time-split refit gate for any linear model: fit on the earliest 70%, compare against the active params
+ * on the latest 30%. The candidate ships only if its holdout rank correlation beats the active one by at
+ * least minGain. minRows counts weight (a row of weight 0.5 is half a row), so low-trust data cannot
+ * trigger a fit on its own. `what` names the rows in the refusal text.
  */
-export function refitGate(rows: Row[], active: LinearParams, opts: { lambda: number; minGain: number; minRows: number }) {
-  if (rows.length < opts.minRows) return { accepted: false as const, reason: `only ${rows.length} resolved ideas, need ${opts.minRows}` };
-  const sorted = [...rows].sort((a, b) => a.t - b.t);
+export function refitGateOn<K extends string>(
+  keys: readonly K[], rows: RowOf<K>[], active: LinearParamsOf<K>,
+  opts: { lambda: number; minGain: number; minRows: number; what?: string; predict?: (p: LinearParamsOf<K>, f: Partial<Record<K, number>>) => number },
+) {
+  const pred = opts.predict ?? ((p, f) => predictOn(keys, p, f));
+  const live = rows.filter((r) => (r.w ?? 1) > 0);
+  const weight = live.reduce((a, r) => a + (r.w ?? 1), 0);
+  const shown = Number.isInteger(weight) ? String(weight) : weight.toFixed(1);
+  if (weight < opts.minRows) return { accepted: false as const, reason: `only ${shown} ${opts.what ?? "rows"}, need ${opts.minRows}` };
+  const sorted = [...live].sort((a, b) => a.t - b.t);
   const cut = Math.floor(sorted.length * 0.7);
   const train = sorted.slice(0, cut), hold = sorted.slice(cut);
-  const candidate = fitRidge(train, opts.lambda);
+  const candidate = fitRidgeOn(keys, train, opts.lambda);
   const ys = hold.map((r) => r.y);
-  const candRho = spearman(hold.map((r) => predict(candidate, r.f)), ys);
-  const activeRho = spearman(hold.map((r) => predict(active, r.f)), ys);
+  const candRho = spearman(hold.map((r) => pred(candidate, r.f)), ys);
+  const activeRho = spearman(hold.map((r) => pred(active, r.f)), ys);
   const metrics = { train: train.length, holdout: hold.length, candidateSpearman: candRho, activeSpearman: activeRho };
   if (candRho - activeRho < opts.minGain) return { accepted: false as const, reason: `holdout gain ${(candRho - activeRho).toFixed(3)} is below ${opts.minGain}`, metrics };
-  return { accepted: true as const, params: fitRidge(sorted, opts.lambda), metrics };
+  return { accepted: true as const, params: fitRidgeOn(keys, sorted, opts.lambda), metrics };
+}
+
+/** The idea scorer's gate (see refitGateOn). */
+export function refitGate(rows: Row[], active: LinearParams, opts: { lambda: number; minGain: number; minRows: number }) {
+  return refitGateOn(FEATURES, rows, active, { ...opts, what: "resolved ideas", predict: (p, f) => predict(p as LinearParams, f as Record<Feature, number>) });
 }
 
 function clamp(x: number, lo: number, hi: number) { return Math.min(hi, Math.max(lo, x)); }
