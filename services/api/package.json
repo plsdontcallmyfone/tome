@@ -26,7 +26,8 @@
     "@tome/sol": "workspace:*",
     "@solana/web3.js": "^1.99.0",
     "@tome/notify": "workspace:*",
-    "@tome/agents": "workspace:*"
+    "@tome/agents": "workspace:*",
+    "@tome/settle": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.20.5"
