@@ -26,4 +26,19 @@ export default defineConfig({
   outExtension: 'js',
   minify: true,
   globalCss,
+  // the kit's display and large heading styles are uppercase; tome uses sentence case
+  theme: {
+    extend: {
+      textStyles: {
+        display: {
+          '01': { value: { textTransform: 'none', letterSpacing: '-0.02em' } },
+          '02': { value: { textTransform: 'none', letterSpacing: '-0.02em' } },
+        },
+        heading: {
+          '02': { value: { textTransform: 'none', letterSpacing: '-0.01em' } },
+          '03': { value: { textTransform: 'none', letterSpacing: '-0.01em' } },
+        },
+      },
+    },
+  },
 });

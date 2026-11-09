@@ -16,7 +16,7 @@ export interface Row {
   value: string;
   full?: string;
 }
-export interface Section {
+interface Section {
   title: string;
   rows: Row[];
 }
@@ -240,7 +240,7 @@ function signInDomain(text: string): string | null {
 }
 
 /** Text of a message when it is readable (no control characters), else null. */
-export function messageText(msg: Uint8Array): string | null {
+function messageText(msg: Uint8Array): string | null {
   try {
     const t = fromUtf8(msg);
     if (!/[\u0000-\u0008\u000e-\u001f]/.test(t)) return t;

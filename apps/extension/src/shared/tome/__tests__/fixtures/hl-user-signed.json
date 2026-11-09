@@ -1,0 +1,126 @@
+{
+  "source": "@tome/hl signUserSignedAction (packages/hl/src/signing.ts), key = test mnemonic account 0",
+  "privateKey": "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
+  "vectors": [
+    {
+      "typedData": {
+        "domain": {
+          "name": "HyperliquidSignTransaction",
+          "version": "1",
+          "chainId": 421614,
+          "verifyingContract": "0x0000000000000000000000000000000000000000"
+        },
+        "types": {
+          "EIP712Domain": [
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "version",
+              "type": "string"
+            },
+            {
+              "name": "chainId",
+              "type": "uint256"
+            },
+            {
+              "name": "verifyingContract",
+              "type": "address"
+            }
+          ],
+          "HyperliquidTransaction:ApproveAgent": [
+            {
+              "name": "hyperliquidChain",
+              "type": "string"
+            },
+            {
+              "name": "agentAddress",
+              "type": "address"
+            },
+            {
+              "name": "agentName",
+              "type": "string"
+            },
+            {
+              "name": "nonce",
+              "type": "uint64"
+            }
+          ]
+        },
+        "primaryType": "HyperliquidTransaction:ApproveAgent",
+        "message": {
+          "hyperliquidChain": "Testnet",
+          "agentAddress": "0x1111111111111111111111111111111111111111",
+          "agentName": "tome valid_until 1767225600000",
+          "nonce": 1762700000000
+        }
+      },
+      "signature": {
+        "r": "0x56b89eb381c4f8174c40e21feea220bc25c1a2e05a7fa8e2a8cd0d7cb04c68ee",
+        "s": "0x5416068204f3b1f6fa42c977e690f3097aadb09ddd34307c88c187562c8f370a",
+        "v": 28
+      }
+    },
+    {
+      "typedData": {
+        "domain": {
+          "name": "HyperliquidSignTransaction",
+          "version": "1",
+          "chainId": 421614,
+          "verifyingContract": "0x0000000000000000000000000000000000000000"
+        },
+        "types": {
+          "EIP712Domain": [
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "version",
+              "type": "string"
+            },
+            {
+              "name": "chainId",
+              "type": "uint256"
+            },
+            {
+              "name": "verifyingContract",
+              "type": "address"
+            }
+          ],
+          "HyperliquidTransaction:ApproveBuilderFee": [
+            {
+              "name": "hyperliquidChain",
+              "type": "string"
+            },
+            {
+              "name": "maxFeeRate",
+              "type": "string"
+            },
+            {
+              "name": "builder",
+              "type": "address"
+            },
+            {
+              "name": "nonce",
+              "type": "uint64"
+            }
+          ]
+        },
+        "primaryType": "HyperliquidTransaction:ApproveBuilderFee",
+        "message": {
+          "hyperliquidChain": "Testnet",
+          "maxFeeRate": "0.1%",
+          "builder": "0x2222222222222222222222222222222222222222",
+          "nonce": 1762700000001
+        }
+      },
+      "signature": {
+        "r": "0x104d4f6f4397a3d84ada405f60a9d83f3ae9de632af4716a15427f849dc3b9c7",
+        "s": "0x73b567a9a070c15de8fcc1f0b4cbbffc96ca407be20fa768107c6826e1e2976e",
+        "v": 27
+      }
+    }
+  ]
+}

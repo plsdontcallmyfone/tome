@@ -1,4 +1,4 @@
-// The Cadre keyring on top of the wallet's vault: the phrase the wallet encrypted
+// The keyring on top of the wallet's vault: the phrase the wallet encrypted
 // (vault cipher, src/shared/crypto/mnemonic-vault.ts, with the session encryptionKey) gives the Solana-path ed25519
 // accounts per account index; imported base58 keys round trip under the
 // session key and lock with it.
@@ -80,7 +80,7 @@ describe('keyring on the wallet vault', () => {
     const a = await K.importKey(b58(raw), 'agent key');
     expect(a.address).toBe(addr);
     expect((await K.selectedAccount())?.id).toBe(a.id);
-    const stored = JSON.stringify(await chrome.storage.local.get('cadre:imported'));
+    const stored = JSON.stringify(await chrome.storage.local.get('tome:imported'));
     expect(stored).not.toContain(Buffer.from(raw).toString('hex'));
     expect(stored).not.toContain(b58(raw));
     expect(b58(pubkeyOf(await K.seedFor(addr)))).toBe(addr);
@@ -137,7 +137,7 @@ describe('keyring on the wallet vault', () => {
     });
     await chrome.storage.session.set({ encryptionKey: NEW_KEY });
     expect(await K.rekeyImportedCommit()).toEqual({ settled: 1 });
-    const stored = (await chrome.storage.local.get('cadre:imported'))['cadre:imported'] as any[];
+    const stored = (await chrome.storage.local.get('tome:imported'))['tome:imported'] as any[];
     expect(stored[0].prev).toBeUndefined();
     expect(b58(pubkeyOf(await K.seedFor(addr)))).toBe(addr);
     // the old key no longer opens it
@@ -166,5 +166,20 @@ describe('keyring on the wallet vault', () => {
     expect(bytes.length).toBe(64);
     expect(b58(pubkeyOf(bytes.slice(0, 32)))).toBe(a.address);
     expect(b58(bytes.slice(32))).toBe(a.address);
+  });
+});
+
+describe('EVM accounts on the same phrase', () => {
+  it("derives m/44'/60'/0'/0/i next to the Solana address and signs only for those", async () => {
+    await phraseWallet(1);
+    await K.syncDerived();
+    const accts = await K.publicAccounts();
+    // the BIP-39 "abandon ... about" test phrase, account 0 and 1 (MetaMask / Rabby addresses)
+    expect(accts.map(a => a.evmAddress)).toEqual([
+      '0x9858EfFD232B4033E47d90003D41EC34EcaEda94',
+      '0x6Fac4D18c912343BF86fa7049364Dd4E424Ab9C0',
+    ]);
+    expect((await K.evmKeyFor(accts[1].evmAddress!.toLowerCase())).length).toBe(32);
+    await expect(K.evmKeyFor('0x' + '11'.repeat(20))).rejects.toThrow(/not in this wallet/);
   });
 });

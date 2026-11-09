@@ -1,32 +1,34 @@
-// Security pass (Cadre repo docs/SECURITY-REVIEW.md, wallet findings W-n), background side:
-// approval spam cap, cadre-auth key requests from foreign sites, top-frame-only dApp channel,
-// account events only to the top frame, the auto-lock and its settings migration.
+// Security checks (wallet findings W-n from the fork's security pass), background side:
+// approval spam cap, the EVM provider (connect, typed data, refusals), top-frame-only site
+// channel, account events only to the top frame, the auto-lock and its settings migration.
+import { hexToBytes, recoverTypedDataAddress } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { b64, utf8 } from '@shared/tome/core/bytes';
-import { sha256 } from '@shared/tome/core/crypto';
-import { LOCALNET } from '@shared/tome/networks';
 
 const ME = 'HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk';
+// the well-known test key of "test test ... junk" account 0 (never holds funds)
+const EVM = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
+const EVM_KEY = hexToBytes('0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80');
 const popups: string[] = [];
 let locked = false;
 
 vi.mock('../popup-window', () => ({
-  openCadrePopup: async (path: string) => (popups.push(path), popups.length),
+  openPopupWindow: async (path: string) => (popups.push(path), popups.length),
 }));
 vi.mock('../keyring', () => ({
   isUnlocked: async () => !locked,
   seedFor: async () => new Uint8Array(32).fill(1),
-  selectedAccount: async () => ({ id: 'd:0', address: ME }),
+  evmKeyFor: async (a: string) => {
+    if (a.toLowerCase() !== EVM.toLowerCase()) throw new Error('not in wallet');
+    return EVM_KEY;
+  },
+  selectedAccount: async () => ({ id: 'd:0', address: ME, evmAddress: EVM }),
   lockCaches: vi.fn(),
 }));
 vi.mock('../wallet', () => ({
-  bridgeConfig: async () => ({ decimals: 6 }),
   ctx: async () => ({}),
-  prepareChainTx: async () => ({}),
   recordActivity: async () => {},
-  sendChainTx: async () => 'x',
-  signChainTx: async () => ({}),
 }));
 
 function storageArea() {
@@ -78,7 +80,7 @@ beforeEach(() => {
 });
 
 const D = await import('../dapp');
-const { handleCadreMessage } = await import('../router');
+const { handleWalletMessage } = await import('../router');
 const { initAutoLock } = await import('../autolock');
 const { settings, setLocal } = await import('../store');
 const K = await import('../keyring');
@@ -88,7 +90,7 @@ async function connect(origin: string) {
   await setLocal({
     permissions: {
       ...((await getLocal('permissions')) ?? {}),
-      [origin]: { origin, account: ME, grantedAt: 1, lastUsed: 1, solana: true, cadre: true },
+      [origin]: { origin, account: ME, grantedAt: 1, lastUsed: 1, solana: true, evm: true },
     },
   });
 }
@@ -114,36 +116,90 @@ describe('W-8 approval windows per origin are capped', () => {
   });
 });
 
-describe('W-2 a foreign site cannot get an AI gateway API key signed', () => {
-  it('refuses POST /v1/keys from a site that is not the network Cadre site, before any popup', async () => {
-    await connect('https://evil.test');
-    const text = `cadre-auth-v1\nPOST\n/v1/keys\n${Date.now()}\n${Buffer.from(sha256(utf8('{}'))).toString('hex')}`;
-    await expect(
-      D.handleDapp('https://evil.test', 'solana:signMessage', { message: b64(utf8(text)) })
-    ).rejects.toThrow(/refused: evil.test asked for an AI gateway API key/);
-    expect(popups.length).toBe(0);
-  });
-  it('the localnet Cadre API origin may ask (the wallet network preset)', async () => {
-    const origin = new URL(LOCALNET.cadreApi!).origin;
-    await setLocal({
-      settings: { networkId: 'localnet', autoLockMinutes: 15, autoLockV: 1, theme: 'system' },
-    });
-    await connect(origin);
-    const text = `cadre-auth-v1\nPOST\n/v1/keys\n${Date.now()}\n${'0'.repeat(64)}`;
-    const p = D.handleDapp(origin, 'solana:signMessage', { message: b64(utf8(text)) }).catch(
-      e => e
-    );
+// Hyperliquid approveAgent, as tome's API issues it (@tome/hl userSignedTypedData)
+const approveAgent = {
+  domain: {
+    name: 'HyperliquidSignTransaction',
+    version: '1',
+    chainId: 421614,
+    verifyingContract: '0x0000000000000000000000000000000000000000',
+  },
+  types: {
+    EIP712Domain: [
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
+    ],
+    'HyperliquidTransaction:ApproveAgent': [
+      { name: 'hyperliquidChain', type: 'string' },
+      { name: 'agentAddress', type: 'address' },
+      { name: 'agentName', type: 'string' },
+      { name: 'nonce', type: 'uint64' },
+    ],
+  },
+  primaryType: 'HyperliquidTransaction:ApproveAgent',
+  message: {
+    hyperliquidChain: 'Testnet',
+    agentAddress: '0x1111111111111111111111111111111111111111',
+    agentName: 'tome valid_until 1767225600000',
+    nonce: 1762700000000,
+  },
+};
+
+describe('EVM provider (window.ethereum)', () => {
+  it('eth_requestAccounts asks once, then eth_accounts answers without a window', async () => {
+    expect(await D.handleDapp('https://hl.test', 'eth_accounts', [])).toEqual([]);
+    const p = D.handleDapp('https://hl.test', 'eth_requestAccounts', []);
     await vi.waitFor(() => expect(popups.length).toBe(1));
-    D.resolveApproval(D.listApprovals()[0].id, false);
-    expect(String(await p)).toMatch(/user rejected/);
+    expect(D.listApprovals()[0]).toMatchObject({ kind: 'connect', chains: ['evm'] });
+    D.resolveApproval(D.listApprovals()[0].id, true);
+    expect(await p).toEqual([EVM]);
+    expect(await D.handleDapp('https://hl.test', 'eth_accounts', [])).toEqual([EVM]);
+    expect(await D.handleDapp('https://hl.test', 'eth_chainId', [])).toBe('0x66eee');
+  });
+  it('signs Hyperliquid approveAgent after the approval, decoded in plain words', async () => {
+    await connect('https://hl.test');
+    const p = D.handleDapp('https://hl.test', 'eth_signTypedData_v4', [
+      EVM,
+      JSON.stringify(approveAgent),
+    ]);
+    await vi.waitFor(() => expect(D.listApprovals()).toHaveLength(1));
+    const req = D.listApprovals()[0];
+    expect(req.kind).toBe('evm-typed-data');
+    expect(JSON.stringify(req.summary)).toMatch(
+      /Lets tome trade for this account\. It cannot withdraw\. Valid until/
+    );
+    D.resolveApproval(req.id, true);
+    const sig = (await p) as `0x${string}`;
+    const { EIP712Domain: _d, ...types } = approveAgent.types;
+    const who = await recoverTypedDataAddress({
+      ...(approveAgent as any),
+      types,
+      signature: sig,
+    });
+    expect(who).toBe(EVM);
+  });
+  it('refuses another address, unconnected sites and transactions, before any window', async () => {
+    await connect('https://hl.test');
+    await expect(
+      D.handleDapp('https://hl.test', 'personal_sign', ['0x68656c6c6f', '0x' + '22'.repeat(20)])
+    ).rejects.toThrow(/not the connected account/);
+    await expect(
+      D.handleDapp('https://nope.test', 'eth_signTypedData_v4', [EVM, approveAgent])
+    ).rejects.toThrow(/not connected/);
+    await expect(D.handleDapp('https://hl.test', 'eth_sendTransaction', [{}])).rejects.toThrow(
+      /only signs messages/
+    );
+    expect(popups.length).toBe(0);
   });
 });
 
 describe('W-6 dApp channel and events are top-frame only', () => {
   const call = (frameId: number) =>
     new Promise<any>(resolve =>
-      handleCadreMessage(
-        { channel: 'cadre-wallet:dapp', method: 'accounts' },
+      handleWalletMessage(
+        { channel: 'tome:dapp', method: 'accounts' },
         { id: 'ext', tab: { id: 7 } as any, frameId, origin: 'https://app.test' } as any,
         resolve
       )
@@ -164,11 +220,11 @@ describe('W-6 dApp channel and events are top-frame only', () => {
 describe('W-7 auto-lock', () => {
   it('settings saved before the auto-lock existed get the 15 minute default', async () => {
     await setLocal({
-      settings: { networkId: 'devnet', autoLockMinutes: 0, theme: 'system' } as any,
+      settings: { networkId: 'testnet', autoLockMinutes: 0, theme: 'system' } as any,
     });
     expect((await settings()).autoLockMinutes).toBe(15);
     await setLocal({
-      settings: { networkId: 'devnet', autoLockMinutes: 0, autoLockV: 1, theme: 'system' },
+      settings: { networkId: 'testnet', autoLockMinutes: 0, autoLockV: 1, theme: 'system' },
     });
     expect((await settings()).autoLockMinutes).toBe(0); // an explicit "never" stays
   });
@@ -184,7 +240,7 @@ describe('W-7 auto-lock', () => {
   });
   it('never locks with 0 minutes and ignores "active"', async () => {
     await setLocal({
-      settings: { networkId: 'devnet', autoLockMinutes: 0, autoLockV: 1, theme: 'system' },
+      settings: { networkId: 'testnet', autoLockMinutes: 0, autoLockV: 1, theme: 'system' },
     });
     await chrome.storage.session.set({ encryptionKey: 'k' });
     initAutoLock();
@@ -193,7 +249,7 @@ describe('W-7 auto-lock', () => {
     await new Promise(r => setTimeout(r, 20));
     expect((await chrome.storage.session.get('encryptionKey')).encryptionKey).toBe('k');
     await setLocal({
-      settings: { networkId: 'devnet', autoLockMinutes: 15, autoLockV: 1, theme: 'system' },
+      settings: { networkId: 'testnet', autoLockMinutes: 15, autoLockV: 1, theme: 'system' },
     });
     idleListeners[0]('active');
     await new Promise(r => setTimeout(r, 20));

@@ -52,7 +52,7 @@ export default {
       from: { path: '(^src/)([^/]+)/' },
       to: {
         path: '^$1',
-        pathNot: ['$1$2', '^src/shared'],
+        pathNot: ['$1$2', '^src/shared', '^src/vendor'],
         dependencyTypesNot: ['type-only'],
       },
     },

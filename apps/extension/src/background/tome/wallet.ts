@@ -1,7 +1,7 @@
 // Solana operations for the selected account: balance, SOL sends, activity.
 import { hex, isSolanaAddress } from '@shared/tome/core/bytes';
 import { SolanaRpc } from '@shared/tome/solana/rpc';
-import { type Instruction, SYSTEM_PROGRAM, buildSigned, meta, pk } from '@shared/tome/solana/tx';
+import { type Instruction, buildSigned, pk, systemTransfer } from '@shared/tome/solana/tx';
 import type { ActivityItem, Balances } from '@shared/tome/types';
 
 import { seedFor } from './keyring';
@@ -97,19 +97,6 @@ export async function balances(address: string): Promise<Balances> {
 }
 
 // ---------------------------------------------------------------- Solana sends
-
-/** System program transfer (instruction 2). */
-export function systemTransfer(from: Uint8Array, to: Uint8Array, lamports: bigint): Instruction {
-  const data = new Uint8Array(12);
-  const dv = new DataView(data.buffer);
-  dv.setUint32(0, 2, true);
-  dv.setBigUint64(4, lamports, true);
-  return {
-    programId: SYSTEM_PROGRAM,
-    keys: [meta(from, true, true), meta(to, true, false)],
-    data,
-  };
-}
 
 async function sendSolana(
   c: Ctx,

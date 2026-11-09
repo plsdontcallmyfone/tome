@@ -36,6 +36,15 @@ export const meta = (pubkey: Pubkey, isWritable = false, isSigner = false): Acco
   isSigner,
 });
 
+/** System program transfer (instruction 2). */
+export function systemTransfer(from: Pubkey, to: Pubkey, lamports: bigint): Instruction {
+  const data = new Uint8Array(12);
+  const dv = new DataView(data.buffer);
+  dv.setUint32(0, 2, true);
+  dv.setBigUint64(4, lamports, true);
+  return { programId: SYSTEM_PROGRAM, keys: [meta(from, true, true), meta(to, true)], data };
+}
+
 // ---------------------------------------------------------------- PDAs
 
 export function createProgramAddress(seeds: Uint8Array[], programId: Pubkey): Pubkey {
