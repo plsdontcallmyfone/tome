@@ -7,22 +7,27 @@
 // private field, then remove the site. Screenshots in screenshots/panel-*.png.
 //
 //   pnpm build && node scripts/panel-check.mjs
-import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchWallet, seedWallet, answerNextApproval } from './seed-wallet.mjs';
+
+import { answerNextApproval, launchWallet, seedWallet } from './seed-wallet.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DIST = path.join(ROOT, 'dist');
 const SHOTS = path.join(ROOT, 'screenshots');
-const PAGE_PORT = 12224, API_PORT = 12226;
+const PAGE_PORT = 12224,
+  API_PORT = 12226;
 const PHRASE = 'test test test test test test test test test test test junk'; // public test mnemonic
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
-const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `  (${detail})` : ''}`); };
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok });
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `  (${detail})` : ''}`);
+};
 
 const EXCHANGE = `<!doctype html><html><head><meta charset="utf-8"><title>Test Exchange</title>
 <style>body{font-family:sans-serif;padding:24px}label{display:block;margin:10px 0}</style></head><body>
@@ -40,34 +45,72 @@ document.getElementById('preview').addEventListener('click', () => {
 });
 </script></body></html>`;
 
-const page = createServer((_q, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(EXCHANGE); });
+const page = createServer((_q, res) => {
+  res.writeHead(200, { 'content-type': 'text/html' });
+  res.end(EXCHANGE);
+});
 await new Promise((r, j) => page.listen(PAGE_PORT, '127.0.0.1', r).on('error', j));
 
 const api = spawn('npx', ['tsx', 'src/server.ts'], {
   cwd: path.join(ROOT, '../../services/api'),
-  env: { ...process.env, TOME_DATABASE_URL: 'postgres:///tome_test', TOME_API_PORT: String(API_PORT), TOME_DEV_AUTH: '1', TOME_ENGINE: '0', TOME_IDEAS: '0' },
+  env: {
+    ...process.env,
+    TOME_DATABASE_URL: 'postgres:///tome_test',
+    TOME_API_PORT: String(API_PORT),
+    TOME_DEV_AUTH: '1',
+    TOME_ENGINE: '0',
+    TOME_IDEAS: '0',
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true, // its own process group, so the test stops the API and its children (and nothing else)
 });
 let apiLog = '';
-api.stdout.on('data', (d) => { apiLog += d; });
-api.stderr.on('data', (d) => { apiLog += d; });
-for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${API_PORT}/api/health`)).ok) break; } catch { /* starting */ } await sleep(500); }
+api.stdout.on('data', d => {
+  apiLog += d;
+});
+api.stderr.on('data', d => {
+  apiLog += d;
+});
+for (let i = 0; i < 60; i++) {
+  try {
+    if ((await fetch(`http://127.0.0.1:${API_PORT}/api/health`)).ok) break;
+  } catch {
+    /* starting */
+  }
+  await sleep(500);
+}
 
 const profileDir = mkdtempSync(path.join(os.tmpdir(), 'tome-panel-'));
 mkdirSync(SHOTS, { recursive: true });
-const { ctx, sw, extensionId } = await launchWallet({ dist: DIST, profileDir, viewport: { width: 420, height: 860 } });
+const { ctx, sw, extensionId } = await launchWallet({
+  dist: DIST,
+  profileDir,
+  viewport: { width: 420, height: 860 },
+});
 const errors = [];
 try {
   await seedWallet(ctx, {
-    extensionId, sw, phrase: PHRASE, password: 'correct horse battery staple 1',
-    network: { id: 'test', name: 'Test', solanaChain: 'solana:devnet', solanaRpc: 'https://api.devnet.solana.com', hlApi: 'https://api.hyperliquid-testnet.xyz', tomeApi: `http://127.0.0.1:${API_PORT}`, builtin: false },
+    extensionId,
+    sw,
+    phrase: PHRASE,
+    password: 'correct horse battery staple 1',
+    network: {
+      id: 'test',
+      name: 'Test',
+      solanaChain: 'solana:devnet',
+      solanaRpc: 'https://api.devnet.solana.com',
+      hlApi: 'https://api.hyperliquid-testnet.xyz',
+      tomeApi: `http://127.0.0.1:${API_PORT}`,
+      builtin: false,
+    },
   });
   const site = await ctx.newPage();
   await site.goto(`http://127.0.0.1:${PAGE_PORT}/`);
   const panel = await ctx.newPage();
-  panel.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
-  panel.on('pageerror', (e) => errors.push(e.message));
+  panel.on('console', m => {
+    if (m.type() === 'error') errors.push(m.text().slice(0, 200));
+  });
+  panel.on('pageerror', e => errors.push(e.message));
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
 
   // sign in with the wallet: the approval window shows tome's sign-in text
@@ -76,16 +119,22 @@ try {
   const approval = answerNextApproval(ctx);
   await panel.getByText('Sign in with your wallet').click();
   const ap = await approval;
-  check('sign-in approval shows the tome message', /Sign in to tome/.test(ap.body) && /does not move funds/.test(ap.body));
+  check(
+    'sign-in approval shows the tome message',
+    /Sign in to tome/.test(ap.body) && /does not move funds/.test(ap.body)
+  );
   await panel.getByText('Ask about the page you are on').waitFor({ timeout: 15000 });
   check('signed in with the wallet', true);
   check('panel sees the test page', /Test Exchange/.test(await panel.locator('.sees').innerText()));
   await panel.screenshot({ path: `${SHOTS}/panel-hello.png` });
 
-  const send = async (text) => {
+  const send = async text => {
     await panel.fill('textarea', text);
     await panel.keyboard.press('Enter');
-    await panel.getByRole('button', { name: 'Stop' }).waitFor({ timeout: 10000 }).catch(() => {});
+    await panel
+      .getByRole('button', { name: 'Stop' })
+      .waitFor({ timeout: 10000 })
+      .catch(() => {});
   };
   const waitDone = () => panel.getByRole('button', { name: 'Send' }).waitFor({ timeout: 180000 });
 
@@ -133,14 +182,33 @@ try {
 } catch (e) {
   check('run finished', false, e.message);
   let k = 0;
-  for (const p of ctx.pages()) { await p.screenshot({ path: `${SHOTS}/panel-fail-${k++}.png` }).catch(() => {}); console.log('page', k - 1, p.url(), (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); }
+  for (const p of ctx.pages()) {
+    await p.screenshot({ path: `${SHOTS}/panel-fail-${k++}.png` }).catch(() => {});
+    console.log(
+      'page',
+      k - 1,
+      p.url(),
+      (
+        await p
+          .locator('body')
+          .innerText()
+          .catch(() => '')
+      )
+        .replace(/\s+/g, ' ')
+        .slice(0, 300)
+    );
+  }
 } finally {
   await ctx.close();
   rmSync(profileDir, { recursive: true, force: true });
   page.close();
-  try { process.kill(-api.pid, 'SIGTERM'); } catch { /* already gone */ }
+  try {
+    process.kill(-api.pid, 'SIGTERM');
+  } catch {
+    /* already gone */
+  }
 }
-const failed = results.filter((r) => !r.ok).length;
+const failed = results.filter(r => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);
 if (failed && apiLog) console.log(apiLog.split('\n').slice(-15).join('\n'));
 process.exit(failed ? 1 : 0);

@@ -1,6 +1,7 @@
 // The browser tools the model calls from the side panel. Each one finds the tab the user is looking at,
 // checks the site is allowed (asking in the chat the first time), and runs a small script in the page.
-import type { ToolCall, ToolContent, RunnerUi } from '@tome/ui-chat';
+import type { RunnerUi, ToolCall, ToolContent } from '@tome/ui-chat';
+
 import { clickAt, pressKeys, readPage, scrollBy, typeInto, viewport } from './page-scripts';
 import { blockedReason, ensureAllowed } from './sites';
 
@@ -11,7 +12,7 @@ const SETTLE_MS = 450;
 type Tab = chrome.tabs.Tab & { id: number };
 let lastShot: { tabId: number; cssPerPx: number } | null = null;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const json = (v: unknown): ToolContent => JSON.stringify(v);
 
 /** The tab the user is looking at; when focus is on an extension page, the most recently used web tab. */
@@ -19,71 +20,120 @@ export async function targetTab(tabId?: number): Promise<Tab> {
   if (tabId) return (await chrome.tabs.get(tabId)) as Tab;
   const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (active?.id && active.url && /^https?:/.test(active.url)) return active as Tab;
-  const web = (await chrome.tabs.query({})).filter((t) => t.id && t.url && /^https?:/.test(t.url)).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+  const web = (await chrome.tabs.query({}))
+    .filter(t => t.id && t.url && /^https?:/.test(t.url))
+    .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
   if (!web[0]) throw new Error('no web page is open');
   return web[0] as Tab;
 }
 
-async function inPage<A extends unknown[], R>(tabId: number, func: (...a: A) => R, args: A): Promise<R> {
-  const [r] = await chrome.scripting.executeScript({ target: { tabId }, func: func as any, args: args as any });
+async function inPage<A extends unknown[], R>(
+  tabId: number,
+  func: (...a: A) => R,
+  args: A
+): Promise<R> {
+  const [r] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: func as any,
+    args: args as any,
+  });
   if (!r) throw new Error('the page did not answer');
   return r.result as R;
 }
 
 function waitLoad(tabId: number, ms = 15_000): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => { clearTimeout(t); chrome.tabs.onUpdated.removeListener(l); resolve(); };
-    const l = (id: number, info: chrome.tabs.TabChangeInfo) => { if (id === tabId && info.status === 'complete') done(); };
+  return new Promise(resolve => {
+    const done = () => {
+      clearTimeout(t);
+      chrome.tabs.onUpdated.removeListener(l);
+      resolve();
+    };
+    const l = (id: number, info: chrome.tabs.TabChangeInfo) => {
+      if (id === tabId && info.status === 'complete') done();
+    };
     const t = setTimeout(done, ms);
     chrome.tabs.onUpdated.addListener(l);
   });
 }
 
-const host = (url?: string) => { try { return new URL(url ?? '').host; } catch { return ''; } };
+const host = (url?: string) => {
+  try {
+    return new URL(url ?? '').host;
+  } catch {
+    return '';
+  }
+};
 /** Page text is data: it goes inside <page> tags, and a page cannot close the tag early. */
-const fence = (s: string) => s.replace(/<\s*\/?\s*page/gi, (m) => m.replace('<', '&lt;'));
+const fence = (s: string) => s.replace(/<\s*\/?\s*page/gi, m => m.replace('<', '&lt;'));
 
-function pageBlock(p: { url: string; title: string; text: string; truncated: boolean; selection: string }, heading?: string): string {
+function pageBlock(
+  p: { url: string; title: string; text: string; truncated: boolean; selection: string },
+  heading?: string
+): string {
   const head = `<page url="${fence(p.url)}" title="${fence(p.title).replace(/"/g, "'")}">`;
   const parts = [heading, head, fence(p.text)];
   if (p.selection) parts.push(`\nSelected by the user: "${fence(p.selection)}"`);
-  if (p.truncated) parts.push('\n(The page is longer; this is the first part. Use find or scroll for the rest.)');
+  if (p.truncated)
+    parts.push('\n(The page is longer; this is the first part. Use find or scroll for the rest.)');
   parts.push('</page>');
-  return parts.filter((x) => x !== undefined).join('\n');
+  return parts.filter(x => x !== undefined).join('\n');
 }
 
 async function shot(tab: Tab, ui: RunnerUi): Promise<ToolContent> {
-  if (!tab.active) { await chrome.tabs.update(tab.id, { active: true }); await sleep(300); }
-  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 75 });
+  if (!tab.active) {
+    await chrome.tabs.update(tab.id, { active: true });
+    await sleep(300);
+  }
+  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
+    format: 'jpeg',
+    quality: 75,
+  });
   const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
   const scale = Math.min(1, SHOT_MAX_W / bmp.width);
-  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const w = Math.round(bmp.width * scale),
+    h = Math.round(bmp.height * scale);
   const canvas = new OffscreenCanvas(w, h);
   canvas.getContext('2d')!.drawImage(bmp, 0, 0, w, h);
   const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.75 });
-  const b64 = await new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] ?? ''); fr.readAsDataURL(blob); });
+  const b64 = await new Promise<string>(res => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result).split(',')[1] ?? '');
+    fr.readAsDataURL(blob);
+  });
   const vp = await inPage(tab.id, viewport, []);
   lastShot = { tabId: tab.id, cssPerPx: vp.w / w };
   ui.note(host(tab.url));
   return [
-    { type: 'text', text: `Screenshot of ${host(tab.url)} ("${tab.title ?? ''}"), ${w} x ${h} pixels. For click by position, use x and y in this image's pixels.` },
+    {
+      type: 'text',
+      text: `Screenshot of ${host(tab.url)} ("${tab.title ?? ''}"), ${w} x ${h} pixels. For click by position, use x and y in this image's pixels.`,
+    },
     { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
   ];
 }
 
-export async function runBrowserTool(call: ToolCall, ui: RunnerUi): Promise<{ content: ToolContent; isError?: boolean }> {
+export async function runBrowserTool(
+  call: ToolCall,
+  ui: RunnerUi
+): Promise<{ content: ToolContent; isError?: boolean }> {
   const i = call.input ?? {};
   try {
     if (call.name === 'tabs') {
       if (i.action === 'list') {
         const tabs = await chrome.tabs.query({ currentWindow: true });
-        return { content: json(tabs.filter((t) => t.url && /^https?:/.test(t.url)).map((t) => ({ tabId: t.id, title: t.title, url: t.url, active: t.active }))) };
+        return {
+          content: json(
+            tabs
+              .filter(t => t.url && /^https?:/.test(t.url))
+              .map(t => ({ tabId: t.id, title: t.title, url: t.url, active: t.active }))
+          ),
+        };
       }
       if (i.action === 'open') {
         const why = blockedReason(i.url);
         if (why) throw new Error(why);
         const t = await chrome.tabs.create({ url: i.url, active: true });
-        await waitLoad(t.id!);
+        if (t.id !== undefined) await waitLoad(t.id);
         ui.note(host(i.url));
         return { content: json({ ok: true, tabId: t.id }) };
       }
@@ -118,15 +168,19 @@ export async function runBrowserTool(call: ToolCall, ui: RunnerUi): Promise<{ co
       }
       case 'find': {
         const p = await inPage(tab.id, readPage, [String(i.query ?? ''), 4000]);
-        return { content: pageBlock(p, p.text ? undefined : `Nothing on the page matches "${i.query}".`) };
+        return {
+          content: pageBlock(p, p.text ? undefined : `Nothing on the page matches "${i.query}".`),
+        };
       }
       case 'screenshot':
         return { content: await shot(tab, ui) };
       case 'click': {
-        let x: number | null = null, y: number | null = null;
+        let x: number | null = null,
+          y: number | null = null;
         if (!i.ref && typeof i.x === 'number' && typeof i.y === 'number') {
           const f = lastShot?.tabId === tab.id ? lastShot.cssPerPx : 1;
-          x = i.x * f; y = i.y * f;
+          x = i.x * f;
+          y = i.y * f;
         }
         const r = await inPage(tab.id, clickAt, [i.ref ?? null, x, y]);
         if (!r.ok) throw new Error(r.error);
@@ -135,7 +189,11 @@ export async function runBrowserTool(call: ToolCall, ui: RunnerUi): Promise<{ co
         return { content: json({ ok: true, clicked: r.what }) };
       }
       case 'type': {
-        const r = await inPage(tab.id, typeInto, [String(i.ref), String(i.text ?? ''), Boolean(i.submit)]);
+        const r = await inPage(tab.id, typeInto, [
+          String(i.ref),
+          String(i.text ?? ''),
+          Boolean(i.submit),
+        ]);
         if (!r.ok) throw new Error(r.error);
         await sleep(SETTLE_MS);
         return { content: json({ ok: true }) };
@@ -146,7 +204,11 @@ export async function runBrowserTool(call: ToolCall, ui: RunnerUi): Promise<{ co
         return { content: json({ ok: true }) };
       }
       case 'scroll': {
-        const r = await inPage(tab.id, scrollBy, [String(i.direction ?? 'down'), Number(i.pages ?? 1), i.ref ?? null]);
+        const r = await inPage(tab.id, scrollBy, [
+          String(i.direction ?? 'down'),
+          Number(i.pages ?? 1),
+          i.ref ?? null,
+        ]);
         if (!r.ok) throw new Error(r.error);
         return { content: json({ ok: true }) };
       }
