@@ -3,15 +3,27 @@
   "private": true,
   "type": "module",
   "main": "src/index.ts",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
   "dependencies": {
+    "@noble/curves": "^1.9.7",
+    "@noble/hashes": "^1.8.0",
     "@tome/coach": "workspace:*",
     "@tome/core": "workspace:*",
     "@tome/db": "workspace:*",
     "@tome/engine": "workspace:*",
     "@tome/hl": "workspace:*",
-    "@tome/signals": "workspace:*"
+    "@tome/ideas": "workspace:*",
+    "@tome/model": "workspace:*",
+    "@tome/signals": "workspace:*",
+    "zod": "^3.25.76"
   },
-  "devDependencies": { "tsx": "^4.20.5" }
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  }
 }

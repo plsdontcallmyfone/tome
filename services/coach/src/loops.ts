@@ -1,7 +1,10 @@
-// The coach's background loop, started by the API server: every linked address syncs every
-// coach.poll_secs, and every coach.watch_poll_secs while its user has a live watch session.
+// The coach's background loops, started by the API server: every linked address syncs every
+// coach.poll_secs (every coach.watch_poll_secs while its user has a live watch session), and the
+// learning pass runs on a slow timer.
 import { q, config } from "@tome/db";
+import { commitTradeBatch } from "@tome/ideas";
 import { syncLinked, type Notify } from "./sync.ts";
+import { runLearning } from "./learn.ts";
 
 export async function dueAddresses(): Promise<string[]> {
   const [poll, watch, stale] = await Promise.all([config("coach.poll_secs"), config("coach.watch_poll_secs"), config("coach.session_stale_secs")]);
@@ -30,7 +33,26 @@ export function startCoachLoops(notify: Notify, log: (s: string) => void = (s) =
       }
     } catch (e) { log(`tick: ${(e as Error).message}`); } finally { busy = false; }
   };
-  const t = setInterval(tick, tickMs);
+  const timers = [setInterval(tick, tickMs)];
   setTimeout(tick, 2000);
-  return () => clearInterval(t);
+  // the slow loops (docs/COACH.md, Learning): outcomes, ratings, profiles, idea links, habit model and
+  // fingerprints every coach.learn_every_hours; fingerprints are committed to devnet as they appear
+  const every = (ms: number, firstMs: number, name: string, f: () => Promise<unknown>) => {
+    let running = false;
+    const run = async () => {
+      if (running) return;
+      running = true;
+      try { await f(); } catch (e) { log(`${name}: ${(e as Error).message}`); } finally { running = false; }
+    };
+    timers.push(setInterval(run, ms));
+    setTimeout(run, firstMs);
+  };
+  void config("coach.learn_every_hours").then((h) => {
+    every(Number(h) * 3600_000, 90_000, "learning", () => runLearning(log));
+    every(10 * 60_000, 150_000, "trade commit", async () => {
+      const r = await commitTradeBatch();
+      if (r) log(`committed ${r.n} trade fingerprint(s) in batch ${r.batch}: ${r.tx ?? "memo failed, will show as uncommitted"}`);
+    });
+  }).catch((e) => log(`learning loops not started: ${(e as Error).message}`));
+  return () => timers.forEach(clearInterval);
 }

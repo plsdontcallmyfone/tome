@@ -257,3 +257,79 @@ test("checks that pass read as passes, with no failure wording or missing values
   }
   expect(checkLine(r.checks.find((c) => c.rule === "maxLeverage")!)).toBe("3x is within your rule of 5x.");
 });
+
+// learning helpers (C5)
+import { tripReturnPct, habitFeatures, trustWeight, matchTrips, tripFingerprint, flagCosts, mergeRules, RULE_LABELS, type LinkIdea } from "../src/index.ts";
+
+describe("learning helpers", () => {
+  test("trip return is net of fees on the largest notional carried", () => {
+    expect(tripReturnPct({ pnl: 60, fees: 10, entryPx: 100, maxSize: 10 })).toBeCloseTo(5);
+    expect(tripReturnPct({ pnl: 1, fees: 0, entryPx: NaN, maxSize: 1 })).toBeNull();
+  });
+
+  test("habit features: one 0/1 per flag kind", () => {
+    const f = habitFeatures(["revenge", "no_stop", "not_a_kind"]);
+    expect(Object.keys(f).sort()).toEqual([...FLAG_KINDS].sort());
+    expect(f.revenge).toBe(1);
+    expect(f.no_stop).toBe(1);
+    expect(f.chasing).toBe(0);
+    expect(Object.values(f).reduce((a, b) => a + b, 0)).toBe(2);
+  });
+
+  test("a new or losing record counts for nothing in shared models; a proven good one counts fully", () => {
+    expect(trustWeight(null, 1000, 1500)).toBe(0);
+    expect(trustWeight({ mu: 1500, phi: 350 }, 1000, 1500)).toBe(0);     // brand new: 1500 - 700 = 800
+    expect(trustWeight({ mu: 1400, phi: 60 }, 1000, 1500)).toBeCloseTo(0.56);
+    expect(trustWeight({ mu: 1700, phi: 50 }, 1000, 1500)).toBe(1);
+    expect(trustWeight({ mu: 1700, phi: 50, n: 3 }, 1000, 1500, 30)).toBeCloseTo(0.1);   // three trades behind it: a tenth
+    expect(trustWeight({ mu: 1700, phi: 50, n: 45 }, 1000, 1500, 30)).toBe(1);
+  });
+
+  const T0 = Date.parse("2026-06-01T00:00:00Z"), D = 86_400_000;
+  const idea = (o: Partial<LinkIdea>): LinkIdea => ({ id: "i1", authorId: "me", visibility: "private", direction: "long", coins: ["ETH"], committedAt: T0, ...o });
+  const trip = (o: object) => ({ key: "ETH:1", coin: "ETH", side: "long" as const, openedAt: T0 + D, partial: false, ...o });
+  const opts = { maxDays: 14, publicWeight: 0.25 };
+
+  test("a trade links to the trader's own idea on the same market and direction, opened after it", () => {
+    expect(matchTrips("me", [trip({})], [idea({})], opts)).toEqual([{ tripKey: "ETH:1", ideaId: "i1", w: 1, matchedBy: "own_idea" }]);
+    expect(matchTrips("me", [trip({ side: "short" })], [idea({})], opts)).toEqual([]);              // other direction
+    expect(matchTrips("me", [trip({ coin: "SOL" })], [idea({})], opts)).toEqual([]);                // other market
+    expect(matchTrips("me", [trip({ openedAt: T0 - 1 })], [idea({})], opts)).toEqual([]);           // opened before the idea existed
+    expect(matchTrips("me", [trip({ openedAt: T0 + 15 * D })], [idea({})], opts)).toEqual([]);      // too long after
+    expect(matchTrips("me", [trip({ partial: true })], [idea({})], opts)).toEqual([]);
+  });
+
+  test("someone else's idea links only when public, at the lower weight; listed markets match by ticker", () => {
+    expect(matchTrips("me", [trip({})], [idea({ authorId: "other" })], opts)).toEqual([]);
+    expect(matchTrips("me", [trip({})], [idea({ authorId: "other", visibility: "public" })], opts)).toEqual([{ tripKey: "ETH:1", ideaId: "i1", w: 0.25, matchedBy: "public_idea" }]);
+    expect(matchTrips("me", [trip({ coin: "xyz:NVDA", key: "xyz:NVDA:9" })], [idea({ coins: ["NVDA"] })], opts)).toHaveLength(1);
+  });
+
+  test("fingerprints are stable and change with any field", () => {
+    const base = { venue: "hyperliquid", network: "mainnet", address: "0xAbC", key: "ETH:1", coin: "ETH", side: "long", openedAt: 1, closedAt: 2, entryPx: 100, exitPx: 110, maxSize: 1, pnl: 10, fees: 0.1 };
+    const h = tripFingerprint(base);
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+    expect(tripFingerprint({ ...base, address: "0xabc" })).toBe(h);
+    expect(tripFingerprint({ ...base, pnl: 10.01 })).not.toBe(h);
+  });
+
+  test("flag costs compare flagged trips with the trader's own baseline, and need enough trips", () => {
+    const trips = Array.from({ length: 12 }, (_, i) => ({ key: `k${i}`, retPct: i < 6 ? -2 : 2 }));
+    const by = new Map(trips.slice(0, 6).map((t) => [t.key, new Set(["revenge"])]));
+    by.set("k11", new Set(["chasing"]));
+    const c = flagCosts(trips, by);
+    expect(c.baselinePct).toBe(0);
+    expect(c.kinds.revenge).toEqual({ trips: 6, avgRetPct: -2, vsBaselinePct: -2 });
+    expect(c.kinds.chasing).toBeUndefined();   // one trip says nothing
+    expect(flagCosts([], new Map()).baselinePct).toBeNull();
+  });
+
+  test("a rules proposal merges onto current rules, null removes, unchanged fields are not changes", () => {
+    const r = mergeRules({ maxLeverage: 5, maxTradesPerDay: 10 }, { maxLeverage: 3, maxTradesPerDay: null, coolOffMinutes: 60, eventBlackoutMin: undefined });
+    expect(r.merged).toEqual({ maxLeverage: 3, coolOffMinutes: 60 });
+    expect(r.changes).toEqual([{ rule: "maxLeverage", from: 5, to: 3 }, { rule: "maxTradesPerDay", from: 10, to: null }, { rule: "coolOffMinutes", from: null, to: 60 }]);
+    expect(mergeRules({ maxLeverage: 5 }, { maxLeverage: 5 }).changes).toEqual([]);
+    expect(() => mergeRules({}, { maxLeverage: -1 })).toThrow();
+    expect(Object.keys(RULE_LABELS).sort()).toEqual(Object.keys(Rules.shape).sort());
+  });
+});

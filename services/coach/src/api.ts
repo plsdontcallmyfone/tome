@@ -97,6 +97,32 @@ export async function recordEvent(userId: string, e: { origin: string; kind: str
     [userId, e.origin, e.kind, e.confidence ?? "page", JSON.stringify(e.payload)]);
 }
 
+/** Raw page events the extension recorded (newest first), for the data page and session reviews. */
+export async function coachEvents(userId: string, opts: { limit?: number; since?: Date; kind?: string; origin?: string } = {}) {
+  return q<{ id: string; origin: string; kind: string; confidence: string; payload: unknown; at: Date }>(
+    `select id, origin, kind, confidence, payload, at from coach_events
+      where user_id = $1 and ($2::timestamptz is null or at >= $2) and ($3::text is null or kind = $3) and ($4::text is null or origin = $4)
+      order by at desc limit $5`,
+    [userId, opts.since ?? null, opts.kind ?? null, opts.origin ?? null, Math.min(opts.limit ?? 100, 1000)]);
+}
+
+/** What tome holds about a user's trading, as counts, for the data section of the Coach page. */
+export async function dataSummary(userId: string) {
+  const n = async (sql: string) => Number((await one<{ n: string }>(sql, [userId]))!.n);
+  return {
+    addresses: await n("select count(*) as n from linked_addresses where user_id = $1"),
+    roundTrips: await n("select count(*) as n from round_trips where user_id = $1"),
+    flags: await n("select count(*) as n from coach_flags where user_id = $1"),
+    pageEvents: await n("select count(*) as n from coach_events where user_id = $1"),
+    watchSessions: await n("select count(*) as n from coach_sessions where user_id = $1"),
+    scoredTrades: await n("select count(*) as n from trip_outcomes where user_id = $1"),
+    ideaLinks: await n("select count(*) as n from trade_links where user_id = $1"),
+    fingerprints: await n("select count(*) as n from trade_fingerprints where user_id = $1"),
+    fingerprintsOnChain: await n("select count(*) as n from trade_fingerprints f join trade_commits c on c.batch = f.commit_batch and c.tx is not null where f.user_id = $1"),
+    researchRuns: await n("select count(*) as n from research_log where user_id = $1"),
+  };
+}
+
 /** Sync every linked address of a user now (e.g. right after linking). */
 export async function syncUser(userId: string, notify?: Notify) {
   const out = [];
@@ -112,6 +138,14 @@ export async function deleteCoachData(userId: string) {
   await q("delete from coach_events where user_id = $1", [userId]);
   await q("delete from coach_sessions where user_id = $1", [userId]);
   await q("delete from round_trips where user_id = $1", [userId]);
+  await q("delete from trade_links where user_id = $1", [userId]);
+  await q("delete from trip_outcomes where user_id = $1", [userId]);
+  // fingerprints already inside a committed batch stay in that batch's leaf list (hashes only, needed to
+  // rebuild the on-chain root); the rows tying them to this user go
+  await q("delete from trade_fingerprints where user_id = $1", [userId]);
+  await q("delete from rule_proposals where user_id = $1", [userId]);
+  await q("delete from address_proofs where user_id = $1", [userId]);
+  await q("delete from research_log where user_id = $1", [userId]);
   await q("delete from trader_profiles where user_id = $1", [userId]);
   await q("delete from trader_ratings where user_id = $1", [userId]);
   await q("delete from user_rules where user_id = $1", [userId]);

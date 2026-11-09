@@ -6,3 +6,4 @@ export * from "./check.ts";
 export * from "./profile.ts";
 export * from "./templates.ts";
 export * from "./parse.ts";
+export * from "./learn.ts";
