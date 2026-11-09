@@ -159,12 +159,31 @@ Each flag stores `{kind, severity, evidence (numbers from the data), rule, round
   - Coach page (rules, linked addresses, profile, flag history, review list, data and delete);
   - a shell listener on `/api/events` for coach and engine events.
 
+## Research while you browse (owner idea, 2026-11-09)
+
+- **Turning it on:** a toggle in the side panel ("Research what I'm looking at"), off by default. It runs only on sites allowed for watching.
+- **What triggers it:** the same site adapters that watch your trading also spot a ticker or trade on the page: the HL market in the URL or order form, a token page, a cashtag on X, a stock page.
+- **What it does:** a background research run per ticker, made of tool calls only, no page actions:
+  - `market_quote` and `read_signal` (funding, OI, RSI);
+  - upcoming FOMC and CPI from `data/catalysts`, plus that market's measured moves around them (catalyst betas);
+  - `find_ideas` (tome ideas on it, yours included);
+  - your open position and the rules that apply.
+- **The result** is a compact card in the panel's Live tab, and the page pill shows "research ready". Every number traces to a tool result.
+- **Cost control:**
+  - each ticker is cached for 15 minutes (config `research.ticker_ttl_secs`);
+  - at most N runs per hour (config `research.max_per_hour`);
+  - the model writes only the 2 to 3 line summary;
+  - the data parts are templated.
+- **Not wired yet:** news and X posts. The card says so rather than guessing.
+- **When:** built with C3, since it needs the adapters and Live tab, as **C3b**.
+
 ## Order
 
 - **C1:** HL ingestion, round trips and detectors, all server-side.
   - Testable with no browser: link an address and see its flags.
 - **C2:** rules (chat and page), coach flags in web and chat, consent switch, data page.
 - **C3:** extension watch mode: border, pill, badge, Live tab, HL adapter with the pre-trade check, background mode and notifications.
+- **C3b:** research while you browse (needs the C3 adapters and the Live tab).
 - **C4:** generic adapter for other sites.
 - **C5:** learning: profiles, trader rating, habit model behind the gate, trade links into the scorer, trade commits, tome-1.2 evals.
 
