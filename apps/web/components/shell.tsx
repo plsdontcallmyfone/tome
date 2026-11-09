@@ -11,6 +11,7 @@ const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
 const NAV = [
   { href: "/", label: "New chat" },
   { href: "/strategies", label: "Strategies" },
+  { href: "/agents", label: "Agents" },
   { href: "/ideas", label: "Ideas" },
   { href: "/coach", label: "Coach" },
   { href: "/settings", label: "Settings" },

@@ -14,6 +14,8 @@ import { ideaRoutes } from "./ideas-routes.ts";
 import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
 import { limitsRoutes } from "./limits-routes.ts";
+import { agentRoutes, agentDeps } from "./agents-routes.ts";
+import { startAgentLoops } from "@tome/agents";
 import { makeNotifier, startTelegram } from "@tome/notify";
 import { startRefusal } from "@tome/executor";
 import { coachRoutes } from "./coach-routes.ts";
@@ -98,7 +100,7 @@ const routes: [string, RegExp, Handler][] = [
     res.end();
   }],
   ["GET", /^\/api\/strategies$/, async (_q, res, c) => {
-    json(res, 200, await q("select id, draft, mode, status, runs, created_at, started_at, last_error from strategies where user_id = $1 order by created_at desc limit 100", [c.userId]));
+    json(res, 200, await q("select id, draft, mode, status, runs, created_at, started_at, last_error from strategies where user_id = $1 and agent_id is null order by created_at desc limit 100", [c.userId]));
   }],
   ["GET", /^\/api\/strategies\/([0-9a-f-]{36})$/, async (_q, res, c, m) => {
     const s = await one("select * from strategies where id = $1 and user_id = $2", [m[1], c.userId]);
@@ -150,6 +152,7 @@ const routes: [string, RegExp, Handler][] = [
   ...ideaRoutes(json, body),
   ...solRoutes(json, body),
   ...limitsRoutes(json, body, notify),
+  ...agentRoutes(json, body, notify),
   ...coachRoutes(json, body, notify),
   ...coachExtraRoutes(json, body),
   ...opsRoutes(json, body, () => ({
@@ -210,3 +213,4 @@ if (process.env.TOME_ENGINE !== "0") { market.startLive(); startEngine(notify); 
 if (process.env.TOME_IDEAS !== "0") startIdeaLoops();
 if (process.env.TOME_COACH !== "0") startCoachLoops(notify);
 if (process.env.TOME_TELEGRAM !== "0") startTelegram();
+if (process.env.TOME_AGENTS !== "0") startAgentLoops(notify, agentDeps());
