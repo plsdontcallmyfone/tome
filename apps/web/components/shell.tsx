@@ -11,6 +11,7 @@ const NAV = [
   { href: "/", label: "New chat" },
   { href: "/strategies", label: "Strategies" },
   { href: "/ideas", label: "Ideas" },
+  { href: "/coach", label: "Coach" },
   { href: "/settings", label: "Settings" },
 ];
 

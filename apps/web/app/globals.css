@@ -78,3 +78,33 @@
   .toolbar form { flex-basis: 100%; }
 }
 .chat > .hello { width: 100%; min-width: 0; }
+
+/* coach */
+.flag-row { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
+.flag-row:last-child { border-bottom: 0; }
+.flag-row.unseen { background: color-mix(in srgb, var(--warn-soft) 45%, transparent); }
+.flag-line { color: var(--text); overflow-wrap: anywhere; }
+.rules { display: flex; flex-direction: column; }
+.rule-row { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--line-soft); }
+.rule-l { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rule-in { display: flex; align-items: center; gap: 8px; flex: none; width: 168px; }
+.rule-in .input { width: 72px; text-align: right; padding: 5px 8px; }
+.rule-in .input::placeholder { color: var(--faint); }
+.rule-in .unit { white-space: nowrap; }
+.rule-in.wide { width: 168px; }
+.rule-in.wide .input { width: 100%; text-align: left; }
+.acct-row { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.coach .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.coach .actions-row .hint { min-width: 160px; }
+@media (max-width: 760px) {
+  .coach .cols { grid-template-columns: minmax(0, 1fr); }
+  .coach .cols > div > .card:last-child { margin-bottom: 16px; }
+  .rule-in, .rule-in.wide { width: 132px; }
+  .rule-in .input { width: 60px; }
+  .rule-in.wide .input { width: 100%; }
+  .acct-row { flex-wrap: wrap; }
+  /* five nav items no longer fit a phone: the row scrolls sideways instead of widening the page */
+  .side { min-width: 0; }
+  .nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .nav a { white-space: nowrap; }
+}
