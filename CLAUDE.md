@@ -19,6 +19,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Claude subagent of f86b265f (backend B3) | 2026-11-09 | docs/BACKEND.md B3: signal reader registry + new readers (Solana price, indicators, calendar, news, X, wallet, forecast), HL websocket, migration 0008 | services/signals, packages/hl (ws.ts only), packages/core signal params, migration 0008 |
 | Claude subagent of f86b265f (backend B4) | 2026-11-09 | docs/BACKEND.md B4: coach C2 + C5 server side (rules tool, address proof, profiles, trader rating, habit model, trade links, trade commits, research endpoint), Coach web page, migration 0009 | services/coach, packages/coach, packages/model (generic refitGate), services/ideas/src/commit.ts, apps/web/app/coach, migration 0009 |
 | Claude subagent of f86b265f (backend B2) | 2026-11-09 | docs/BACKEND.md B2: enforce strategy limits (budget, daily loss, expiry), account limits, kill-all, partial-close fix, notifications (stored + SSE + Telegram), migration 0011 | services/executor, services/engine, services/notify, services/api/src/limits-routes.ts, apps/web/components/{notifications,account-limits}.tsx, apps/web/app/notify.css, migration 0011 |
+| Claude subagent of f86b265f (backend B5) | 2026-11-09 | docs/BACKEND.md B5: user-owned agents (services/agents tick loop with cited ideas and deterministic checks, core Agent type, agents routes, Agents web pages, migration 0012) | services/agents, packages/core/src/agent.ts, services/api/src/agents-routes.ts, apps/web/app/agents, migration 0012 |
 
 ## Rules
 
