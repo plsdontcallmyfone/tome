@@ -17,6 +17,8 @@ export interface AgentDeps {
   ready?: (userId: string, venue: "hyperliquid" | "solana") => Promise<{ ready: boolean; why?: string }>;
   recordUsage?: (userId: string, model: string, purpose: string, usage: Record<string, number>) => Promise<void>;
   usageToday?: (userId: string) => Promise<{ over: boolean; capUsd: number }>;
+  /** false while the owner has an overdue royalty bill: the agent then trades without the idea pool */
+  ideaPool?: (userId: string) => Promise<boolean>;
 }
 
 export async function riskDefaults(): Promise<AgentRisk> {

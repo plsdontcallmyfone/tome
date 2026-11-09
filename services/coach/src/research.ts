@@ -114,7 +114,11 @@ export async function researchTicker(userId: string, coin: string, opts: { summa
   const used = Number((await one<{ n: string }>("select count(*) as n from research_log where user_id = $1 and at > now() - interval '1 hour'", [userId]))!.n);
   if (used >= maxPerHour) return { ok: false as const, error: `Research is limited to ${maxPerHour} tickers an hour; you have used ${used}. Try again later.` };
   let resolved: string;
-  try { resolved = (await market.perp(coin)).coin; } catch { return { ok: false as const, error: `"${coin}" is not a market tome has data for (Hyperliquid perps only for now).` }; }
+  try { resolved = (await market.perp(coin)).coin; } catch (e) {
+    // an unknown market and an unreachable price feed are different things; say which
+    if (/no Hyperliquid perp/.test((e as Error).message)) return { ok: false as const, error: `"${coin}" is not a market tome has data for (Hyperliquid perps only for now).` };
+    return { ok: false as const, error: `Market data is not reachable right now (${(e as Error).message.slice(0, 80)}). Try again in a moment.` };
+  }
   const hit = await one<{ data: MarketPart; summary: string | null; at: Date }>("select data, summary, at from research_cache where coin = $1", [resolved]);
   let data: MarketPart, summary: string | null, cached = false;
   if (hit && now - new Date(hit.at).getTime() < ttl * 1000) { data = hit.data; summary = hit.summary; cached = true; }

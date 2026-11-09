@@ -98,7 +98,8 @@ export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}
     const used = await budgetUsed(strategyId);
     const markets = await marketView(a);
     const positions = await positionView(open);
-    const found = a.use_idea_pool ? await findIdeas(a.user_id, `${a.mandate} ${a.markets.join(" ")}`, Number(await config("agents.retrieval_limit"))) : [];
+    const poolOk = a.use_idea_pool && (deps.ideaPool ? await deps.ideaPool(a.user_id) : true);
+    const found = poolOk ? await findIdeas(a.user_id, `${a.mandate} ${a.markets.join(" ")}`, Number(await config("agents.retrieval_limit"))) : [];
     const retrieved = found.map((i) => ({ id: i.id, yours: i.yours }));
     const risk = {
       budgetUsd: budget, budgetFreeUsd: r2(Math.max(0, budget - used)), maxLeverage: Number(a.max_leverage),

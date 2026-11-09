@@ -245,8 +245,10 @@ test("research: templated from live data, cached per ticker, budgeted per hour; 
   await q("delete from research_cache where coin = 'ETH'");
   let calls = 0;
   const good = async (d: any) => { calls++; return `ETH is at ${d.market.price}.`; };
-  const a = await researchTicker(user, "eth", { summarize: good });
-  expect(a.ok).toBe(true);
+  // the busy-account sync earlier in this package can leave Hyperliquid rate-limiting us for a few seconds
+  let a = await researchTicker(user, "eth", { summarize: good });
+  for (let i = 0; i < 6 && !a.ok && /not reachable/.test(a.error); i++) { await new Promise((r) => setTimeout(r, 5000)); a = await researchTicker(user, "eth", { summarize: good }); }
+  expect(a.ok, a.ok ? "" : a.error).toBe(true);
   if (!a.ok) return;
   expect(a.coin).toBe("ETH");
   expect(a.cached).toBe(false);

@@ -121,7 +121,8 @@ test("paying a bill: only the exact transfer that was issued is relayed", async 
   expect(start.primaryType).toBe("HyperliquidTransaction:UsdSend");
   const sign = (action: any) => {
     const { signature } = signUserSignedAction(KEY, { destination: action.destination, amount: action.amount, time: action.time, type: "usdSend" }, USD_SEND_SIGN_TYPES, "HyperliquidTransaction:UsdSend", false);
-    return "0x" + signature.r.slice(2) + signature.s.slice(2) + signature.v.toString(16).padStart(2, "0");
+    // r and s can start with zeros; pad each to 32 bytes or the signature comes out short
+    return "0x" + signature.r.slice(2).padStart(64, "0") + signature.s.slice(2).padStart(64, "0") + signature.v.toString(16).padStart(2, "0");
   };
   const url = `http://127.0.0.1:${PORT}`;
   const good = { action: start.action, nonce: start.nonce, signature: sign(start.action) };

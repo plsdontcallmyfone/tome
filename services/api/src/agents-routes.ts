@@ -1,5 +1,6 @@
 // User-owned agents (docs/BACKEND.md B5). Every route is scoped to the caller: an agent belongs to one
 // user and trades only that user's accounts. The work is in @tome/agents.
+import { ideaPoolAllowed } from "@tome/settle";
 import http from "node:http";
 import { z } from "zod";
 import {
@@ -22,6 +23,7 @@ export function agentDeps(): TickDeps {
     },
     recordUsage: (userId, model, purpose, usage) => recordUsage(userId, model, purpose, usage),
     usageToday,
+    ideaPool: ideaPoolAllowed,
   };
 }
 

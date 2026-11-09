@@ -161,8 +161,8 @@ export async function killAll(userId: string, opts: { mode?: Mode; reason?: stri
     `update strategies set status = 'stopped', stopped_at = now() where user_id = $1 and status = 'running' and ($2::text is null or mode = $2) returning id`,
     [userId, opts.mode ?? null],
   );
-  // agents trade real money, so a practice-only stop leaves them alone
-  const halted = opts.mode === "practice" ? [] : await q("update agents set status = 'halted' where user_id = $1 and status = 'running' returning id", [userId]);
+  // agents have their own mode (practice or live): a stop limited to one mode halts the agents in that mode
+  const halted = await q("update agents set status = 'halted', halted_reason = $3 where user_id = $1 and status = 'running' and ($2::text is null or mode = $2) returning id", [userId, opts.mode ?? null, opts.reason ?? "stopped by the account"]);
   const open = await q<any>(
     `select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id join strategies s on s.id = p.strategy_id
       where s.user_id = $1 and p.closed_at is null and ($2::text is null or p.mode = $2)`,

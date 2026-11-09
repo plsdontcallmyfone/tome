@@ -26,6 +26,9 @@ export function baseUrlFor(network: Network): string {
   return network === "mainnet" ? MAINNET_API_URL : TESTNET_API_URL;
 }
 
+/** History pulls run in the background, so they wait out a full rate-limit minute (about 95 s in all). */
+const HISTORY_RETRIES = 8;
+
 export class InfoClient {
   constructor(readonly baseUrl: string) {}
 
@@ -43,9 +46,9 @@ export class InfoClient {
         body: JSON.stringify(body),
       });
       text = await res.text();
-      // rate limited: back off (1 s, 2 s, 4 s, 8 s) and try again
+      // rate limited: back off (1 s, 2 s, 4 s, 8 s, then 20 s steps) and try again
       if (res.status !== 429 || attempt >= retries) break;
-      await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+      await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** attempt, 20_000)));
     }
     if (!res.ok) {
       throw new Error(`POST ${this.baseUrl}/info ${body.type}: HTTP ${res.status} ${text.slice(0, 400)}`);
@@ -84,7 +87,7 @@ export class InfoClient {
   }
   /** Fills in [startTime, endTime], oldest first, at most 2000 per call (HL keeps the latest 10000). */
   userFillsByTime(user: string, startTime: number, endTime?: number, aggregateByTime = false) {
-    return this.post({ type: "userFillsByTime", user, startTime, ...(endTime !== undefined ? { endTime } : {}), aggregateByTime }) as Promise<HlFill[]>;
+    return this.post({ type: "userFillsByTime", user, startTime, ...(endTime !== undefined ? { endTime } : {}), aggregateByTime }, HISTORY_RETRIES) as Promise<HlFill[]>;
   }
   /** Every fill from `startTime` on, paging past the 2000-per-call limit. Fills sharing the last
    *  timestamp of a page are fetched again and deduped by tid, so none are lost at page edges. */
@@ -104,14 +107,14 @@ export class InfoClient {
   }
   /** The latest 2000 orders with their final status, including trigger (TP/SL) orders and edits. */
   historicalOrders(user: string) {
-    return this.post({ type: "historicalOrders", user }) as Promise<HlHistoricalOrder[]>;
+    return this.post({ type: "historicalOrders", user }, HISTORY_RETRIES) as Promise<HlHistoricalOrder[]>;
   }
   /** Open orders with trigger details (isTrigger, triggerPx, reduceOnly, isPositionTpsl). */
   frontendOpenOrders(user: string, dex = "") {
     return this.post({ type: "frontendOpenOrders", user, dex }) as Promise<HlOrder[]>;
   }
   userFunding(user: string, startTime: number, endTime?: number) {
-    return this.post({ type: "userFunding", user, startTime, ...(endTime !== undefined ? { endTime } : {}) }) as Promise<HlFunding[]>;
+    return this.post({ type: "userFunding", user, startTime, ...(endTime !== undefined ? { endTime } : {}) }, HISTORY_RETRIES) as Promise<HlFunding[]>;
   }
   portfolio(user: string) {
     return this.post({ type: "portfolio", user }) as Promise<[string, { accountValueHistory: [number, string][]; pnlHistory: [number, string][]; vlm: string }][]>;
