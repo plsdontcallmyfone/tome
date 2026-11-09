@@ -1,0 +1,16 @@
+/* Royalties page. Tokens and base classes come from @tome/ui-chat/styles.css and globals.css. */
+.roy-stats { grid-template-columns: repeat(2, 1fr); border-top: 0; border-bottom: 1px solid var(--line-soft); }
+.roy-stats > div:nth-child(2n) { border-right: 0; }
+.roy-row { flex-wrap: wrap; row-gap: 6px; }
+.roy-row:hover { background: transparent; }
+.roy-amt { font-weight: 600; font-variant-numeric: tabular-nums; }
+.roy-note { color: var(--good); font-size: 13px; margin: 0 0 12px; }
+.roy-warn { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); background: var(--bad-soft); color: var(--bad); margin-bottom: 16px; }
+@media (max-width: 760px) {
+  .roy-stats { grid-template-columns: 1fr; }
+  .roy-stats > div { border-right: 0; border-bottom: 1px solid var(--line-soft); }
+  .roy-stats > div:last-child { border-bottom: 0; }
+}
+@media (max-width: 760px) {
+  .roy-row > .grow { flex-basis: 100%; }
+}
