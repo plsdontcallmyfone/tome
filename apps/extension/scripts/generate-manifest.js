@@ -13,14 +13,14 @@ const PREVIEW_RELEASE = process.env.PREVIEW_RELEASE;
 
 const TARGET_BROWSER = process.env.TARGET_BROWSER ?? 'chromium';
 
-// Product name: APP_NAME in src/shared/cadre/constants.ts (placeholder, change it there).
+// Product name: APP_NAME in src/shared/tome/constants.ts (placeholder, change it there).
 const APP_NAME = (() => {
   const src = readFileSync(
-    path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/shared/cadre/constants.ts'),
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/shared/tome/constants.ts'),
     'utf8'
   );
   const m = src.match(/export const APP_NAME = '([^']+)'/);
-  if (!m) throw new Error('APP_NAME not found in src/shared/cadre/constants.ts');
+  if (!m) throw new Error('APP_NAME not found in src/shared/tome/constants.ts');
   return m[1];
 })();
 

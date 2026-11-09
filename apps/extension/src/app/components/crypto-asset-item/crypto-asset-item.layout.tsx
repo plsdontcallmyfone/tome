@@ -1,4 +1,4 @@
-import { Box, Flex } from 'cadre-styles/jsx';
+import { Box, Flex } from 'kit-styles/jsx';
 
 import {
   BulletSeparator,
@@ -7,7 +7,7 @@ import {
   Pressable,
   SkeletonLoader,
   shimmerStyles,
-} from '@cadre/ui';
+} from '@kit/ui';
 
 import { PrivateTextLayout } from '@app/components/privacy/private-text.layout';
 

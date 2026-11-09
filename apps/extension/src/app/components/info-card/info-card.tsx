@@ -1,9 +1,9 @@
 import { ComponentType, ReactNode } from 'react';
 
 import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
-import { Box, BoxProps, Flex, HStack, Stack, styled } from 'cadre-styles/jsx';
+import { Box, BoxProps, Flex, HStack, Stack, styled } from 'kit-styles/jsx';
 
-import { Button, DashedHr } from '@cadre/ui';
+import { Button, DashedHr } from '@kit/ui';
 
 interface InfoCardRowProps {
   title?: string;

@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
-import { Box, Stack } from 'cadre-styles/jsx';
+import { Box, Stack } from 'kit-styles/jsx';
 
-import { Tabs } from '@cadre/ui';
+import { Tabs } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 

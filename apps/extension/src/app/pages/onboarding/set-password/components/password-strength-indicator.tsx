@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { createNullArrayOfLength } from '@cadre/utils';
+import { createNullArrayOfLength } from '@kit/utils';
 
 import { ValidatedPassword } from '@app/common/validation/validate-password';
 

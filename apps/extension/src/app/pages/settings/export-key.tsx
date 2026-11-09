@@ -1,17 +1,17 @@
 import { useState } from 'react';
 
-import { Stack, styled } from 'cadre-styles/jsx';
+import { Stack, styled } from 'kit-styles/jsx';
 
-import { Badge, Button, Callout, ItemLayout, Pressable } from '@cadre/ui';
+import { Badge, Button, Callout, ItemLayout, Pressable } from '@kit/ui';
 
-import { shortAddress } from '@shared/cadre/core/cx-address';
+import { shortAddress } from '@shared/tome/core/cx-address';
 
 import { useClipboard } from '@app/common/hooks/use-copy-to-clipboard';
 import { Field } from '@app/components/field';
 import { Card, Content, Page } from '@app/components/layout';
 import { PageHeader } from '@app/features/container/headers/page.header';
-import { call } from '@app/query/cadre/api';
-import { useWalletState } from '@app/query/cadre/hooks';
+import { call } from '@app/query/tome/api';
+import { useWalletState } from '@app/query/tome/hooks';
 import { keyActions } from '@app/store/software-keys/software-key.actions';
 import { useCurrentKeyDetails } from '@app/store/software-keys/software-key.selectors';
 

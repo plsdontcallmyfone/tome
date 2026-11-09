@@ -1,18 +1,18 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
-import { Box } from 'cadre-styles/jsx';
+import { Box } from 'kit-styles/jsx';
 import { useFormikContext } from 'formik';
 
-import { Sheet, SheetHeader } from '@cadre/ui';
+import { Sheet, SheetHeader } from '@kit/ui';
 
 import type { SendFormValues } from '@shared/models/form.model';
 
 import { accountAddresses } from '@app/components/account/account-addresses';
 import { AccountListItemLayout } from '@app/components/account/account-list-item.layout';
 import { AccountNameLayout } from '@app/components/account/account-name';
-import { assetAddress, isAssetId } from '@app/query/cadre/assets';
-import { useWalletState } from '@app/query/cadre/hooks';
+import { assetAddress, isAssetId } from '@app/query/tome/assets';
+import { useWalletState } from '@app/query/tome/hooks';
 import { AccountAvatar } from '@app/ui/components/account/account-avatar/account-avatar';
 
 /** "My accounts": fill the recipient with one of this wallet's accounts. */

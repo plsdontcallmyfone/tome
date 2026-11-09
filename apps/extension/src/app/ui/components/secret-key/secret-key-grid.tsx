@@ -1,4 +1,4 @@
-import { Grid } from 'cadre-styles/jsx';
+import { Grid } from 'kit-styles/jsx';
 
 interface SecretKeyGridProps {
   children: React.ReactNode;

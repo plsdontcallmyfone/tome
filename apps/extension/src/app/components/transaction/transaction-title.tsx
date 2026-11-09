@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { Title } from '@cadre/ui';
+import { Title } from '@kit/ui';
 
 import { useOnResizeListener } from '@app/common/hooks/use-on-resize-listener';
 import { BasicTooltip } from '@app/ui/components/tooltip/basic-tooltip';

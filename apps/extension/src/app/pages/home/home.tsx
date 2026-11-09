@@ -1,7 +1,7 @@
 import { Route } from 'react-router';
 
 import { HomePageSelectors } from '@tests/selectors/home.selectors';
-import { Box, Stack } from 'cadre-styles/jsx';
+import { Box, Stack } from 'kit-styles/jsx';
 
 import {
   NATIVE_DECIMALS,
@@ -11,7 +11,7 @@ import {
   formatFixed,
   formatUsd,
   toUsd,
-} from '@shared/cadre/constants';
+} from '@shared/tome/constants';
 import { RouteUrls } from '@shared/route-urls';
 
 import { useSwitchAccountSheet } from '@app/common/switch-account/use-switch-account-sheet-context';
@@ -24,7 +24,7 @@ import {
   usePendingTransfers,
   usePrices,
   useWalletState,
-} from '@app/query/cadre/hooks';
+} from '@app/query/tome/hooks';
 import { ModalBackgroundWrapper } from '@app/routes/components/modal-background-wrapper';
 import { receiveRoutes } from '@app/routes/receive-routes';
 import { useTogglePrivateMode } from '@app/store/settings/settings.actions';

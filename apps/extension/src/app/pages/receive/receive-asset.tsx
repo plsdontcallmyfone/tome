@@ -1,11 +1,11 @@
 import { useParams } from 'react-router';
 
-import { Callout } from '@cadre/ui';
+import { Callout } from '@kit/ui';
 
 import { useClipboard } from '@app/common/hooks/use-copy-to-clipboard';
 import { useToast } from '@app/features/toasts/use-toast';
-import { ASSETS, assetAddress, isAssetId } from '@app/query/cadre/assets';
-import { useWalletState } from '@app/query/cadre/hooks';
+import { ASSETS, assetAddress, isAssetId } from '@app/query/tome/assets';
+import { useWalletState } from '@app/query/tome/hooks';
 
 import { ReceiveTokensLayout } from './components/receive-tokens.layout';
 

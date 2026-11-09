@@ -1,6 +1,6 @@
-import { Box, Flex, HStack, styled } from 'cadre-styles/jsx';
+import { Box, Flex, HStack, styled } from 'kit-styles/jsx';
 
-import { InfoCircleIcon } from '@cadre/ui';
+import { InfoCircleIcon } from '@kit/ui';
 
 import { PrivateTextLayout } from '@app/components/privacy/private-text.layout';
 import { BasicTooltip } from '@app/ui/components/tooltip/basic-tooltip';

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 
-import { Box, Stack, styled } from 'cadre-styles/jsx';
+import { Box, Stack, styled } from 'kit-styles/jsx';
 
-import { Button, Caption } from '@cadre/ui';
-import { truncateMiddle } from '@cadre/utils';
+import { Button, Caption } from '@kit/ui';
+import { truncateMiddle } from '@kit/utils';
 
 import {
   NATIVE_DECIMALS,
@@ -12,9 +12,9 @@ import {
   SPL_DECIMALS,
   TOKEN_SYMBOL,
   formatUnits,
-} from '@shared/cadre/constants';
-import { displayCx, shortAddress } from '@shared/cadre/core/cx-address';
-import type { ActivityItem, PendingTransfer } from '@shared/cadre/types';
+} from '@shared/tome/constants';
+import { displayCx, shortAddress } from '@shared/tome/core/cx-address';
+import type { ActivityItem, PendingTransfer } from '@shared/tome/types';
 import { RouteUrls } from '@shared/route-urls';
 
 import { displayDate, isoDateToLocalDateSafe } from '@app/common/date-utils';
@@ -28,7 +28,7 @@ import {
   useActivity,
   useMiningRewards,
   usePendingTransfers,
-} from '@app/query/cadre/hooks';
+} from '@app/query/tome/hooks';
 import { useIsPrivateMode } from '@app/store/settings/settings.selectors';
 
 import { NoAccountActivity } from './components/no-account-activity';

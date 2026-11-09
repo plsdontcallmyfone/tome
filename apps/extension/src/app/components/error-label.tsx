@@ -1,4 +1,4 @@
-import { ErrorCircleIcon, Flag, type FlagProps } from '@cadre/ui';
+import { ErrorCircleIcon, Flag, type FlagProps } from '@kit/ui';
 
 export function ErrorLabel({ children, ...rest }: FlagProps) {
   return (

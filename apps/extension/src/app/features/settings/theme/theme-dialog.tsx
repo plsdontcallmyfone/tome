@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { Sheet, SheetHeader } from '@cadre/ui';
+import { Sheet, SheetHeader } from '@kit/ui';
 
 import { UserSelectedTheme, themeLabelMap, useThemeSwitcher } from '@app/common/theme-provider';
 

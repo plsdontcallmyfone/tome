@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
 
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
-import { Box } from 'cadre-styles/jsx';
+import { Box } from 'kit-styles/jsx';
 import { useField } from 'formik';
 
-import { Link } from '@cadre/ui';
+import { Link } from '@kit/ui';
 
 import { useToast } from '@app/features/toasts/use-toast';
 

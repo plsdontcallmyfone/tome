@@ -1,6 +1,6 @@
 import { memo } from 'react';
 
-import { Box, Circle, CircleProps } from 'cadre-styles/jsx';
+import { Box, Circle, CircleProps } from 'kit-styles/jsx';
 
 import { logoBg } from '@app/components/asset-avatar';
 import { LOGO_URL } from '@app/components/wordmark/wordmark';

@@ -1,7 +1,7 @@
-import { CopyIcon, IconButton, ItemLayoutWithButtons, Pressable, QrCodeIcon } from '@cadre/ui';
-import { truncateMiddle } from '@cadre/utils';
+import { CopyIcon, IconButton, ItemLayoutWithButtons, Pressable, QrCodeIcon } from '@kit/ui';
+import { truncateMiddle } from '@kit/utils';
 
-import { shortCx } from '@shared/cadre/core/cx-address';
+import { shortCx } from '@shared/tome/core/cx-address';
 
 interface ReceiveItemProps {
   address?: string;

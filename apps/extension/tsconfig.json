@@ -30,11 +30,11 @@
       "@app/*": ["app/*"],
       "@tests/*": ["../tests/*"],
       "leather-styles/*": ["../leather-styles/*"],
-      "cadre-styles/*": ["../leather-styles/*"],
-      "@cadre/ui": ["vendor/ui.ts"],
-      "@cadre/utils": ["vendor/utils.ts"],
-      "@cadre/tokens": ["vendor/tokens.ts"],
-      "@cadre/ui-styles": ["vendor/ui-styles.ts"]
+      "kit-styles/*": ["../leather-styles/*"],
+      "@kit/ui": ["vendor/ui.ts"],
+      "@kit/utils": ["vendor/utils.ts"],
+      "@kit/tokens": ["vendor/tokens.ts"],
+      "@kit/ui-styles": ["vendor/ui-styles.ts"]
     },
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,

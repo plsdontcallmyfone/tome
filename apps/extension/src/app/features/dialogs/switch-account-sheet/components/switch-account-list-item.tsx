@@ -1,11 +1,11 @@
 import { memo } from 'react';
 
 import { getSwitchAccountSheetAccountNameSelector } from '@tests/selectors/account.selectors';
-import { HStack } from 'cadre-styles/jsx';
+import { HStack } from 'kit-styles/jsx';
 
-import { Badge } from '@cadre/ui';
+import { Badge } from '@kit/ui';
 
-import type { PublicAccount } from '@shared/cadre/types';
+import type { PublicAccount } from '@shared/tome/types';
 
 import { accountAddresses } from '@app/components/account/account-addresses';
 import { AccountListItemLayout } from '@app/components/account/account-list-item.layout';

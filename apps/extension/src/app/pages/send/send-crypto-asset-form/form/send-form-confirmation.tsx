@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
-import { Stack } from 'cadre-styles/jsx';
+import { Stack } from 'kit-styles/jsx';
 
-import { Button, Callout } from '@cadre/ui';
+import { Button, Callout } from '@kit/ui';
 
-import { NATIVE_DECIMALS, SOL_DECIMALS, TOKEN_SYMBOL, formatUnits } from '@shared/cadre/constants';
+import { NATIVE_DECIMALS, SOL_DECIMALS, TOKEN_SYMBOL, formatUnits } from '@shared/tome/constants';
 import { RouteUrls } from '@shared/route-urls';
 
 import { FormAddressDisplayer } from '@app/components/address-displayer/form-address-displayer';
@@ -17,9 +17,9 @@ import {
 } from '@app/components/info-card/info-card';
 import { Card, Content, Page } from '@app/components/layout';
 import { PageHeader } from '@app/features/container/headers/page.header';
-import { call } from '@app/query/cadre/api';
-import { ASSETS } from '@app/query/cadre/assets';
-import { useRefreshCadre } from '@app/query/cadre/hooks';
+import { call } from '@app/query/tome/api';
+import { ASSETS } from '@app/query/tome/assets';
+import { useRefreshCadre } from '@app/query/tome/hooks';
 
 import type { SendReviewState } from './send-form';
 

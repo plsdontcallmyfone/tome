@@ -1,6 +1,6 @@
-import { FlexProps } from 'cadre-styles/jsx';
+import { FlexProps } from 'kit-styles/jsx';
 
-import { IconButton } from '@cadre/ui';
+import { IconButton } from '@kit/ui';
 
 interface HeaderActionButtonProps extends FlexProps {
   icon: React.JSX.Element;

@@ -1,4 +1,4 @@
-import { Flex, Grid, GridItem, type GridProps, HStack } from 'cadre-styles/jsx';
+import { Flex, Grid, GridItem, type GridProps, HStack } from 'kit-styles/jsx';
 
 import type { HasChildren } from '@app/common/has-children';
 

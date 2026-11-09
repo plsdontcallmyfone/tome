@@ -1,7 +1,7 @@
-import { css } from 'cadre-styles/css';
-import { Box } from 'cadre-styles/jsx';
+import { css } from 'kit-styles/css';
+import { Box } from 'kit-styles/jsx';
 
-import { Favicon } from '@cadre/ui';
+import { Favicon } from '@kit/ui';
 
 interface FaviconDisplayerProps {
   requester: string;

@@ -1,7 +1,7 @@
 import NoActivity from '@assets/images/no-activity.png';
-import { Stack } from 'cadre-styles/jsx';
+import { Stack } from 'kit-styles/jsx';
 
-import { Caption } from '@cadre/ui';
+import { Caption } from '@kit/ui';
 
 export function NoAccountActivity() {
   return (

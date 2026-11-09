@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
-import { HStack, Stack, styled } from 'cadre-styles/jsx';
+import { HStack, Stack, styled } from 'kit-styles/jsx';
 import { useField } from 'formik';
 
-import { InfoCircleIcon, Input, Link } from '@cadre/ui';
+import { InfoCircleIcon, Input, Link } from '@kit/ui';
 
 import { BasicTooltip } from '@app/ui/components/tooltip/basic-tooltip';
 

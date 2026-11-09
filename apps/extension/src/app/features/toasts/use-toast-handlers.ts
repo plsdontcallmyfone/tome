@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
-import type { ToastProps } from '@cadre/ui';
+import type { ToastProps } from '@kit/ui';
 
 export function useToastHandlers() {
   const [toasts, setToasts] = useState(new Map());

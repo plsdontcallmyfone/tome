@@ -5,16 +5,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { Stack, styled } from 'cadre-styles/jsx';
+import { Stack, styled } from 'kit-styles/jsx';
 
-import { Button } from '@cadre/ui';
+import { Button } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 
 import { useKeyActions } from '@app/common/hooks/use-key-actions';
 import { Content, TwoColumnLayout } from '@app/components/layout';
 import { OnboardingHeader } from '@app/features/container/headers/onboarding.header';
-import { call } from '@app/query/cadre/api';
+import { call } from '@app/query/tome/api';
 
 export function ImportKeyPage() {
   const navigate = useNavigate();

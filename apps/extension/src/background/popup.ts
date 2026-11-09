@@ -1,4 +1,4 @@
-import { tokens } from '@cadre/tokens';
+import { tokens } from '@kit/tokens';
 
 import { pxStringToNumber } from '@shared/utils/px-string-to-number';
 

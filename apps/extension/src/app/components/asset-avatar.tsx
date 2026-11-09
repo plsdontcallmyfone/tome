@@ -1,7 +1,7 @@
-import { Avatar } from '@cadre/ui';
+import { Avatar } from '@kit/ui';
 
 import { LOGO_URL } from '@app/components/wordmark/wordmark';
-import { ASSETS, type AssetId } from '@app/query/cadre/assets';
+import { ASSETS, type AssetId } from '@app/query/tome/assets';
 
 /** Token avatar: the Cadre logo on a light circle for CADRE (both chains), the plain fallback for the native coin. */
 // the logo is black line art, so it sits on the light brand background in both themes

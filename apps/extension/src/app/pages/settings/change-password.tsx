@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { Stack, styled } from 'cadre-styles/jsx';
+import { Stack, styled } from 'kit-styles/jsx';
 
-import { Button, Callout } from '@cadre/ui';
+import { Button, Callout } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 

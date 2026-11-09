@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Stack, styled } from 'cadre-styles/jsx';
+import { Stack, styled } from 'kit-styles/jsx';
 
 import { InfoCardRow } from '@app/components/info-card/info-card';
 

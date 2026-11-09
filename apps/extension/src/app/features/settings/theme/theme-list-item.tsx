@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 
-import { Box, Flex, styled } from 'cadre-styles/jsx';
+import { Box, Flex, styled } from 'kit-styles/jsx';
 
-import { CheckmarkIcon } from '@cadre/ui';
+import { CheckmarkIcon } from '@kit/ui';
 
 import { UserSelectedTheme, getThemeLabel } from '@app/common/theme-provider';
 

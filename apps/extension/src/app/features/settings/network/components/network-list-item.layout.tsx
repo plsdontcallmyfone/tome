@@ -1,10 +1,10 @@
 import { NetworkSelectors } from '@tests/selectors/network.selectors';
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
-import { Flex, HStack, Stack, styled } from 'cadre-styles/jsx';
+import { Flex, HStack, Stack, styled } from 'kit-styles/jsx';
 
-import { CheckmarkIcon, CloudOffIcon } from '@cadre/ui';
+import { CheckmarkIcon, CloudOffIcon } from '@kit/ui';
 
-import type { Network } from '@shared/cadre/networks';
+import type { Network } from '@shared/tome/networks';
 
 import { truncateString } from '@app/common/utils';
 

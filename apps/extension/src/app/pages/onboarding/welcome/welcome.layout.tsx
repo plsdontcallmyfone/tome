@@ -1,9 +1,9 @@
 import { OnboardingSelectors } from '@tests/selectors/onboarding.selectors';
-import { Box, Flex, styled } from 'cadre-styles/jsx';
+import { Box, Flex, styled } from 'kit-styles/jsx';
 
-import { Button, Link } from '@cadre/ui';
+import { Button, Link } from '@kit/ui';
 
-import { APP_NAME, CHAIN_NAME } from '@shared/cadre/constants';
+import { APP_NAME, CHAIN_NAME } from '@shared/tome/constants';
 
 import { useThemeSwitcher } from '@app/common/theme-provider';
 import { PixelText, Wordmark } from '@app/components/wordmark/wordmark';

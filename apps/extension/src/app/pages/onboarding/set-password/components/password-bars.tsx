@@ -1,4 +1,4 @@
-import { Box, Flex } from 'cadre-styles/jsx';
+import { Box, Flex } from 'kit-styles/jsx';
 
 interface PasswordStrengthBarsProps {
   bars: string[];

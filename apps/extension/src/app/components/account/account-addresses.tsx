@@ -1,6 +1,6 @@
-import { truncateMiddle } from '@cadre/utils';
+import { truncateMiddle } from '@kit/utils';
 
-import { shortCx } from '@shared/cadre/core/cx-address';
+import { shortCx } from '@shared/tome/core/cx-address';
 
 /** The wallet's two-address caption: the Cadre chain address in its Cx form, the Solana one in
  *  base58 (one ed25519 key is the account on both chains). */

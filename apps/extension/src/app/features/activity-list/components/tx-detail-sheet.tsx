@@ -1,14 +1,14 @@
-import { Stack, styled } from 'cadre-styles/jsx';
+import { Stack, styled } from 'kit-styles/jsx';
 
-import { Button, Sheet, SheetHeader } from '@cadre/ui';
+import { Button, Sheet, SheetHeader } from '@kit/ui';
 
-import { explorerLink } from '@shared/cadre/remote-config/effective';
+import { explorerLink } from '@shared/tome/remote-config/effective';
 
 import { useClipboard } from '@app/common/hooks/use-copy-to-clipboard';
 import { openInNewTab } from '@app/common/utils/open-in-new-tab';
 import { InfoCardRow, InfoCardSeparator } from '@app/components/info-card/info-card';
 import { useToast } from '@app/features/toasts/use-toast';
-import { useRemoteConfig, useWalletState } from '@app/query/cadre/hooks';
+import { useRemoteConfig, useWalletState } from '@app/query/tome/hooks';
 
 export interface TxDetail {
   title: string;

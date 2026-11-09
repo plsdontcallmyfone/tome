@@ -2,9 +2,9 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { useQuery } from '@tanstack/react-query';
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
-import { Stack } from 'cadre-styles/jsx';
+import { Stack } from 'kit-styles/jsx';
 
-import { formatUnits } from '@shared/cadre/constants';
+import { formatUnits } from '@shared/tome/constants';
 import { RouteUrls } from '@shared/route-urls';
 
 import { useClipboard } from '@app/common/hooks/use-copy-to-clipboard';
@@ -17,8 +17,8 @@ import {
 import { Card, Content, Page, SummaryFooter } from '@app/components/layout';
 import { PageHeader } from '@app/features/container/headers/page.header';
 import { useToast } from '@app/features/toasts/use-toast';
-import { call } from '@app/query/cadre/api';
-import { ASSETS, isAssetId } from '@app/query/cadre/assets';
+import { call } from '@app/query/tome/api';
+import { ASSETS, isAssetId } from '@app/query/tome/assets';
 
 import { TxDone } from '../send-crypto-asset-form/components/tx-done';
 import type { SendReviewState } from '../send-crypto-asset-form/form/send-form';

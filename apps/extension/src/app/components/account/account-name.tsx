@@ -1,8 +1,8 @@
 import { memo } from 'react';
 
-import { type HTMLStyledProps, styled } from 'cadre-styles/jsx';
+import { type HTMLStyledProps, styled } from 'kit-styles/jsx';
 
-import { shimmerStyles } from '@cadre/ui';
+import { shimmerStyles } from '@kit/ui';
 
 interface AccountNameLayoutProps extends HTMLStyledProps<'span'> {
   children: React.ReactNode;

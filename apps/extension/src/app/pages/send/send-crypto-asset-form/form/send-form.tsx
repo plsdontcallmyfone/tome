@@ -1,11 +1,11 @@
 import { Outlet, useNavigate, useParams } from 'react-router';
 
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
-import { Box, Flex } from 'cadre-styles/jsx';
+import { Box, Flex } from 'kit-styles/jsx';
 import { Form, Formik } from 'formik';
 import * as yup from 'yup';
 
-import { Button } from '@cadre/ui';
+import { Button } from '@kit/ui';
 
 import {
   NATIVE_DECIMALS,
@@ -14,8 +14,8 @@ import {
   formatFixed,
   formatUnits,
   parseUnits,
-} from '@shared/cadre/constants';
-import { chainAddressError, isSolanaAddress } from '@shared/cadre/core/bytes';
+} from '@shared/tome/constants';
+import { chainAddressError, isSolanaAddress } from '@shared/tome/core/bytes';
 import type { SendFormValues } from '@shared/models/form.model';
 import { RouteUrls } from '@shared/route-urls';
 
@@ -23,8 +23,8 @@ import { AssetAvatar } from '@app/components/asset-avatar';
 import { FeeRow } from '@app/components/fee-row';
 import { AvailableBalance, ButtonRow, Card, Content, Page } from '@app/components/layout';
 import { PageHeader } from '@app/features/container/headers/page.header';
-import { ASSETS, type AssetId, assetBalance, isAssetId } from '@app/query/cadre/assets';
-import { useBalances, useFees } from '@app/query/cadre/hooks';
+import { ASSETS, type AssetId, assetBalance, isAssetId } from '@app/query/tome/assets';
+import { useBalances, useFees } from '@app/query/tome/hooks';
 import { useIsPrivateMode } from '@app/store/settings/settings.selectors';
 
 import { AmountField } from '../components/amount-field';

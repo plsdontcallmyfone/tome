@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
-import type { Network } from '@shared/cadre/networks';
+import type { Network } from '@shared/tome/networks';
 
-import { call } from '@app/query/cadre/api';
+import { call } from '@app/query/tome/api';
 
 import { NetworkListItemLayout } from './components/network-list-item.layout';
 

@@ -1,4 +1,4 @@
-import { Box, Flex, Stack } from 'cadre-styles/jsx';
+import { Box, Flex, Stack } from 'kit-styles/jsx';
 import { motion, useAnimationControls } from 'framer-motion';
 
 import { BackgroundOverlay } from '@app/components/loading-overlay';

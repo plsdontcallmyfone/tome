@@ -1,4 +1,4 @@
-import { isCadreChannelMessage } from '@shared/cadre/channels';
+import { isCadreChannelMessage } from '@shared/tome/channels';
 
 import { useOnMount } from '@app/common/hooks/use-on-mount';
 import { keyActions } from '@app/store/software-keys/software-key.actions';

@@ -2,11 +2,11 @@ import { useCallback } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import type { WalletState } from '@shared/cadre/types';
+import type { WalletState } from '@shared/tome/types';
 
 import { useKeyActions } from '@app/common/hooks/use-key-actions';
 import { useToast } from '@app/features/toasts/use-toast';
-import { call } from '@app/query/cadre/api';
+import { call } from '@app/query/tome/api';
 
 /** Resolves on the next write of the persisted state (or of the derived cache), or after `ms`. */
 function nextPersistWrite(ms: number) {

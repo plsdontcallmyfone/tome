@@ -1,6 +1,6 @@
 import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
 
-import { AddressDisplayer, type AddressDisplayerProps } from '@cadre/ui';
+import { AddressDisplayer, type AddressDisplayerProps } from '@kit/ui';
 
 type FormAddressDisplayerProps = AddressDisplayerProps;
 

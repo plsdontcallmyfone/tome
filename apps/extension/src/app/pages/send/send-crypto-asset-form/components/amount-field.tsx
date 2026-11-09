@@ -1,7 +1,7 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
-import { Box, Flex, Stack, styled } from 'cadre-styles/jsx';
+import { Box, Flex, Stack, styled } from 'kit-styles/jsx';
 import { useField } from 'formik';
 
 import { useShowFieldError } from '@app/common/form-utils';

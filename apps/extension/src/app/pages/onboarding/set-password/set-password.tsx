@@ -6,8 +6,8 @@ import { Form, Formik } from 'formik';
 import { debounce } from 'ts-debounce';
 import * as yup from 'yup';
 
-import { Button } from '@cadre/ui';
-import { isUndefined } from '@cadre/utils';
+import { Button } from '@kit/ui';
+import { isUndefined } from '@kit/utils';
 
 import { RouteUrls } from '@shared/route-urls';
 

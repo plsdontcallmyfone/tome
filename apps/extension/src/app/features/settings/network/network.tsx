@@ -2,14 +2,14 @@ import { useNavigate } from 'react-router';
 
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 
-import { Button, Sheet, SheetHeader } from '@cadre/ui';
+import { Button, Sheet, SheetHeader } from '@kit/ui';
 
-import type { Network } from '@shared/cadre/networks';
+import type { Network } from '@shared/tome/networks';
 import { RouteUrls } from '@shared/route-urls';
 
 import { NetworkListItem } from '@app/features/settings/network/network-list-item';
-import { call } from '@app/query/cadre/api';
-import { useRefreshCadre, useWalletState } from '@app/query/cadre/hooks';
+import { call } from '@app/query/tome/api';
+import { useRefreshCadre, useWalletState } from '@app/query/tome/hooks';
 
 interface NetworkSheetProps {
   onClose(): void;

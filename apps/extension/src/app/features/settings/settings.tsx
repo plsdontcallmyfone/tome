@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
-import { css } from 'cadre-styles/css';
-import { Flex, Stack, styled } from 'cadre-styles/jsx';
+import { css } from 'kit-styles/css';
+import { Flex, Stack, styled } from 'kit-styles/jsx';
 
 import {
   ArrowsRepeatLeftRightIcon,
@@ -19,9 +19,9 @@ import {
   LockIcon,
   PuzzleIcon,
   SunInCloudIcon,
-} from '@cadre/ui';
+} from '@kit/ui';
 
-import { autoLockLabel, nextAutoLock } from '@shared/cadre/autolock';
+import { autoLockLabel, nextAutoLock } from '@shared/tome/autolock';
 import { RouteUrls } from '@shared/route-urls';
 
 import { useHasKeys } from '@app/common/hooks/auth/use-has-keys';
@@ -34,8 +34,8 @@ import { ConnectedAppsSheet } from '@app/features/settings/connected-apps/connec
 import { NetworkSheet } from '@app/features/settings/network/network';
 import { SignOut } from '@app/features/settings/sign-out/sign-out-confirm';
 import { ThemeSheet } from '@app/features/settings/theme/theme-dialog';
-import { call } from '@app/query/cadre/api';
-import { useRefreshCadre, useWalletState } from '@app/query/cadre/hooks';
+import { call } from '@app/query/tome/api';
+import { useRefreshCadre, useWalletState } from '@app/query/tome/hooks';
 import { useTogglePrivateMode } from '@app/store/settings/settings.actions';
 import { useIsPrivateMode } from '@app/store/settings/settings.selectors';
 

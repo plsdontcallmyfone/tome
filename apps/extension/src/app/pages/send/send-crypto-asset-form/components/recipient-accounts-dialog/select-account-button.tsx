@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
-import { styled } from 'cadre-styles/jsx';
+import { styled } from 'kit-styles/jsx';
 
 interface SelectAccountButtonProps extends ComponentProps<typeof styled.button> {
   onClick(): void;

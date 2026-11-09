@@ -75,15 +75,15 @@ const HTML_PROD_OPTIONS = IS_DEV
       },
     };
 
-// The wallet imports the UI library under its own names (@cadre/*, cadre-styles); the library
+// The wallet imports the UI library under its own names (@kit/*, kit-styles); the library
 // itself keeps importing its generated styles by their upstream name.
 const aliases = {
   'leather-styles': path.resolve('leather-styles'),
-  'cadre-styles': path.resolve('leather-styles'),
-  '@cadre/ui$': path.resolve('src/vendor/ui.ts'),
-  '@cadre/utils$': path.resolve('src/vendor/utils.ts'),
-  '@cadre/tokens$': path.resolve('src/vendor/tokens.ts'),
-  '@cadre/ui-styles$': path.resolve('src/vendor/ui-styles.ts'),
+  'kit-styles': path.resolve('leather-styles'),
+  '@kit/ui$': path.resolve('src/vendor/ui.ts'),
+  '@kit/utils$': path.resolve('src/vendor/utils.ts'),
+  '@kit/tokens$': path.resolve('src/vendor/tokens.ts'),
+  '@kit/ui-styles$': path.resolve('src/vendor/ui-styles.ts'),
   'react': path.resolve('./node_modules/react'),
   'react-dom': path.resolve('./node_modules/react-dom'),
 };

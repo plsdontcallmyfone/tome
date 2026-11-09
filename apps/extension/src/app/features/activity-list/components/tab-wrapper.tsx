@@ -1,5 +1,5 @@
 import { ActivitySelectors } from '@tests/selectors/activity.selectors';
-import { Box } from 'cadre-styles/jsx';
+import { Box } from 'kit-styles/jsx';
 
 interface ActivityListTabWrapperProps {
   children: React.ReactNode;

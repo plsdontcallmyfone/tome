@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { noop } from '@cadre/utils';
+import { noop } from '@kit/utils';
 
 export function useInterval(callback: () => void, delay: number | null) {
   const savedCallback = useRef(noop);

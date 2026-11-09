@@ -2,14 +2,14 @@
 // wallet's own Callout, an optional https link, dismissed per notice id on this device.
 import { useState } from 'react';
 
-import { Box, Stack, styled } from 'cadre-styles/jsx';
+import { Box, Stack, styled } from 'kit-styles/jsx';
 
-import { Callout } from '@cadre/ui';
+import { Callout } from '@kit/ui';
 
-import { noticesFor } from '@shared/cadre/remote-config/effective';
+import { noticesFor } from '@shared/tome/remote-config/effective';
 
 import { openInNewTab } from '@app/common/utils/open-in-new-tab';
-import { useRemoteConfig, useWalletState } from '@app/query/cadre/hooks';
+import { useRemoteConfig, useWalletState } from '@app/query/tome/hooks';
 
 const DISMISSED = 'cadre:dismissed-notices';
 

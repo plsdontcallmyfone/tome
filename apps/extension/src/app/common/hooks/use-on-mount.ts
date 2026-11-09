@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { isFunction } from '@cadre/utils';
+import { isFunction } from '@kit/utils';
 
 export function useOnMount(effect: () => void | (() => void) | Promise<unknown>) {
   useEffect(() => {

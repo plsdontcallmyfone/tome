@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Outlet } from 'react-router';
 
 import { HomePageSelectors } from '@tests/selectors/home.selectors';
-import { HStack, Stack, styled } from 'cadre-styles/jsx';
+import { HStack, Stack, styled } from 'kit-styles/jsx';
 
 import { AssetList, type AssetNetworkFilter } from '@app/features/asset-list/asset-list';
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
 
-import { ArrowLeftIcon, BarsTwoIcon } from '@cadre/ui';
+import { ArrowLeftIcon, BarsTwoIcon } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 

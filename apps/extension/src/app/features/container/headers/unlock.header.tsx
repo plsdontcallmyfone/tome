@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router';
 
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 
-import { BarsTwoIcon } from '@cadre/ui';
+import { BarsTwoIcon } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 

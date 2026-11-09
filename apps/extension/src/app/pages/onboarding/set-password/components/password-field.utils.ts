@@ -1,4 +1,4 @@
-import { token } from 'cadre-styles/tokens';
+import { token } from 'kit-styles/tokens';
 
 import { PasswordStrength, ValidatedPassword } from '@app/common/validation/validate-password';
 

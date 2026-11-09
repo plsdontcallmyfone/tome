@@ -1,6 +1,6 @@
 import { HeadProvider as ReactHeadProvider, Title } from 'react-head';
 
-import { APP_NAME } from '@shared/cadre/constants';
+import { APP_NAME } from '@shared/tome/constants';
 
 export function HeadProvider() {
   return (

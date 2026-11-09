@@ -115,7 +115,7 @@ module.exports = {
               {
                 name: '@radix-ui/themes',
                 importNames: ['Flex'],
-                message: 'Layout components should be imported from cadre-styles/jsx',
+                message: 'Layout components should be imported from kit-styles/jsx',
               },
             ],
           },

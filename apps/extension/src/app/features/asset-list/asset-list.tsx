@@ -1,13 +1,13 @@
-import { Stack, styled } from 'cadre-styles/jsx';
+import { Stack, styled } from 'kit-styles/jsx';
 
-import { formatFixed, formatUsd, toUsd } from '@shared/cadre/constants';
+import { formatFixed, formatUsd, toUsd } from '@shared/tome/constants';
 
 import { AssetAvatar } from '@app/components/asset-avatar';
 import { BridgeTransferItem } from '@app/components/bridge-transfer-item/bridge-transfer-item';
 import { CryptoAssetItemError } from '@app/components/crypto-asset-item/crypto-asset-item-error';
 import { CryptoAssetItemLayout } from '@app/components/crypto-asset-item/crypto-asset-item.layout';
-import { ASSETS, type AssetId, LISTED_ASSETS, assetBalance } from '@app/query/cadre/assets';
-import { useBalances, usePendingTransfers, usePrices } from '@app/query/cadre/hooks';
+import { ASSETS, type AssetId, LISTED_ASSETS, assetBalance } from '@app/query/tome/assets';
+import { useBalances, usePendingTransfers, usePrices } from '@app/query/tome/hooks';
 import { useIsPrivateMode } from '@app/store/settings/settings.selectors';
 
 /** home's network filter: the Cadre chain asset, the Solana ones, or all */

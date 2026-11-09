@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from 'react-router';
 
 import { HomePageSelectors } from '@tests/selectors/home.selectors';
-import { Flex } from 'cadre-styles/jsx';
+import { Flex } from 'kit-styles/jsx';
 
 import {
   ArrowsRepeatLeftRightIcon,
@@ -9,7 +9,7 @@ import {
   IconButton,
   InboxIcon,
   PaperPlaneIcon,
-} from '@cadre/ui';
+} from '@kit/ui';
 
 import { RouteUrls, swapPath } from '@shared/route-urls';
 

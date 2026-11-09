@@ -1,5 +1,5 @@
 import { OnboardingSelectors } from '@tests/selectors/onboarding.selectors';
-import { Box, BoxProps } from 'cadre-styles/jsx';
+import { Box, BoxProps } from 'kit-styles/jsx';
 
 import { Wordmark } from '@app/components/wordmark/wordmark';
 

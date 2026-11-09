@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { Flex, FlexProps } from 'cadre-styles/jsx';
-import { token } from 'cadre-styles/tokens';
+import { Flex, FlexProps } from 'kit-styles/jsx';
+import { token } from 'kit-styles/tokens';
 
 interface CardProps {
   children: ReactNode;

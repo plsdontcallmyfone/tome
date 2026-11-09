@@ -1,4 +1,4 @@
-import { Input } from '@cadre/ui';
+import { Input } from '@kit/ui';
 
 /** One labelled text input in the wallet's style (`Input.Root shrink`: values set from code keep the label clear). */
 export function Field(props: {

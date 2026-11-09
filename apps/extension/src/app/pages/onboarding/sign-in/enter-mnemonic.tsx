@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { Link } from '@cadre/ui';
-import { createNullArrayOfLength } from '@cadre/utils';
+import { Link } from '@kit/ui';
+import { createNullArrayOfLength } from '@kit/utils';
 
 import { Content, TwoColumnLayout } from '@app/components/layout';
 import { OnboardingHeader } from '@app/features/container/headers/onboarding.header';

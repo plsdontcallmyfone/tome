@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { Toast, ToastLayout } from '@cadre/ui';
+import { Toast, ToastLayout } from '@kit/ui';
 
 import type { HasChildren } from '@app/common/has-children';
 

@@ -1,16 +1,16 @@
 // dApp approval popup (window.cadre and the Solana Wallet Standard wallet), built from
 // The wallet's approver screens: ConnectAccountLayout for connect, TransactionWrapper +
-// Approver sections for signing, with the decoded summary from src/shared/cadre/summary.ts.
+// Approver sections for signing, with the decoded summary from src/shared/tome/summary.ts.
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 
-import { Box, Stack, styled } from 'cadre-styles/jsx';
+import { Box, Stack, styled } from 'kit-styles/jsx';
 
-import { Approver, Button, Callout } from '@cadre/ui';
+import { Approver, Button, Callout } from '@kit/ui';
 
-import { CHAIN_NAME } from '@shared/cadre/constants';
-import { originWarnings } from '@shared/cadre/summary';
-import type { ApprovalRequest } from '@shared/cadre/types';
+import { CHAIN_NAME } from '@shared/tome/constants';
+import { originWarnings } from '@shared/tome/summary';
+import type { ApprovalRequest } from '@shared/tome/types';
 import { closeWindow } from '@shared/utils';
 
 import { openInNewTab } from '@app/common/utils/open-in-new-tab';
@@ -23,8 +23,8 @@ import { LoadingSpinner } from '@app/components/loading-spinner';
 import { getTransactionActions } from '@app/components/rpc-transaction-request/get-transaction-actions';
 import { TransactionHeader } from '@app/components/rpc-transaction-request/transaction-header';
 import { TransactionWrapper } from '@app/components/rpc-transaction-request/transaction-wrapper';
-import { call } from '@app/query/cadre/api';
-import { useWalletState } from '@app/query/cadre/hooks';
+import { call } from '@app/query/tome/api';
+import { useWalletState } from '@app/query/tome/hooks';
 import { AccountAvatar } from '@app/ui/components/account/account-avatar/account-avatar';
 
 const TITLES: Record<ApprovalRequest['kind'], string> = {

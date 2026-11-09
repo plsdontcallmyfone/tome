@@ -1,4 +1,4 @@
-import { type BoxProps, styled } from 'cadre-styles/jsx';
+import { type BoxProps, styled } from 'kit-styles/jsx';
 
 import type { HasChildren } from '@app/common/has-children';
 

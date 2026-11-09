@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 
 import * as RadixTooltip from '@radix-ui/react-tooltip';
-import { css } from 'cadre-styles/css';
+import { css } from 'kit-styles/css';
 
 function Root(props: RadixTooltip.TooltipProps) {
   return <RadixTooltip.Root {...props} />;

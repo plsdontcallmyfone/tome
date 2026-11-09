@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Circle, CircleProps } from 'cadre-styles/jsx';
+import { Circle, CircleProps } from 'kit-styles/jsx';
 
 interface TransactionTypeIconWrapperProps extends CircleProps {
   bg?: any;

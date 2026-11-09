@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 
-import { Box } from 'cadre-styles/jsx';
+import { Box } from 'kit-styles/jsx';
 
 interface PageProps {
   children: ReactNode;

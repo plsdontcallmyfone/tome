@@ -2,9 +2,9 @@ import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
-import { Box, Stack, styled } from 'cadre-styles/jsx';
+import { Box, Stack, styled } from 'kit-styles/jsx';
 
-import { Button, Input, Link } from '@cadre/ui';
+import { Button, Input, Link } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 

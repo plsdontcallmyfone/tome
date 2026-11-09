@@ -1,6 +1,6 @@
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 
-import { BarsTwoIcon } from '@cadre/ui';
+import { BarsTwoIcon } from '@kit/ui';
 
 import { useSwitchAccountSheet } from '@app/common/switch-account/use-switch-account-sheet-context';
 import { FullScreenButton } from '@app/components/full-screen-button';

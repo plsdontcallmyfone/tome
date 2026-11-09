@@ -2,12 +2,12 @@ import { useRouteError } from 'react-router';
 
 import BroadcastError from '@assets/images/unhappy-face-ui.png';
 import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
-import { Box, Center, Flex, HStack, styled } from 'cadre-styles/jsx';
+import { Box, Center, Flex, HStack, styled } from 'kit-styles/jsx';
 
-import { Button, CopyIcon } from '@cadre/ui';
-import { isError } from '@cadre/utils';
+import { Button, CopyIcon } from '@kit/ui';
+import { isError } from '@kit/utils';
 
-import { APP_NAME } from '@shared/cadre/constants';
+import { APP_NAME } from '@shared/tome/constants';
 
 import { useClipboard } from '@app/common/hooks/use-copy-to-clipboard';
 

@@ -1,6 +1,6 @@
-import { HStack, styled } from 'cadre-styles/jsx';
+import { HStack, styled } from 'kit-styles/jsx';
 
-import { Button, CheckmarkIcon, SkeletonLoader } from '@cadre/ui';
+import { Button, CheckmarkIcon, SkeletonLoader } from '@kit/ui';
 
 interface GetTransactionActionsArgs {
   isLoading: boolean;

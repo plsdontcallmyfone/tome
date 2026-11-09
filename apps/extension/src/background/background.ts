@@ -1,9 +1,9 @@
 //
-// Service worker: the Cadre engine (src/background/cadre) for the agent chain and Solana.
+// Service worker: the Cadre engine (src/background/tome) for the agent chain and Solana.
 // https://developer.chrome.com/docs/extensions/mv3/architecture-overview/#background_script
 import { warnUsersAboutDevToolsDangers } from '@shared/utils/dev-tools-warning-log';
 
-import { handleCadreMessage, initCadreBackground } from './cadre/router';
+import { handleCadreMessage, initCadreBackground } from './tome/router';
 
 warnUsersAboutDevToolsDangers();
 initCadreBackground();

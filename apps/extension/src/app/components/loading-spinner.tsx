@@ -1,6 +1,6 @@
-import { Flex, FlexProps } from 'cadre-styles/jsx';
+import { Flex, FlexProps } from 'kit-styles/jsx';
 
-import { Spinner } from '@cadre/ui';
+import { Spinner } from '@kit/ui';
 
 export function LoadingSpinner(props: { size?: string } & FlexProps) {
   return (

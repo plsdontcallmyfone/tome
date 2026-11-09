@@ -1,7 +1,7 @@
 import { decryptMnemonic, encryptMnemonic } from '@shared/crypto/mnemonic-encryption';
 import { defaultWalletKeyId } from '@shared/utils';
 
-import { call } from '@app/query/cadre/api';
+import { call } from '@app/query/tome/api';
 import { AppThunk } from '@app/store';
 import { initalizeWalletSession } from '@app/store/session-restore';
 

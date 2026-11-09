@@ -1,4 +1,4 @@
-import { Flex, FlexProps } from 'cadre-styles/jsx';
+import { Flex, FlexProps } from 'kit-styles/jsx';
 
 import { HasChildren } from '@app/common/has-children';
 

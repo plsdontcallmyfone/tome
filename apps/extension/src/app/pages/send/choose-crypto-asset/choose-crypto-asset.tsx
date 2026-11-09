@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 
-import { Box, styled } from 'cadre-styles/jsx';
+import { Box, styled } from 'kit-styles/jsx';
 
 import { RouteUrls } from '@shared/route-urls';
 

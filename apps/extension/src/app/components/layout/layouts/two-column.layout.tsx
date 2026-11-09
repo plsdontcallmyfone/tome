@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 
-import { Box, Flex, Stack, styled } from 'cadre-styles/jsx';
+import { Box, Flex, Stack, styled } from 'kit-styles/jsx';
 
 interface TwoColumnLayoutProps {
   title: ReactNode;

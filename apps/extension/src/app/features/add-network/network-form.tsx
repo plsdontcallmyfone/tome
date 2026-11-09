@@ -2,18 +2,18 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { NetworkSelectors } from '@tests/selectors/network.selectors';
-import { Stack, styled } from 'cadre-styles/jsx';
+import { Stack, styled } from 'kit-styles/jsx';
 import { Form, Formik } from 'formik';
 
-import { Button, Input, Title } from '@cadre/ui';
+import { Button, Input, Title } from '@kit/ui';
 
-import { LOCALNET, type Network, SOLANA_CHAINS } from '@shared/cadre/networks';
+import { LOCALNET, type Network, SOLANA_CHAINS } from '@shared/tome/networks';
 import { RouteUrls } from '@shared/route-urls';
 
 import { ErrorLabel } from '@app/components/error-label';
 import { Card } from '@app/components/layout';
-import { call } from '@app/query/cadre/api';
-import { useRefreshCadre } from '@app/query/cadre/hooks';
+import { call } from '@app/query/tome/api';
+import { useRefreshCadre } from '@app/query/tome/hooks';
 
 interface NetworkFormProps {
   title: string;

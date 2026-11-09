@@ -1,8 +1,8 @@
 import { useNavigate } from 'react-router';
 
-import { Box, Stack } from 'cadre-styles/jsx';
+import { Box, Stack } from 'kit-styles/jsx';
 
-import { Sheet, SheetHeader } from '@cadre/ui';
+import { Sheet, SheetHeader } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 
@@ -10,8 +10,8 @@ import { copyToClipboard } from '@app/common/hooks/use-copy-to-clipboard';
 import { useLocationState } from '@app/common/hooks/use-location-state';
 import { AssetAvatar } from '@app/components/asset-avatar';
 import { useToast } from '@app/features/toasts/use-toast';
-import { ASSETS, LISTED_ASSETS, assetAddress } from '@app/query/cadre/assets';
-import { useWalletState } from '@app/query/cadre/hooks';
+import { ASSETS, LISTED_ASSETS, assetAddress } from '@app/query/tome/assets';
+import { useWalletState } from '@app/query/tome/hooks';
 import { useBackgroundLocationRedirect } from '@app/routes/hooks/use-background-location-redirect';
 
 import { ReceiveItem } from './components/receive-item';

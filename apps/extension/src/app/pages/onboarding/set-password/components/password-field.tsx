@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 
 import { OnboardingSelectors } from '@tests/selectors/onboarding.selectors';
-import { Box, Flex, styled } from 'cadre-styles/jsx';
+import { Box, Flex, styled } from 'kit-styles/jsx';
 import { useField } from 'formik';
 
-import { Caption, Eye1ClosedIcon, Eye1Icon, Input } from '@cadre/ui';
+import { Caption, Eye1ClosedIcon, Eye1Icon, Input } from '@kit/ui';
 
 import { useThemeSwitcher } from '@app/common/theme-provider';
 import { ValidatedPassword } from '@app/common/validation/validate-password';

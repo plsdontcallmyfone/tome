@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router';
 
-import { ExpandIcon, IconButton, Tooltip } from '@cadre/ui';
+import { ExpandIcon, IconButton, Tooltip } from '@kit/ui';
 
 import { whenPageMode } from '@app/common/utils';
 import { openIndexPageInNewTab } from '@app/common/utils/open-in-new-tab';

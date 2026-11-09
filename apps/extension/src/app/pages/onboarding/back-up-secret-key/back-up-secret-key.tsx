@@ -1,9 +1,9 @@
 import { memo, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 
-import { HStack, Stack, styled } from 'cadre-styles/jsx';
+import { HStack, Stack, styled } from 'kit-styles/jsx';
 
-import { Eye1ClosedIcon, KeyIcon, LockIcon } from '@cadre/ui';
+import { Eye1ClosedIcon, KeyIcon, LockIcon } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 

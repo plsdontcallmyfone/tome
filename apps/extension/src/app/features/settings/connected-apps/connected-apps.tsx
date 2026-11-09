@@ -1,11 +1,11 @@
-import { Stack, styled } from 'cadre-styles/jsx';
+import { Stack, styled } from 'kit-styles/jsx';
 
-import { Avatar, Button, ItemLayout, Sheet, SheetHeader } from '@cadre/ui';
+import { Avatar, Button, ItemLayout, Sheet, SheetHeader } from '@kit/ui';
 
-import { shortAddress } from '@shared/cadre/core/cx-address';
+import { shortAddress } from '@shared/tome/core/cx-address';
 
-import { call } from '@app/query/cadre/api';
-import { usePermissions, useRefreshCadre } from '@app/query/cadre/hooks';
+import { call } from '@app/query/tome/api';
+import { usePermissions, useRefreshCadre } from '@app/query/tome/hooks';
 
 const host = (o: string) => o.replace(/^https?:\/\//, '');
 

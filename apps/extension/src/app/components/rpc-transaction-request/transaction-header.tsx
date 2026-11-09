@@ -1,4 +1,4 @@
-import { Approver } from '@cadre/ui';
+import { Approver } from '@kit/ui';
 
 interface TransactionHeaderProps {
   title: string;

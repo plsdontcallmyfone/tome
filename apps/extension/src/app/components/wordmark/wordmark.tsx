@@ -1,6 +1,6 @@
-import { styled } from 'cadre-styles/jsx';
+import { styled } from 'kit-styles/jsx';
 
-import { APP_NAME } from '@shared/cadre/constants';
+import { APP_NAME } from '@shared/tome/constants';
 
 // CADRE wordmark in Marche Super Pro, as on the main Cadre build (owner request
 // 2026-10-21, replacing the pixel wordmark). 'Cadre Marche' is the real Marche face

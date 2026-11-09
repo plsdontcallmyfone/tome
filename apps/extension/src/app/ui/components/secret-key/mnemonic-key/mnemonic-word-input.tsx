@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { useField } from 'formik';
 
-import { Input } from '@cadre/ui';
-import { extractPhraseFromString } from '@cadre/utils';
+import { Input } from '@kit/ui';
+import { extractPhraseFromString } from '@kit/utils';
 
 import { useIsFieldDirty } from '@app/common/form-utils';
 

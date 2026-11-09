@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router';
 
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
-import { styled } from 'cadre-styles/jsx';
+import { styled } from 'kit-styles/jsx';
 
-import { ArrowLeftIcon, BarsTwoIcon, CloseIcon } from '@cadre/ui';
+import { ArrowLeftIcon, BarsTwoIcon, CloseIcon } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 
