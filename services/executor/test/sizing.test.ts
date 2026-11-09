@@ -37,3 +37,32 @@ test("agent keys seal and unseal, and the address matches the key", () => {
   expect(s.toString("utf8")).not.toContain(k.privateKey.slice(4));
   expect(unseal(s)).toBe(k.privateKey);
 });
+
+import { lamportsForUsd, tokenUsdFromFill, usdOf } from "../src/sizing.ts";
+
+test("Solana sizing: lamports for a USD amount, and USD per token from a fill", () => {
+  expect(lamportsForUsd(15, 150)).toBe(100_000_000n); // $15 at $150 per SOL = 0.1 SOL
+  expect(() => lamportsForUsd(15, 0)).toThrow(/no SOL price/);
+  expect(() => lamportsForUsd(0, 150)).toThrow(/too small/);
+  // 0.1 SOL bought 2,000 tokens (6 decimals): 0.00005 SOL each, $0.0075 at $150
+  const f = tokenUsdFromFill(100_000_000n, 2_000_000_000n, 6, 150);
+  expect(f.tokens).toBe(2000);
+  expect(f.solPerToken).toBeCloseTo(0.00005, 12);
+  expect(f.usd).toBeCloseTo(0.0075, 10);
+  expect(() => tokenUsdFromFill(1n, 0n, 6, 150)).toThrow(/no tokens/);
+});
+
+test("usdOf enforces the per-trade limit for both size kinds", () => {
+  const limits = { budgetUsd: 100, maxPerTradeUsd: 20, maxLeverage: 1, maxRuns: 1 } as any;
+  expect(usdOf({ size: { usd: 10 } } as any, limits)).toBe(10);
+  expect(usdOf({ size: { pctOfBudget: 20 } } as any, limits)).toBe(20);
+  expect(() => usdOf({ size: { usd: 21 } } as any, limits)).toThrow(/per-trade limit/);
+});
+
+import { newSolAgent, solAgentFromSealed } from "../src/keys.ts";
+
+test("a Solana trading key survives sealing", () => {
+  const a = newSolAgent();
+  expect(solAgentFromSealed(seal(a.secretKey)).publicKey.toBase58()).toBe(a.address);
+  expect(newSolAgent().address).not.toBe(a.address);
+});

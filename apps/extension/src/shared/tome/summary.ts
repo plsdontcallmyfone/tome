@@ -1,6 +1,7 @@
 // Human-readable decode of what a user is about to sign. Shown in approval windows.
 import { SOL_DECIMALS, formatUnits, short } from './constants';
 import { b58, fromUtf8, hex } from './core/bytes';
+import { decodeMandateIx } from './mandate-decode';
 import {
   ATA_PROGRAM,
   COMPUTE_BUDGET,
@@ -189,6 +190,15 @@ export function summarizeSolanaTx(
               ? `price ${u64At(d, 1)} micro-units/CU`
               : `op ${d[0]}`,
       });
+    } else if (decodeMandateIx(prog, d, acc)) {
+      // tome's own vault program: opening, funding, limits, the trading key (mandate-decode.ts)
+      const md = decodeMandateIx(prog, d, acc)!;
+      title = md.title;
+      rows.push(...md.rows);
+      warnings.push(...md.warnings);
+      notes.push(...md.notes);
+      if (md.headline) headline = md.headline;
+      if (md.solOut && opts.me && acc(0) === opts.me) solOut += md.solOut;
     } else {
       if (!names[prog]) unknown.add(prog);
       const writable = ix.accounts.filter(a => isWritableIndex(m, a)).length;
