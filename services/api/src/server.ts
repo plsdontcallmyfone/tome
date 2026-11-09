@@ -11,6 +11,8 @@ import { newNonce, walletLogin, loginMessage } from "./auth-wallet.ts";
 import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
 import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
+import { solRoutes } from "./sol-routes.ts";
+import { solStatus } from "./sol.ts";
 import { coachRoutes } from "./coach-routes.ts";
 import { opsRoutes, allow, requestLimits, applyAdminEnv } from "./ops.ts";
 import { startCoachLoops } from "@tome/coach-service";
@@ -49,7 +51,7 @@ type Handler = (req: http.IncomingMessage, res: http.ServerResponse, c: Caller, 
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/me$/, async (_q, res, c) => {
     const u = await one("select id, username, evm_address, sol_address, training_opt_in from users where id = $1", [c.userId]);
-    json(res, 200, { user: u, hyperliquid: await hlStatus(c.userId) });
+    json(res, 200, { user: u, hyperliquid: await hlStatus(c.userId), solana: await solStatus(c.userId) });
   }],
   ["POST", /^\/api\/me\/training$/, async (req, res, c) => {
     const { optIn } = z.object({ optIn: z.boolean() }).parse(await body(req));
@@ -104,10 +106,17 @@ const routes: [string, RegExp, Handler][] = [
     const { mode } = z.object({ mode: StrategyMode }).parse(await body(req));
     const s = await one<any>("select * from strategies where id = $1 and user_id = $2", [m[1], c.userId]);
     if (!s) return json(res, 404, { error: "not found" });
-    StrategyDraft.parse(s.draft);
+    const draft = StrategyDraft.parse(s.draft);
     if (mode === "live") {
-      const st = await hlStatus(c.userId);
-      if (!st.ready) return json(res, 400, { error: "Connect Hyperliquid and approve the tome agent and builder fee before going live." });
+      // each venue the strategy trades on must be connected and ready before it can go live
+      if (draft.actions.some((a) => a.venue === "hyperliquid")) {
+        const st = await hlStatus(c.userId);
+        if (!st.ready) return json(res, 400, { error: "Connect Hyperliquid and approve the tome agent and builder fee before going live." });
+      }
+      if (draft.actions.some((a) => a.venue === "solana")) {
+        const st = await solStatus(c.userId);
+        if (!st.ready) return json(res, 400, { error: `Your Solana vault is not ready: ${st.why}` });
+      }
     }
     await q("update strategies set mode = $2, status = 'running', started_at = now(), stopped_at = null, last_eval_at = null where id = $1", [m[1], mode]);
     json(res, 200, { ok: true, mode });
@@ -130,6 +139,7 @@ const routes: [string, RegExp, Handler][] = [
     json(res, 200, await hlConnectFinish(c.userId, await body(req)));
   }],
   ...ideaRoutes(json, body),
+  ...solRoutes(json, body),
   ...coachRoutes(json, body, notify),
   ...opsRoutes(json, body, () => ({
     uptimeSecs: Math.round(process.uptime()),
