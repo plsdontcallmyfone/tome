@@ -210,6 +210,18 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// A background loop's promise that rejects with nobody waiting must not take the whole API down (one
+// rate-limited price call did, 2026-11-09). Log it with its stack and keep serving. A thrown exception
+// outside a promise still ends the process: the state is unknown then, and a supervisor restarts it.
+process.on("unhandledRejection", (reason) => {
+  const e = reason as Error;
+  console.error(`[unhandled rejection] ${e?.stack ?? String(reason)}`);
+});
+process.on("uncaughtException", (e) => {
+  console.error(`[uncaught exception] ${e?.stack ?? String(e)}`);
+  process.exit(1);
+});
+
 server.listen(PORT, HOST, () => console.log(`tome api on http://${HOST}:${PORT} (privy ${PRIVY_APP_ID ? "on" : "off"}, dev auth ${process.env.TOME_DEV_AUTH === "1" ? "on" : "off"})`));
 void applyAdminEnv().catch((e) => console.error(`[admin] ${(e as Error).message}`));
 if (process.env.TOME_ENGINE !== "0") { market.startLive(); startEngine(notify); }
