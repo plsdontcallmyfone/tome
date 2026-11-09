@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
+import "@tome/ui-chat/styles.css";
 import "./globals.css";
 import { Shell } from "@/components/shell";
 

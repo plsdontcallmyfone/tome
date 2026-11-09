@@ -23,6 +23,9 @@ importers:
       '@privy-io/react-auth':
         specifier: 3.45.0
         version: 3.45.0(@solana-program/system@0.10.0(@solana/kit@5.5.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)))(@solana-program/token@0.9.0(@solana/kit@5.5.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)))(@solana/kit@5.5.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10))(@solana/sysvars@5.5.1(typescript@5.9.3))(@stripe/stripe-js@1.54.2)(@tanstack/query-core@5.106.1)(@tanstack/react-query@5.106.1(@types/react@19.2.7)(react@19.2.3))(@types/react@19.2.7)(bufferutil@4.1.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.4.0(react@19.2.3))(utf-8-validate@5.0.10)(zod@4.6.7)
+      '@tome/ui-chat':
+        specifier: workspace:*
+        version: link:../../packages/ui-chat
       geist:
         specifier: 1.5.1
         version: 1.5.1(next@16.3.8(@opentelemetry/api@1.10.0)(@types/node@22.18.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))
@@ -48,6 +51,12 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+
+  packages/coach:
+    dependencies:
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
 
   packages/core:
     dependencies:
@@ -99,6 +108,21 @@ importers:
         specifier: ^4.20.5
         version: 4.23.15
 
+  packages/ui-chat:
+    devDependencies:
+      '@types/react':
+        specifier: 19.2.7
+        version: 19.2.7
+      react:
+        specifier: 19.2.3
+        version: 19.2.3
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.5)(tsx@4.23.15)
+
   services/api:
     dependencies:
       '@anthropic-ai/sdk':
@@ -140,6 +164,31 @@ importers:
       zod-to-json-schema:
         specifier: ^3.24.6
         version: 3.25.2(zod@3.25.76)
+    devDependencies:
+      tsx:
+        specifier: ^4.20.5
+        version: 4.23.15
+
+  services/coach:
+    dependencies:
+      '@tome/coach':
+        specifier: workspace:*
+        version: link:../../packages/coach
+      '@tome/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tome/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@tome/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@tome/hl':
+        specifier: workspace:*
+        version: link:../../packages/hl
+      '@tome/signals':
+        specifier: workspace:*
+        version: link:../signals
     devDependencies:
       tsx:
         specifier: ^4.20.5

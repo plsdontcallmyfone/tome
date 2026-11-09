@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
-const config: NextConfig = {};
+// @tome/ui-chat ships TypeScript source (shared with the extension), so Next compiles it.
+const config: NextConfig = { transpilePackages: ["@tome/ui-chat"] };
 
 export default config;
