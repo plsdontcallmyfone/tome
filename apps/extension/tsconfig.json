@@ -28,6 +28,7 @@
       "@content-scripts/*": ["content-scripts/*"],
       "@inpage/*": ["inpage/*"],
       "@app/*": ["app/*"],
+      "@tome/ui-chat": ["../../../packages/ui-chat/src/index.ts"],
       "@tests/*": ["../tests/*"],
       "leather-styles/*": ["../leather-styles/*"],
       "kit-styles/*": ["../leather-styles/*"],

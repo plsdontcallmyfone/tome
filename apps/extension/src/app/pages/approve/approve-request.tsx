@@ -114,7 +114,8 @@ export function ApproveRequest() {
         ...originWarnings(req.origin),
       ];
   // tome's own pages (side panel, wallet) ask through the same window; say so instead of a URL
-  const requester = req.internal ? 'tome' : req.origin;
+  // the UI kit parses requester as a URL and shows its hostname, so tome's own requests read "tome"
+  const requester = req.internal ? 'https://tome' : req.origin;
   const warning =
     originNotes.length || req.internal ? (
       <Box px="space.05" pb="space.03">

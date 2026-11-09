@@ -1,0 +1,35 @@
+/* Side panel layout. Tokens and chat/card styles come from @tome/ui-chat/styles.css (same as the web app). */
+@font-face { font-family: 'Geist'; src: url('/assets/fonts/geist/Geist-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Geist'; src: url('/assets/fonts/geist/Geist-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Geist'; src: url('/assets/fonts/geist/Geist-SemiBold.woff2') format('woff2'); font-weight: 600 700; font-display: swap; }
+:root { --font-geist-sans: 'Geist'; }
+html, body, #root { height: 100%; }
+body { overflow: hidden; }
+
+.panel { display: flex; flex-direction: column; height: 100vh; min-width: 0; }
+.panel-h { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--page); }
+.panel-h .brand { font-weight: 650; font-size: 16px; letter-spacing: -0.02em; padding: 0; margin-right: auto; }
+.panel-h .seg button { padding: 4px 10px; font-size: 13px; }
+.panel-b { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+
+.panel .chat { min-height: 100%; }
+.panel .thread { padding: 16px 14px 24px; gap: 14px; }
+.panel .msg-u { max-width: 88%; }
+.panel .hello { margin: 6vh 0 0; padding: 0 14px; max-width: none; }
+.panel .hello h1 { font-size: 20px; }
+.panel .examples { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; }
+.panel .composer-wrap { padding: 8px 10px 12px; }
+.panel .composer { padding: 6px 6px 6px 12px; border-radius: 14px; }
+.panel .tbl th, .panel .tbl td { padding: 7px 10px; }
+.panel .hide-sm { display: none; }
+
+.sees { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); padding: 0 4px 6px; min-width: 0; }
+.sees .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--good); flex: none; }
+.sees .what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sees b { font-weight: 500; color: var(--text); }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--dim); cursor: pointer; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; flex: none; }
+.linkbtn:hover { color: var(--text); }
+
+.wallet-frame { flex: 1; width: 100%; border: 0; min-height: 0; }
+.page-p { padding: 16px 14px; }
+.btn.small { padding: 4px 10px; font-size: 13px; }

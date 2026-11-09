@@ -27,9 +27,11 @@ const APP_NAME = (() => {
 // No icons yet: Chrome shows its default letter icon until the owner supplies one.
 
 const devCsp =
-  "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; frame-ancestors 'none';";
+  "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; frame-src 'self'; frame-ancestors 'self';";
 
-const prodCsp = `default-src 'none'; connect-src *; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; frame-ancestors 'none';`;
+// frame-src/frame-ancestors 'self': only the extension's own pages may frame its pages (the side panel
+// shows the wallet in a frame); websites still cannot.
+const prodCsp = `default-src 'none'; connect-src *; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; frame-src 'self'; frame-ancestors 'self';`;
 
 const contentSecurityPolicyEnvironment = {
   testing: prodCsp,
