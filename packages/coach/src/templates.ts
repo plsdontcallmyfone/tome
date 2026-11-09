@@ -60,6 +60,7 @@ export function line(f: Flag): string {
 export function checkLine(c: Check): string {
   const e = c.evidence;
   const w = c.yours ? "your rule" : "tome's default";
+  if (c.ok) return passLine(c, w);
   switch (c.rule) {
     case "maxLeverage": return `${n(e.leverage)}x is above ${w} of ${n(e.limit)}x.`;
     case "maxRiskPctAtStop": return e.hasStop ? `Risk at your stop is ${n(e.riskPct)}% of equity (${usd(e.riskUsd)}); ${w} is ${n(e.limitPct)}%.` : `No stop, so ${usd(e.riskUsd)} is at risk, ${n(e.riskPct)}% of equity; ${w} is ${n(e.limitPct)}%.`;
@@ -70,6 +71,23 @@ export function checkLine(c: Check): string {
     case "dailyLossLimitUsd": return `You are down ${usd(e.lossTodayUsd)} today; your daily limit is ${usd(e.limitUsd)}.`;
     case "maxTradesPerDay": return `This would be trade ${n(Number(e.tradesToday) + 1)} today; ${w} is ${n(e.limit)}.`;
     case "coolOff": return `${n(e.lossesInARow)} losses in a row, the last ${n(e.minutesSinceLastLoss)} minutes ago (${w}: pause ${n(e.coolOffMin)} minutes).`;
+    default: return c.rule;
+  }
+}
+
+/** The line for a check that passed: what was checked, never the failure wording. */
+function passLine(c: Check, w: string): string {
+  const e = c.evidence;
+  switch (c.rule) {
+    case "maxLeverage": return `${n(e.leverage)}x is within ${w} of ${n(e.limit)}x.`;
+    case "maxRiskPctAtStop": return `Risk at the stop is ${n(e.riskPct)}% of equity; ${w} is ${n(e.limitPct)}%.`;
+    case "maxPositionPctEquity": return `The position would be ${n(e.pctOfEquity)}% of equity; ${w} is ${n(e.limitPct)}%.`;
+    case "stopRequired": return "A stop is set.";
+    case "allowedMarkets": return `${e.coin} is on your list.`;
+    case "eventBlackoutMin": return `No FOMC or CPI in the next ${n(e.windowMin)} minutes.`;
+    case "dailyLossLimitUsd": return `Down ${usd(e.lossTodayUsd)} today; your daily limit is ${usd(e.limitUsd)}.`;
+    case "maxTradesPerDay": return `This would be trade ${n(Number(e.tradesToday) + 1)} today; ${w} is ${n(e.limit)}.`;
+    case "coolOff": return Number(e.lossesInARow) > 0 ? `${n(e.lossesInARow)} losses in a row; ${w} pauses after ${n(e.coolOffLosses)}.` : "No losing streak right now.";
     default: return c.rule;
   }
 }

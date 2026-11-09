@@ -131,6 +131,12 @@ importers:
       '@privy-io/node':
         specifier: ^0.38.0
         version: 0.38.0(@solana/kit@5.5.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6))(viem@2.56.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@3.25.76))
+      '@tome/coach':
+        specifier: workspace:*
+        version: link:../../packages/coach
+      '@tome/coach-service':
+        specifier: workspace:*
+        version: link:../coach
       '@tome/core':
         specifier: workspace:*
         version: link:../../packages/core

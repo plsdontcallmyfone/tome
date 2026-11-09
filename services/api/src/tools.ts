@@ -8,6 +8,7 @@ import { one } from "@tome/db";
 import { market, readSignal } from "@tome/signals";
 import { manifest } from "@tome/model";
 import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
+import { myTrading, flagsFor } from "@tome/coach-service";
 
 export type Card = { kind: string; data: unknown };
 export interface ToolCtx { userId: string; chatId: string }
@@ -81,6 +82,12 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
     eager_input_streaming: true,
   },
   {
+    name: "my_trading",
+    description: "The user's own trading on the accounts they linked in tome (Hyperliquid): profile (win rate, payoff, hold times of winners vs losers, average leverage, best and worst markets), recent round trips, and recent coach flags where they broke their own rules. Use when the user asks about their trading, habits, risk or rules. Empty when they linked no account.",
+    input_schema: schema(z.object({ days: z.number().int().min(1).max(365).optional().describe("look back this many days, default 30") })),
+    eager_input_streaming: true,
+  },
+  {
     name: "draft_strategy",
     description:
       "Turn the user's idea into a strategy: signals to watch, triggers that must ALL be true, actions, and limits. It is validated and saved as a draft the user reads and starts themselves; nothing trades from chat. On a validation error, fix the draft and call again.",
@@ -129,6 +136,12 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       if ("error" in r) return { result: { error: r.error }, isError: true };
       const note = r.status === "merged" ? "This repeats an earlier idea closely, so it was merged into that one." : r.falsifiable ? "Saved privately. The judges are scoring it now and a paper trade opens at the current price." : "Saved privately and being scored. It has no horizon or no invalidation, so it cannot be paper traded; add both to get an outcome score.";
       return { result: { saved: true, ideaId: r.id, status: r.status, droppedFigures: r.dropped, note }, card: { kind: "idea", data: { id: r.mergedInto ?? r.id, title: r.title, status: r.status } } };
+    }
+    case "my_trading": {
+      const days = typeof (input as any)?.days === "number" ? (input as any).days : 30;
+      const [t, flags] = await Promise.all([myTrading(ctx.userId, { days, recent: 10 }), flagsFor(ctx.userId, { limit: 15 })]);
+      if (t.addresses === 0) return { result: { linked: 0, note: "No trading account linked yet. The user can link a Hyperliquid address on the Coach page or let the extension watch them trade." } };
+      return { result: { days, ...t, flags: flags.map((f: any) => ({ kind: f.kind, severity: f.severity, coin: f.coin, line: f.line, at: f.at })) } };
     }
     case "draft_strategy": {
       const p = StrategyDraft.safeParse(input);

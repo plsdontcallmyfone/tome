@@ -247,3 +247,13 @@ describe("round trips with gaps", () => {
     expect(ts[1]!.size).toBe(3);
   });
 });
+
+test("checks that pass read as passes, with no failure wording or missing values", () => {
+  const r = checkOrder({ coin: "ETH", side: "long", notionalUsd: 1000, leverage: 3, entryPx: 3400, stopPx: 3300 }, { maxLeverage: 5 }, cfg, null, { now: Date.parse("2026-06-01T00:00:00Z"), trips: [], events: [] });
+  for (const c of r.checks) {
+    expect(c.ok).toBe(true);
+    const l = checkLine(c);
+    expect(l).not.toMatch(/undefined|NaN|-1 minutes|No stop set|above/);
+  }
+  expect(checkLine(r.checks.find((c) => c.rule === "maxLeverage")!)).toBe("3x is within your rule of 5x.");
+});

@@ -1,4 +1,5 @@
-// tome API: chat (SSE), strategies, engine events (SSE), training opt-in, Hyperliquid connect, ideas (tome-1).
+// tome API: chat (SSE), strategies, engine and coach events (SSE), training opt-in, Hyperliquid connect,
+// ideas (tome-1), coach (docs/COACH.md), wallet sign-in for the extension.
 // Binds to 127.0.0.1 by default (port 12201, see CLAUDE.md); the web app proxies to it.
 import http from "node:http";
 import { z } from "zod";
@@ -10,6 +11,8 @@ import { newNonce, walletLogin, loginMessage } from "./auth-wallet.ts";
 import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
 import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
+import { coachRoutes } from "./coach-routes.ts";
+import { startCoachLoops } from "@tome/coach-service";
 import { startIdeaLoops } from "@tome/ideas";
 
 const PORT = Number(process.env.TOME_API_PORT ?? 12201);
@@ -126,6 +129,7 @@ const routes: [string, RegExp, Handler][] = [
     json(res, 200, await hlConnectFinish(c.userId, await body(req)));
   }],
   ...ideaRoutes(json, body),
+  ...coachRoutes(json, body, notify),
 ];
 
 const ORIGINS = new Set((process.env.TOME_WEB_ORIGINS ?? "http://127.0.0.1:12200,http://localhost:12200").split(","));
@@ -168,3 +172,4 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => console.log(`tome api on http://${HOST}:${PORT} (privy ${PRIVY_APP_ID ? "on" : "off"}, dev auth ${process.env.TOME_DEV_AUTH === "1" ? "on" : "off"})`));
 if (process.env.TOME_ENGINE !== "0") startEngine(notify);
 if (process.env.TOME_IDEAS !== "0") startIdeaLoops();
+if (process.env.TOME_COACH !== "0") startCoachLoops(notify);

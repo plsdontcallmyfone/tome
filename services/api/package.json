@@ -20,7 +20,9 @@
     "zod": "^3.25.76",
     "zod-to-json-schema": "^3.24.6",
     "@tome/model": "workspace:*",
-    "@tome/ideas": "workspace:*"
+    "@tome/ideas": "workspace:*",
+    "@tome/coach-service": "workspace:*",
+    "@tome/coach": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.20.5"
