@@ -13,6 +13,7 @@ import { anthropic, claudeModel, directOnly, manifest } from "@tome/model";
 import { distillChat } from "@tome/ideas";
 import { TOOL_DEFS, runTool, type Card } from "./tools.ts";
 import { CLIENT_TOOL_DEFS, CLIENT_TOOL_NAMES } from "./client-tools.ts";
+import { recordUsage, usageToday } from "./ops.ts";
 
 export type Emit = (event: "text" | "card" | "status" | "done" | "error" | "tool_request", data: unknown) => void;
 export interface TurnOpts { client: boolean; signal?: AbortSignal }
@@ -116,6 +117,9 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
   let paused = false;
   for (let step = 0; step < maxSteps; step++) {
     if (opts.signal?.aborted) break;
+    // the daily spend cap (config limits.llm_daily_usd) is checked before every model call
+    const spend = await usageToday(userId);
+    if (spend.over) { emit("error", `You have reached today's usage limit ($${spend.capUsd}). It resets at midnight UTC.`); break; }
     const messages = await history(chatId);
     const stream = client.beta.messages.stream({
       model: claudeModel(m.claude.model),
@@ -139,6 +143,7 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
       continue;
     }
     await save(chatId, "assistant", msg.content, m.version);
+    void recordUsage(userId, claudeModel(m.claude.model), "chat", msg.usage).catch((e) => console.error(`[usage] ${(e as Error).message}`));
     if (msg.stop_reason === "refusal") { emit("error", "The model declined this request."); break; }
     if (msg.stop_reason === "pause_turn") continue;
     const uses = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");

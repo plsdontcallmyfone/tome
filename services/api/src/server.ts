@@ -12,6 +12,7 @@ import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
 import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { coachRoutes } from "./coach-routes.ts";
+import { opsRoutes, allow, requestLimits, applyAdminEnv } from "./ops.ts";
 import { startCoachLoops } from "@tome/coach-service";
 import { startIdeaLoops } from "@tome/ideas";
 
@@ -130,6 +131,11 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ...ideaRoutes(json, body),
   ...coachRoutes(json, body, notify),
+  ...opsRoutes(json, body, () => ({
+    uptimeSecs: Math.round(process.uptime()),
+    loops: { engine: process.env.TOME_ENGINE !== "0", ideas: process.env.TOME_IDEAS !== "0", coach: process.env.TOME_COACH !== "0" },
+    eventStreams: [...listeners.values()].reduce((n, s) => n + s.size, 0),
+  })),
 ];
 
 const ORIGINS = new Set((process.env.TOME_WEB_ORIGINS ?? "http://127.0.0.1:12200,http://localhost:12200").split(","));
@@ -154,12 +160,20 @@ const server = http.createServer(async (req, res) => {
       const b = z.object({ address: z.string().min(32).max(44), nonce: z.string().regex(/^[0-9a-f]{32}$/), issuedAt: z.string(), expiresAt: z.string(), signature: z.string().min(64).max(100) }).parse(await body(req));
       try { return json(res, 200, await walletLogin(b)); } catch (e) { return json(res, 401, { error: (e as Error).message }); }
     }
+    if (url.pathname === "/api/ready") { await one("select 1"); return json(res, 200, { ready: true }); }
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, privy: Boolean(PRIVY_APP_ID), devAuth: process.env.TOME_DEV_AUTH === "1" });
     for (const [method, re, h] of routes) {
       const m = url.pathname.match(re);
       if (!m || req.method !== method) continue;
       const caller = await authenticate(req);
       if (!caller) return json(res, 401, { error: "sign in first" });
+      // per-user request limits (config limits.chat_per_min, limits.api_per_min)
+      const lim = await requestLimits();
+      const isChat = url.pathname.startsWith("/api/chat");
+      if (!allow(caller.userId, isChat ? "chat" : "api", isChat ? lim.chat : lim.api)) {
+        res.setHeader("retry-after", "10");
+        return json(res, 429, { error: isChat ? "Too many messages at once. Give it a few seconds." : "Too many requests. Slow down a little." });
+      }
       return await h(req, res, caller, m);
     }
     json(res, 404, { error: "not found" });
@@ -170,6 +184,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => console.log(`tome api on http://${HOST}:${PORT} (privy ${PRIVY_APP_ID ? "on" : "off"}, dev auth ${process.env.TOME_DEV_AUTH === "1" ? "on" : "off"})`));
+void applyAdminEnv().catch((e) => console.error(`[admin] ${(e as Error).message}`));
 if (process.env.TOME_ENGINE !== "0") startEngine(notify);
 if (process.env.TOME_IDEAS !== "0") startIdeaLoops();
 if (process.env.TOME_COACH !== "0") startCoachLoops(notify);
