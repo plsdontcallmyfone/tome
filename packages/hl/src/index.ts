@@ -3,3 +3,4 @@ export * from "./eip712";
 export * from "./msgpack";
 export * from "./client";
 export * from "./actions";
+export * from "./ws";
