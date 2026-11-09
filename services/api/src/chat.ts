@@ -1,19 +1,41 @@
 // One chat turn: stream the model's reply, run its tools (which produce live cards), loop until it
 // is done. History is append-only (full assistant content, including thinking blocks, goes back
 // unchanged), which keeps the prompt cache warm and satisfies preserved thinking.
+//
+// Browser tools (client-tools.ts) run in the extension's side panel, not here. When the model calls one,
+// the server runs any server tools from the same message, parks their results in chats.pending, sends
+// `tool_request` and ends the stream. The panel runs the browser tools and posts the results to
+// /api/chat/:id/tool-results, which saves one tool row and resumes the loop.
 import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
 import { q, one } from "@tome/db";
 import { anthropic, claudeModel, directOnly, manifest } from "@tome/model";
 import { distillChat } from "@tome/ideas";
 import { TOOL_DEFS, runTool, type Card } from "./tools.ts";
+import { CLIENT_TOOL_DEFS, CLIENT_TOOL_NAMES } from "./client-tools.ts";
 
-export type Emit = (event: "text" | "card" | "status" | "done" | "error", data: unknown) => void;
+export type Emit = (event: "text" | "card" | "status" | "done" | "error" | "tool_request", data: unknown) => void;
+export interface TurnOpts { client: boolean; signal?: AbortSignal }
 
+type ToolResult = Anthropic.Beta.BetaToolResultBlockParam;
+interface Pending { uses: { id: string; name: string; input: unknown }[]; server: ToolResult[] }
 
+/** Screenshots kept in what the model sees; older ones become a short note (the stored rows keep them). */
+const KEEP_IMAGES = 2;
 
 async function history(chatId: string): Promise<Anthropic.Beta.BetaMessageParam[]> {
   const rows = await q<{ role: string; content: any }>("select role, content from messages where chat_id = $1 order by id", [chatId]);
-  return rows.map((r) => ({ role: r.role === "assistant" ? "assistant" : "user", content: r.content }));
+  const msgs = rows.map((r) => ({ role: r.role === "assistant" ? "assistant" : "user", content: r.content })) as Anthropic.Beta.BetaMessageParam[];
+  let seen = 0;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const c = msgs[i]!.content;
+    if (!Array.isArray(c)) continue;
+    for (const b of c as any[]) {
+      if (b.type !== "tool_result" || !Array.isArray(b.content)) continue;
+      b.content = b.content.map((x: any) => (x.type === "image" ? (++seen > KEEP_IMAGES ? { type: "text", text: "[older screenshot removed to save space]" } : x) : x));
+    }
+  }
+  return msgs;
 }
 
 async function save(chatId: string, role: "user" | "assistant" | "tool", content: unknown, modelVersion?: string) {
@@ -31,11 +53,69 @@ export async function ensureChat(userId: string, chatId?: string): Promise<strin
   return c!.id;
 }
 
-export async function chatTurn(userId: string, chatId: string, text: string, emit: Emit): Promise<void> {
-  await save(chatId, "user", [{ type: "text", text }]);
+/** A turn left waiting on the browser is closed with error results, so the history stays valid. */
+async function closePending(chatId: string, why: string) {
+  const c = await one<{ pending: Pending | null }>("select pending from chats where id = $1", [chatId]);
+  if (!c?.pending) return;
+  const results = orderResults(c.pending, new Map());
+  for (const r of results) if (CLIENT_TOOL_NAMES.has(c.pending.uses.find((u) => u.id === r.tool_use_id)?.name ?? "")) { r.content = JSON.stringify({ error: why }); r.is_error = true; }
+  await save(chatId, "tool", results);
+  await q("update chats set pending = null where id = $1", [chatId]);
+}
+
+function orderResults(p: Pending, client: Map<string, ToolResult>): ToolResult[] {
+  const server = new Map(p.server.map((r) => [r.tool_use_id, r]));
+  return p.uses.map((u) => server.get(u.id) ?? client.get(u.id) ?? { type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: "no result from the browser" }), is_error: true });
+}
+
+export async function chatTurn(userId: string, chatId: string, text: string, emit: Emit, opts: TurnOpts = { client: false }): Promise<void> {
+  await closePending(chatId, "the user sent a new message before this finished");
+  const content: unknown[] = [{ type: "text", text }];
+  await save(chatId, "user", content);
+  if (opts.client) await q("update chats set browser = true where id = $1", [chatId]);
+  await runLoop(userId, chatId, emit, opts);
+}
+
+const ImageBlock = z.object({ type: z.literal("image"), source: z.object({ type: z.literal("base64"), media_type: z.enum(["image/jpeg", "image/png", "image/webp"]), data: z.string().max(5_000_000) }) });
+const TextBlock = z.object({ type: z.literal("text"), text: z.string().max(200_000) });
+export const ClientResults = z.object({
+  results: z.array(z.object({
+    tool_use_id: z.string(),
+    content: z.union([z.string().max(200_000), z.array(z.union([TextBlock, ImageBlock])).max(8)]),
+    is_error: z.boolean().optional(),
+  })).min(1).max(16),
+});
+
+/** The side panel answers the browser tools it was asked to run; the loop continues. */
+export async function resumeTurn(userId: string, chatId: string, body: z.infer<typeof ClientResults>, emit: Emit, opts: TurnOpts): Promise<void> {
+  const c = await one<{ pending: Pending | null }>("select pending from chats where id = $1 and user_id = $2", [chatId, userId]);
+  if (!c?.pending) throw new Error("this chat is not waiting on the browser");
+  const asked = new Set(c.pending.uses.filter((u) => CLIENT_TOOL_NAMES.has(u.name)).map((u) => u.id));
+  const client = new Map<string, ToolResult>();
+  for (const r of body.results) {
+    if (!asked.has(r.tool_use_id)) throw new Error(`unexpected result for ${r.tool_use_id}`);
+    client.set(r.tool_use_id, { type: "tool_result", tool_use_id: r.tool_use_id, content: r.content as any, is_error: r.is_error ?? false });
+  }
+  // claim the pending turn atomically so a double post cannot save two tool rows
+  const claimed = await one("update chats set pending = null where id = $1 and pending is not null returning id", [chatId]);
+  if (!claimed) throw new Error("this chat is not waiting on the browser");
+  await save(chatId, "tool", orderResults(c.pending, client));
+  await runLoop(userId, chatId, emit, opts);
+}
+
+async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpts): Promise<void> {
   const client = anthropic();
   const m = manifest();
-  for (let step = 0; step < 8; step++) {
+  const chat = await one<{ browser: boolean }>("select browser from chats where id = $1", [chatId]);
+  // a chat that ever ran in the extension keeps the browser tools defined, so its history stays valid
+  const browser = opts.client || Boolean(chat?.browser);
+  const tools = browser ? [...TOOL_DEFS, ...CLIENT_TOOL_DEFS] : TOOL_DEFS;
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: m.prompts.chat }];
+  if (browser) system.push({ type: "text", text: m.prompts.browser });
+  const maxSteps = opts.client ? 30 : 8;
+  let paused = false;
+  for (let step = 0; step < maxSteps; step++) {
+    if (opts.signal?.aborted) break;
     const messages = await history(chatId);
     const stream = client.beta.messages.stream({
       model: claudeModel(m.claude.model),
@@ -43,15 +123,16 @@ export async function chatTurn(userId: string, chatId: string, text: string, emi
       ...directOnly(),
       cache_control: { type: "ephemeral" },
       output_config: { effort: m.claude.effort },
-      system: m.prompts.chat,
-      tools: TOOL_DEFS,
+      system,
+      tools,
       messages,
-    } as any);
+    } as any, { signal: opts.signal });
     stream.on("text", (d: string) => emit("text", d));
     let msg: Anthropic.Beta.BetaMessage;
     try {
       msg = await stream.finalMessage();
     } catch (err) {
+      if (opts.signal?.aborted) break; // the user stopped it; nothing half-done is saved
       // only an unparseable streamed tool input is retried; everything else surfaces
       if (!(err instanceof SyntaxError) || step >= 2) throw err;
       emit("status", "re-asking: a tool input did not parse");
@@ -62,22 +143,38 @@ export async function chatTurn(userId: string, chatId: string, text: string, emi
     if (msg.stop_reason === "pause_turn") continue;
     const uses = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
     if (uses.length === 0) break;
-    if (msg.stop_reason === "max_tokens") { emit("error", "The reply was cut off; try a shorter request."); break; }
-    const results: Anthropic.Beta.BetaToolResultBlockParam[] = await Promise.all(
-      uses.map(async (u) => {
+    if (msg.stop_reason === "max_tokens") {
+      // a cut-off tool call would leave history invalid; answer it with an error
+      await save(chatId, "tool", uses.map((u) => ({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: "cut off" }), is_error: true })));
+      emit("error", "The reply was cut off; try a shorter request.");
+      break;
+    }
+    const clientUses = uses.filter((u) => CLIENT_TOOL_NAMES.has(u.name));
+    const server: ToolResult[] = await Promise.all(
+      uses.filter((u) => !CLIENT_TOOL_NAMES.has(u.name)).map(async (u) => {
         emit("status", `${u.name.replace(/_/g, " ")}...`);
         try {
           const out = await runTool(u.name, u.input, { userId, chatId });
           if (out.card) emit("card", out.card satisfies Card);
-          return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out.result), is_error: out.isError ?? false };
+          return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out.result), is_error: out.isError ?? false } as ToolResult;
         } catch (e) {
-          return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: (e as Error).message }), is_error: true };
+          return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: (e as Error).message }), is_error: true } as ToolResult;
         }
       }),
     );
-    await save(chatId, "tool", results);
+    if (clientUses.length > 0 && opts.client) {
+      const pending: Pending = { uses: uses.map((u) => ({ id: u.id, name: u.name, input: u.input })), server };
+      await q("update chats set pending = $2 where id = $1", [chatId, JSON.stringify(pending)]);
+      emit("tool_request", { chatId, calls: clientUses.map((u) => ({ id: u.id, name: u.name, input: u.input })) });
+      paused = true;
+      break;
+    }
+    // outside the extension the browser tools cannot run; say so to the model
+    const unavailable: ToolResult[] = clientUses.map((u) => ({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: "browser tools only work in the tome extension's side panel" }), is_error: true }));
+    const all = new Map([...server, ...unavailable].map((r) => [r.tool_use_id, r]));
+    await save(chatId, "tool", uses.map((u) => all.get(u.id)!));
   }
-  emit("done", { chatId, model: m.version });
+  emit("done", { chatId, model: m.version, pending: paused });
   // opted-in chats become scored ideas in the background (distillChat checks chats.train)
-  void distillChat(chatId).catch((e) => console.error(`[ideas] distill ${chatId}: ${(e as Error).message}`));
+  if (!paused) void distillChat(chatId).catch((e) => console.error(`[ideas] distill ${chatId}: ${(e as Error).message}`));
 }

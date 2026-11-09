@@ -4,7 +4,7 @@ import { test, expect, beforeAll, afterAll } from "vitest";
 import { execSync } from "node:child_process";
 import { q, one, db } from "@tome/db";
 import { market } from "@tome/signals";
-import { sanitize } from "@tome/model";
+import { sanitize, manifest } from "@tome/model";
 import { createIdea, scoreIdea, findIdeas, resolvePaperTrades, commitBatch, transcriptOf, rebuildBetas, betasFor } from "../src/index.ts";
 
 let a = "", b = "", chat = "", ideaId = "", transcript = "", inval = 0;
@@ -46,7 +46,7 @@ test("an idea is stored, judged by three models, scored and paper traded at a li
   expect(idea.status).toBe("scored");
   expect(Number(idea.q)).toBeGreaterThan(0);
   expect(idea.s).not.toBeNull();
-  expect(idea.model_version).toBe("tome-1.0");
+  expect(idea.model_version).toBe(manifest().version);
   const judges = await q("select * from judge_scores where idea_id = $1", [ideaId]);
   expect(judges.length).toBe(3);
   expect(judges.filter((j: any) => j.items).length).toBeGreaterThanOrEqual(2);

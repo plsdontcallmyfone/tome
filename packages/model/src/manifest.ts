@@ -24,17 +24,18 @@ export interface Manifest {
   scorer: { version: string; note: string; minResolvedToFit: number; minHoldoutGain: number; ridgeLambda: number; prior: Record<Feature, number> };
   betas: { shrinkK: number; minN: number; horizonsH: number[] };
   papertrade: { slippageBps: number; defaultHorizonDays: number; maxHorizonDays: number };
+  note?: string;
 }
 
-export const CURRENT = process.env.TOME_MODEL_VERSION ?? "tome-1.0";
+export const CURRENT = process.env.TOME_MODEL_VERSION ?? "tome-1.1";
 
-let cached: (Manifest & { prompts: { chat: string; distill: string; judge: string }; hash: string }) | null = null;
+let cached: (Manifest & { prompts: { chat: string; distill: string; judge: string; browser: string }; hash: string }) | null = null;
 export function manifest() {
   if (cached) return cached;
   const raw = read(`versions/${CURRENT}.json`);
   const m = JSON.parse(raw) as Manifest;
-  const prompts = { chat: read("prompts/chat.md").trim(), distill: read("prompts/distill.md").trim(), judge: read("prompts/judge.md").trim() };
-  const hash = crypto.createHash("sha256").update(raw).update(prompts.chat).update(prompts.distill).update(prompts.judge).digest("hex").slice(0, 12);
+  const prompts = { chat: read("prompts/chat.md").trim(), distill: read("prompts/distill.md").trim(), judge: read("prompts/judge.md").trim(), browser: read("prompts/browser.md").trim() };
+  const hash = crypto.createHash("sha256").update(raw).update(prompts.chat).update(prompts.distill).update(prompts.judge).update(prompts.browser).digest("hex").slice(0, 12);
   cached = { ...m, prompts, hash };
   return cached;
 }

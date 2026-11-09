@@ -6,7 +6,8 @@ import { StrategyDraft, StrategyMode } from "@tome/core";
 import { q, one } from "@tome/db";
 import { startEngine, killStrategy, type Notify } from "@tome/engine";
 import { authenticate, PRIVY_APP_ID, type Caller } from "./auth.ts";
-import { chatTurn, ensureChat } from "./chat.ts";
+import { newNonce, walletLogin, loginMessage } from "./auth-wallet.ts";
+import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
 import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { startIdeaLoops } from "@tome/ideas";
@@ -24,10 +25,16 @@ function json(res: http.ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
 }
-async function body(req: http.IncomingMessage): Promise<any> {
+async function body(req: http.IncomingMessage, max = 200_000): Promise<any> {
   let s = "";
-  for await (const c of req) { s += c; if (s.length > 200_000) throw new Error("body too large"); }
+  for await (const c of req) { s += c; if (s.length > max) throw new Error("body too large"); }
   return s ? JSON.parse(s) : {};
+}
+/** Aborts when the client goes away (the side panel's stop button, a closed tab), so a turn stops spending. */
+function abortOnClose(res: http.ServerResponse): AbortSignal {
+  const ac = new AbortController();
+  res.on("close", () => { if (!res.writableFinished) ac.abort(); });
+  return ac.signal;
 }
 function sse(res: http.ServerResponse) {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
@@ -59,12 +66,22 @@ const routes: [string, RegExp, Handler][] = [
     json(res, 200, { chat, messages: await q("select id, role, content, created_at from messages where chat_id = $1 order by id", [m[1]]) });
   }],
   ["POST", /^\/api\/chat$/, async (req, res, c) => {
-    const b = z.object({ chatId: z.string().uuid().optional(), message: z.string().min(1).max(8000) }).parse(await body(req));
+    // clientTools: the extension's side panel, which can run the browser tools
+    const b = z.object({ chatId: z.string().uuid().optional(), message: z.string().min(1).max(8000), clientTools: z.boolean().optional() }).parse(await body(req));
     const chatId = await ensureChat(c.userId, b.chatId);
     if (!b.chatId) await q("update chats set title = $2 where id = $1", [chatId, b.message.slice(0, 80)]);
     const emit = sse(res);
     emit("chat", { chatId });
-    try { await chatTurn(c.userId, chatId, b.message, emit as any); }
+    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, signal: abortOnClose(res) }); }
+    catch (e) { emit("error", (e as Error).message); }
+    res.end();
+  }],
+  ["POST", /^\/api\/chat\/([0-9a-f-]{36})\/tool-results$/, async (req, res, c, m) => {
+    // screenshots make these bodies large; this is the only route that takes more than 200 KB
+    const b = ClientResults.parse(await body(req, 8_000_000));
+    const emit = sse(res);
+    emit("chat", { chatId: m[1] });
+    try { await resumeTurn(c.userId, m[1]!, b, emit as any, { client: true, signal: abortOnClose(res) }); }
     catch (e) { emit("error", (e as Error).message); }
     res.end();
   }],
@@ -124,6 +141,15 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   try {
     const url = new URL(req.url ?? "/", "http://x");
+    // wallet sign-in needs no session yet
+    if (url.pathname === "/api/auth/nonce" && req.method === "GET") {
+      const n = await newNonce();
+      return json(res, 200, { ...n, template: loginMessage({ address: "<address>", ...n }) });
+    }
+    if (url.pathname === "/api/auth/wallet" && req.method === "POST") {
+      const b = z.object({ address: z.string().min(32).max(44), nonce: z.string().regex(/^[0-9a-f]{32}$/), issuedAt: z.string(), expiresAt: z.string(), signature: z.string().min(64).max(100) }).parse(await body(req));
+      try { return json(res, 200, await walletLogin(b)); } catch (e) { return json(res, 401, { error: (e as Error).message }); }
+    }
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, privy: Boolean(PRIVY_APP_ID), devAuth: process.env.TOME_DEV_AUTH === "1" });
     for (const [method, re, h] of routes) {
       const m = url.pathname.match(re);

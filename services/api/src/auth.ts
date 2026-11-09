@@ -1,4 +1,5 @@
-// Who is calling. Production: a Privy access token (Google sign-in) verified against Privy's JWKS.
+// Who is calling. Production: tome's own session token (wallet sign-in, auth-wallet.ts) or a Privy access
+// token (Google sign-in) verified against Privy's JWKS.
 // Local dev without a Privy app: TOME_DEV_AUTH=1 and an `x-tome-user` header naming the user; the
 // server binds to 127.0.0.1 so this is never reachable from outside the machine.
 import fs from "node:fs";
@@ -7,6 +8,7 @@ import type { IncomingMessage } from "node:http";
 import { createRemoteJWKSet } from "jose";
 import { verifyAccessToken } from "@privy-io/node";
 import { one } from "@tome/db";
+import { verifySession } from "./auth-wallet.ts";
 
 function privyEnv(): { appId?: string } {
   const f = process.env.TOME_PRIVY_ENV ?? `${os.homedir()}/.config/tome/privy.env`;
@@ -25,6 +27,11 @@ export interface Caller { userId: string; privyDid: string | null }
 
 export async function authenticate(req: IncomingMessage): Promise<Caller | null> {
   const h = req.headers.authorization;
+  // tome's own session token (wallet sign-in from the extension) first, then Privy
+  if (h?.startsWith("Bearer ")) {
+    const userId = await verifySession(h.slice(7));
+    if (userId) return { userId, privyDid: null };
+  }
   if (h?.startsWith("Bearer ") && jwks && PRIVY_APP_ID) {
     try {
       const claims: any = await verifyAccessToken({ access_token: h.slice(7), app_id: PRIVY_APP_ID, verification_key: jwks } as any);

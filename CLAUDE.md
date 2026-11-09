@@ -13,7 +13,8 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
-| Claude Code session f86b265f | 2026-11-09 | M2 extension (plan ~/.claude/plans/swirling-seeking-puppy.md): apps/extension (copy of the Cadre wallet, Cadre stripped, EVM + HL tab, side panel chat with browser tools), packages/ui-chat, services/api client tools + wallet sign-in, migration 0005, tome-1.1. Done earlier: tome-1, M0 + M1 | apps/extension, packages/ui-chat, services/api, apps/web chat |
+| Claude Code session f86b265f | 2026-11-09 | M2 extension (plan docs/M2-EXTENSION.md): apps/extension (copy of the Cadre wallet, Cadre stripped, EVM + HL tab, side panel chat with browser tools), packages/ui-chat, services/api client tools + wallet sign-in, migration 0005, tome-1.1. Done earlier: tome-1, M0 + M1 | apps/extension, packages/ui-chat, services/api, apps/web chat |
+| Claude subagent of f86b265f (coach C1) | 2026-11-09 | coach C1 (docs/COACH.md): HL info wrappers, packages/coach (round trips, 15 detectors, checkOrder), services/coach ingestion loop, migration 0006 | packages/hl, packages/coach, services/coach, packages/db/migrations/0006 |
 
 ## Rules
 
