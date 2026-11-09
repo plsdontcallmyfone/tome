@@ -1,6 +1,5 @@
-import { Flex, FlexProps } from 'kit-styles/jsx';
-
 import { Spinner } from '@kit/ui';
+import { Flex, FlexProps } from 'kit-styles/jsx';
 
 export function LoadingSpinner(props: { size?: string } & FlexProps) {
   return (

@@ -13,7 +13,7 @@ const PORT = process.env.PORT || '8080';
 
 // This is important bc it allows for fast refresh to work
 // We don't want to inject our fast refresh helpers into these entry points
-const excludeEntriesFromHotModuleReload = ['content-script', 'cadre-inpage'];
+const excludeEntriesFromHotModuleReload = ['content-script', 'tome-inpage'];
 
 Object.keys(config.entry).forEach(entryName => {
   if (!excludeEntriesFromHotModuleReload.includes(entryName) && config.entry) {

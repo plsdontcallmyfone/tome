@@ -3,7 +3,7 @@
   "description": "Cadre Wallet: agent wallet for the Cadre agent chain and its Solana token",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@9.11.0",
+  "packageManager": "pnpm@10.30.3",
   "author": {
     "name": "Cadre"
   },
@@ -149,6 +149,7 @@
     "@radix-ui/themes": "2.0.3",
     "@reduxjs/toolkit": "2.2.7",
     "@scure/base": "1.1.9",
+    "@scure/bip32": "1.6.2",
     "@scure/bip39": "1.5.4",
     "@solana/wallet-standard-features": "1.3.0",
     "@storybook/addon-styling-webpack": "1.0.1",
@@ -185,6 +186,7 @@
     "ts-debounce": "4.0.0",
     "url": "0.11.3",
     "valid-url": "1.0.9",
+    "viem": "2.23.2",
     "webextension-polyfill": "0.12.0",
     "yup": "1.4.0",
     "zxcvbn": "4.4.2"

@@ -1,8 +1,7 @@
 import { ReactNode } from 'react';
 
-import { SettingsSelectors } from '@tests/selectors/settings.selectors';
-
 import { ChevronRightIcon, Flag, ItemLayout, Pressable, Spinner } from '@kit/ui';
+import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 
 import { useWindowMinWidth } from '@app/common/hooks/use-media-query';
 

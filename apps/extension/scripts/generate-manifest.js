@@ -24,13 +24,7 @@ const APP_NAME = (() => {
   return m[1];
 })();
 
-// Cadre icons from danishseal/cadre-extension; no preview set exists, preview uses prod.
-const iconSuffix = IS_DEV ? '-dev' : '';
-const icons = {
-  128: `assets/icons/cadre-icon-128${iconSuffix}.png`,
-  256: `assets/icons/cadre-icon-256${iconSuffix}.png`,
-  512: `assets/icons/cadre-icon-512${iconSuffix}.png`,
-};
+// No icons yet: Chrome shows its default letter icon until the owner supplies one.
 
 const devCsp =
   "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; frame-ancestors 'none';";
@@ -46,17 +40,17 @@ const contentSecurityPolicyEnvironment = {
 const browserSpecificConfig = {
   firefox: {
     background: {
-      scripts: ['cadre-background.js'],
+      scripts: ['tome-background.js'],
     },
     browser_specific_settings: {
       gecko: {
-        id: 'cadre-wallet@localhost',
+        id: 'tome-extension@localhost',
       },
     },
   },
   chromium: {
     background: {
-      service_worker: 'cadre-background.js',
+      service_worker: 'tome-background.js',
       type: 'module',
     },
   },
@@ -67,12 +61,13 @@ const browserSpecificConfig = {
  */
 const manifest = {
   manifest_version: 3,
-  description: `${APP_NAME}: agent wallet for the Cadre agent chain and the CADRE token`,
-  icons,
-  permissions: ['storage', 'unlimitedStorage', 'alarms', 'idle'],
-  // asked for on the Mining page only when the user connects the miner on this computer
-  // (native host ag.cadre.miner from ~/pearl-sol services/miner, installed by install-miner.sh)
-  optional_permissions: ['nativeMessaging'],
+  description: `${APP_NAME}: AI trading assistant and wallet`,
+  // sidePanel: the chat; tabs + scripting + activeTab: the side panel reads and acts on the
+  // page you are on, only on sites you allow (per site, asked in the chat)
+  permissions: ['storage', 'unlimitedStorage', 'alarms', 'idle', 'sidePanel', 'tabs', 'scripting', 'activeTab'],
+  side_panel: {
+    default_path: 'sidepanel.html',
+  },
   commands: {
     _execute_action: {
       suggested_key: {
@@ -87,9 +82,8 @@ const manifest = {
     extension_pages: contentSecurityPolicyEnvironment[WALLET_ENVIRONMENT],
   },
   action: {
+    // no default_popup: clicking the icon opens the side panel (background/tome/router.ts)
     default_title: APP_NAME,
-    default_icon: icons[128],
-    default_popup: 'action-popup.html',
   },
   options_ui: {
     page: 'index.html',
@@ -100,13 +94,13 @@ const manifest = {
       run_at: 'document_start',
       js: ['content-script.js'],
       matches: ['*://*/*'],
-      // top frame only, like cadre-inpage.js: frames neither relay requests nor get events
+      // top frame only, like tome-inpage.js: frames neither relay requests nor get events
       all_frames: false,
     },
     {
-      // window.cadre + the Solana Wallet Standard wallet, in the page's own world
+      // window.ethereum (EIP-1193/6963) + the Solana Wallet Standard wallet, in the page's own world
       run_at: 'document_start',
-      js: ['cadre-inpage.js'],
+      js: ['tome-inpage.js'],
       matches: ['*://*/*'],
       world: 'MAIN',
     },

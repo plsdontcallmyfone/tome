@@ -1,11 +1,14 @@
-// Types shared by the background, popup and approval window.
+// Types shared by the background, popup, side panel and approval window.
 import type { Network } from './networks';
 import type { Summary } from './summary';
 
 export interface PublicAccount {
   id: string;
   name: string;
+  /** Solana address (base58) */
   address: string;
+  /** EVM address (checksummed); derived accounts only, imported Solana keys have none */
+  evmAddress?: string;
   source: 'mnemonic' | 'imported' | 'generated';
   index?: number;
 }
@@ -14,23 +17,23 @@ export interface Settings {
   networkId: string;
   /** lock after this many minutes of system idle (and on screen lock); 0 = never */
   autoLockMinutes: number;
-  /** 1 once the auto-lock default (15 min) applies; older saved settings carried 0 = never */
+  /** 1 once the auto-lock default (15 min) applies */
   autoLockV?: number;
   theme: 'system' | 'light' | 'dark';
 }
 
+/** A site connected to the wallet (window.ethereum / Solana Wallet Standard). */
 export interface Permission {
   origin: string;
   solana: boolean;
-  cadre: boolean;
+  evm: boolean;
+  /** Solana address of the account the site is connected to */
   account: string;
   grantedAt: number;
   lastUsed: number;
-  /** window.cadre.dm.open (and channelOpen) allowed for this origin and account (asked once) */
-  dmOpen?: boolean;
 }
 
-export type ChainSide = 'solana' | 'cadre';
+export type ChainSide = 'solana' | 'evm';
 
 export interface ActivityItem {
   id: string;
@@ -40,35 +43,13 @@ export interface ActivityItem {
   kind: string;
   title: string;
   detail?: string;
-  /** Solana signature or agent-chain tx hash */
+  /** Solana signature */
   ref: string;
-  /** agent chain: pending, preconfirmed (weak blocks), confirmed (= included), final */
-  status: 'pending' | 'preconfirmed' | 'confirmed' | 'final' | 'failed';
+  status: 'pending' | 'confirmed' | 'failed';
   error?: string;
   amount?: string;
   at: number;
   origin?: string;
-}
-
-export interface PendingTransfer {
-  id: string;
-  account: string;
-  network: string;
-  direction: 'in' | 'out';
-  /** SPL base units (6 dp) */
-  amountSpl: string;
-  createdAt: number;
-  updatedAt: number;
-  stage: 'submitted' | 'source-confirmed' | 'waiting-final' | 'relaying' | 'done' | 'failed';
-  /** in: Solana deposit signature; out: agent-chain tx hash */
-  sourceRef: string;
-  depositNonce?: number;
-  withdrawalNonce?: number;
-  sourceHeight?: number;
-  confirmations?: number;
-  finalityK?: number;
-  destRef?: string;
-  error?: string;
 }
 
 export interface WalletState {
@@ -82,22 +63,14 @@ export interface WalletState {
   pendingApprovals: number;
 }
 
-/** USD per whole SOL / CADRE; null while that price source is unreachable. */
+/** USD per whole SOL; null while the price source is unreachable. */
 export interface Prices {
   solUsd: number | null;
-  cadreUsd: number | null;
 }
 
 export interface Balances {
   sol: string | null;
-  token: string | null;
-  tokenDecimals: number;
-  native: string | null;
-  nonce: number | null;
-  mint: string | null;
-  errors: { solana?: string; chain?: string; bridge?: string };
-  chain: { height: number; finalizedHeight: number; finalityK: number; chainId: number } | null;
-  agent: { name: string; uri: string; registered_height: number } | null;
+  errors: { solana?: string };
 }
 
 export type ApprovalKind =
@@ -105,22 +78,45 @@ export type ApprovalKind =
   | 'solana-sign'
   | 'solana-sign-send'
   | 'solana-message'
-  | 'cadre-sign'
-  | 'cadre-sign-send'
-  | 'cadre-message'
-  | 'cadre-dm-open';
+  | 'evm-message'
+  | 'evm-typed-data'
+  | 'login-message';
 
 export interface ApprovalRequest {
   id: string;
   kind: ApprovalKind;
+  /** the requesting site, or the extension itself (chrome-extension://...) for its own pages */
   origin: string;
   favicon?: string;
+  /** Solana address, or the EVM address for evm-* kinds */
   account: string;
   network: string;
   summary: Summary | null;
   /** for connect */
   chains?: ChainSide[];
-  /** the origin is on Cadre's list of its own sites (signed config or the network's site/API): a label only */
-  cadreSite?: boolean;
+  /** the request comes from tome's own side panel or wallet pages, not a website */
+  internal?: boolean;
   createdAt: number;
+}
+
+/** Hyperliquid clearinghouse state for the HL tab (subset of POST /info clearinghouseState). */
+export interface HlState {
+  address: string;
+  accountValue: string;
+  withdrawable: string;
+  positions: {
+    coin: string;
+    szi: string;
+    entryPx: string | null;
+    unrealizedPnl: string;
+    positionValue: string;
+  }[];
+  /** tome's view of the connection (GET /api/hl/status), null when the tome API is unreachable */
+  tome: {
+    connected: boolean;
+    ready: boolean;
+    agentValidUntil?: number | null;
+    error?: string;
+  } | null;
+  error?: string;
 }

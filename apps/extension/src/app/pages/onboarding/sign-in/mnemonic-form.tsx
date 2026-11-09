@@ -1,9 +1,8 @@
-import { OnboardingSelectors } from '@tests/selectors/onboarding.selectors';
-import { Stack } from 'kit-styles/jsx';
-import { Form, Formik } from 'formik';
-
 import { Button } from '@kit/ui';
 import { createNullArrayOfLength, isEmpty } from '@kit/utils';
+import { OnboardingSelectors } from '@tests/selectors/onboarding.selectors';
+import { Form, Formik } from 'formik';
+import { Stack } from 'kit-styles/jsx';
 
 import { ErrorLabel } from '@app/components/error-label';
 import { useSignIn } from '@app/pages/onboarding/sign-in/hooks/use-sign-in';

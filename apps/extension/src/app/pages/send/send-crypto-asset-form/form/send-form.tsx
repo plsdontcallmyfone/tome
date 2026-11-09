@@ -1,23 +1,16 @@
 import { Outlet, useNavigate, useParams } from 'react-router';
 
+import { Button } from '@kit/ui';
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
-import { Box, Flex } from 'kit-styles/jsx';
 import { Form, Formik } from 'formik';
+import { Box, Flex } from 'kit-styles/jsx';
 import * as yup from 'yup';
 
-import { Button } from '@kit/ui';
-
-import {
-  NATIVE_DECIMALS,
-  SOL_DECIMALS,
-  TOKEN_SYMBOL,
-  formatFixed,
-  formatUnits,
-  parseUnits,
-} from '@shared/tome/constants';
-import { chainAddressError, isSolanaAddress } from '@shared/tome/core/bytes';
 import type { SendFormValues } from '@shared/models/form.model';
 import { RouteUrls } from '@shared/route-urls';
+import { SOL_DECIMALS, formatFixed, formatUnits, parseUnits } from '@shared/tome/constants';
+import { isSolanaAddress } from '@shared/tome/core/bytes';
+import { isEvmAddress } from '@shared/tome/evm';
 
 import { AssetAvatar } from '@app/components/asset-avatar';
 import { FeeRow } from '@app/components/fee-row';
@@ -39,44 +32,30 @@ export interface SendReviewState {
   amount: string;
   recipient: string;
   fee: string;
-  nonce?: number;
 }
 
-/** Fee of a send, in the units of the asset it is paid in (CADRE on the chain, SOL on Solana). */
-function useSendFee(asset: AssetId, feeOverride?: string) {
+/** Fee of a SOL send: Solana's base fee per signature. */
+function useSendFee() {
   const { data: fees } = useFees();
-  if (asset === 'cadre') {
-    const min = fees?.chain?.minFee ?? null;
-    const fee = feeOverride && /^\d+$/.test(feeOverride) ? feeOverride : min;
-    return {
-      units: fee,
-      min,
-      label: fee === null ? 'loading' : `${formatUnits(fee, NATIVE_DECIMALS, 9)} ${TOKEN_SYMBOL}`,
-      nonce: fees?.chain?.nonce,
-      error: fees?.errors.chain,
-    };
-  }
   const per = fees?.solana.feePerSignature ?? '5000';
   return {
     units: per,
-    min: per,
-    label: `${formatUnits(per, SOL_DECIMALS, 9)} native coin`,
-    nonce: undefined,
+    label: `${formatUnits(per, SOL_DECIMALS, 9)} SOL`,
   };
 }
 
 export function SendForm() {
   const { symbol } = useParams();
   const navigate = useNavigate();
-  const asset: AssetId = isAssetId(symbol) ? symbol : 'cadre';
+  const asset: AssetId = isAssetId(symbol) ? symbol : 'sol';
   const a = ASSETS[asset];
   const { data: b } = useBalances();
   const isPrivate = useIsPrivateMode();
   const balance = assetBalance(b, asset);
-  const fee = useSendFee(asset);
+  const fee = useSendFee();
 
-  // The fee is paid in the asset itself on the agent chain and for SOL; SPL sends pay SOL.
-  const feeFromBalance = asset === 'cadre' || asset === 'sol' ? BigInt(fee.units ?? '0') : 0n;
+  // a SOL send pays its fee from the same balance
+  const feeFromBalance = BigInt(fee.units);
   const max =
     balance === null ? null : balance - feeFromBalance > 0n ? balance - feeFromBalance : 0n;
 
@@ -100,16 +79,12 @@ export function SendForm() {
       .required('Enter a recipient')
       .test('addr', 'Not a valid address', function (v) {
         if (!v) return false;
-        // Cadre chain: Cx (checksummed or lowercase) or legacy base58; Solana: base58 only
-        if (asset !== 'cadre') return isSolanaAddress(v);
-        const bad = chainAddressError(v);
-        return bad ? this.createError({ message: bad }) : true;
+        if (isEvmAddress(v.trim()))
+          return this.createError({
+            message: 'That is an EVM (0x) address. SOL goes to a Solana address.',
+          });
+        return isSolanaAddress(v.trim());
       }),
-    fee: yup
-      .string()
-      .test('fee', 'Fee is below the network minimum', v =>
-        asset !== 'cadre' || !v || !fee.min ? true : /^\d+$/.test(v) && BigInt(v) >= BigInt(fee.min)
-      ),
   });
 
   const initialValues: SendFormValues = { amount: '', recipient: '', fee: '', symbol: asset };
@@ -119,8 +94,7 @@ export function SendForm() {
       asset,
       amount: parseUnits(v.amount, a.decimals).toString(),
       recipient: v.recipient.trim(),
-      fee: asset === 'cadre' && v.fee ? v.fee : (fee.units ?? '0'),
-      nonce: fee.nonce,
+      fee: fee.units,
     };
     void navigate(RouteUrls.SendCryptoAssetReview.replace(':symbol', asset), { state });
   }
@@ -201,16 +175,7 @@ export function SendForm() {
                       </Box>
                     )}
                     <Box mt="space.04" width="100%">
-                      <FeeRow
-                        value={sendFeeLabel(asset, props.values.fee, fee)}
-                        tooltip={
-                          asset === 'cadre'
-                            ? 'Paid to the miner of the block that includes it. The network minimum is min_fee.'
-                            : 'Network base fee per signature.'
-                        }
-                        editable={asset === 'cadre'}
-                        minFeeUnits={fee.min ?? undefined}
-                      />
+                      <FeeRow value={fee.label} tooltip="Network base fee per signature." />
                     </Box>
                     {props.errors.fee && (
                       <Box textStyle="caption.01" color="red.action-primary-default" mt="space.02">
@@ -227,10 +192,4 @@ export function SendForm() {
       </Content>
     </>
   );
-}
-
-function sendFeeLabel(asset: AssetId, custom: string, fee: ReturnType<typeof useSendFee>): string {
-  if (asset === 'cadre' && custom && /^\d+$/.test(custom))
-    return `${formatUnits(custom, NATIVE_DECIMALS, 9)} ${TOKEN_SYMBOL}`;
-  return fee.label;
 }

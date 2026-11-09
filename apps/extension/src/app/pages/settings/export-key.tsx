@@ -1,10 +1,8 @@
 import { useState } from 'react';
 
-import { Stack, styled } from 'kit-styles/jsx';
-
 import { Badge, Button, Callout, ItemLayout, Pressable } from '@kit/ui';
-
-import { shortAddress } from '@shared/tome/core/cx-address';
+import { truncateMiddle } from '@kit/utils';
+import { Stack, styled } from 'kit-styles/jsx';
 
 import { useClipboard } from '@app/common/hooks/use-copy-to-clipboard';
 import { Field } from '@app/components/field';
@@ -26,7 +24,7 @@ function Revealed({ e }: { e: Exported }) {
   return (
     <Stack gap="space.03" data-testid="export-key-revealed">
       <Callout variant="warning" title="Anyone with this key controls this account">
-        On both chains: the agent chain and Native. Never paste it into a website.
+        This is your Solana key. Never paste it into a website.
       </Callout>
       <styled.span
         textStyle="label.02"
@@ -107,7 +105,7 @@ export function ExportKeyPage() {
               {out ? (
                 <>
                   <styled.span textStyle="label.01">
-                    {out.name}, {shortAddress(out.address)}
+                    {out.name}, {truncateMiddle(out.address)}
                   </styled.span>
                   <Revealed e={out} />
                 </>
@@ -127,7 +125,7 @@ export function ExportKeyPage() {
                       >
                         <ItemLayout
                           titleLeft={a.name}
-                          captionLeft={shortAddress(a.address)}
+                          captionLeft={truncateMiddle(a.address)}
                           titleRight={
                             <Badge
                               label={

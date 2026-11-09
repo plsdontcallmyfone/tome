@@ -1,8 +1,7 @@
-import { SettingsSelectors } from '@tests/selectors/settings.selectors';
-import { Flex, HStack, styled } from 'kit-styles/jsx';
-import { useFormik } from 'formik';
-
 import { Button, Callout, Sheet, SheetHeader } from '@kit/ui';
+import { SettingsSelectors } from '@tests/selectors/settings.selectors';
+import { useFormik } from 'formik';
+import { Flex, HStack, styled } from 'kit-styles/jsx';
 
 import { ButtonRow } from '@app/components/layout';
 

@@ -21,16 +21,16 @@ export function NetworkListItem({
   onEditNetwork,
 }: NetworkListItemProps) {
   const probe = useQuery({
-    queryKey: ['cadre', 'probe', network.solanaRpc, network.chainRpc],
+    queryKey: ['wallet', 'probe', network.solanaRpc, network.hlApi, network.tomeApi],
     queryFn: () =>
-      call<{ chain: { ok: boolean }; solana: { ok: boolean } }>('probeNetwork', {
-        solanaRpc: network.solanaRpc,
-        chainRpc: network.chainRpc,
-      }),
+      call<{ solana: { ok: boolean }; hl: { ok: boolean }; tome: { ok: boolean } }>(
+        'probeNetwork',
+        { solanaRpc: network.solanaRpc, hlApi: network.hlApi, tomeApi: network.tomeApi }
+      ),
     refetchInterval: 10000,
   });
   // A network is selectable while its endpoints are unknown or up; editing is always possible.
-  const isOnline = !probe.data || (probe.data.chain.ok && probe.data.solana.ok);
+  const isOnline = !probe.data || (probe.data.solana.ok && probe.data.hl.ok);
   return (
     <NetworkListItemLayout
       isActive={isActive}

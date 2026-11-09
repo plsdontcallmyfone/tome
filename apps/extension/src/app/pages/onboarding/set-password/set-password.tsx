@@ -1,13 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { Button } from '@kit/ui';
+import { isUndefined } from '@kit/utils';
 import { OnboardingSelectors } from '@tests/selectors/onboarding.selectors';
 import { Form, Formik } from 'formik';
 import { debounce } from 'ts-debounce';
 import * as yup from 'yup';
-
-import { Button } from '@kit/ui';
-import { isUndefined } from '@kit/utils';
 
 import { RouteUrls } from '@shared/route-urls';
 

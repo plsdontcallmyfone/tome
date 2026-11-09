@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
 import { Stack } from 'kit-styles/jsx';
 
-import { formatUnits } from '@shared/tome/constants';
 import { RouteUrls } from '@shared/route-urls';
+import { formatUnits } from '@shared/tome/constants';
 
 import { useClipboard } from '@app/common/hooks/use-copy-to-clipboard';
 import { FormAddressDisplayer } from '@app/components/address-displayer/form-address-displayer';
@@ -25,40 +25,26 @@ import type { SendReviewState } from '../send-crypto-asset-form/form/send-form';
 
 interface TxStatus {
   status: string;
-  confirmations?: number;
-  finalityK?: number;
-  final?: boolean;
-  height?: number | null;
   error?: string;
-  detail?: string;
 }
 
-/** The wallet's "Sent" summary, with live K-deep finality for agent-chain sends. */
+/** The wallet's "Sent" summary with the live Solana commitment. */
 export function SentTxSummary() {
   const { symbol, txid = '' } = useParams();
   const s = useLocation().state as SendReviewState | null;
   const navigate = useNavigate();
   const toast = useToast();
   const { onCopy } = useClipboard(txid);
-  const asset = isAssetId(symbol) ? symbol : 'cadre';
+  const asset = isAssetId(symbol) ? symbol : 'sol';
   const a = ASSETS[asset];
-  const side = asset === 'cadre' ? 'cadre' : 'solana';
   const status = useQuery({
-    queryKey: ['cadre', 'txStatus', side, txid],
-    queryFn: () => call<TxStatus>('txStatus', { chain: side, ref: txid }),
-    refetchInterval: q => (q.state.data?.final ? false : 2000),
+    queryKey: ['wallet', 'txStatus', txid],
+    queryFn: () => call<TxStatus>('txStatus', { ref: txid }),
+    refetchInterval: q =>
+      q.state.data?.status === 'finalized' || q.state.data?.status === 'failed' ? false : 2000,
   });
   const st = status.data;
-  const statusLabel =
-    side === 'cadre'
-      ? st?.final
-        ? `Final (${st.finalityK} blocks deep)`
-        : st?.status === 'included'
-          ? `In block ${st.height}, ${st.confirmations ?? 0} / ${st.finalityK} confirmations`
-          : st?.status === 'preconfirmed'
-            ? (st.detail ?? 'Preconfirmed, not binding until it is in a block')
-            : 'Submitted, waiting for a block'
-      : (st?.status ?? 'Submitted');
+  const statusLabel = st?.error ? `Failed: ${st.error}` : (st?.status ?? 'Submitted');
 
   return (
     <>
@@ -93,10 +79,7 @@ export function SentTxSummary() {
               )}
               <InfoCardRow title="Network" value={a.network} />
               <InfoCardRow title="Status" value={statusLabel} data-testid="sent-status" />
-              <InfoCardRow
-                title={side === 'cadre' ? 'Tx hash' : 'Signature'}
-                value={`${txid.slice(0, 8)}...${txid.slice(-6)}`}
-              />
+              <InfoCardRow title="Signature" value={`${txid.slice(0, 8)}...${txid.slice(-6)}`} />
             </Stack>
           </Card>
         </Page>

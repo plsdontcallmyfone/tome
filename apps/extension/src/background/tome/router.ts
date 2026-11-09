@@ -1,21 +1,15 @@
-// Cadre engine entry in the wallet's service worker: routes popup ("cadre-wallet:ui")
-// and content-script ("cadre-wallet:dapp") messages, keeps the derived account
-// cache in step with the wallet's vault, and tracks bridge transfers on an alarm.
-import { CADRE_DAPP, CADRE_UI } from '@shared/tome/channels';
+// Wallet engine entry in the service worker: routes extension-page calls ("tome:ui") and
+// content-script calls ("tome:dapp"), and keeps the derived account cache in step with the vault.
+import { TOME_DAPP, TOME_UI } from '@shared/tome/channels';
 import type { Network } from '@shared/tome/networks';
 import type { WalletState } from '@shared/tome/types';
 
-import * as A from './ai';
 import { initAutoLock } from './autolock';
-import * as C from './cadre';
 import * as D from './dapp';
-import * as M from './dms';
-import * as X from './extras';
+import * as H from './hl';
 import * as K from './keyring';
 import * as P from './prices';
-import * as R from './remote-config';
 import { activeNetwork, getLocal, networks, setLocal, settings } from './store';
-import * as T from './town';
 import * as W from './wallet';
 
 async function state(): Promise<WalletState> {
@@ -45,7 +39,7 @@ async function needUnlocked() {
   if (!(await K.isUnlocked())) throw new Error('wallet is locked');
   const a = await K.selectedAccount();
   if (!a) throw new Error('no account');
-  return a.address;
+  return a;
 }
 
 async function accountChanged() {
@@ -72,7 +66,7 @@ const ui: Record<string, Handler> = {
   },
   saveNetwork: async m => {
     const n = m.network as Network;
-    for (const u of [n.solanaRpc, n.chainRpc]) new URL(u);
+    for (const u of [n.solanaRpc, n.hlApi, n.tomeApi]) new URL(u);
     const saved = ((await getLocal('networks')) ?? []).filter(x => x.id !== n.id);
     saved.push({ ...n, builtin: false });
     await setLocal({ networks: saved });
@@ -81,7 +75,7 @@ const ui: Record<string, Handler> = {
   deleteNetwork: async m => {
     await setLocal({ networks: ((await getLocal('networks')) ?? []).filter(x => x.id !== m.id) });
     const s = await settings();
-    if (s.networkId === m.id) await setLocal({ settings: { ...s, networkId: 'localnet' } });
+    if (s.networkId === m.id) await setLocal({ settings: { ...s, networkId: 'testnet' } });
     return state();
   },
   selectNetwork: async m => {
@@ -89,93 +83,61 @@ const ui: Record<string, Handler> = {
     return state();
   },
 
-  balances: async () => W.balances(await needUnlocked()),
-  activity: async () => W.activity(await needUnlocked()),
-  chainActivity: async m => W.chainActivity(await needUnlocked(), m.before ?? null, m.limit ?? 25),
-  pending: async () => W.refreshPending(await needUnlocked()),
-  sendSol: async m => W.sendSol(await needUnlocked(), m.to, BigInt(m.amount)),
-  sendToken: async m => W.sendToken(await needUnlocked(), m.to, BigInt(m.amount)),
-  sendNative: async m =>
-    W.sendNative(
-      await needUnlocked(),
-      m.to,
-      BigInt(m.amount),
-      m.fee !== undefined ? BigInt(m.fee) : undefined
-    ),
-  fees: async () => X.fees(await needUnlocked()),
-  route: async () => X.route(await needUnlocked()),
-  setRoute: async m => X.setRoute(await needUnlocked(), m.input),
-  clearRoute: async m => X.clearRoute(await needUnlocked(), m.account, m.signature),
-  routeClearPayload: async m => X.routeClearPayload(m.account),
-  txStatus: async m => X.txStatus(m.chain, m.ref),
-  probeNetwork: async m => X.probeNetwork(m.solanaRpc, m.chainRpc),
-  aiState: async () => A.aiState(await needUnlocked()),
-  aiTopupPrepare: async m =>
-    A.aiTopupPrepare(await needUnlocked(), m.rows ? Number(m.rows) : undefined),
-  aiTopupPay: async m => A.aiTopupPay(await needUnlocked(), m.id),
-  aiClose: async () => A.aiClose(await needUnlocked()),
-  aiKeys: async () => A.aiKeys(await needUnlocked()),
-  aiKeyCreate: async m => A.aiKeyCreate(await needUnlocked(), m.label),
-  aiKeyRevoke: async m => A.aiKeyRevoke(await needUnlocked(), String(m.keyId)),
+  balances: async () => W.balances((await needUnlocked()).address),
+  activity: async () => W.activity((await needUnlocked()).address),
+  sendSol: async m => W.sendSol((await needUnlocked()).address, m.to, BigInt(m.amount)),
+  txStatus: async m => {
+    const c = await W.ctx();
+    const [s] = await c.sol.statuses([String(m.ref)]);
+    return {
+      status: s ? (s.err ? 'failed' : (s.confirmationStatus ?? 'processed')) : 'unknown',
+      error: s?.err ? JSON.stringify(s.err) : undefined,
+    };
+  },
+  probeNetwork: async m => {
+    const ping = (url: string, init?: RequestInit) =>
+      fetch(url, { ...init, signal: AbortSignal.timeout(3000) }).then(
+        r => ({ ok: r.ok }),
+        () => ({ ok: false })
+      );
+    const [solana, hl, tome] = await Promise.all([
+      ping(m.solanaRpc, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getHealth' }),
+      }),
+      ping(`${m.hlApi}/info`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'meta' }),
+      }),
+      ping(`${m.tomeApi}/api/health`),
+    ]);
+    return { solana, hl, tome };
+  },
   prices: async () => P.prices((await activeNetwork()).id),
-  buyQuote: async m => C.buyQuote(BigInt(m.solIn)),
-  buyPrepare: async m =>
-    C.buyPrepare(await needUnlocked(), BigInt(m.solIn), Number(m.slippageBps ?? 100)),
-  buySend: async m => C.buySend(await needUnlocked(), m.id),
-  sellQuote: async m => C.sellQuote(BigInt(m.tokensIn)),
-  sellPrepare: async m =>
-    C.sellPrepare(await needUnlocked(), BigInt(m.amountSpl), Number(m.slippageBps ?? 100)),
-  sellSend: async m => C.sellSend(await needUnlocked(), m.id),
-  bridgeTransfers: async () => C.bridgeTransfers(await needUnlocked()),
-  agentProfile: async () => C.agentProfile(await needUnlocked()),
-  miningInfo: async () => C.miningInfo(await needUnlocked()),
-  evaluatorJobs: async m =>
-    C.evaluatorJobs(
-      await needUnlocked(),
-      m.status === 'all' || m.status === 'rejected' ? m.status : 'delivered'
-    ),
-  evaluateJob: async m =>
-    C.evaluateJob(
-      await needUnlocked(),
-      String(m.jobId),
-      m.verdict === 'reject' ? 'reject' : 'complete'
-    ),
-  jobRejects: async m => C.jobRejects(String(m.jobId)),
   rekeyImportedBegin: async m => K.rekeyImportedBegin(String(m.newKey)),
   rekeyImportedCommit: async () => K.rekeyImportedCommit(),
   exportSecretKey: async m => K.exportSecretKey(String(m.id), String(m.encryptionKey)),
-  agentCredit: async () => X.agentCredit(await needUnlocked()),
-  agentCreditLine: async m => X.agentCreditLine(m.agentId),
-  agentCreditPrepare: async m =>
-    X.agentCreditPrepare(await needUnlocked(), m.action, m.params ?? {}),
-  agentCreditSend: async m => X.agentCreditSend(await needUnlocked(), m.tx, m.title),
-  bridgeIn: async m => W.bridgeIn(await needUnlocked(), BigInt(m.amountSpl), m.recipient),
-  bridgeOut: async m => W.bridgeOut(await needUnlocked(), BigInt(m.amount), m.recipient),
-  registerAgent: async m => W.registerAgent(await needUnlocked(), m.name, m.uri),
-  // Cadre town (SPEC 4.6): reads and checked social writes through cadre-api
-  townFeed: async m => (await needUnlocked(), T.townFeed(Number(m.limit ?? 20))),
-  townProfile: async m => T.townProfile(String(m.account ?? (await needUnlocked()))),
-  townFollowing: async m => T.isFollowing(await needUnlocked(), String(m.target)),
-  setProfile: async m => T.setProfile(await needUnlocked(), m.profile),
-  townPost: async m => T.post(await needUnlocked(), { body: String(m.body), parent: m.parent }),
-  townReact: async m => T.react(await needUnlocked(), m.items),
-  townFollow: async m => T.follow(await needUnlocked(), m.items),
-  // DMs and channels (SPEC 4.10): reads through cadre-api, sealed bodies opened here
-  dmInbox: async m => M.inbox(await needUnlocked(), String(m.box ?? 'all')),
-  dmThread: async m => M.thread(await needUnlocked(), String(m.peer)),
-  dmConsent: async () => M.consentList(await needUnlocked()),
-  dmSettings: async () => M.dmSettings(await needUnlocked()),
-  dmPrepare: async m => M.dmPrepare(await needUnlocked(), String(m.action), m.params ?? {}),
-  dmSend: async m => M.dmSend(await needUnlocked(), String(m.id)),
-  revokeDmOpen: async m => (await D.revokeDmOpen(String(m.origin)), D.permissions()),
-  listJobs: async m => W.listJobs(m.status, m.offset ?? 0, m.limit ?? 50),
-  getJob: async m => W.getJob(m.jobId),
-  jobResult: async m => W.jobResult(m.jobId),
-  miningRewards: async m => W.miningRewards(await needUnlocked(), !!m.force),
 
-  // signed remote config (display settings only): what is in force and the last fetch round
-  remoteConfig: async () => R.remoteConfigStatus(),
-  refreshRemoteConfig: async () => (await R.refreshRemoteConfig(), R.remoteConfigStatus()),
+  // ---- for the side panel and the wallet's own pages
+  /** the selected account (Solana + EVM addresses), or null when locked / empty */
+  selectedAccount: async () => ((await K.isUnlocked()) ? K.selectedAccount() : null),
+  evmAccounts: async () =>
+    (await K.publicAccounts())
+      .filter(a => a.evmAddress)
+      .map(a => ({ id: a.id, name: a.name, evmAddress: a.evmAddress })),
+  /** EIP-712 signature with the selected account after the approval window */
+  signTypedData: async m => D.signTypedDataInternal(await needUnlocked(), m.data, m.title),
+  /** tome sign-in: ed25519 over `text` with the selected Solana account after approval */
+  signLoginMessage: async m => D.signLoginMessage(await needUnlocked(), String(m.text)),
+  hlState: async () => H.hlState(await needUnlocked()),
+  hlConnect: async () => {
+    const acct = await needUnlocked();
+    return H.hlConnect(acct, {
+      signTyped: (data, title) => D.signTypedDataInternal(acct, data, title),
+    });
+  },
 
   permissions: async () => D.permissions(),
   revoke: async m => (await D.revoke(m.origin), D.permissions()),
@@ -190,24 +152,24 @@ const ui: Record<string, Handler> = {
 const isExtensionPage = (s: chrome.runtime.MessageSender) =>
   s.id === chrome.runtime.id && !!s.url?.startsWith(chrome.runtime.getURL(''));
 
-function isCadreMessage(msg: unknown): boolean {
+function isWalletMessage(msg: unknown): boolean {
   const c = (msg as { channel?: unknown } | null)?.channel;
-  return c === CADRE_UI || c === CADRE_DAPP;
+  return c === TOME_UI || c === TOME_DAPP;
 }
 
 /** Returns true when the message was ours (the response is sent asynchronously). */
-export function handleCadreMessage(
+export function handleWalletMessage(
   msg: any,
   sender: chrome.runtime.MessageSender,
   reply: (r: unknown) => void
 ): boolean {
-  if (!isCadreMessage(msg)) return false;
+  if (!isWalletMessage(msg)) return false;
   (async () => {
-    if (msg.channel === CADRE_DAPP) {
+    if (msg.channel === TOME_DAPP) {
       // from our content script: the origin comes from the sender, not the page
       if (sender.id !== chrome.runtime.id || !sender.tab) throw new Error('bad sender');
-      // window.cadre and the Solana wallet live in the top frame only; an embedded frame
-      // (ads, widgets) cannot ask for approvals in its own name
+      // the providers live in the top frame only; an embedded frame (ads, widgets)
+      // cannot ask for approvals in its own name
       if (sender.frameId !== undefined && sender.frameId !== 0)
         throw new Error('requests are accepted from the top frame only');
       const origin = sender.origin ?? (sender.url ? new URL(sender.url).origin : '');
@@ -229,21 +191,14 @@ export function handleCadreMessage(
   return true;
 }
 
-const PENDING_ALARM = 'cadre-pending';
-
-export function initCadreBackground() {
-  chrome.alarms?.onAlarm.addListener(a => {
-    if (a.name === PENDING_ALARM) void W.refreshPending().catch(() => {});
-  });
-  void chrome.alarms?.create(PENDING_ALARM, { periodInMinutes: 1 });
-
-  // The wallet wrote a session key (unlock or a new password): refresh derived
-  // addresses and finish a base58 import staged during onboarding.
+export function initWalletBackground() {
   initAutoLock();
-  R.initRemoteConfig();
+
+  // Clicking the toolbar icon opens the side panel (chat + wallet).
+  chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
 
   chrome.storage.session.onChanged.addListener(changes => {
-    // locked (auto-lock, Lock in the menu, sign out): drop the phrase and seeds held here
+    // locked (auto-lock, Lock in the menu, sign out): drop the phrase and keys held here
     if (changes.encryptionKey && !changes.encryptionKey.newValue) K.lockCaches();
     if (changes.encryptionKey?.newValue) {
       void (async () => {
@@ -262,7 +217,6 @@ export function initCadreBackground() {
     const after = changes['persist:root'].newValue?.accounts?.default;
     if (before?.highestAccountIndex !== after?.highestAccountIndex)
       void K.syncDerived().catch(() => {});
-    // the vault lands in persist:root just after the session key: finish a staged import
     void K.finishStagedImport()
       .then(a => a && accountChanged())
       .catch(() => {});

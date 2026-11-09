@@ -1,6 +1,5 @@
-import { HStack, styled } from 'kit-styles/jsx';
-
 import { Button, CheckmarkIcon, SkeletonLoader } from '@kit/ui';
+import { HStack, styled } from 'kit-styles/jsx';
 
 interface GetTransactionActionsArgs {
   isLoading: boolean;

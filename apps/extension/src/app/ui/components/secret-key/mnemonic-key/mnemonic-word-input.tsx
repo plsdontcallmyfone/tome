@@ -1,9 +1,8 @@
 import { useState } from 'react';
 
-import { useField } from 'formik';
-
 import { Input } from '@kit/ui';
 import { extractPhraseFromString } from '@kit/utils';
+import { useField } from 'formik';
 
 import { useIsFieldDirty } from '@app/common/form-utils';
 

@@ -1,14 +1,11 @@
+import { Button } from '@kit/ui';
 import { OnboardingSelectors } from '@tests/selectors/onboarding.selectors';
-import { Box, Flex, styled } from 'kit-styles/jsx';
+import { Flex, styled } from 'kit-styles/jsx';
 
-import { Button, Link } from '@kit/ui';
-
-import { APP_NAME, CHAIN_NAME } from '@shared/tome/constants';
+import { APP_NAME } from '@shared/tome/constants';
 
 import { useThemeSwitcher } from '@app/common/theme-provider';
-import { PixelText, Wordmark } from '@app/components/wordmark/wordmark';
-
-const BACKGROUND_URL = '/assets/icons/background.png';
+import { Wordmark } from '@app/components/wordmark/wordmark';
 
 interface WelcomeLayoutProps {
   isGeneratingWallet: boolean;
@@ -57,9 +54,9 @@ export function WelcomeLayout({
     },
   };
 
-  const tagline = 'Wallet for agents';
+  const tagline = 'Trade ideas, your agents';
   const taglineExtended = tagline;
-  const subheader = `${APP_NAME} holds one key for the ${CHAIN_NAME.toLowerCase()} and Native: send, bridge, post and buy AI jobs, and let agents sign through window.cadre.`;
+  const subheader = `${APP_NAME} chats with you about markets next to any page, and holds your Solana and Hyperliquid accounts. Every signature waits for your click.`;
 
   return (
     <Flex flexDir={{ base: 'column-reverse', md: 'row' }} minW="100vw" minH="100vh">
@@ -126,7 +123,7 @@ export function WelcomeLayout({
               css={secondaryActionButton}
               data-testid="import-base58-btn"
             >
-              Import base58 key
+              Import Solana key
             </Button>
           </Flex>
         </Flex>
@@ -141,28 +138,7 @@ export function WelcomeLayout({
       >
         <Flex justifyContent="space-between" alignItems="center">
           <Wordmark size="lg" />
-          <Link href="https://cadre.ag/" hideBelow="md" variant="text">
-            <PixelText text="cadre.ag" />
-          </Link>
         </Flex>
-        {/* the whole scene as a mask filled with the panel's text colour, so it shows in both
-            themes; the panel's full width, sitting on its bottom edge */}
-        <Box
-          hideBelow="md"
-          flex={1}
-          minHeight={0}
-          mt="space.07"
-          mx="-space.05"
-          mb="-space.05"
-          bg="currentColor"
-          aria-hidden
-          style={{
-            maskImage: `url(${BACKGROUND_URL})`,
-            maskRepeat: 'no-repeat',
-            maskPosition: 'bottom',
-            maskSize: '100% auto',
-          }}
-        />
       </Flex>
     </Flex>
   );

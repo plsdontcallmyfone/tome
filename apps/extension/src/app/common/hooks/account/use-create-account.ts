@@ -17,7 +17,7 @@ function nextPersistWrite(ms: number) {
       resolve();
     };
     const onChange = (changes: Record<string, unknown>) => {
-      if ('persist:root' in changes || 'cadre:derived' in changes) done();
+      if ('persist:root' in changes || 'tome:derived' in changes) done();
     };
     const t = setTimeout(done, ms);
     chrome.storage.onChanged.addListener(onChange);
@@ -50,7 +50,7 @@ export function useCreateAccount() {
         }
         await nextPersistWrite(1500);
       }
-      await qc.invalidateQueries({ queryKey: ['cadre'] });
+      await qc.invalidateQueries({ queryKey: ['wallet'] });
     };
     void toast.promise(run(), { success: 'Account created!', error: 'Error creating account.' });
   }, [createNewAccount, toast, qc]);

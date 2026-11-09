@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-import { Circle } from 'kit-styles/jsx';
-
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -9,6 +7,7 @@ import {
   FunctionIcon,
   PlusIcon,
 } from '@kit/ui';
+import { Circle } from 'kit-styles/jsx';
 
 import { TransactionTypeIconWrapper } from './transaction-type-icon-wrapper';
 

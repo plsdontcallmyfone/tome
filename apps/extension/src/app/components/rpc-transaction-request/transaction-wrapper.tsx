@@ -1,5 +1,5 @@
-import { Box, Flex, Stack } from 'kit-styles/jsx';
 import { motion, useAnimationControls } from 'framer-motion';
+import { Box, Flex, Stack } from 'kit-styles/jsx';
 
 import { BackgroundOverlay } from '@app/components/loading-overlay';
 import { Wordmark } from '@app/components/wordmark/wordmark';

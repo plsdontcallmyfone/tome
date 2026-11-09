@@ -1,14 +1,13 @@
 import { memo, useState } from 'react';
 
-import { Box, Flex, Stack, styled } from 'kit-styles/jsx';
-
 import { Button, Input, Sheet, SheetHeader } from '@kit/ui';
+import { Box, Flex, Stack, styled } from 'kit-styles/jsx';
 
 import { useCreateAccount } from '@app/common/hooks/account/use-create-account';
 import { ErrorLabel } from '@app/components/error-label';
 import { useToast } from '@app/features/toasts/use-toast';
 import { call } from '@app/query/tome/api';
-import { useRefreshCadre, useWalletState } from '@app/query/tome/hooks';
+import { useRefreshWallet, useWalletState } from '@app/query/tome/hooks';
 
 import { SwitchAccountListItem } from './components/switch-account-list-item';
 
@@ -20,7 +19,7 @@ interface SwitchAccountSheetProps {
 export const SwitchAccountSheet = memo(({ isShowing, onClose }: SwitchAccountSheetProps) => {
   const { data: st } = useWalletState();
   const createAccount = useCreateAccount();
-  const refresh = useRefreshCadre();
+  const refresh = useRefreshWallet();
   const toast = useToast();
   const [importing, setImporting] = useState(false);
   const [secret, setSecret] = useState('');

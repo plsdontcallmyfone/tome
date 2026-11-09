@@ -1,5 +1,3 @@
-import { Box, Flex } from 'kit-styles/jsx';
-
 import {
   BulletSeparator,
   Caption,
@@ -8,6 +6,7 @@ import {
   SkeletonLoader,
   shimmerStyles,
 } from '@kit/ui';
+import { Box, Flex } from 'kit-styles/jsx';
 
 import { PrivateTextLayout } from '@app/components/privacy/private-text.layout';
 

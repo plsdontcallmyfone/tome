@@ -3,7 +3,7 @@
 // AccountGate shows the unlock screen first when the wallet is locked.
 import { popup } from '@background/popup';
 
-export async function openCadrePopup(path: string): Promise<number | undefined> {
+export async function openPopupWindow(path: string): Promise<number | undefined> {
   const w = await popup({ url: `/popup.html#${path}` });
   return w?.id;
 }

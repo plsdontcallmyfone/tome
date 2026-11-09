@@ -1,16 +1,7 @@
 export interface SendFormValues {
   amount: string;
   recipient: string;
-  /** fee in the asset's chain base units (agent chain); empty = network minimum */
+  /** unused for SOL sends (fixed base fee); kept for the form shape */
   fee: string;
   symbol: string;
-}
-
-export type SwapAssetId = 'cadre' | 'spl' | 'sol';
-
-export interface SwapFormValues {
-  swapAmountBase: string;
-  swapAmountQuote: string;
-  swapAssetBase?: SwapAssetId;
-  swapAssetQuote?: SwapAssetId;
 }

@@ -1,11 +1,10 @@
 import QRCode from 'react-qr-code';
 import { useNavigate } from 'react-router';
 
+import { AddressDisplayer, Button, Sheet, SheetHeader } from '@kit/ui';
 import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
 import { Box, Flex, styled } from 'kit-styles/jsx';
 import { token } from 'kit-styles/tokens';
-
-import { AddressDisplayer, Button, Sheet, SheetHeader } from '@kit/ui';
 
 import { useLocationState } from '@app/common/hooks/use-location-state';
 import { useBackgroundLocationRedirect } from '@app/routes/hooks/use-background-location-redirect';

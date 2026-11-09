@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { Box, Flex, VStack, styled } from 'kit-styles/jsx';
-import { motion, useAnimationControls } from 'framer-motion';
-
 import { Approver, Button, CheckmarkIcon, Flag } from '@kit/ui';
 import { delay } from '@kit/utils';
+import { motion, useAnimationControls } from 'framer-motion';
+import { Box, Flex, VStack, styled } from 'kit-styles/jsx';
 
 import { closeWindow } from '@shared/utils';
 

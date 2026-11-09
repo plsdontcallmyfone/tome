@@ -2,9 +2,6 @@ import { memo } from 'react';
 
 import { Box, Circle, CircleProps } from 'kit-styles/jsx';
 
-import { logoBg } from '@app/components/asset-avatar';
-import { LOGO_URL } from '@app/components/wordmark/wordmark';
-
 const getAccountNumber = (index: number) => {
   // Always return account number on the avatar
   return String(index + 1);
@@ -17,8 +14,17 @@ interface AccountAvatarProps extends CircleProps {
 }
 export const AccountAvatar = memo(
   ({ name, publicKey: _publicKey, index, ...props }: AccountAvatarProps) => (
-    <Circle position="relative" size="40px" flexShrink={0} bg={logoBg} {...props}>
-      <img src={LOGO_URL} alt={name} width="40" height="40" style={{ borderRadius: '50%' }} />
+    <Circle
+      position="relative"
+      size="40px"
+      flexShrink={0}
+      bg="ink.component-background-default"
+      color="ink.text-primary"
+      textStyle="label.01"
+      aria-label={name}
+      {...props}
+    >
+      {name.trim().slice(0, 1).toUpperCase() || 'A'}
       <Box
         position="absolute"
         bottom="-2px"

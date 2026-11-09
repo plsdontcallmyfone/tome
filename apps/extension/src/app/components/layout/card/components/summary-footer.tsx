@@ -1,6 +1,5 @@
-import { HStack } from 'kit-styles/jsx';
-
 import { CopyIcon, ExternalLinkIcon } from '@kit/ui';
+import { HStack } from 'kit-styles/jsx';
 
 import { InfoCardBtn } from '@app/components/info-card/info-card';
 

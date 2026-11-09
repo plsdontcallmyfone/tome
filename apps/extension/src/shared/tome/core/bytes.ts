@@ -2,8 +2,6 @@
 // worker, the popup and the page, so it sticks to Uint8Array and DataView.
 import { base58, base64 } from '@scure/base';
 
-import { CX_PREFIX, CxError, isAddress as isCxOrBase58, parseAddress } from './cx-address';
-
 export const utf8 = (s: string) => new TextEncoder().encode(s);
 export const fromUtf8 = (b: Uint8Array) => new TextDecoder().decode(b);
 
@@ -26,34 +24,12 @@ export const fromB58 = (s: string) => base58.decode(s);
 export const b64 = (b: Uint8Array) => base64.encode(b);
 export const fromB64 = (s: string) => base64.decode(s);
 
-/**
- * 32-byte key from a Cx address (Cadre repo SPEC 2.1: checksummed or all-lowercase), legacy
- * base58, or hex (64 chars, for hashes and ids). A Cx string in a wrong mixed casing throws
- * the checksum error.
- */
+/** 32-byte key from base58 or hex (64 chars). */
 export function key32(s: string): Uint8Array {
   const t = s.trim();
-  if (t.startsWith(CX_PREFIX)) return parseAddress(t);
   const b = /^(0x)?[0-9a-fA-F]{64}$/.test(t) ? fromHex(t) : fromB58(t);
   if (b.length !== 32) throw new Error('expected a 32-byte key');
   return b;
-}
-
-/** A Cadre-chain address: Cx (checksummed or lowercase) or legacy base58. */
-export function isAddress(s: string): boolean {
-  return isCxOrBase58(s);
-}
-
-/** Why a typed Cadre-chain address is refused, or null when it is accepted. */
-export function chainAddressError(s: string): string | null {
-  try {
-    parseAddress(s);
-    return null;
-  } catch (e) {
-    if (e instanceof CxError && e.code === 'checksum')
-      return 'Address checksum failed: the letter casing does not match, so it was probably mistyped';
-    return 'Not a Cadre address (Cx... or a base58 key)';
-  }
 }
 
 /** A Solana address: base58 only (Solana addresses are never shown or taken as Cx). */

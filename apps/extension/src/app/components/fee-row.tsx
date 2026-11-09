@@ -1,17 +1,16 @@
 import { useState } from 'react';
 
-import { HStack, Stack, styled } from 'kit-styles/jsx';
-import { useField } from 'formik';
-
 import { InfoCircleIcon, Input, Link } from '@kit/ui';
+import { useField } from 'formik';
+import { HStack, Stack, styled } from 'kit-styles/jsx';
 
 import { BasicTooltip } from '@app/ui/components/tooltip/basic-tooltip';
 
 interface FeeRowProps {
-  /** formatted fee, e.g. "0.000001 CADRE" */
+  /** formatted fee, e.g. "0.000005 SOL" */
   value: string;
   tooltip: string;
-  /** agent chain: the fee is editable (base units, at least the minimum) */
+  /** the fee is editable (base units, at least the minimum) */
   editable?: boolean;
   minFeeUnits?: string;
 }

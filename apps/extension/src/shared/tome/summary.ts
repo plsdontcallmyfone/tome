@@ -42,8 +42,6 @@ const u64At = (d: Uint8Array, o: number) =>
   new DataView(d.buffer, d.byteOffset, d.byteLength).getBigUint64(o, true);
 const u32At = (d: Uint8Array, o: number) =>
   new DataView(d.buffer, d.byteOffset, d.byteLength).getUint32(o, true);
-const startsWith = (d: Uint8Array, p: Uint8Array) =>
-  d.length >= p.length && p.every((x, i) => d[i] === x);
 
 export function summarizeSolanaTx(
   m: ParsedMessage,
@@ -55,8 +53,7 @@ export function summarizeSolanaTx(
   const keys = m.staticKeys;
   const key = (i: number) => (i < keys.length ? b58(keys[i]) : `lookup #${i - keys.length}`);
   const payer = b58(keys[0]);
-  if (opts.me && payer !== opts.me)
-    warnings.push(`Fee payer is ${short(payer)}, not you.`);
+  if (opts.me && payer !== opts.me) warnings.push(`Fee payer is ${short(payer)}, not you.`);
   if (m.lookups.length)
     warnings.push(
       `Uses ${m.lookups.length} address lookup table(s); some accounts are not shown by address.`

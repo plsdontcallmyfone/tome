@@ -1,11 +1,10 @@
 import { Suspense } from 'react';
 import { Provider as ReduxProvider } from 'react-redux';
 
-import { QueryClientProvider } from '@tanstack/react-query';
-import { PersistGate } from 'redux-persist/integration/react';
-
 import { Tooltip } from '@kit/ui';
 import '@kit/ui-styles';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { PersistGate } from 'redux-persist/integration/react';
 
 import { queryClient } from '@app/common/persistence';
 import { ThemeSwitcherProvider } from '@app/common/theme-provider';

@@ -5,9 +5,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { Stack, styled } from 'kit-styles/jsx';
-
 import { Button } from '@kit/ui';
+import { Stack, styled } from 'kit-styles/jsx';
 
 import { RouteUrls } from '@shared/route-urls';
 
@@ -52,7 +51,7 @@ export function ImportKeyPage() {
           content={
             <>
               Paste a secret key: the 64-byte keypair or a 32-byte seed, as text or a JSON byte
-              array. The same key is your account on the agent chain and on Native. A new recovery
+              array. It is a Solana key only: imported keys have no EVM address. A new recovery
               phrase is created alongside it for extra accounts; the imported key is not covered by
               that phrase, so keep your own backup of it.
             </>

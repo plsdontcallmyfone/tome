@@ -1,14 +1,13 @@
-// dApp approval popup (window.cadre and the Solana Wallet Standard wallet), built from
+// Approval window (window.ethereum, the Solana Wallet Standard wallet, and tome's own pages),
+// built from
 // The wallet's approver screens: ConnectAccountLayout for connect, TransactionWrapper +
 // Approver sections for signing, with the decoded summary from src/shared/tome/summary.ts.
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 
+import { Approver, Button, Callout } from '@kit/ui';
 import { Box, Stack, styled } from 'kit-styles/jsx';
 
-import { Approver, Button, Callout } from '@kit/ui';
-
-import { CHAIN_NAME } from '@shared/tome/constants';
 import { originWarnings } from '@shared/tome/summary';
 import type { ApprovalRequest } from '@shared/tome/types';
 import { closeWindow } from '@shared/utils';
@@ -29,13 +28,12 @@ import { AccountAvatar } from '@app/ui/components/account/account-avatar/account
 
 const TITLES: Record<ApprovalRequest['kind'], string> = {
   connect: 'Connect app',
-  'solana-sign': 'Sign transaction (Native)',
-  'solana-sign-send': 'Approve transaction (Native)',
-  'solana-message': 'Sign message (Native)',
-  'cadre-sign': `Sign transaction (${CHAIN_NAME.toLowerCase()})`,
-  'cadre-sign-send': `Approve transaction (${CHAIN_NAME.toLowerCase()})`,
-  'cadre-message': `Sign message (${CHAIN_NAME.toLowerCase()})`,
-  'cadre-dm-open': 'Read sealed messages',
+  'solana-sign': 'Sign transaction (Solana)',
+  'solana-sign-send': 'Approve transaction (Solana)',
+  'solana-message': 'Sign message (Solana)',
+  'evm-message': 'Sign message (EVM)',
+  'evm-typed-data': 'Sign request (EVM)',
+  'login-message': 'Sign in to tome',
 };
 
 function insecureOrigin(origin: string) {
@@ -90,11 +88,14 @@ export function ApproveRequest() {
       </TransactionWrapper>
     );
 
-  const account = st?.accounts.find(a => a.address === req.account);
-  const accountIndex = Math.max(0, st?.accounts.findIndex(a => a.address === req.account) ?? 0);
+  // evm-* requests carry the EVM address; the rest the Solana address
+  const same = (a: { address: string; evmAddress?: string }) =>
+    a.address === req.account || a.evmAddress?.toLowerCase() === req.account.toLowerCase();
+  const account = st?.accounts.find(same);
+  const accountIndex = Math.max(0, st?.accounts.findIndex(same) ?? 0);
   const accountRow = (
     <AccountListItemLayout
-      accountAddresses={accountAddresses(req.account)}
+      accountAddresses={accountAddresses(account?.address ?? req.account, account?.evmAddress)}
       accountName={<AccountNameLayout>{account?.name ?? 'Account'}</AccountNameLayout>}
       avatar={
         <AccountAvatar index={accountIndex} name={account?.name ?? ''} publicKey={req.account} />
@@ -106,17 +107,20 @@ export function ApproveRequest() {
       onSelectAccount={() => {}}
     />
   );
-  const originNotes = [
-    ...(insecureOrigin(req.origin) ? ['This site is not using HTTPS.'] : []),
-    ...originWarnings(req.origin),
-  ];
+  const originNotes = req.internal
+    ? []
+    : [
+        ...(insecureOrigin(req.origin) ? ['This site is not using HTTPS.'] : []),
+        ...originWarnings(req.origin),
+      ];
+  // tome's own pages (side panel, wallet) ask through the same window; say so instead of a URL
+  const requester = req.internal ? 'tome' : req.origin;
   const warning =
-    originNotes.length || req.cadreSite ? (
+    originNotes.length || req.internal ? (
       <Box px="space.05" pb="space.03">
-        {req.cadreSite && (
-          <Callout variant="info" data-testid="approval-cadre-site" mb="space.02">
-            Cadre lists this site as one of its own. The label grants nothing: check the request as
-            usual.
+        {req.internal && (
+          <Callout variant="info" data-testid="approval-internal" mb="space.02">
+            This request comes from tome itself, not from a website.
           </Callout>
         )}
         {originNotes.map(w => (
@@ -143,9 +147,9 @@ export function ApproveRequest() {
           </>
         }
         permissions={[
-          `See your address on ${(req.chains ?? [])
-            .map(c => (c === 'solana' ? 'Native' : CHAIN_NAME))
-            .join(' and ')}`,
+          `See your ${(req.chains ?? [])
+            .map(c => (c === 'solana' ? 'Solana' : 'EVM'))
+            .join(' and ')} address`,
           'Ask you to sign transactions and messages',
           'Nothing moves without a new approval',
         ]}
@@ -160,12 +164,12 @@ export function ApproveRequest() {
   const s = req.summary;
   return (
     <TransactionWrapper>
-      <Approver requester={req.origin} width="100%">
+      <Approver requester={requester} width="100%">
         <TransactionHeader
           title={TITLES[req.kind]}
           onPressRequestedByLink={e => {
             e.preventDefault();
-            openInNewTab(req.origin);
+            if (!req.internal) openInNewTab(req.origin);
           }}
         />
         {warning}
@@ -197,9 +201,7 @@ export function ApproveRequest() {
           </Approver.Section>
         ))}
         <Approver.Section>
-          <Approver.Subheader>
-            {req.kind === 'cadre-dm-open' ? 'Account' : 'Signing with'}
-          </Approver.Subheader>
+          <Approver.Subheader>Signing with</Approver.Subheader>
           <Box mb="space.03">{accountRow}</Box>
         </Approver.Section>
         {st?.locked && (

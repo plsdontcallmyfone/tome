@@ -1,10 +1,9 @@
 import { useEffect } from 'react';
 
-import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
-import { Box } from 'kit-styles/jsx';
-import { useField, useFormikContext } from 'formik';
-
 import { Input } from '@kit/ui';
+import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
+import { useField, useFormikContext } from 'formik';
+import { Box } from 'kit-styles/jsx';
 
 import type { SendFormValues } from '@shared/models/form.model';
 

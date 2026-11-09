@@ -1,8 +1,8 @@
 /**
- Content script: relays window.cadre and the Solana Wallet Standard wallet (cadre-inpage.js,
+ Content script: relays window.ethereum and the Solana Wallet Standard wallet (tome-inpage.js,
  injected in the MAIN world) to the background over chrome.runtime messages.
  https://developer.chrome.com/docs/extensions/mv3/architecture-overview/#contentScripts
  */
-import { initCadreRelay } from './cadre-relay';
+import { initRelay } from './relay';
 
-initCadreRelay();
+initRelay();

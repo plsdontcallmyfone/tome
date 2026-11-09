@@ -1,9 +1,5 @@
 import { ReactNode } from 'react';
 
-import { SettingsSelectors } from '@tests/selectors/settings.selectors';
-import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
-import { Box, Flex, styled } from 'kit-styles/jsx';
-
 import {
   ChevronDownIcon,
   Flag,
@@ -12,6 +8,9 @@ import {
   SkeletonLoader,
   shimmerStyles,
 } from '@kit/ui';
+import { SettingsSelectors } from '@tests/selectors/settings.selectors';
+import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
+import { Box, Flex, styled } from 'kit-styles/jsx';
 
 import { useViewportMinWidth } from '@app/common/hooks/use-media-query';
 import { useScaleText } from '@app/common/hooks/use-scale-text';

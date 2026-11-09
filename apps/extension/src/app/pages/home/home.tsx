@@ -3,28 +3,14 @@ import { Route } from 'react-router';
 import { HomePageSelectors } from '@tests/selectors/home.selectors';
 import { Box, Stack } from 'kit-styles/jsx';
 
-import {
-  NATIVE_DECIMALS,
-  SOL_DECIMALS,
-  SPL_TO_NATIVE,
-  TOKEN_SYMBOL,
-  formatFixed,
-  formatUsd,
-  toUsd,
-} from '@shared/tome/constants';
 import { RouteUrls } from '@shared/route-urls';
+import { SOL_DECIMALS, formatFixed, formatUsd, toUsd } from '@shared/tome/constants';
 
 import { useSwitchAccountSheet } from '@app/common/switch-account/use-switch-account-sheet-context';
 import { ActivityList } from '@app/features/activity-list/activity-list';
-import { AgentTab } from '@app/features/agent/agent-tab';
-import { JobsTab } from '@app/features/jobs/jobs-tab';
+import { HyperliquidTab } from '@app/features/hyperliquid/hyperliquid-tab';
 import { Assets } from '@app/pages/home/components/assets';
-import {
-  useBalances,
-  usePendingTransfers,
-  usePrices,
-  useWalletState,
-} from '@app/query/tome/hooks';
+import { useBalances, useHlState, usePrices, useWalletState } from '@app/query/tome/hooks';
 import { ModalBackgroundWrapper } from '@app/routes/components/modal-background-wrapper';
 import { receiveRoutes } from '@app/routes/receive-routes';
 import { useTogglePrivateMode } from '@app/store/settings/settings.actions';
@@ -33,32 +19,33 @@ import { AccountCard } from '@app/ui/components/account/account.card';
 
 import { AccountActions } from './components/account-actions';
 import { HomeTabs } from './components/home-tabs';
-import { RemoteNotices } from './components/remote-notices';
 
 const emptyBalanceDisplay = '-.--';
 
 const homePageModalRoutes = receiveRoutes;
 
 /**
- * Totals for the account card. With both prices known: the whole account in USD (CADRE on the
- * agent chain + Solana + bridge transfers in flight, plus SOL). Otherwise CADRE in chain units.
+ * Totals for the account card: SOL in USD plus the Hyperliquid account value (USDC). Without a
+ * SOL price, the SOL amount. Available = what is not held as margin (SOL + HL withdrawable).
  */
 function useTotals() {
   const { data: b, isLoading } = useBalances();
-  const { data: pending = [] } = usePendingTransfers();
+  const { data: hl } = useHlState();
   const { data: prices } = usePrices();
   if (!b) return { isLoading, total: null, available: null };
-  const native = b.native ? BigInt(b.native) : 0n;
-  const token = b.token ? BigInt(b.token) * SPL_TO_NATIVE : 0n;
-  const inFlight = pending
-    .filter(p => p.stage !== 'done' && p.stage !== 'failed')
-    .reduce((s, p) => s + BigInt(p.amountSpl) * SPL_TO_NATIVE, 0n);
-  const cadre = (v: bigint) => `${formatFixed(v, NATIVE_DECIMALS, 2)} ${TOKEN_SYMBOL}`;
-  if (prices?.cadreUsd == null || prices.solUsd == null)
-    return { isLoading, total: cadre(native + token + inFlight), available: cadre(native + token) };
-  const sol = b.sol ? toUsd(BigInt(b.sol), SOL_DECIMALS, prices.solUsd) : 0;
-  const usd = (v: bigint) => formatUsd(toUsd(v, NATIVE_DECIMALS, prices.cadreUsd!) + sol);
-  return { isLoading, total: usd(native + token + inFlight), available: usd(native + token) };
+  const sol = b.sol ? BigInt(b.sol) : 0n;
+  const hlValue = hl && !hl.error ? Number(hl.accountValue) : 0;
+  const hlFree = hl && !hl.error ? Number(hl.withdrawable) : 0;
+  if (prices?.solUsd == null) {
+    const s = `${formatFixed(sol, SOL_DECIMALS, 4)} SOL`;
+    return { isLoading, total: s, available: s };
+  }
+  const solUsd = toUsd(sol, SOL_DECIMALS, prices.solUsd);
+  return {
+    isLoading,
+    total: formatUsd(solUsd + hlValue),
+    available: formatUsd(solUsd + hlFree),
+  };
 }
 
 export function Home() {
@@ -86,7 +73,7 @@ export function Home() {
           name={st?.selected?.name ?? ''}
           availableBalance={fmt(available)}
           totalBalance={fmt(total)}
-          availableBalanceTooltip="CADRE on the agent chain and Native plus the native coin, without bridge transfers still in flight"
+          availableBalanceTooltip="SOL plus what you can withdraw from Hyperliquid (not held as margin)"
           toggleSwitchAccount={() => toggleSwitchAccount()}
           isFetchingBnsName={false}
           isLoadingBalance={isLoading && total === null}
@@ -96,17 +83,13 @@ export function Home() {
           <AccountActions />
         </AccountCard>
       </Box>
-      <RemoteNotices />
       <HomeTabs>
         <ModalBackgroundWrapper>
           <Route index element={<Assets />} />
           <Route path={RouteUrls.Activity} element={<ActivityList />}>
             {homePageModalRoutes}
           </Route>
-          <Route path={RouteUrls.Jobs} element={<JobsTab />}>
-            {homePageModalRoutes}
-          </Route>
-          <Route path={RouteUrls.Agent} element={<AgentTab />}>
+          <Route path={RouteUrls.Hyperliquid} element={<HyperliquidTab />}>
             {homePageModalRoutes}
           </Route>
           {homePageModalRoutes}

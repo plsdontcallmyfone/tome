@@ -1,11 +1,10 @@
 import { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
+import { ArrowLeftIcon, BarsTwoIcon, CloseIcon } from '@kit/ui';
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
 import { styled } from 'kit-styles/jsx';
-
-import { ArrowLeftIcon, BarsTwoIcon, CloseIcon } from '@kit/ui';
 
 import { RouteUrls } from '@shared/route-urls';
 

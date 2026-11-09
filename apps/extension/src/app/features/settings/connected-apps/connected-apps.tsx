@@ -1,11 +1,9 @@
+import { Avatar, Button, ItemLayout, Sheet, SheetHeader } from '@kit/ui';
+import { truncateMiddle } from '@kit/utils';
 import { Stack, styled } from 'kit-styles/jsx';
 
-import { Avatar, Button, ItemLayout, Sheet, SheetHeader } from '@kit/ui';
-
-import { shortAddress } from '@shared/tome/core/cx-address';
-
 import { call } from '@app/query/tome/api';
-import { usePermissions, useRefreshCadre } from '@app/query/tome/hooks';
+import { usePermissions, useRefreshWallet } from '@app/query/tome/hooks';
 
 const host = (o: string) => o.replace(/^https?:\/\//, '');
 
@@ -13,15 +11,10 @@ interface ConnectedAppsSheetProps {
   onClose(): void;
 }
 
-/** Sites connected over window.cadre / the Solana Wallet Standard wallet, with revoke. */
+/** Sites connected over window.ethereum / the Solana Wallet Standard wallet, with revoke. */
 export function ConnectedAppsSheet({ onClose }: ConnectedAppsSheetProps) {
   const { data: perms = [], refetch } = usePermissions();
-  const refresh = useRefreshCadre();
-
-  async function stopReading(origin: string) {
-    await call('revokeDmOpen', { origin });
-    await refetch();
-  }
+  const refresh = useRefreshWallet();
 
   async function revoke(origin: string) {
     await call('revoke', { origin });
@@ -34,8 +27,7 @@ export function ConnectedAppsSheet({ onClose }: ConnectedAppsSheetProps) {
       <Stack px="space.05" pb="space.05" gap="space.03" data-testid="connected-apps">
         {perms.length === 0 && (
           <styled.p textStyle="body.02" color="ink.text-subdued" py="space.05">
-            No app is connected. Apps ask to connect through window.cadre or the browser's wallet
-            list.
+            No app is connected. Apps ask to connect through the browser's wallet list.
           </styled.p>
         )}
         {perms.map(p => (
@@ -43,27 +35,18 @@ export function ConnectedAppsSheet({ onClose }: ConnectedAppsSheetProps) {
             key={p.origin}
             img={<Avatar fallback={host(p.origin).slice(0, 1).toUpperCase()} />}
             titleLeft={host(p.origin)}
-            captionLeft={`${[p.cadre && 'Agent chain', p.solana && 'Native']
+            captionLeft={`${[p.solana && 'Solana', p.evm && 'EVM']
               .filter(Boolean)
-              .join(
-                ' + '
-              )}, account ${shortAddress(p.account)}${p.dmOpen ? ', reads sealed messages' : ''}`}
+              .join(' + ')}, account ${truncateMiddle(p.account, 4)}`}
             titleRight={
-              <Button size="sm" variant="outline" onClick={() => revoke(p.origin)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => revoke(p.origin)}
+                data-testid="connected-app-revoke"
+              >
                 Revoke
               </Button>
-            }
-            captionRight={
-              p.dmOpen ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => stopReading(p.origin)}
-                  data-testid="connected-app-stop-reading"
-                >
-                  Stop reading messages
-                </Button>
-              ) : undefined
             }
           />
         ))}

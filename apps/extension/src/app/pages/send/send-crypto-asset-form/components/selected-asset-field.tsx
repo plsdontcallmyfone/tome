@@ -1,7 +1,6 @@
-import { Flex, styled } from 'kit-styles/jsx';
-import { Field, useField } from 'formik';
-
 import { Flag } from '@kit/ui';
+import { Field, useField } from 'formik';
+import { Flex, styled } from 'kit-styles/jsx';
 
 import { useOnMount } from '@app/common/hooks/use-on-mount';
 

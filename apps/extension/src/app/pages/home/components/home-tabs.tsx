@@ -1,9 +1,8 @@
 import { Suspense } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
-import { Box, Stack } from 'kit-styles/jsx';
-
 import { Tabs } from '@kit/ui';
+import { Box, Stack } from 'kit-styles/jsx';
 
 import { RouteUrls } from '@shared/route-urls';
 
@@ -16,8 +15,7 @@ interface HomeTabsProps {
 const tabs = [
   { value: RouteUrls.Home, label: 'Assets', testId: 'tab-assets' },
   { value: RouteUrls.Activity, label: 'Activity', testId: 'tab-activity' },
-  { value: RouteUrls.Jobs, label: 'Jobs', testId: 'tab-jobs' },
-  { value: RouteUrls.Agent, label: 'Agent', testId: 'tab-agent' },
+  { value: RouteUrls.Hyperliquid, label: 'Hyperliquid', testId: 'tab-hyperliquid' },
 ];
 
 export function HomeTabs({ children }: HomeTabsProps) {

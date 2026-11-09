@@ -3,11 +3,13 @@
 //
 // Mnemonic accounts use the Solana wallet path m/44'/501'/i'/0' (SLIP-0010 ed25519),
 // so a Phantom / Solflare phrase gives the same addresses here: account i is the same
-// private key as Phantom's account i, and its Cadre Cx address (Cadre repo SPEC 2.1) is that
-// same key in hex. Proven against an independent derivation in __tests__/cx-address.spec.ts
-// (README "Addresses (Cx) and Phantom seed phrases"). Do not change the path.
+// private key as Phantom's account i. Do not change the path.
+//
+// EVM (Hyperliquid) keys come from the same phrase at BIP-44 m/44'/60'/0'/0/i (secp256k1),
+// the MetaMask / Rabby path, so account i has the same 0x address in those wallets.
 import { hmac } from '@noble/hashes/hmac';
 import { sha512 } from '@noble/hashes/sha512';
+import { HDKey } from '@scure/bip32';
 import { generateMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
 
@@ -139,4 +141,14 @@ export function parseSecretKey(input: string): Uint8Array {
     throw new Error('not a base58 string');
   }
   return seedFromSecret(raw);
+}
+
+export const evmPath = (i: number) => `m/44'/60'/0'/0/${i}`;
+
+/** secp256k1 private key (32 bytes) for EVM account `index` of a BIP-39 phrase. */
+export function evmKeyFromMnemonic(mnemonic: string, index: number): Uint8Array {
+  const seed = mnemonicToSeedSync(normalizeMnemonic(mnemonic));
+  const k = HDKey.fromMasterSeed(seed).derive(evmPath(index)).privateKey;
+  if (!k) throw new Error('EVM key derivation failed');
+  return k;
 }

@@ -1,14 +1,11 @@
-import { Stack, styled } from 'kit-styles/jsx';
-
 import { Button, Sheet, SheetHeader } from '@kit/ui';
-
-import { explorerLink } from '@shared/tome/remote-config/effective';
+import { Stack, styled } from 'kit-styles/jsx';
 
 import { useClipboard } from '@app/common/hooks/use-copy-to-clipboard';
 import { openInNewTab } from '@app/common/utils/open-in-new-tab';
 import { InfoCardRow, InfoCardSeparator } from '@app/components/info-card/info-card';
 import { useToast } from '@app/features/toasts/use-toast';
-import { useRemoteConfig, useWalletState } from '@app/query/tome/hooks';
+import { useWalletState } from '@app/query/tome/hooks';
 
 export interface TxDetail {
   title: string;
@@ -23,10 +20,13 @@ export function TxDetailSheet({ detail, onClose }: { detail: TxDetail; onClose()
   const firstId = detail.rows.find(([, v]) => looksLikeId(v))?.[1] ?? '';
   const { onCopy } = useClipboard(firstId);
   const toast = useToast();
-  const { data: cfg } = useRemoteConfig();
-  const netId = useWalletState().data?.network.id;
-  // explorer link only when the signed config names an explorer for this network
-  const explorer = cfg && netId && firstId ? explorerLink(cfg, netId, firstId) : null;
+  const net = useWalletState().data?.network;
+  // Solana signatures open in the public explorer for the network's cluster
+  const cluster = net?.solanaChain.split(':')[1];
+  const explorer =
+    firstId && /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(firstId) && cluster && cluster !== 'localnet'
+      ? `https://explorer.solana.com/tx/${firstId}${cluster === 'mainnet' ? '' : `?cluster=${cluster}`}`
+      : null;
   return (
     <Sheet
       header={<SheetHeader title={detail.title} onClose={onClose} />}

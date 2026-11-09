@@ -1,16 +1,7 @@
-// Product name and units (owner chose Cadre / CADRE, 2026-10-18): change them here only.
-export const APP_NAME = 'Cadre Wallet';
-/** Token ticker, shown next to amounts. */
-export const TOKEN_SYMBOL = 'CADRE';
-export const CHAIN_NAME = 'Agent chain';
+// Product name: change it here only.
+export const APP_NAME = 'tome';
 
 export const SOL_DECIMALS = 9;
-export const SPL_DECIMALS = 6;
-export const NATIVE_DECIMALS = 9;
-/** 1 SPL base unit = 1000 chain base units (SPEC 1). */
-export const SPL_TO_NATIVE = 1000n;
-
-export const MESSAGE_NAMESPACE = 'pearl-sol:message:v1';
 
 export function formatUnits(v: bigint | string, decimals: number, maxFrac = 4): string {
   const x = typeof v === 'string' ? BigInt(v) : v;
@@ -67,15 +58,3 @@ export const clip = (s: string, max = 30) =>
 
 export const short = (s: string, n = 4) =>
   s.length > 2 * n + 3 ? `${s.slice(0, n)}...${s.slice(-n)}` : s;
-
-/** `blob:<64 hex>`: content in the agent chain's blob store (docs/RPC.md "Blobs"). */
-export const BLOB_URI = /^blob:[0-9a-fA-F]{64}$/;
-
-/** Display form of a data / result URI: blob store URIs shortened, with the full URI kept. */
-export function uriView(u: string): { value: string; full?: string; blob: boolean } {
-  if (!u) return { value: 'none', blob: false };
-  if (BLOB_URI.test(u))
-    return { value: `blob ${short(u.slice(5), 6)} (chain blob store)`, full: u, blob: true };
-  if (u.startsWith('blob:')) return { value: `${u} (malformed blob URI)`, full: u, blob: false };
-  return { value: u, blob: false };
-}

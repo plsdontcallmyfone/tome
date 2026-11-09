@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { delay } from '@kit/utils';
 import { validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
-
-import { delay } from '@kit/utils';
 
 import { RouteUrls } from '@shared/route-urls';
 

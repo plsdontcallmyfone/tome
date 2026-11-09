@@ -1,8 +1,7 @@
 import { ReactNode } from 'react';
 
-import { HStack } from 'kit-styles/jsx';
-
 import { Caption, ItemLayout, Pressable } from '@kit/ui';
+import { HStack } from 'kit-styles/jsx';
 
 import { PrivateTextLayout } from '@app/components/privacy/private-text.layout';
 

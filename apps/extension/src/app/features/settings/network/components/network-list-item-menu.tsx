@@ -1,8 +1,7 @@
+import { DropdownMenu, EllipsisVIcon, PencilIcon, TrashIcon } from '@kit/ui';
 import { NetworkSelectors } from '@tests/selectors/network.selectors';
 import { css } from 'kit-styles/css';
 import { HStack, styled } from 'kit-styles/jsx';
-
-import { DropdownMenu, EllipsisVIcon, PencilIcon, TrashIcon } from '@kit/ui';
 
 interface Props {
   canDelete: boolean;

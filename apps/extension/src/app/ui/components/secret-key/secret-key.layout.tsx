@@ -1,10 +1,9 @@
 import { useState } from 'react';
 
+import { Button, CopyIcon, Eye1ClosedIcon, Eye1Icon } from '@kit/ui';
 import { OnboardingSelectors } from '@tests/selectors/onboarding.selectors';
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 import { Flex, Stack } from 'kit-styles/jsx';
-
-import { Button, CopyIcon, Eye1ClosedIcon, Eye1Icon } from '@kit/ui';
 
 import { SecretKeyGrid } from './secret-key-grid';
 import { SecretKeyWord } from './secret-key-word';

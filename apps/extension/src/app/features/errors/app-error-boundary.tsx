@@ -1,11 +1,10 @@
 import { useRouteError } from 'react-router';
 
 import BroadcastError from '@assets/images/unhappy-face-ui.png';
-import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
-import { Box, Center, Flex, HStack, styled } from 'kit-styles/jsx';
-
 import { Button, CopyIcon } from '@kit/ui';
 import { isError } from '@kit/utils';
+import { SharedComponentsSelectors } from '@tests/selectors/shared-component.selectors';
+import { Box, Center, Flex, HStack, styled } from 'kit-styles/jsx';
 
 import { APP_NAME } from '@shared/tome/constants';
 

@@ -1,8 +1,7 @@
 import { useNavigate } from 'react-router';
 
-import { SettingsSelectors } from '@tests/selectors/settings.selectors';
-
 import { BarsTwoIcon } from '@kit/ui';
+import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 
 import { RouteUrls } from '@shared/route-urls';
 

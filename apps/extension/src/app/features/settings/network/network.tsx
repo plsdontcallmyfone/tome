@@ -1,15 +1,14 @@
 import { useNavigate } from 'react-router';
 
+import { Button, Sheet, SheetHeader } from '@kit/ui';
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 
-import { Button, Sheet, SheetHeader } from '@kit/ui';
-
-import type { Network } from '@shared/tome/networks';
 import { RouteUrls } from '@shared/route-urls';
+import type { Network } from '@shared/tome/networks';
 
 import { NetworkListItem } from '@app/features/settings/network/network-list-item';
 import { call } from '@app/query/tome/api';
-import { useRefreshCadre, useWalletState } from '@app/query/tome/hooks';
+import { useRefreshWallet, useWalletState } from '@app/query/tome/hooks';
 
 interface NetworkSheetProps {
   onClose(): void;
@@ -18,7 +17,7 @@ interface NetworkSheetProps {
 export function NetworkSheet({ onClose }: NetworkSheetProps) {
   const navigate = useNavigate();
   const { data: st } = useWalletState();
-  const refresh = useRefreshCadre();
+  const refresh = useRefreshWallet();
 
   async function selectNetwork(id: string) {
     await call('selectNetwork', { id });

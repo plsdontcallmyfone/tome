@@ -1,21 +1,23 @@
-// Keys for the agent chain and Solana, backed by the wallet's vault.
+// Keys for Solana (ed25519) and EVM / Hyperliquid (secp256k1), backed by the wallet's vault.
 //
 // - Derived accounts: the wallet's BIP-39 phrase, SLIP-0010 ed25519 at
 //   m/44'/501'/i'/0' for account index i (same as Phantom, Solflare and
-//   the reference wallet). The phrase is decrypted here from the wallet's persisted
+//   the reference wallet), and secp256k1 at m/44'/60'/0'/0/i for the EVM address of
+//   the same account (MetaMask's path). The phrase is decrypted here from the wallet's persisted
 //   state with the session `encryptionKey` the wallet writes on unlock, exactly as
 //   the popup's restoreWalletSession does.
 // - Imported accounts: a base58 secret key (64-byte keypair or 32-byte seed) or a
 //   JSON byte array, encrypted with AES-256-GCM under
-//   SHA-256("cadre-wallet:imported:v1" || encryptionKey). They lock and unlock
+//   SHA-256("tome:imported:v1" || encryptionKey). They lock and unlock
 //   with the wallet.
 //
 // Seeds never leave the service worker: callers outside get addresses only.
+import { decryptPhrase } from '@shared/crypto/mnemonic-vault';
 import { b58, b64, fromB64, fromHex, hex, utf8 } from '@shared/tome/core/bytes';
 import { pubkeyOf, sha256 } from '@shared/tome/core/crypto';
-import { parseSecretKey, seedFromMnemonic } from '@shared/tome/core/vault';
+import { evmKeyFromMnemonic, parseSecretKey, seedFromMnemonic } from '@shared/tome/core/vault';
+import { evmAddressOf } from '@shared/tome/evm';
 import type { PublicAccount } from '@shared/tome/types';
-import { decryptPhrase } from '@shared/crypto/mnemonic-vault';
 
 import { type EncryptedImport, getLocal, setLocal } from './store';
 
@@ -50,11 +52,13 @@ async function sessionKey(): Promise<string | null> {
 let cacheTag = '';
 let cachedPhrase: string | null = null;
 const seedCache = new Map<number, Uint8Array>();
+const evmCache = new Map<number, Uint8Array>();
 
 function resetCache(tag = '') {
   cacheTag = tag;
   cachedPhrase = null;
   seedCache.clear();
+  evmCache.clear();
 }
 
 /** Drops the phrase and seeds this service worker holds (called when the session key goes). */
@@ -99,8 +103,17 @@ function derivedSeed(p: string, index: number) {
   return s;
 }
 
+function derivedEvmKey(p: string, index: number) {
+  let k = evmCache.get(index);
+  if (!k) {
+    k = evmKeyFromMnemonic(p, index);
+    evmCache.set(index, k);
+  }
+  return k;
+}
+
 async function importCipherKey(encryptionKey: string) {
-  const raw = sha256(utf8('cadre-wallet:imported:v1'), utf8(encryptionKey));
+  const raw = sha256(utf8('tome:imported:v1'), utf8(encryptionKey));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
@@ -125,25 +138,36 @@ export async function decryptImported(e: { iv: string; ct: string }, encryptionK
   }
 }
 
-/** Refresh the public address cache of derived accounts (needs the wallet unlocked). */
+/** Refresh the public address caches of derived accounts (needs the wallet unlocked). */
 export async function syncDerived(): Promise<void> {
   if (!(await isUnlocked())) return;
   const { phrase: p, vault } = await phrase();
-  const cached = (await getLocal('derived')) ?? [];
+  const [cached, cachedEvm] = await Promise.all([getLocal('derived'), getLocal('derivedEvm')]);
   const n = vault.highestAccountIndex + 1;
-  if (cached.length === n && cached.every((c, i) => c.index === i)) return;
-  const out: { index: number; address: string }[] = [];
+  const ok = (l: { index: number }[] | undefined) =>
+    !!l && l.length === n && l.every((c, i) => c.index === i);
+  if (ok(cached) && ok(cachedEvm)) return;
+  const sol: { index: number; address: string }[] = [];
+  const evm: { index: number; address: string }[] = [];
   for (let i = 0; i < n; i++) {
-    const hit = cached.find(c => c.index === i);
-    out.push(hit ?? { index: i, address: b58(pubkeyOf(derivedSeed(p, i))) });
+    sol.push(
+      cached?.find(c => c.index === i) ?? { index: i, address: b58(pubkeyOf(derivedSeed(p, i))) }
+    );
+    evm.push(
+      cachedEvm?.find(c => c.index === i) ?? {
+        index: i,
+        address: evmAddressOf(derivedEvmKey(p, i)),
+      }
+    );
   }
-  await setLocal({ derived: out });
+  await setLocal({ derived: sol, derivedEvm: evm });
 }
 
 export async function publicAccounts(): Promise<PublicAccount[]> {
-  const [vault, derived, imported, names] = await Promise.all([
+  const [vault, derived, derivedEvm, imported, names] = await Promise.all([
     walletVault(),
     getLocal('derived'),
+    getLocal('derivedEvm'),
     getLocal('imported'),
     getLocal('names'),
   ]);
@@ -156,6 +180,7 @@ export async function publicAccounts(): Promise<PublicAccount[]> {
         id,
         name: names?.[id] ?? `Account ${d.index + 1}`,
         address: d.address,
+        evmAddress: derivedEvm?.find(e => e.index === d.index)?.address,
         source: 'mnemonic',
         index: d.index,
       });
@@ -234,7 +259,7 @@ export async function removeImported(id: string) {
 // password (the session encryptionKey appears), then it is encrypted and
 // selected. chrome.storage.session is memory only and limited to extension pages
 // and this worker, so a worker restart in between does not lose it.
-const STAGED = 'cadre:stagedImport';
+const STAGED = 'tome:stagedImport';
 
 export async function stageImport(secret: string, name?: string) {
   const seed = parseSecretKey(secret);
@@ -278,6 +303,17 @@ export async function seedFor(address: string): Promise<Uint8Array> {
     return s;
   }
   throw new Error('account not in this wallet');
+}
+
+/** secp256k1 private key for an EVM address of a derived account. Internal to the background. */
+export async function evmKeyFor(evmAddress: string): Promise<Uint8Array> {
+  const { phrase: p, vault } = await phrase();
+  const want = evmAddress.toLowerCase();
+  for (let i = 0; i <= vault.highestAccountIndex; i++) {
+    const k = derivedEvmKey(p, i);
+    if (evmAddressOf(k).toLowerCase() === want) return k;
+  }
+  throw new Error('EVM account not in this wallet (imported keys have no EVM address)');
 }
 
 /** Main ciphertext first; during a password change the previous one (`prev`) as well. */

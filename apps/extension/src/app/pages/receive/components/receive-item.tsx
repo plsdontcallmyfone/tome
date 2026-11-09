@@ -1,8 +1,6 @@
 import { CopyIcon, IconButton, ItemLayoutWithButtons, Pressable, QrCodeIcon } from '@kit/ui';
 import { truncateMiddle } from '@kit/utils';
 
-import { shortCx } from '@shared/tome/core/cx-address';
-
 interface ReceiveItemProps {
   address?: string;
   dataTestId?: string;
@@ -25,7 +23,7 @@ export function ReceiveItem({
       <ItemLayoutWithButtons
         img={icon}
         title={title}
-        caption={address.startsWith('Cx') ? shortCx(address) : truncateMiddle(address, 6)}
+        caption={truncateMiddle(address, 6)}
         buttons={
           <>
             <IconButton icon={<CopyIcon />} onClick={onCopyAddress} />

@@ -1,9 +1,8 @@
 import { truncateMiddle } from '@kit/utils';
 
-import { shortCx } from '@shared/tome/core/cx-address';
-
-/** The wallet's two-address caption: the Cadre chain address in its Cx form, the Solana one in
- *  base58 (one ed25519 key is the account on both chains). */
-export function accountAddresses(address: string) {
-  return `Cadre ${shortCx(address)} • Native ${truncateMiddle(address, 4)}`;
+/** The account caption: the Solana address and, for derived accounts, the EVM address. */
+export function accountAddresses(address: string, evmAddress?: string) {
+  return evmAddress
+    ? `Solana ${truncateMiddle(address, 4)} • EVM ${truncateMiddle(evmAddress, 4)}`
+    : `Solana ${truncateMiddle(address, 4)}`;
 }

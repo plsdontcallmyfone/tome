@@ -1,10 +1,9 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router';
 
-import { Box } from 'kit-styles/jsx';
-import { useFormikContext } from 'formik';
-
 import { Sheet, SheetHeader } from '@kit/ui';
+import { useFormikContext } from 'formik';
+import { Box } from 'kit-styles/jsx';
 
 import type { SendFormValues } from '@shared/models/form.model';
 
@@ -28,7 +27,7 @@ export function RecipientAccountsSheet() {
       {accounts.map((a, index) => (
         <Box key={a.id} py="space.03" px="space.05">
           <AccountListItemLayout
-            accountAddresses={accountAddresses(a.address)}
+            accountAddresses={accountAddresses(a.address, a.evmAddress)}
             accountName={<AccountNameLayout>{a.name}</AccountNameLayout>}
             avatar={<AccountAvatar index={index} name={a.name} publicKey={a.address} />}
             balanceLabel={null}
@@ -36,10 +35,9 @@ export function RecipientAccountsSheet() {
             isSelected={false}
             isLoading={false}
             onSelectAccount={() => {
-              // Cadre chain sends fill the Cx form, Solana sends base58
               void setFieldValue(
                 'recipient',
-                assetAddress(isAssetId(values.symbol) ? values.symbol : 'cadre', a.address),
+                assetAddress(isAssetId(values.symbol) ? values.symbol : 'sol', a.address),
                 false
               );
               void onGoBack();

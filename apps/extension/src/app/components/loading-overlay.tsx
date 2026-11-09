@@ -1,5 +1,5 @@
-import { token } from 'kit-styles/tokens';
 import { AnimatePresence, motion } from 'framer-motion';
+import { token } from 'kit-styles/tokens';
 
 export function BackgroundOverlay({ show = false }: { show?: boolean }) {
   return (

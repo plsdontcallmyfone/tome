@@ -84,17 +84,18 @@ const aliases = {
   '@kit/utils$': path.resolve('src/vendor/utils.ts'),
   '@kit/tokens$': path.resolve('src/vendor/tokens.ts'),
   '@kit/ui-styles$': path.resolve('src/vendor/ui-styles.ts'),
+  // the shared chat UI (TS source in the monorepo, compiled by the TS rule below)
+  '@tome/ui-chat$': path.resolve('../../packages/ui-chat/src/index.ts'),
   'react': path.resolve('./node_modules/react'),
   'react-dom': path.resolve('./node_modules/react-dom'),
 };
 
 export const config = {
   entry: {
-    // Not 'background': Chrome keeps running a cached background.js from an earlier or plain
-    // Cadre rebrand build installed at the same path (that script then dies on the missing
-    // contextMenus permission and the wallet gets no answers); a new script URL replaces it.
-    'cadre-background': path.join(SRC_ROOT_PATH, 'background', 'background.ts'),
-    'cadre-inpage': path.join(SRC_ROOT_PATH, 'inpage', 'cadre', 'cadre-inpage.ts'),
+    'tome-background': path.join(SRC_ROOT_PATH, 'background', 'background.ts'),
+    'tome-inpage': path.join(SRC_ROOT_PATH, 'inpage', 'tome', 'tome-inpage.ts'),
+    // the side panel (chat + browser tools); src/sidepanel/** belongs to the side panel work
+    sidepanel: path.join(SRC_ROOT_PATH, 'sidepanel', 'index.tsx'),
     'content-script': path.join(SRC_ROOT_PATH, 'content-scripts', 'content-script.ts'),
     index: path.join(SRC_ROOT_PATH, 'app', 'index.tsx'),
     'decryption-worker': path.join(SRC_ROOT_PATH, 'shared/workers/decryption-worker.ts'),
@@ -162,6 +163,7 @@ export const config = {
       },
       {
         test: /\.(ts|tsx)$/,
+        // our own TS, including ../../packages/ui-chat (outside this folder)
         exclude: /node_modules/,
         loader: 'esbuild-loader',
         options: { tsconfig: './tsconfig.json', target: 'es2020' },
@@ -250,6 +252,12 @@ export const config = {
       template: path.join(SRC_ROOT_PATH, '../', 'public', 'html', 'action-popup.html'),
       filename: 'action-popup.html',
       ...HTML_PROD_OPTIONS,
+    }),
+    new HtmlWebpackPlugin({
+      template: path.join(SRC_ROOT_PATH, '../', 'public', 'html', 'sidepanel.html'),
+      filename: 'sidepanel.html',
+      ...HTML_PROD_OPTIONS,
+      chunks: ['sidepanel', 'common'],
     }),
     new HtmlWebpackPlugin({
       template: path.join(SRC_ROOT_PATH, '../', 'public', 'html', 'debug.html'),

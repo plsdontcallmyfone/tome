@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { Button, Callout } from '@kit/ui';
 import { SendCryptoAssetSelectors } from '@tests/selectors/send.selectors';
 import { Stack } from 'kit-styles/jsx';
 
-import { Button, Callout } from '@kit/ui';
-
-import { NATIVE_DECIMALS, SOL_DECIMALS, TOKEN_SYMBOL, formatUnits } from '@shared/tome/constants';
 import { RouteUrls } from '@shared/route-urls';
+import { SOL_DECIMALS, formatUnits } from '@shared/tome/constants';
 
 import { FormAddressDisplayer } from '@app/components/address-displayer/form-address-displayer';
 import {
@@ -19,15 +18,15 @@ import { Card, Content, Page } from '@app/components/layout';
 import { PageHeader } from '@app/features/container/headers/page.header';
 import { call } from '@app/query/tome/api';
 import { ASSETS } from '@app/query/tome/assets';
-import { useRefreshCadre } from '@app/query/tome/hooks';
+import { useRefreshWallet } from '@app/query/tome/hooks';
 
 import type { SendReviewState } from './send-form';
 
-/** The wallet's send review: amount, recipient, total, fee, nonce, then broadcast. */
+/** The wallet's send review: amount, recipient, total, fee, then broadcast. */
 export function SendFormConfirmation() {
   const location = useLocation();
   const navigate = useNavigate();
-  const refresh = useRefreshCadre();
+  const refresh = useRefreshWallet();
   const s = location.state as SendReviewState | null;
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,28 +47,15 @@ export function SendFormConfirmation() {
 
   const a = ASSETS[s.asset];
   const amount = formatUnits(s.amount, a.decimals, a.decimals);
-  const feeLabel =
-    s.asset === 'cadre'
-      ? `${formatUnits(s.fee, NATIVE_DECIMALS, 9)} ${TOKEN_SYMBOL}`
-      : `${formatUnits(s.fee, SOL_DECIMALS, 9)} native coin`;
-  const total =
-    s.asset === 'cadre'
-      ? `${formatUnits(BigInt(s.amount) + BigInt(s.fee), NATIVE_DECIMALS, 9)} ${TOKEN_SYMBOL}`
-      : s.asset === 'sol'
-        ? `${formatUnits(BigInt(s.amount) + BigInt(s.fee), SOL_DECIMALS, 9)} native coin`
-        : `${amount} ${a.symbol} + ${feeLabel}`;
+  const feeLabel = `${formatUnits(s.fee, SOL_DECIMALS, 9)} SOL`;
+  const total = `${formatUnits(BigInt(s.amount) + BigInt(s.fee), SOL_DECIMALS, 9)} SOL`;
 
   async function onBroadcastTransaction() {
     if (!s) return;
     setIsLoading(true);
     setError(null);
     try {
-      const ref =
-        s.asset === 'cadre'
-          ? await call<string>('sendNative', { to: s.recipient, amount: s.amount, fee: s.fee })
-          : s.asset === 'sol'
-            ? await call<string>('sendSol', { to: s.recipient, amount: s.amount })
-            : await call<string>('sendToken', { to: s.recipient, amount: s.amount });
+      const ref = await call<string>('sendSol', { to: s.recipient, amount: s.amount });
       await refresh();
       void navigate(RouteUrls.SentTxSummary.replace(':symbol', s.asset).replace(':txid', ref), {
         replace: true,
@@ -128,9 +114,6 @@ export function SendFormConfirmation() {
                 value={feeLabel}
                 data-testid={SendCryptoAssetSelectors.ConfirmationDetailsFee}
               />
-              {s.asset === 'cadre' && s.nonce !== undefined && (
-                <InfoCardRow title="Nonce" value={String(s.nonce)} />
-              )}
             </Stack>
           </Card>
         </Page>

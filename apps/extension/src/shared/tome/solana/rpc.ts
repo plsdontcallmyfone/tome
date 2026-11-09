@@ -1,6 +1,6 @@
 // Solana JSON-RPC (the handful of methods the wallet needs).
-import { jsonRpc } from '../chain/rpc';
 import { b58, b64, fromB64 } from '../core/bytes';
+import { jsonRpc } from './json-rpc';
 
 export interface SolAccount {
   lamports: number;

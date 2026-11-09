@@ -1,7 +1,6 @@
+import { Favicon } from '@kit/ui';
 import { css } from 'kit-styles/css';
 import { Box } from 'kit-styles/jsx';
-
-import { Favicon } from '@kit/ui';
 
 interface FaviconDisplayerProps {
   requester: string;

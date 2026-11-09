@@ -1,8 +1,7 @@
+import { CheckmarkIcon, CloudOffIcon } from '@kit/ui';
 import { NetworkSelectors } from '@tests/selectors/network.selectors';
 import { SettingsSelectors } from '@tests/selectors/settings.selectors';
 import { Flex, HStack, Stack, styled } from 'kit-styles/jsx';
-
-import { CheckmarkIcon, CloudOffIcon } from '@kit/ui';
 
 import type { Network } from '@shared/tome/networks';
 
@@ -67,7 +66,7 @@ export function NetworkListItemLayout({
               )}
             </HStack>
 
-            <styled.span textStyle="caption.01">Agent chain {host(network.chainRpc)}</styled.span>
+            <styled.span textStyle="caption.01">Hyperliquid {host(network.hlApi)}</styled.span>
           </Stack>
           {!isOnline ? <CloudOffIcon /> : null}
           <NetworkItemMenu

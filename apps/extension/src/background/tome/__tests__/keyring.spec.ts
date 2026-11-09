@@ -4,9 +4,9 @@
 // session key and lock with it.
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { encryptPhrase } from '@shared/crypto/mnemonic-vault';
 import { b58 } from '@shared/tome/core/bytes';
 import { pubkeyOf } from '@shared/tome/core/crypto';
-import { encryptPhrase } from '@shared/crypto/mnemonic-vault';
 
 import * as K from '../keyring';
 

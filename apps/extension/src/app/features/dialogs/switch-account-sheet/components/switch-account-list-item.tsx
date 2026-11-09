@@ -1,9 +1,8 @@
 import { memo } from 'react';
 
+import { Badge } from '@kit/ui';
 import { getSwitchAccountSheetAccountNameSelector } from '@tests/selectors/account.selectors';
 import { HStack } from 'kit-styles/jsx';
-
-import { Badge } from '@kit/ui';
 
 import type { PublicAccount } from '@shared/tome/types';
 
@@ -21,7 +20,7 @@ interface SwitchAccountListItemProps {
 export const SwitchAccountListItem = memo(
   ({ account, index, isSelected, onSelect }: SwitchAccountListItemProps) => (
     <AccountListItemLayout
-      accountAddresses={accountAddresses(account.address)}
+      accountAddresses={accountAddresses(account.address, account.evmAddress)}
       accountName={
         <HStack gap="space.02">
           <AccountNameLayout data-testid={getSwitchAccountSheetAccountNameSelector(index)}>

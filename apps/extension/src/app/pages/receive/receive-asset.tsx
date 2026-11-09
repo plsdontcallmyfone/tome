@@ -14,9 +14,8 @@ export function ReceiveAssetSheet() {
   const { asset } = useParams();
   const toast = useToast();
   const st = useWalletState().data;
-  const id = isAssetId(asset) ? asset : 'cadre';
+  const id = isAssetId(asset) ? asset : 'sol';
   const a = ASSETS[id];
-  // Cadre chain: checksummed Cx; Solana: the same key in base58
   const address = assetAddress(id, st?.selected?.address ?? '');
   const { onCopy } = useClipboard(address);
   const network = a.network;
@@ -28,10 +27,7 @@ export function ReceiveAssetSheet() {
       title={a.symbol}
       warning={
         <Callout variant="info" mx="space.05" title={`Receive on ${network}`}>
-          {a.id !== 'cadre'
-            ? 'Native address. The same key is your Cx address on the agent chain.'
-            : 'Agent-chain address (Cx). The same key is your address on Native.'}{' '}
-          Send only {a.symbol} on {a.network} with this screen.
+          Your Solana address. Send only {a.symbol} and Solana tokens on {a.network} to it.
         </Callout>
       }
       onCopyAddressToClipboard={() => {

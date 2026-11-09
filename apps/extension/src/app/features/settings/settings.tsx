@@ -1,10 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
-import { SettingsSelectors } from '@tests/selectors/settings.selectors';
-import { css } from 'kit-styles/css';
-import { Flex, Stack, styled } from 'kit-styles/jsx';
-
 import {
   ArrowsRepeatLeftRightIcon,
   Caption,
@@ -20,9 +16,12 @@ import {
   PuzzleIcon,
   SunInCloudIcon,
 } from '@kit/ui';
+import { SettingsSelectors } from '@tests/selectors/settings.selectors';
+import { css } from 'kit-styles/css';
+import { Flex, Stack, styled } from 'kit-styles/jsx';
 
-import { autoLockLabel, nextAutoLock } from '@shared/tome/autolock';
 import { RouteUrls } from '@shared/route-urls';
+import { autoLockLabel, nextAutoLock } from '@shared/tome/autolock';
 
 import { useHasKeys } from '@app/common/hooks/auth/use-has-keys';
 import { useKeyActions } from '@app/common/hooks/use-key-actions';
@@ -35,7 +34,7 @@ import { NetworkSheet } from '@app/features/settings/network/network';
 import { SignOut } from '@app/features/settings/sign-out/sign-out-confirm';
 import { ThemeSheet } from '@app/features/settings/theme/theme-dialog';
 import { call } from '@app/query/tome/api';
-import { useRefreshCadre, useWalletState } from '@app/query/tome/hooks';
+import { useRefreshWallet, useWalletState } from '@app/query/tome/hooks';
 import { useTogglePrivateMode } from '@app/store/settings/settings.actions';
 import { useIsPrivateMode } from '@app/store/settings/settings.selectors';
 
@@ -61,7 +60,7 @@ export function Settings({
   const walletState = useWalletState().data;
   const currentNetworkName = walletState?.network.name ?? '';
   const autoLock = walletState?.settings.autoLockMinutes;
-  const refresh = useRefreshCadre();
+  const refresh = useRefreshWallet();
   const navigate = useNavigate();
 
   const isPrivateMode = useIsPrivateMode();

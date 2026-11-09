@@ -1,6 +1,5 @@
-import { Box, type BoxProps, Circle } from 'kit-styles/jsx';
-
 import { ItemLayout, SkeletonLoader } from '@kit/ui';
+import { Box, type BoxProps, Circle } from 'kit-styles/jsx';
 
 export function CryptoAssetItemPlaceholder({ ...props }: BoxProps) {
   return (

@@ -1,7 +1,6 @@
+import { ItemLayout } from '@kit/ui';
 import type { QueryObserverResult } from '@tanstack/react-query';
 import { Box, styled } from 'kit-styles/jsx';
-
-import { ItemLayout } from '@kit/ui';
 
 interface CryptoAssetItemErrorProps {
   caption: string;
