@@ -1,0 +1,1238 @@
+[
+ {
+  "type": "tweet",
+  "id": "2119898286127734825",
+  "url": "https://x.com/federalreserve/status/2119898286127734825",
+  "twitterUrl": "https://twitter.com/federalreserve/status/2119898286127734825",
+  "text": "Approval of two applications by Mutual Federal Bancorp, MHC, and MFB Bancorp, Inc.: https://t.co/3C4qbD9EoR",
+  "fullText": "Approval of two applications by Mutual Federal Bancorp, MHC, and MFB Bancorp, Inc.: https://t.co/3C4qbD9EoR",
+  "source": "",
+  "retweetCount": 3,
+  "replyCount": 3,
+  "likeCount": 12,
+  "quoteCount": 1,
+  "viewCount": 14083,
+  "createdAt": "Mon Nov 09 21:01:51 +0000 2026",
+  "lang": "en",
+  "bookmarkCount": 3,
+  "isReply": false,
+  "conversationId": "2119898286127734825",
+  "possiblySensitive": false,
+  "author": {
+   "type": "user",
+   "userName": "federalreserve",
+   "url": "https://x.com/federalreserve",
+   "twitterUrl": "https://twitter.com/federalreserve",
+   "id": "26538229",
+   "name": "Federal Reserve",
+   "isVerified": false,
+   "verifiedType": "Government",
+   "isBlueVerified": true,
+   "profilePicture": "https://pbs.twimg.com/profile_images/766274287129006080/8B5hXHv__normal.jpg",
+   "coverPicture": "https://pbs.twimg.com/profile_banners/26538229/1398888907",
+   "description": "The official Twitter channel of the Board of Governors of the Federal Reserve System. Privacy Policy: http://t.co/pbRRCfwyou",
+   "location": "Washington, D.C",
+   "followers": 1603480,
+   "following": 26,
+   "protected": false,
+   "status": "",
+   "canDm": false,
+   "canMediaTag": true,
+   "createdAt": "Wed Mar 25 17:03:50 +0000 2009",
+   "entities": {
+    "description": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov/privacy.htm",
+       "expanded_url": "http://www.federalreserve.gov/privacy.htm",
+       "indices": [
+        102,
+        124
+       ],
+       "url": "http://t.co/pbRRCfwyou"
+      }
+     ]
+    },
+    "url": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov",
+       "expanded_url": "http://www.federalreserve.gov",
+       "indices": [
+        0,
+        22
+       ],
+       "url": "http://t.co/NGbT408l4p"
+      }
+     ]
+    }
+   },
+   "fastFollowersCount": 0,
+   "favouritesCount": 0,
+   "hasCustomTimelines": false,
+   "isTranslator": false,
+   "mediaCount": 2663,
+   "statusesCount": 11900,
+   "affiliatesHighlightedLabel": {},
+   "possiblySensitive": false
+  },
+  "extendedEntities": {},
+  "card": {
+   "legacy": {
+    "binding_values": [
+     {
+      "key": "thumbnail_image",
+      "value": {
+       "image_value": {
+        "alt": "Board of Governors of the Federal Reserve System",
+        "height": 144,
+        "url": "https://pbs.twimg.com/card_img/2118132141016195072/DVE3eBhr?format=jpg&name=144x144_2",
+        "width": 144
+       },
+       "type": "IMAGE"
+      }
+     },
+     {
+      "key": "description",
+      "value": {
+       "string_value": "The Federal Reserve Board on Monday announced its approval of two applications by Mutual Federal Bancorp, MHC, and MFB Bancorp, Inc., both of Chicago, Illinois",
+       "type": "STRING"
+      }
+     },
+     {
+      "key": "domain",
+      "value": {
+       "string_value": "www.federalreserve.gov",
+       "type": "STRING"
+      }
+     },
+     {
+      "key": "thumbnail_image_large",
+      "value": {
+       "image_value": {
+        "alt": "Board of Governors of the Federal Reserve System",
+        "height": 420,
+        "url": "https://pbs.twimg.com/card_img/2118132141016195072/DVE3eBhr?format=jpg&name=420x420_2",
+        "width": 420
+       },
+       "type": "IMAGE"
+      }
+     },
+     {
+      "key": "thumbnail_image_original",
+      "value": {
+       "image_value": {
+        "alt": "Board of Governors of the Federal Reserve System",
+        "height": 800,
+        "url": "https://pbs.twimg.com/card_img/2118132141016195072/DVE3eBhr?format=jpg&name=orig",
+        "width": 800
+       },
+       "type": "IMAGE"
+      }
+     },
+     {
+      "key": "thumbnail_image_small",
+      "value": {
+       "image_value": {
+        "alt": "Board of Governors of the Federal Reserve System",
+        "height": 100,
+        "url": "https://pbs.twimg.com/card_img/2118132141016195072/DVE3eBhr?format=jpg&name=100x100_2",
+        "width": 100
+       },
+       "type": "IMAGE"
+      }
+     },
+     {
+      "key": "thumbnail_image_x_large",
+      "value": {
+       "image_value": {
+        "alt": "Board of Governors of the Federal Reserve System",
+        "height": 800,
+        "url": "https://pbs.twimg.com/card_img/2118132141016195072/DVE3eBhr?format=png&name=2048x2048_2_exp",
+        "width": 800
+       },
+       "type": "IMAGE"
+      }
+     },
+     {
+      "key": "thumbnail_image_alt_text",
+      "value": {
+       "string_value": "Board of Governors of the Federal Reserve System",
+       "type": "STRING"
+      }
+     },
+     {
+      "key": "vanity_url",
+      "value": {
+       "scribe_key": "vanity_url",
+       "string_value": "federalreserve.gov",
+       "type": "STRING"
+      }
+     },
+     {
+      "key": "thumbnail_image_color",
+      "value": {
+       "image_color_value": {
+        "palette": [
+         {
+          "percentage": 80.68,
+          "rgb": {
+           "blue": 255,
+           "green": 255,
+           "red": 255
+          }
+         },
+         {
+          "percentage": 17.08,
+          "rgb": {
+           "blue": 113,
+           "green": 113,
+           "red": 113
+          }
+         },
+         {
+          "percentage": 2.24,
+          "rgb": {
+           "blue": 48,
+           "green": 48,
+           "red": 48
+          }
+         }
+        ]
+       },
+       "type": "IMAGE_COLOR"
+      }
+     },
+     {
+      "key": "title",
+      "value": {
+       "string_value": "Federal Reserve Board announces approval of two applications by Mutual Federal Bancorp, MHC, and...",
+       "type": "STRING"
+      }
+     },
+     {
+      "key": "card_url",
+      "value": {
+       "scribe_key": "card_url",
+       "string_value": "https://t.co/3C4qbD9EoR",
+       "type": "STRING"
+      }
+     }
+    ],
+    "card_platform": {
+     "platform": {
+      "audience": {
+       "name": "production"
+      },
+      "device": {
+       "name": "Swift",
+       "version": "12"
+      }
+     }
+    },
+    "name": "summary",
+    "url": "https://t.co/3C4qbD9EoR",
+    "user_refs_results": []
+   },
+   "rest_id": "https://t.co/3C4qbD9EoR"
+  },
+  "place": {},
+  "entities": {
+   "urls": [
+    {
+     "display_url": "federalreserve.gov/newsevents/pre…",
+     "expanded_url": "https://www.federalreserve.gov/newsevents/pressreleases/orders20261109a.htm",
+     "indices": [
+      84,
+      107
+     ],
+     "url": "https://t.co/3C4qbD9EoR"
+    }
+   ]
+  },
+  "isRetweet": false,
+  "isQuote": false,
+  "media": [],
+  "videos": [],
+  "isConversationControlled": false
+ },
+ {
+  "type": "tweet",
+  "id": "2119867311637287299",
+  "url": "https://x.com/federalreserve/status/2119867311637287299",
+  "twitterUrl": "https://twitter.com/federalreserve/status/2119867311637287299",
+  "text": "Did you receive a text message or email from the Federal Reserve claiming that there is suspicious activity on your bank account? Scammers use phony alerts and other tactics to steal your personal financial information. \n\nFor more information about how to protect you, your family, and friends, visit https://t.co/54RxwzbQ1t",
+  "fullText": "Did you receive a text message or email from the Federal Reserve claiming that there is suspicious activity on your bank account? Scammers use phony alerts and other tactics to steal your personal financial information. \n\nFor more information about how to protect you, your https://t.co/WC3DwpKF64",
+  "source": "",
+  "retweetCount": 6,
+  "replyCount": 4,
+  "likeCount": 21,
+  "quoteCount": 0,
+  "viewCount": 17772,
+  "createdAt": "Mon Nov 09 18:58:46 +0000 2026",
+  "lang": "en",
+  "bookmarkCount": 3,
+  "isReply": false,
+  "conversationId": "2119867311637287299",
+  "possiblySensitive": false,
+  "author": {
+   "type": "user",
+   "userName": "federalreserve",
+   "url": "https://x.com/federalreserve",
+   "twitterUrl": "https://twitter.com/federalreserve",
+   "id": "26538229",
+   "name": "Federal Reserve",
+   "isVerified": false,
+   "verifiedType": "Government",
+   "isBlueVerified": true,
+   "profilePicture": "https://pbs.twimg.com/profile_images/766274287129006080/8B5hXHv__normal.jpg",
+   "coverPicture": "https://pbs.twimg.com/profile_banners/26538229/1398888907",
+   "description": "The official Twitter channel of the Board of Governors of the Federal Reserve System. Privacy Policy: http://t.co/pbRRCfwyou",
+   "location": "Washington, D.C",
+   "followers": 1603480,
+   "following": 26,
+   "protected": false,
+   "status": "",
+   "canDm": false,
+   "canMediaTag": true,
+   "createdAt": "Wed Mar 25 17:03:50 +0000 2009",
+   "entities": {
+    "description": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov/privacy.htm",
+       "expanded_url": "http://www.federalreserve.gov/privacy.htm",
+       "indices": [
+        102,
+        124
+       ],
+       "url": "http://t.co/pbRRCfwyou"
+      }
+     ]
+    },
+    "url": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov",
+       "expanded_url": "http://www.federalreserve.gov",
+       "indices": [
+        0,
+        22
+       ],
+       "url": "http://t.co/NGbT408l4p"
+      }
+     ]
+    }
+   },
+   "fastFollowersCount": 0,
+   "favouritesCount": 0,
+   "hasCustomTimelines": false,
+   "isTranslator": false,
+   "mediaCount": 2663,
+   "statusesCount": 11900,
+   "affiliatesHighlightedLabel": {},
+   "possiblySensitive": false
+  },
+  "extendedEntities": {
+   "media": [
+    {
+     "display_url": "pic.x.com/WC3DwpKF64",
+     "expanded_url": "https://x.com/federalreserve/status/2119867311637287299/photo/1",
+     "ext_alt_text": "“Did you receive a text or email from the Federal Reserve about suspicious activity on your account?” Laptop with green background and Federal Reserve seal in upper right-hand corner.",
+     "ext_media_availability": {
+      "status": "Available"
+     },
+     "features": {
+      "large": {
+       "faces": [
+        {
+         "h": 48,
+         "w": 48,
+         "x": 490,
+         "y": 567
+        },
+        {
+         "h": 51,
+         "w": 51,
+         "x": 194,
+         "y": 565
+        },
+        {
+         "h": 50,
+         "w": 50,
+         "x": 604,
+         "y": 637
+        }
+       ]
+      },
+      "medium": {
+       "faces": [
+        {
+         "h": 48,
+         "w": 48,
+         "x": 490,
+         "y": 567
+        },
+        {
+         "h": 51,
+         "w": 51,
+         "x": 194,
+         "y": 565
+        },
+        {
+         "h": 50,
+         "w": 50,
+         "x": 604,
+         "y": 637
+        }
+       ]
+      },
+      "orig": {
+       "faces": [
+        {
+         "h": 48,
+         "w": 48,
+         "x": 490,
+         "y": 567
+        },
+        {
+         "h": 51,
+         "w": 51,
+         "x": 194,
+         "y": 565
+        },
+        {
+         "h": 50,
+         "w": 50,
+         "x": 604,
+         "y": 637
+        }
+       ]
+      },
+      "small": {
+       "faces": [
+        {
+         "h": 30,
+         "w": 30,
+         "x": 308,
+         "y": 357
+        },
+        {
+         "h": 32,
+         "w": 32,
+         "x": 122,
+         "y": 355
+        },
+        {
+         "h": 31,
+         "w": 31,
+         "x": 380,
+         "y": 401
+        }
+       ]
+      }
+     },
+     "id_str": "2119867128904052736",
+     "indices": [
+      274,
+      297
+     ],
+     "media_key": "3_2119867128904052736",
+     "media_results": {
+      "result": {
+       "media_key": "3_2119867128904052736"
+      }
+     },
+     "media_url_https": "https://pbs.twimg.com/media/HWtH7BVacAA5-eK.jpg",
+     "original_info": {
+      "focus_rects": [
+       {
+        "h": 605,
+        "w": 1080,
+        "x": 0,
+        "y": 373
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 947,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 540,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       }
+      ],
+      "height": 1080,
+      "width": 1080
+     },
+     "sizes": {
+      "large": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "medium": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "small": {
+       "h": 680,
+       "resize": "fit",
+       "w": 680
+      },
+      "thumb": {
+       "h": 150,
+       "resize": "crop",
+       "w": 150
+      }
+     },
+     "type": "photo",
+     "url": "https://t.co/WC3DwpKF64"
+    },
+    {
+     "display_url": "pic.x.com/WC3DwpKF64",
+     "expanded_url": "https://x.com/federalreserve/status/2119867311637287299/photo/1",
+     "ext_alt_text": "Copy in white circle: “The Federal Reserve does not contact consumers unsolicited. Scammers are working hard to steal your personal financial information. Green background with Federal Reserve seal in upper right-hand corner.",
+     "ext_media_availability": {
+      "status": "Available"
+     },
+     "features": {
+      "large": {
+       "faces": []
+      },
+      "medium": {
+       "faces": []
+      },
+      "orig": {
+       "faces": []
+      },
+      "small": {
+       "faces": []
+      }
+     },
+     "id_str": "2119866844140232704",
+     "indices": [
+      274,
+      297
+     ],
+     "media_key": "3_2119866844140232704",
+     "media_results": {
+      "result": {
+       "media_key": "3_2119866844140232704"
+      }
+     },
+     "media_url_https": "https://pbs.twimg.com/media/HWtHqcgbYAAd3PF.jpg",
+     "original_info": {
+      "focus_rects": [
+       {
+        "h": 605,
+        "w": 1080,
+        "x": 0,
+        "y": 211
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 947,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 540,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       }
+      ],
+      "height": 1080,
+      "width": 1080
+     },
+     "sizes": {
+      "large": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "medium": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "small": {
+       "h": 680,
+       "resize": "fit",
+       "w": 680
+      },
+      "thumb": {
+       "h": 150,
+       "resize": "crop",
+       "w": 150
+      }
+     },
+     "type": "photo",
+     "url": "https://t.co/WC3DwpKF64"
+    },
+    {
+     "display_url": "pic.x.com/WC3DwpKF64",
+     "expanded_url": "https://x.com/federalreserve/status/2119867311637287299/photo/1",
+     "ext_alt_text": "Copy in white circle: “To learn about protecting yourself and your loved ones, visit www.federalreserve.gov",
+     "ext_media_availability": {
+      "status": "Available"
+     },
+     "features": {
+      "large": {
+       "faces": []
+      },
+      "medium": {
+       "faces": []
+      },
+      "orig": {
+       "faces": []
+      },
+      "small": {
+       "faces": []
+      }
+     },
+     "id_str": "2119866844047900673",
+     "indices": [
+      274,
+      297
+     ],
+     "media_key": "3_2119866844047900673",
+     "media_results": {
+      "result": {
+       "media_key": "3_2119866844047900673"
+      }
+     },
+     "media_url_https": "https://pbs.twimg.com/media/HWtHqcKagAEkMrX.jpg",
+     "original_info": {
+      "focus_rects": [
+       {
+        "h": 605,
+        "w": 1080,
+        "x": 0,
+        "y": 211
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 947,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 540,
+        "x": 135,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       }
+      ],
+      "height": 1080,
+      "width": 1080
+     },
+     "sizes": {
+      "large": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "medium": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "small": {
+       "h": 680,
+       "resize": "fit",
+       "w": 680
+      },
+      "thumb": {
+       "h": 150,
+       "resize": "crop",
+       "w": 150
+      }
+     },
+     "type": "photo",
+     "url": "https://t.co/WC3DwpKF64"
+    }
+   ]
+  },
+  "card": {},
+  "place": {},
+  "entities": {
+   "hashtags": [],
+   "symbols": [],
+   "urls": [
+    {
+     "display_url": "federalreserve.gov",
+     "expanded_url": "http://www.federalreserve.gov",
+     "indices": [
+      301,
+      324
+     ],
+     "url": "https://t.co/54RxwzbQ1t"
+    }
+   ],
+   "user_mentions": []
+  },
+  "isRetweet": false,
+  "isQuote": false,
+  "media": [
+   "https://pbs.twimg.com/media/HWtH7BVacAA5-eK.jpg",
+   "https://pbs.twimg.com/media/HWtHqcgbYAAd3PF.jpg",
+   "https://pbs.twimg.com/media/HWtHqcKagAEkMrX.jpg"
+  ],
+  "videos": [],
+  "isConversationControlled": false
+ },
+ {
+  "type": "tweet",
+  "id": "2118815345288921567",
+  "url": "https://x.com/federalreserve/status/2118815345288921567",
+  "twitterUrl": "https://twitter.com/federalreserve/status/2118815345288921567",
+  "text": "Now available: Weekly data on the H.8 release, Assets and Liabilities of Commercial Banks in the United States #FedData https://t.co/WeJhdaAjBV",
+  "fullText": "Now available: Weekly data on the H.8 release, Assets and Liabilities of Commercial Banks in the United States #FedData https://t.co/WeJhdaAjBV",
+  "source": "",
+  "retweetCount": 28,
+  "replyCount": 22,
+  "likeCount": 106,
+  "quoteCount": 2,
+  "viewCount": 48535,
+  "createdAt": "Fri Nov 06 21:18:38 +0000 2026",
+  "lang": "en",
+  "bookmarkCount": 23,
+  "isReply": false,
+  "conversationId": "2118815345288921567",
+  "possiblySensitive": false,
+  "author": {
+   "type": "user",
+   "userName": "federalreserve",
+   "url": "https://x.com/federalreserve",
+   "twitterUrl": "https://twitter.com/federalreserve",
+   "id": "26538229",
+   "name": "Federal Reserve",
+   "isVerified": false,
+   "verifiedType": "Government",
+   "isBlueVerified": true,
+   "profilePicture": "https://pbs.twimg.com/profile_images/766274287129006080/8B5hXHv__normal.jpg",
+   "coverPicture": "https://pbs.twimg.com/profile_banners/26538229/1398888907",
+   "description": "The official Twitter channel of the Board of Governors of the Federal Reserve System. Privacy Policy: http://t.co/pbRRCfwyou",
+   "location": "Washington, D.C",
+   "followers": 1603480,
+   "following": 26,
+   "protected": false,
+   "status": "",
+   "canDm": false,
+   "canMediaTag": true,
+   "createdAt": "Wed Mar 25 17:03:50 +0000 2009",
+   "entities": {
+    "description": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov/privacy.htm",
+       "expanded_url": "http://www.federalreserve.gov/privacy.htm",
+       "indices": [
+        102,
+        124
+       ],
+       "url": "http://t.co/pbRRCfwyou"
+      }
+     ]
+    },
+    "url": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov",
+       "expanded_url": "http://www.federalreserve.gov",
+       "indices": [
+        0,
+        22
+       ],
+       "url": "http://t.co/NGbT408l4p"
+      }
+     ]
+    }
+   },
+   "fastFollowersCount": 0,
+   "favouritesCount": 0,
+   "hasCustomTimelines": false,
+   "isTranslator": false,
+   "mediaCount": 2663,
+   "statusesCount": 11900,
+   "affiliatesHighlightedLabel": {},
+   "possiblySensitive": false
+  },
+  "extendedEntities": {},
+  "card": {
+   "rest_id": "https://t.co/WeJhdaAjBV"
+  },
+  "place": {},
+  "entities": {
+   "hashtags": [
+    {
+     "indices": [
+      111,
+      119
+     ],
+     "text": "FedData"
+    }
+   ],
+   "urls": [
+    {
+     "display_url": "federalreserve.gov/releases/h8/cu…",
+     "expanded_url": "https://federalreserve.gov/releases/h8/current/default.htm",
+     "indices": [
+      120,
+      143
+     ],
+     "url": "https://t.co/WeJhdaAjBV"
+    }
+   ]
+  },
+  "isRetweet": false,
+  "isQuote": false,
+  "media": [],
+  "videos": [],
+  "isConversationControlled": false
+ },
+ {
+  "type": "tweet",
+  "id": "2118796957158126043",
+  "url": "https://x.com/federalreserve/status/2118796957158126043",
+  "twitterUrl": "https://twitter.com/federalreserve/status/2118796957158126043",
+  "text": "Q3 consumer credit up 4.2%; revolving credit up 4.1%; nonrevolving credit up 4.2%; September consumer credit up 6.4% (SAAR): https://t.co/Zujt3BAQll https://t.co/EmHh4jfiQG",
+  "fullText": "Q3 consumer credit up 4.2%; revolving credit up 4.1%; nonrevolving credit up 4.2%; September consumer credit up 6.4% (SAAR): https://t.co/Zujt3BAQll https://t.co/EmHh4jfiQG",
+  "source": "",
+  "retweetCount": 13,
+  "replyCount": 15,
+  "likeCount": 60,
+  "quoteCount": 6,
+  "viewCount": 33667,
+  "createdAt": "Fri Nov 06 20:05:34 +0000 2026",
+  "lang": "en",
+  "bookmarkCount": 4,
+  "isReply": false,
+  "conversationId": "2118796957158126043",
+  "possiblySensitive": false,
+  "author": {
+   "type": "user",
+   "userName": "federalreserve",
+   "url": "https://x.com/federalreserve",
+   "twitterUrl": "https://twitter.com/federalreserve",
+   "id": "26538229",
+   "name": "Federal Reserve",
+   "isVerified": false,
+   "verifiedType": "Government",
+   "isBlueVerified": true,
+   "profilePicture": "https://pbs.twimg.com/profile_images/766274287129006080/8B5hXHv__normal.jpg",
+   "coverPicture": "https://pbs.twimg.com/profile_banners/26538229/1398888907",
+   "description": "The official Twitter channel of the Board of Governors of the Federal Reserve System. Privacy Policy: http://t.co/pbRRCfwyou",
+   "location": "Washington, D.C",
+   "followers": 1603480,
+   "following": 26,
+   "protected": false,
+   "status": "",
+   "canDm": false,
+   "canMediaTag": true,
+   "createdAt": "Wed Mar 25 17:03:50 +0000 2009",
+   "entities": {
+    "description": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov/privacy.htm",
+       "expanded_url": "http://www.federalreserve.gov/privacy.htm",
+       "indices": [
+        102,
+        124
+       ],
+       "url": "http://t.co/pbRRCfwyou"
+      }
+     ]
+    },
+    "url": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov",
+       "expanded_url": "http://www.federalreserve.gov",
+       "indices": [
+        0,
+        22
+       ],
+       "url": "http://t.co/NGbT408l4p"
+      }
+     ]
+    }
+   },
+   "fastFollowersCount": 0,
+   "favouritesCount": 0,
+   "hasCustomTimelines": false,
+   "isTranslator": false,
+   "mediaCount": 2663,
+   "statusesCount": 11900,
+   "affiliatesHighlightedLabel": {},
+   "possiblySensitive": false
+  },
+  "extendedEntities": {
+   "media": [
+    {
+     "display_url": "pic.x.com/EmHh4jfiQG",
+     "expanded_url": "https://x.com/federalreserve/status/2118796957158126043/photo/1",
+     "ext_alt_text": "\"Federal Reserve Board G.19 Statistical Release on Consumer Credit showing Q3 consumer credit increased 4.2%, with revolving credit up 4.1% and nonrevolving credit up 4.2%. September consumer credit increased 6.4% SAAR.\"",
+     "ext_media_availability": {
+      "status": "Available"
+     },
+     "features": {
+      "large": {
+       "faces": []
+      },
+      "medium": {
+       "faces": []
+      },
+      "orig": {
+       "faces": []
+      },
+      "small": {
+       "faces": []
+      }
+     },
+     "id_str": "2118796113415143424",
+     "indices": [
+      149,
+      172
+     ],
+     "media_key": "3_2118796113415143424",
+     "media_results": {
+      "result": {
+       "media_key": "3_2118796113415143424"
+      }
+     },
+     "media_url_https": "https://pbs.twimg.com/media/HWd51tuWgAAtTRX.jpg",
+     "original_info": {
+      "focus_rects": [
+       {
+        "h": 605,
+        "w": 1080,
+        "x": 0,
+        "y": 265
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 947,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 540,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       }
+      ],
+      "height": 1080,
+      "width": 1080
+     },
+     "sizes": {
+      "large": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "medium": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "small": {
+       "h": 680,
+       "resize": "fit",
+       "w": 680
+      },
+      "thumb": {
+       "h": 150,
+       "resize": "crop",
+       "w": 150
+      }
+     },
+     "type": "photo",
+     "url": "https://t.co/EmHh4jfiQG"
+    }
+   ]
+  },
+  "card": {},
+  "place": {},
+  "entities": {
+   "media": [
+    {
+     "display_url": "pic.x.com/EmHh4jfiQG",
+     "expanded_url": "https://x.com/federalreserve/status/2118796957158126043/photo/1",
+     "ext_alt_text": "\"Federal Reserve Board G.19 Statistical Release on Consumer Credit showing Q3 consumer credit increased 4.2%, with revolving credit up 4.1% and nonrevolving credit up 4.2%. September consumer credit increased 6.4% SAAR.\"",
+     "ext_media_availability": {
+      "status": "Available"
+     },
+     "features": {
+      "large": {
+       "faces": []
+      },
+      "medium": {
+       "faces": []
+      },
+      "orig": {
+       "faces": []
+      },
+      "small": {
+       "faces": []
+      }
+     },
+     "id_str": "2118796113415143424",
+     "indices": [
+      149,
+      172
+     ],
+     "media_key": "3_2118796113415143424",
+     "media_results": {
+      "result": {
+       "media_key": "3_2118796113415143424"
+      }
+     },
+     "media_url_https": "https://pbs.twimg.com/media/HWd51tuWgAAtTRX.jpg",
+     "original_info": {
+      "focus_rects": [
+       {
+        "h": 605,
+        "w": 1080,
+        "x": 0,
+        "y": 265
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 947,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 540,
+        "x": 0,
+        "y": 0
+       },
+       {
+        "h": 1080,
+        "w": 1080,
+        "x": 0,
+        "y": 0
+       }
+      ],
+      "height": 1080,
+      "width": 1080
+     },
+     "sizes": {
+      "large": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "medium": {
+       "h": 1080,
+       "resize": "fit",
+       "w": 1080
+      },
+      "small": {
+       "h": 680,
+       "resize": "fit",
+       "w": 680
+      },
+      "thumb": {
+       "h": 150,
+       "resize": "crop",
+       "w": 150
+      }
+     },
+     "type": "photo",
+     "url": "https://t.co/EmHh4jfiQG"
+    }
+   ],
+   "urls": [
+    {
+     "display_url": "federalreserve.gov/releases/g19/c…",
+     "expanded_url": "https://www.federalreserve.gov/releases/g19/current/default.htm",
+     "indices": [
+      125,
+      148
+     ],
+     "url": "https://t.co/Zujt3BAQll"
+    }
+   ]
+  },
+  "isRetweet": false,
+  "isQuote": false,
+  "media": [
+   "https://pbs.twimg.com/media/HWd51tuWgAAtTRX.jpg"
+  ],
+  "videos": [],
+  "isConversationControlled": false
+ },
+ {
+  "type": "tweet",
+  "id": "2118754166747062561",
+  "url": "https://x.com/federalreserve/status/2118754166747062561",
+  "twitterUrl": "https://twitter.com/federalreserve/status/2118754166747062561",
+  "text": "Vice Chair for Supervision Bowman participates in a discussion on supervision and regulation.\n\nWatch live: https://t.co/BYtq5uPdVO\n\nLearn more about Vice Chair for Supervision Bowman: https://t.co/tWe5lT37NX",
+  "fullText": "Vice Chair for Supervision Bowman participates in a discussion on supervision and regulation.\n\nWatch live: https://t.co/BYtq5uPdVO\n\nLearn more about Vice Chair for Supervision Bowman: https://t.co/tWe5lT37NX",
+  "source": "",
+  "retweetCount": 16,
+  "replyCount": 6,
+  "likeCount": 46,
+  "quoteCount": 0,
+  "viewCount": 32210,
+  "createdAt": "Fri Nov 06 17:15:32 +0000 2026",
+  "lang": "en",
+  "bookmarkCount": 4,
+  "isReply": false,
+  "conversationId": "2118754166747062561",
+  "possiblySensitive": false,
+  "author": {
+   "type": "user",
+   "userName": "federalreserve",
+   "url": "https://x.com/federalreserve",
+   "twitterUrl": "https://twitter.com/federalreserve",
+   "id": "26538229",
+   "name": "Federal Reserve",
+   "isVerified": false,
+   "verifiedType": "Government",
+   "isBlueVerified": true,
+   "profilePicture": "https://pbs.twimg.com/profile_images/766274287129006080/8B5hXHv__normal.jpg",
+   "coverPicture": "https://pbs.twimg.com/profile_banners/26538229/1398888907",
+   "description": "The official Twitter channel of the Board of Governors of the Federal Reserve System. Privacy Policy: http://t.co/pbRRCfwyou",
+   "location": "Washington, D.C",
+   "followers": 1603480,
+   "following": 26,
+   "protected": false,
+   "status": "",
+   "canDm": false,
+   "canMediaTag": true,
+   "createdAt": "Wed Mar 25 17:03:50 +0000 2009",
+   "entities": {
+    "description": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov/privacy.htm",
+       "expanded_url": "http://www.federalreserve.gov/privacy.htm",
+       "indices": [
+        102,
+        124
+       ],
+       "url": "http://t.co/pbRRCfwyou"
+      }
+     ]
+    },
+    "url": {
+     "urls": [
+      {
+       "display_url": "federalreserve.gov",
+       "expanded_url": "http://www.federalreserve.gov",
+       "indices": [
+        0,
+        22
+       ],
+       "url": "http://t.co/NGbT408l4p"
+      }
+     ]
+    }
+   },
+   "fastFollowersCount": 0,
+   "favouritesCount": 0,
+   "hasCustomTimelines": false,
+   "isTranslator": false,
+   "mediaCount": 2663,
+   "statusesCount": 11900,
+   "affiliatesHighlightedLabel": {},
+   "possiblySensitive": false
+  },
+  "extendedEntities": {},
+  "card": {},
+  "place": {},
+  "entities": {
+   "urls": [
+    {
+     "display_url": "olemiss.zoom.us/j/83516188915?…",
+     "expanded_url": "https://olemiss.zoom.us/j/83516188915?pwd=wHQgE4aZSqUdn2oBqJ93yHDWHT56cY.1&from=addon",
+     "indices": [
+      107,
+      130
+     ],
+     "url": "https://t.co/BYtq5uPdVO"
+    },
+    {
+     "display_url": "federalreserve.gov/aboutthefed/bi…",
+     "expanded_url": "https://www.federalreserve.gov/aboutthefed/bios/board/bowman.htm",
+     "indices": [
+      184,
+      207
+     ],
+     "url": "https://t.co/tWe5lT37NX"
+    }
+   ]
+  },
+  "isRetweet": false,
+  "isQuote": false,
+  "media": [],
+  "videos": [],
+  "isConversationControlled": false
+ }
+]

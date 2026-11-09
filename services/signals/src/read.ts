@@ -1,88 +1,58 @@
-// Reads the current value of a Signal. Each kind either returns a real number from a live source or
-// says plainly that it is not wired yet; the engine never invents a value.
-import type { Signal } from "@tome/core";
-import { HlMarket } from "./hyperliquid.ts";
+// Reads the current value of a Signal through the reader registry. Each kind either returns a real
+// number from a live source or says plainly why it cannot; the engine never invents a value.
+import { SignalParams, type Signal, type SignalKind } from "@tome/core";
+import { NotReady } from "./cache.ts";
+import { realDeps, type Deps, type ReadCtx } from "./deps.ts";
+import { calendar } from "./readers/calendar.ts";
+import { funding, indicator, market, openInterest, price } from "./readers/market.ts";
+import { news } from "./readers/news.ts";
+import { fearGreed, forecast, liquidations, polymarket, time } from "./readers/simple.ts";
+import type { Reader, Reading } from "./readers/types.ts";
+import { wallet } from "./readers/wallet.ts";
+import { xMentions, xPosts } from "./readers/x.ts";
 
-export type Reading =
-  | { ok: true; value: number; unit: string; at: number; source: string }
-  | { ok: false; reason: string };
+export type { Reading } from "./readers/types.ts";
+export { market };
 
-export const market = new HlMarket();
+/** One reader per signal kind. Adding a kind to SignalKind without a reader here is a type error. */
+export const READERS: { [K in SignalKind]: Reader<K> } = {
+  price, funding, open_interest: openInterest, indicator, fear_greed: fearGreed, polymarket, forecast, time,
+  calendar, news, x_posts: xPosts, x_mentions: xMentions, wallet, liquidations,
+};
 
-function rsi(closes: number[], period: number): number {
-  if (closes.length <= period) throw new Error(`need ${period + 1} candles, have ${closes.length}`);
-  let gain = 0, loss = 0;
-  for (let i = 1; i <= period; i++) {
-    const d = closes[i]! - closes[i - 1]!;
-    if (d >= 0) gain += d; else loss -= d;
-  }
-  let ag = gain / period, al = loss / period;
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i]! - closes[i - 1]!;
-    ag = (ag * (period - 1) + Math.max(d, 0)) / period;
-    al = (al * (period - 1) + Math.max(-d, 0)) / period;
-  }
-  return al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+export interface ReadOptions {
+  /** the strategy asking: "new since the last check" is counted per strategy. Leave out for one-off reads (they change no state). */
+  strategyId?: string;
+  /** how long to wait on a slow source before answering "not ready" (default 5 s, so an engine tick never stalls) */
+  maxWaitMs?: number;
+  deps?: Deps;
 }
-const TF_MS: Record<string, number> = { "1m": 60e3, "5m": 300e3, "15m": 900e3, "1h": 3600e3, "4h": 14400e3, "1d": 86400e3 };
 
-export async function readSignal(s: Signal): Promise<Reading> {
-  const p = s.params as Record<string, any>;
-  const at = Date.now();
+export async function readSignal(s: Signal, o: ReadOptions = {}): Promise<Reading> {
+  const reader = READERS[s.kind] as Reader<any> | undefined;
+  if (!reader) return { ok: false, reason: `${s.kind} signals are not wired yet` };
+  const parsed = SignalParams[s.kind].safeParse(s.params ?? {});
+  if (!parsed.success) {
+    const i = parsed.error.issues[0];
+    return { ok: false, reason: `${s.kind} params: ${i?.path.join(".") || "params"} ${i?.message ?? "invalid"}` };
+  }
+  const ctx: ReadCtx = { scope: o.strategyId, signalId: s.id, deps: o.deps ?? realDeps, maxWaitMs: o.maxWaitMs ?? 5_000 };
   try {
-    switch (s.kind) {
-      case "price": {
-        if (p.venue && p.venue !== "hyperliquid") return { ok: false, reason: `price on ${p.venue} is not wired yet` };
-        const c = await market.perp(String(p.market));
-        return { ok: true, value: c.mid ?? c.mark, unit: "usd", at, source: `hyperliquid:${market.network}` };
-      }
-      case "funding": {
-        const c = await market.perp(String(p.market));
-        return { ok: true, value: c.fundingHourly * 100, unit: "pct_per_hour", at, source: `hyperliquid:${market.network}` };
-      }
-      case "open_interest": {
-        const c = await market.perp(String(p.market));
-        return { ok: true, value: c.openInterestUsd, unit: "usd", at, source: `hyperliquid:${market.network}` };
-      }
-      case "indicator": {
-        const tf = String(p.timeframe ?? "1h");
-        const period = Number(p.period ?? 14);
-        const ms = TF_MS[tf];
-        if (!ms) return { ok: false, reason: `timeframe ${tf} not supported` };
-        const candles = await market.candles(String(p.market), tf, ms * (period * 4 + 5));
-        const closes = candles.map((c) => c.c);
-        const name = String(p.name);
-        if (name === "rsi") return { ok: true, value: rsi(closes, period), unit: "index", at, source: "hyperliquid candles" };
-        if (name === "sma") {
-          if (closes.length < period) throw new Error("not enough candles");
-          const w = closes.slice(-period);
-          return { ok: true, value: w.reduce((a, b) => a + b, 0) / period, unit: "usd", at, source: "hyperliquid candles" };
-        }
-        return { ok: false, reason: `indicator ${name} is not wired yet` };
-      }
-      case "fear_greed": {
-        const r = await fetch("https://api.alternative.me/fng/?limit=1");
-        const j: any = await r.json();
-        const v = Number(j?.data?.[0]?.value);
-        if (!Number.isFinite(v)) return { ok: false, reason: "fear and greed source returned no value" };
-        return { ok: true, value: v, unit: "index", at, source: "alternative.me" };
-      }
-      case "polymarket": {
-        const slug = String(p.market);
-        const r = await fetch(`https://gamma-api.polymarket.com/markets?slug=${encodeURIComponent(slug)}`);
-        const j: any = await r.json();
-        const m = Array.isArray(j) ? j[0] : null;
-        const prices = m?.outcomePrices ? JSON.parse(m.outcomePrices) : null;
-        const yes = prices ? Number(prices[0]) : NaN;
-        if (!Number.isFinite(yes)) return { ok: false, reason: `no Polymarket market "${slug}"` };
-        return { ok: true, value: yes * 100, unit: "pct", at, source: "polymarket gamma" };
-      }
-      case "time":
-        return { ok: true, value: at, unit: "ms", at, source: "clock" };
-      default:
-        return { ok: false, reason: `${s.kind} signals are not wired yet` };
-    }
+    const r = await reader.read(parsed.data, ctx);
+    if (r.ok && !Number.isFinite(r.value)) return { ok: false, reason: `${s.kind} source returned no number` };
+    return r;
   } catch (e) {
+    if (e instanceof NotReady) return { ok: false, reason: `${s.kind}: ${e.message}` };
     return { ok: false, reason: (e as Error).message };
   }
+}
+
+/** What the chat model may build strategies on today, straight from the registry (so the prompt cannot drift). */
+export function wiredSignals(): { kind: SignalKind; wired: boolean; params: string; note: string }[] {
+  return (Object.values(READERS) as Reader[]).map((r) => ({ kind: r.kind, wired: r.wired, params: r.params, note: r.note }));
+}
+
+/** The same list as prompt text: one line per kind, unwired kinds marked. */
+export function wiredSignalsText(): string {
+  return wiredSignals().map((r) => `- ${r.kind} ${r.params}${r.wired ? "" : " [not wired]"}: ${r.note}`).join("\n");
 }

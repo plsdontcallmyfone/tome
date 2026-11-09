@@ -1,7 +1,10 @@
 // Hyperliquid market data for signals: mids, funding, open interest, mark, 24h volume and change.
 // Read-only and public. Market data comes from MAINNET by default (the real market, used for triggers
 // and practice fills) even while live orders go to testnet; set TOME_HL_DATA_NETWORK=testnet to change.
-import { InfoClient, type Network } from "@tome/hl";
+// Mids come from the websocket when startLive() was called and it is connected and fresh; everything
+// else (and mids otherwise) comes from REST snapshots.
+import { HlWs, InfoClient, type Network } from "@tome/hl";
+import { cached } from "./cache.ts";
 
 export interface PerpCtx {
   coin: string;
@@ -23,8 +26,24 @@ export class HlMarket {
   constructor(readonly network: Network = (process.env.TOME_HL_DATA_NETWORK as Network) ?? "mainnet", readonly ttlMs = 5_000) {
     this.info = InfoClient.forNetwork(network);
   }
+  /** how long one candle request is reused (set from signals.candles_ttl_secs by the readers) */
+  candleTtlMs = 20_000;
 
   private dexes: { at: number; names: string[] } | null = null;
+  private ws: HlWs | null = null;
+
+  /** Start the live mids feed (one socket, every dex). Long-running services call this once; tests and scripts need not. */
+  startLive(log?: (s: string) => void): HlWs {
+    if (this.ws) return this.ws;
+    const ws = (this.ws = HlWs.forNetwork(this.network, { log }));
+    ws.start();
+    ws.subscribeMids();
+    void this.dexNames().then((names) => { for (const n of names) if (n) ws.subscribeMids(n); }).catch(() => {});
+    return ws;
+  }
+  stopLive() { this.ws?.stop(); this.ws = null; }
+  /** true when mids are coming from the websocket right now */
+  get live() { return Boolean(this.ws?.mids()); }
 
   /** "" is the main perp exchange; the rest are HIP-3 builder-deployed exchanges (stocks, commodities, forex). */
   async dexNames(): Promise<string[]> {
@@ -35,6 +54,23 @@ export class HlMarket {
   }
 
   async perps(): Promise<Map<string, PerpCtx>> {
+    const ctx = await this.snapshot();
+    if (this.ws) {
+      // fresher mids from the socket, when it has them; a stale or closed socket changes nothing
+      for (const dex of this.dexes?.names ?? [""]) {
+        const mids = this.ws.mids(dex);
+        if (!mids) continue;
+        for (const [coin, px] of Object.entries(mids)) {
+          const c = ctx.get(coin);
+          const v = Number(px);
+          if (c && Number.isFinite(v)) c.mid = v;
+        }
+      }
+    }
+    return ctx;
+  }
+
+  private async snapshot(): Promise<Map<string, PerpCtx>> {
     if (this.snap && Date.now() - this.snap.at < this.ttlMs) return this.snap.ctx;
     const names = await this.dexNames().catch(() => [""]);
     const [mids, ...metas] = await Promise.all([
@@ -85,8 +121,11 @@ export class HlMarket {
 
   /** Candle closes for indicators and change windows. interval e.g. "1m","15m","1h","4h","1d". */
   async candles(coin: string, interval: string, lookbackMs: number): Promise<{ t: number; o: number; h: number; l: number; c: number; v: number }[]> {
-    const end = Date.now();
-    const rows: any[] = await this.info.post({ type: "candleSnapshot", req: { coin, interval, startTime: end - lookbackMs, endTime: end } });
-    return rows.map((r) => ({ t: r.t, o: +r.o, h: +r.h, l: +r.l, c: +r.c, v: +r.v }));
+    // many strategies ask for the same candles on the same tick: one request serves them for candleTtlMs
+    return cached(`hl:${this.network}:candles:${coin}:${interval}:${lookbackMs}`, this.candleTtlMs, async () => {
+      const end = Date.now();
+      const rows: any[] = await this.info.post({ type: "candleSnapshot", req: { coin, interval, startTime: end - lookbackMs, endTime: end } });
+      return rows.map((r) => ({ t: r.t, o: +r.o, h: +r.h, l: +r.l, c: +r.c, v: +r.v }));
+    });
   }
 }

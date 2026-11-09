@@ -1,0 +1,22 @@
+{
+  "_note": "HAND-WRITTEN, not recorded: Polymarket is unreachable from the build machine (its DNS answers 127.0.0.1). The shape follows Gamma's public-search answer (events with markets; outcomePrices is a JSON string). Replace with a recorded answer when one can be fetched.",
+  "events": [
+    {
+      "title": "Example event A",
+      "slug": "example-event-a",
+      "markets": [
+        { "question": "Example question one?", "slug": "example-question-one", "outcomePrices": "[\"0.62\", \"0.38\"]", "volume": "150000.5", "active": true, "closed": false },
+        { "question": "Example question two?", "slug": "example-question-two", "outcomePrices": "[\"0.10\", \"0.90\"]", "volume": "900000", "active": true, "closed": true }
+      ]
+    },
+    {
+      "title": "Example event B",
+      "slug": "example-event-b",
+      "markets": [
+        { "question": "Example question three?", "slug": "example-question-three", "outcomePrices": "[\"0.27\", \"0.73\"]", "volume": "420000", "active": true, "closed": false }
+      ]
+    }
+  ],
+  "tags": [],
+  "profiles": []
+}
