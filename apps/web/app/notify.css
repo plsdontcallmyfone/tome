@@ -1,0 +1,31 @@
+/* Notifications bell and panel, account limits rows, Telegram mute list. Tokens come from
+   @tome/ui-chat/styles.css. Import after globals.css in app/layout.tsx. */
+
+.bell-wrap { padding: 0 0 8px; }
+.bell { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 0; background: none; border-radius: var(--radius-sm); color: var(--dim); cursor: pointer; text-align: left; }
+.bell:hover, .bell[aria-expanded="true"] { color: var(--text); background: var(--panel-2); }
+.bell-n { margin-left: auto; min-width: 20px; padding: 0 6px; height: 20px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+
+.notif-panel { position: fixed; z-index: 30; width: min(380px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - 140px)); display: flex; flex-direction: column; overflow: hidden; }
+.notif-list { overflow-y: auto; }
+.notif-row { padding: 10px 16px; border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 4px; }
+.notif-row:last-child { border-bottom: 0; }
+.notif-row.unread { background: var(--info-soft); }
+.notif-body { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.notif-row.unread .notif-body { color: var(--text); }
+.notif-more { padding: 10px 16px; text-align: center; }
+
+.limit-row { align-items: center; }
+.limit-in { display: flex; align-items: center; gap: 6px; flex: none; }
+.limit-in .input { width: 120px; text-align: right; }
+.mute { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
+.mute legend { padding: 0 0 6px; }
+.mute-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+@media (max-width: 760px) {
+  .bell-wrap { padding: 0; margin-left: auto; }
+  .bell { width: auto; }
+  .limit-row { flex-direction: column; align-items: stretch; gap: 10px; }
+  .limit-in .input { width: 100%; text-align: left; }
+  .mute { grid-template-columns: minmax(0, 1fr); }
+}
