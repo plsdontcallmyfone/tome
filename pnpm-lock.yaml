@@ -149,6 +149,34 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.5)(tsx@4.23.15)
 
+  services/agents:
+    dependencies:
+      '@tome/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tome/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@tome/executor':
+        specifier: workspace:*
+        version: link:../executor
+      '@tome/ideas':
+        specifier: workspace:*
+        version: link:../ideas
+      '@tome/model':
+        specifier: workspace:*
+        version: link:../../packages/model
+      '@tome/signals':
+        specifier: workspace:*
+        version: link:../signals
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+    devDependencies:
+      tsx:
+        specifier: ^4.20.5
+        version: 4.23.15
+
   services/api:
     dependencies:
       '@anthropic-ai/sdk':
@@ -187,6 +215,9 @@ importers:
       '@tome/model':
         specifier: workspace:*
         version: link:../../packages/model
+      '@tome/notify':
+        specifier: workspace:*
+        version: link:../notify
       '@tome/signals':
         specifier: workspace:*
         version: link:../signals

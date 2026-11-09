@@ -24,7 +24,8 @@
     "@tome/coach-service": "workspace:*",
     "@tome/coach": "workspace:*",
     "@tome/sol": "workspace:*",
-    "@solana/web3.js": "^1.99.0"
+    "@solana/web3.js": "^1.99.0",
+    "@tome/notify": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.20.5"
