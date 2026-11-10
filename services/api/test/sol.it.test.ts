@@ -64,7 +64,7 @@ test("no vault: status says so and a live order is refused", async () => {
   const s = await solStatus(userId);
   expect(s.connected).toBe(false);
   expect(s.ready).toBe(false);
-  await expect(execute({ strategyId, userId, mode: "live", action: buy(2), limits })).rejects.toThrow(/open a Solana vault/);
+  await expect(execute({ strategyId, userId, mode: "live", action: buy(2), limits })).rejects.toThrow(/Import a Solana key/);
 });
 
 test("connect: the user signs the open transaction, finish confirms it on chain", async () => {

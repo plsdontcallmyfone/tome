@@ -59,6 +59,8 @@ Status: DONE 2026-11-10, together with the extension half of N3 (Connect with co
 
 ### N4. Imported trading keys (web dashboard, Keys page)
 
+Status 2026-11-10: DONE (migration 0015, `services/api/src/trade-keys.ts`, `services/executor/src/{live-account,sol-direct}.ts`, the Trading keys section on `/keys`, settings pointed at Keys). Solana direct swaps from an imported key work on devnet (buy and sell proven by `sol-direct.it.test.ts`). The `hl_api` check against Hyperliquid's `extraAgents` is in; a live Hyperliquid order with an imported key is unproven until there is testnet USDC. EVM keys on Sepolia and Base Sepolia are stored and switched only until N6. Open for the owner: orders from an imported key go without the builder fee unless Hyperliquid already shows the approval. Details in CLAUDE.md, "Trading keys".
+
 - **Migration 0015:** `trade_keys` (id, user_id, kind `hl_api`|`evm_pk`|`sol_pk`, label, network, address, main_address for HL, key_enc, enabled default false, created_at, last_used_at, removed_at). `accounts` gains `trade_key_id` and the executor only uses an account whose key is enabled.
 - **Import:** paste the key over the API; the server derives the address, seals it with the existing `seal()` (`services/executor/src/keys.ts`), and never returns it. Remove deletes the ciphertext.
 - **Kinds:**

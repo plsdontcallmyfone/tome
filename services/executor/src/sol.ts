@@ -1,6 +1,8 @@
-// Solana spot through the user's mandate vault (devnet only). The user's SOL stays in a vault they own
-// and can always withdraw from; tome holds only a trading key that the on-chain program limits to swaps
-// inside the user's own limits (which tokens, how much per trade and per window).
+// Solana spot on devnet. Two ways in:
+// - an imported Solana key that is switched on (docs/KEYS.md N4): swaps go straight from that wallet
+//   through the pool (sol-direct.ts). This is the main flow.
+// - the older mandate vault: the user's SOL stays in a vault they own; tome holds a trading key that the
+//   on-chain program limits to swaps inside the user's own limits. Still works for vaults that exist.
 //
 // Prices: a position's entry and exit are stored in USD per token, like every other position, so P&L
 // adds up across venues. They are computed from the SOL actually moved on chain times the SOL price
@@ -13,6 +15,8 @@ import type { ExecInput, ExecResult } from "./execute.ts";
 import { solAgentFromSealed } from "./keys.ts";
 import { exitPrices, lamportsForUsd, pnlUsd, tokenUsdFromFill, usdOf } from "./sizing.ts";
 import { guardOpenOrKill } from "./guard.ts";
+import { accountWithKey, keyState, liveAccount, noKeyMessage, signRefusal } from "./live-account.ts";
+import { buySolDirect, closeSolDirect } from "./sol-direct.ts";
 
 let client: MandateClient | null = null;
 export const solClient = () => (client ??= new MandateClient());
@@ -29,7 +33,17 @@ export async function solUsd(): Promise<number> {
   return c.mid ?? c.mark;
 }
 
-/** The user's confirmed vault, or null. A row whose mandate was never confirmed on chain does not count. */
+/**
+ * The account live Solana trades go through: an imported key that is switched on, else a confirmed vault.
+ * Never the practice row. Throws the refusal the user reads when there is nothing to trade with.
+ */
+export async function solLiveAccount(userId: string): Promise<any> {
+  const acct = await liveAccount(userId, "solana", "devnet");
+  if (!acct) throw new Error(noKeyMessage("solana"));
+  return acct;
+}
+
+/** The user's confirmed vault, or null. A row whose mandate was never confirmed on chain does not count. (The vault routes use this.) */
 export async function solAccount(userId: string) {
   return one<any>(
     "select * from accounts where user_id = $1 and venue = 'solana' and network = 'devnet' and mandate is not null and mandate_opened_at is not null order by mandate_opened_at desc limit 1",
@@ -107,9 +121,10 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
     return { ok: true, status: "practice", detail: `practice buy ${f.tokens} tokens for ${sol(lamports)} SOL ($${usd}) at $${f.usd.toPrecision(6)} each`, orderId: order!.id, positionId: pos!.id };
   }
 
-  // live: the agent key signs a swap the program checks against the user's limits
-  const acct = await solAccount(x.userId);
-  if (!acct?.agent_key_enc) throw new Error("open a Solana vault and fund it first");
+  const acct = await solLiveAccount(x.userId);
+  // an imported key trades from its own wallet
+  if (keyState(acct) === "on") return buySolDirect(x, acct, { mint, usd, lamports, quote, pool, solUsd: su });
+  // an older vault: the agent key signs a swap the program checks against the user's limits
   const c = solClient();
   const mandate = new PublicKey(acct.mandate);
   const m = await c.mandate(mandate);
@@ -186,7 +201,11 @@ export async function closeSolPosition(p: any, reason: string): Promise<string> 
     await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1", [p.id, px, pnl]);
     return `closed ${short} (${reason}) at $${px.toPrecision(6)}, ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
   }
-  const acct = await one<any>("select * from accounts where id = $1", [p.account_id]);
+  // the key is read fresh: one switched off or removed since the position opened must not sign
+  const acct = await accountWithKey(p.account_id);
+  const no = signRefusal(acct);
+  if (no) return `close ${short} not possible: ${no}`;
+  if (keyState(acct) === "on") return closeSolDirect(p, acct, reason);
   if (!acct?.mandate || !acct.agent_key_enc) return `close ${short} not possible: no vault on this position's account`;
   const c = solClient();
   const mandate = new PublicKey(acct.mandate);

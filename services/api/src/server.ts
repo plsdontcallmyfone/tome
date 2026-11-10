@@ -1,4 +1,4 @@
-// tome API: chat (SSE), strategies, engine and coach events (SSE), training opt-in, Hyperliquid connect,
+// tome API: chat (SSE), strategies, engine and coach events (SSE), training opt-in, imported trading keys,
 // ideas (tome-1), coach (docs/COACH.md), connect-this-browser sign-in and access keys for the extension.
 // Binds to 127.0.0.1 by default (port 12201, see CLAUDE.md); the web app proxies to it.
 import http from "node:http";
@@ -15,6 +15,7 @@ import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
 import { limitsRoutes } from "./limits-routes.ts";
 import { tradeRoutes } from "./trade-routes.ts";
+import { tradeKeyRoutes } from "./trade-keys.ts";
 import { setToolNotify } from "./tools.ts";
 import { agentRoutes, agentDeps } from "./agents-routes.ts";
 import { startAgentLoops } from "@tome/agents";
@@ -122,14 +123,14 @@ const routes: [string, RegExp, Handler][] = [
     if (!s) return json(res, 404, { error: "not found" });
     const draft = StrategyDraft.parse(s.draft);
     if (mode === "live") {
-      // each venue the strategy trades on must be connected and ready before it can go live
+      // each venue the strategy trades on needs a key that is switched on (Keys page) before it can go live
       if (draft.actions.some((a) => a.venue === "hyperliquid")) {
         const st = await hlStatus(c.userId);
-        if (!st.ready) return json(res, 400, { error: "Connect Hyperliquid and approve the tome agent and builder fee before going live." });
+        if (!st.ready) return json(res, 400, { error: st.why ?? "Import a Hyperliquid key in Keys and switch it on before going live." });
       }
       if (draft.actions.some((a) => a.venue === "solana")) {
         const st = await solStatus(c.userId);
-        if (!st.ready) return json(res, 400, { error: `Your Solana vault is not ready: ${st.why}` });
+        if (!st.ready) return json(res, 400, { error: `Solana is not ready: ${st.why}` });
       }
     }
     // account limits (max running strategies, a loss limit already hit today) can refuse a start
@@ -156,6 +157,8 @@ const routes: [string, RegExp, Handler][] = [
     json(res, 200, await hlConnectFinish(c.userId, await body(req)));
   }],
   ...accessRoutes(json, body),
+  // imported trading keys: the import body carries a secret, so these handlers answer their own errors (trade-keys.ts)
+  ...tradeKeyRoutes(json, body),
   ...ideaRoutes(json, body),
   ...solRoutes(json, body),
   ...limitsRoutes(json, body, notify),

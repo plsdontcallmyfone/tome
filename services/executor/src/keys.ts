@@ -1,5 +1,9 @@
-// Agent keys at rest: AES-256-GCM under the key in TOME_KEY_ENC_FILE (default ~/.config/tome/key-enc).
-// Only agent (trading-only) keys are ever stored; a user's main key never reaches the server.
+// Keys at rest: AES-256-GCM under the key in TOME_KEY_ENC_FILE (default ~/.config/tome/key-enc).
+// What is stored: the keys a user imported on the Keys page (docs/KEYS.md N4: Hyperliquid API keys, EVM and
+// Solana private keys), and the agent keys tome made for older connections. The rule that replaced "a
+// user's main key never reaches the server": the server holds imported keys sealed, only the fixed trade
+// code paths in this package unseal them, there is no transfer or withdraw code path, and the model never
+// sees a key or builds a transaction. Never log, print or return what seal() takes or unseal() gives.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";

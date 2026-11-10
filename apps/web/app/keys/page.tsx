@@ -1,9 +1,10 @@
 "use client";
-// Keys: the access keys and connected browsers that let the tome extension sign in as you.
-// A key is shown once, when it is made; the server keeps only its hash, so this page can list and
-// revoke keys but never show one again.
+// Keys: the trading keys tome may trade with (components/trade-keys.tsx), then the access keys and
+// connected browsers that let the tome extension sign in as you. An access key is shown once, when it
+// is made; the server keeps only its hash, so this page can list and revoke keys but never show one again.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { TradeKeys } from "@/components/trade-keys";
 import "../keys.css";
 
 type Token = { id: string; kind: "browser" | "key"; label: string; created_at: string; last_used_at: string | null };
@@ -27,10 +28,10 @@ export default function KeysPage() {
   return (
     <div className="page keys">
       <h1 className="h1">Keys</h1>
-      <p className="sub">What can act as you. Revoke anything you no longer use; it stops working at once.</p>
+      <p className="sub">The keys tome may trade with, and what can sign in as you. Switch off or remove anything you no longer use; it stops working at once.</p>
       {err && <p className="err" role="alert">{err}</p>}
 
-      {/* Trading keys (docs/KEYS.md N4) mounts here as its own component, above the sign-in sections. */}
+      <TradeKeys />
 
       <AccessKeys rows={data?.tokens.filter((t) => t.kind === "key") ?? null} max={data?.maxKeys ?? null} onChange={load} onRevoke={revoke} onError={setErr} />
       <Browsers rows={data?.tokens.filter((t) => t.kind === "browser") ?? null} onRevoke={revoke} />

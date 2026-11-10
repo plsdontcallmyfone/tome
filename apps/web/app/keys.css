@@ -20,3 +20,53 @@
   .keys .tbl .keys-used { width: 124px; }
   .keys .tbl th:last-child { width: 92px; }
 }
+
+/* Trading keys (components/trade-keys.tsx) */
+.tk-err { margin: 12px 16px 0; }
+.tk-row { display: flex; gap: 16px; align-items: center; padding: 12px 16px; border-bottom: 2px dotted var(--line); }
+.tk-row:last-child { border-bottom: 0; }
+.tk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tk-label { font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.tk-meta { font-size: 13px; line-height: 18px; color: var(--faint); overflow-wrap: anywhere; }
+.tk-used::before { content: "\00b7"; margin: 0 6px; }
+.tk-warn { font-size: 13px; line-height: 18px; color: var(--warn); margin-top: 2px; }
+.tk-side { display: flex; align-items: center; gap: 12px; flex: none; }
+.tk-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--faint); min-width: 38px; }
+.tk-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--mute); }
+.tk-state.on { color: var(--good); }
+.tk-state.on i { background: var(--good); }
+.tk-confirm { gap: 8px; max-width: 340px; flex: 0 1 auto; }
+.tk-confirm span { color: var(--dim); text-align: right; }
+.switch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.tk-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.tk-wide { grid-column: 1 / -1; }
+.tk-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tk-field > span, .tk-field > label { font-size: 13px; line-height: 16px; color: var(--faint); }
+.tk-field .input { width: 100%; min-width: 0; height: 36px; padding-top: 0; padding-bottom: 0; }
+.tk-field select.input { appearance: none; padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, var(--faint) 50%), linear-gradient(135deg, var(--faint) 50%, transparent 50%); background-position: calc(100% - 17px) 15px, calc(100% - 12px) 15px; background-size: 5px 5px; background-repeat: no-repeat; }
+.tk-field select.input:disabled { opacity: 1; color: var(--dim); background-image: none; }
+.tk-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+.tk-kinds .btn { height: 32px; padding: 0 12px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); }
+.tk-kinds .btn:hover { background: var(--hover-2); }
+.tk-kinds .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.tk-secret { display: flex; gap: 8px; }
+.tk-secret .input { flex: 1; }
+.tk-secret .btn { height: 36px; min-width: 60px; }
+.tk-notes { margin: 0; padding: 12px 14px 12px 30px; border-radius: var(--radius-sm); background: var(--inset); display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 18px; color: var(--dim); }
+.tk-notes b { font-weight: 550; color: var(--text); }
+.tk-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tk-done { margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--good-soft); color: var(--text); font-size: 13px; line-height: 18px; }
+.tk-form .err { margin: 0; }
+@media (max-width: 760px) {
+  .tk-row { flex-direction: column; align-items: stretch; gap: 10px; }
+  .tk-side { justify-content: flex-start; }
+  .tk-side .btn.danger { margin-left: auto; }
+  .tk-confirm { max-width: none; flex-wrap: wrap; }
+  .tk-confirm span { text-align: left; flex-basis: 100%; }
+  .tk-confirm .btn.danger { margin-left: 0; }
+  .tk-form { grid-template-columns: minmax(0, 1fr); }
+}
+/* dark: a card and an input share one grey, so fields in this form take the next step up */
+:root[data-theme="dark"] .tk-field .input { background: var(--sunk); }

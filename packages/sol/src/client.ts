@@ -8,6 +8,7 @@ import type { Idl, Program as ProgramT } from "@coral-xyz/anchor";
 import BN from "bn.js";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID, NATIVE_MINT, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync,
+  createAssociatedTokenAccountIdempotentInstruction, createCloseAccountInstruction, createSyncNativeInstruction,
 } from "@solana/spl-token";
 import {
   ComputeBudgetProgram, Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction,
@@ -250,6 +251,60 @@ export class MandateClient {
       agent: p.agent, config: configPda(), mandate: p.mandate, vault, mint: p.mint, baseAta: base, wsolAta: wsol, wsolMint: NATIVE_MINT,
       baseTokenProgram: TOKEN_PROGRAM_ID, tokenProgram: TOKEN_PROGRAM_ID, associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId,
     }).remainingAccounts(remaining).instruction();
+  }
+
+  // ---------------------------------------------------------------- swap from the user's own imported key
+
+  /**
+   * A swap through the devnet test pool signed by the wallet itself (an imported Solana key, no vault).
+   * `amountIn` is lamports on a buy, raw token units on a sell. The pool trades wrapped SOL, so a buy
+   * wraps exactly `amountIn` into the wallet's own wSOL account first, and both sides unwrap that account
+   * back to the same wallet afterwards. Every account written here belongs to `user` or to the pool:
+   * nothing in this list can send value to a third address.
+   */
+  async directSwapTestammIxs(p: { user: PublicKey; mint: PublicKey; side: 0 | 1; amountIn: bigint; minOut: bigint }): Promise<TransactionInstruction[]> {
+    const base = ataOf(p.user, p.mint), wsol = ataOf(p.user, NATIVE_MINT);
+    const pool = testammPoolPda(p.mint);
+    const ixs: TransactionInstruction[] = [createAssociatedTokenAccountIdempotentInstruction(p.user, wsol, p.user, NATIVE_MINT)];
+    if (p.side === SIDE_BUY) {
+      ixs.push(
+        SystemProgram.transfer({ fromPubkey: p.user, toPubkey: wsol, lamports: p.amountIn }),
+        createSyncNativeInstruction(wsol),
+        createAssociatedTokenAccountIdempotentInstruction(p.user, base, p.user, p.mint),
+      );
+    }
+    ixs.push(await (this.amm.methods as any).swap(p.side, 0, new BN(p.amountIn.toString()), new BN(p.minOut.toString())).accountsStrict({
+      user: p.user, mint: p.mint, userBase: base, userQuote: wsol, pool, poolBase: ataOf(pool, p.mint), poolQuote: ataOf(pool, NATIVE_MINT),
+      tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId, extra: null,
+    }).instruction());
+    ixs.push(createCloseAccountInstruction(wsol, p.user, p.user));
+    return ixs;
+  }
+
+  /** Token amount (raw units) a wallet holds of a mint in its own token account; 0 when there is none. */
+  async walletTokens(owner: PublicKey, mint: PublicKey): Promise<bigint> {
+    const r = await this.conn.getTokenAccountBalance(ataOf(owner, mint)).catch(() => null);
+    return r ? BigInt(r.value.amount) : 0n;
+  }
+
+  /**
+   * What a confirmed swap moved through the test pool, read from the transaction itself: lamports the pool
+   * gained (a buy) or paid out (a sell, negative). Null when the node cannot return the transaction yet.
+   */
+  async poolQuoteDelta(signature: string, mint: PublicKey): Promise<bigint | null> {
+    const account = ataOf(testammPoolPda(mint), NATIVE_MINT).toBase58();
+    for (let i = 0; i < 8; i++) {
+      const tx = await this.conn.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => null);
+      if (tx?.meta) {
+        const keys = tx.transaction.message.getAccountKeys().staticAccountKeys.map((k) => k.toBase58());
+        const idx = keys.indexOf(account);
+        const amt = (list: typeof tx.meta.preTokenBalances) => list?.find((b) => b.accountIndex === idx)?.uiTokenAmount.amount;
+        const pre = amt(tx.meta.preTokenBalances), post = amt(tx.meta.postTokenBalances);
+        return idx < 0 || pre === undefined || post === undefined ? null : BigInt(post) - BigInt(pre);
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------- settle and royalties

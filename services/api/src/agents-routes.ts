@@ -19,7 +19,7 @@ export function agentDeps(): TickDeps {
     ready: async (userId, venue) => {
       if (venue === "solana") { const s: any = await solStatus(userId); return { ready: Boolean(s.ready), why: s.why }; }
       const s = await hlStatus(userId);
-      return { ready: Boolean(s.ready), why: s.ready ? undefined : "connect Hyperliquid and approve the tome agent and builder fee first" };
+      return { ready: Boolean(s.ready), why: s.ready ? undefined : ((s as any).why ?? "Import a Hyperliquid key in Keys and switch it on first.") };
     },
     recordUsage: (userId, model, purpose, usage) => recordUsage(userId, model, purpose, usage),
     usageToday,

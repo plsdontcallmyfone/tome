@@ -6,7 +6,7 @@
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { z } from "zod";
 import { one, q, config } from "@tome/db";
-import { assertDevnet, newSolAgent, seal, solAccount, solClient, solUsd } from "@tome/executor";
+import { KeyError, assertDevnet, keyState, liveAccount, newSolAgent, seal, solAccount, solClient, solUsd } from "@tome/executor";
 import { cpOut, mandatePda, minOut, vaultPda, type Limits, type MandateState, type Terms } from "@tome/sol";
 import { market } from "@tome/signals";
 
@@ -63,8 +63,21 @@ function view(m: MandateState, su: number | null) {
 export async function solStatus(userId: string) {
   const network = await config<string>("sol.network");
   if (network !== "devnet") return { network, connected: false, ready: false, why: `Solana trading runs on devnet only (sol.network is ${network})` };
+  // an imported Solana key (Keys page) comes first: it trades from its own wallet, no vault
+  let live: any;
+  try { live = await liveAccount(userId, "solana", "devnet"); } catch (e) {
+    if (!(e instanceof KeyError)) throw e;
+    return { network, connected: true, ready: false, why: e.message };
+  }
+  if (live && keyState(live) === "on") {
+    const key = { id: live.trade_key_id, label: live.key_label, kind: live.key_kind };
+    let lamports: number;
+    try { lamports = await solClient().conn.getBalance(new PublicKey(live.address)); } catch { return { network, connected: true, ready: false, why: "Solana devnet is not reachable right now", owner: live.address, key }; }
+    const reserve = Number(await config<number>("sol.direct_fee_reserve_lamports"));
+    return { network, connected: true, ready: lamports > reserve, why: lamports > reserve ? null : "this Solana key holds too little SOL to trade and pay fees", owner: live.address, key, balanceLamports: String(lamports), balanceSol: lamports / 1e9 };
+  }
   const a = await row(userId);
-  if (!a) return { network, connected: false, ready: false, why: "no Solana vault yet" };
+  if (!a) return { network, connected: false, ready: false, why: "Import a Solana key in Keys and switch it on before trading live." };
   const c = solClient();
   let m: MandateState | null;
   try { m = await c.mandate(new PublicKey(a.mandate)); } catch { return { network, connected: Boolean(a.mandate_opened_at), ready: false, why: "Solana devnet is not reachable right now", mandate: a.mandate, owner: a.address }; }

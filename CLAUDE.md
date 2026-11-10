@@ -3,8 +3,8 @@
 Chat for trade ideas, your own agents, and paid ideas. Plan: `docs/PLAN.md` (approved 2026-11-05).
 
 Sign in with Google on the web (Privy makes EVM + Solana wallets); the extension signs in by connecting the browser or with an access key. Chat about markets and
-turn an idea into a Signal -> Trigger -> Action strategy that runs from your own wallet (Hyperliquid perps via a
-trading-only agent key, Solana spot via the mandate vault). Or create your own agent, funded only by you. Opted-in
+turn an idea into a Signal -> Trigger -> Action strategy that trades with a key you imported on the Keys page
+(Hyperliquid perps, Solana spot), after you approve each trade. Or create your own agent, funded only by you. Opted-in
 chats become scored ideas; when another user's agent profits from your idea, you get a share of that profit.
 
 ## Who is working on what
@@ -25,18 +25,21 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Claude subagent of f86b265f (backend B5) | 2026-11-09 | docs/BACKEND.md B5: user-owned agents (services/agents tick loop with cited ideas and deterministic checks, core Agent type, agents routes, Agents web pages, migration 0012) (DONE 2026-11-09: 83a5df1, 20f6bdb; unit 19, integration 7 live in practice; routes and loop not yet wired into server.ts) | services/agents, packages/core/src/agent.ts, services/api/src/agents-routes.ts, apps/web/app/agents, migration 0012 |
 | Claude subagent of f86b265f (backend B6) | 2026-11-09 | docs/BACKEND.md B6 DONE 2026-11-09 (a6a5f2b, 249f66e, 3370e25, 7275190; routes and loops not yet wired into server.ts): royalties (mandate settle fix + devnet upgrade at slot 520534492, services/settle accrual/epochs/claims/HL bills, royalty routes, Royalties page, migration 0013) | programs/mandate, programs/tests, packages/sol (IDL + epoch helpers), services/settle, services/api/src/royalty-routes.ts, apps/web/app/royalties, migration 0013 |
 | Claude subagent of f86b265f (keys N5) | 2026-11-10 | docs/KEYS.md N5 DONE 2026-11-10: always-ask trade requests (requestTrade/approveTrade gate, trade routes, propose_trade chat tool, TradeRequest card, pending strip, migration 0016); see "Trade requests (always ask)" below | services/executor, services/engine, services/agents, services/notify (describe/KINDS), services/api/src/{trade-routes,tools,chat,server}.ts, packages/ui-chat/src/cards.tsx, packages/model/prompts/chat.md, apps/web/components (pending strip), migration 0016 |
+| Claude subagent of f86b265f (keys N4) | 2026-11-10 | docs/KEYS.md N4 DONE 2026-11-10: imported trading keys (trade_keys, import/toggle/remove routes, executor key selection, direct Solana swaps, Keys page section, settings cleanup, migration 0015); see "Trading keys" below | packages/db/migrations/0015, services/api/src/{trade-keys,server}.ts, services/executor/src/{execute,sol,guard,keys}.ts, apps/web/app/{keys,settings}, apps/web/components/trade-keys.tsx |
 
 ## Rules
 
 - Testnets only (Hyperliquid testnet, Solana devnet) until the owner says mainnet. Token launch only on the owner's go.
 - Every agent belongs to a user and trades only that user's money. No house agents.
 - The model never builds raw transactions. A deterministic executor checks limits and signs.
-- Agent keys can trade, never withdraw or transfer. Users can always withdraw.
+- Keys (docs/KEYS.md): tome is not a wallet. The server holds the keys a user imported, encrypted; only the fixed
+  trade code paths in `services/executor` can use them; there is no transfer or withdraw code path, and none may
+  be added; the model never sees a key or builds a transaction. A key that is switched off is refused.
 - Every fee, split, royalty rate and limit is admin-editable (on chain where it lives on chain); never hardcoded.
 - No em dashes or en dashes anywhere (code, copy, commits). Geist sans in UI, no monospace, no tiny uppercase
   eyebrows, no hover-lift/fade-up motion.
 - No invented numbers in the UI: every figure traces to data or the screen says it does not exist yet.
-- Keys: never print or commit. LLM keys are read from `TOME_PROVIDERS_ENV`, then `~/.config/units/model.env`, then
+- Secrets: never print, log, return or commit a key. LLM keys are read from `TOME_PROVIDERS_ENV`, then `~/.config/units/model.env`, then
   `~/.config/units/providers.env`.
   Privy from `~/.config/tome/privy.env`. Testnet wallets in `~/.config/tome/`.
 - Never `pkill` by pattern; kill by PID after checking what it is. `solana config` is global: pass `-k`/`--url`.
@@ -119,6 +122,35 @@ gone: no `/api/auth/nonce`, no `/api/auth/wallet`, no `auth-wallet.ts`, no sessi
   -> `{id, token}`, `POST /api/access/:id/revoke`.
 - Config: `auth.connect_ttl_secs`, `auth.max_access_keys`, `auth.token_touch_secs`, `limits.connect_per_min`
   (start + claim, per IP).
+
+## Trading keys (docs/KEYS.md N4, built 2026-11-10)
+
+`services/api/src/trade-keys.ts`, `services/executor/src/{live-account,sol-direct}.ts`, migration 0015,
+web `apps/web/components/trade-keys.tsx` on `/keys`.
+- Kinds: `hl_api` (a Hyperliquid API wallet key plus the account it trades for), `evm_pk`, `sol_pk`. Networks come
+  from config `keys.allowed_networks` and are testnets only; mainnet is refused in code (`assertTestnet`) whatever
+  the config says. `keys.max_per_user` caps the count. EVM keys on Sepolia or Base Sepolia are stored and switched
+  only (on-chain EVM swaps are N6).
+- Routes (web sign-in only; a token caller gets 403): `GET /api/keys/trading` -> `{keys, max, networks}`,
+  `POST /api/keys/trading {kind,label,network,secret,mainAddress?}`, `POST /api/keys/trading/:id/toggle {enabled}`,
+  `POST /api/keys/trading/:id/remove`. The address is derived on the server. No route returns the key or its
+  ciphertext, and these handlers answer every error with a fixed sentence (never the request, never a parser
+  message). Keep it that way when touching them.
+- A key starts off. Import links an `accounts` row (`trade_key_id`); `liveAccount()` picks the newest key that is
+  on, else an older connection without a key, never the practice row, and throws "This key is switched off. Turn
+  it on in Keys." when every key is off. Closes read the key state fresh, so stops and targets do NOT fire on a key
+  that is off or removed (the Keys row says how many live positions that leaves).
+- Remove deletes the ciphertext (`trade_keys.key_enc` and `accounts.agent_key_enc`) and detaches the account.
+- Hyperliquid: an `hl_api` import asks `/info extraAgents` whether the API wallet is approved (`verified`,
+  `not_listed`, or `not_verified` when the check could not be made) and `maxBuilderFee` for the builder fee. An
+  imported key cannot approve the builder fee, so its orders carry the fee only if Hyperliquid already reports the
+  approval (`hlBuilder`); otherwise they go without it. OWNER DECISION PENDING: keep that, or require the approval.
+- Solana: an imported key swaps straight from its own wallet through the devnet pool (`directSwapTestammIxs` in
+  `packages/sol`: wrap, swap, unwrap, all to the same wallet), proven on devnet by `sol-direct.it.test.ts`. It
+  keeps `sol.direct_fee_reserve_lamports` back for fees and rent. The mandate vault still works for vaults that
+  exist; the web no longer offers to open one. Royalties for direct Solana trades are not built (KEYS.md follow-up).
+- The old wallet-signing Hyperliquid connect (`/api/hl/connect*`) is still served but no longer offered in the web.
+- Tests: `services/api/test/trade-keys.it.test.ts` (12), `sol-direct.it.test.ts` (2, real devnet).
 
 ## Coach (docs/COACH.md)
 

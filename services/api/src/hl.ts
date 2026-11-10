@@ -1,24 +1,36 @@
-// Connect a user's Hyperliquid account. The server makes a fresh agent (trading-only) key and keeps it
-// sealed; the user's OWN wallet (Privy embedded or the tome extension) signs approveAgent and
-// approveBuilderFee once. The server only relays those signatures. Agent keys cannot withdraw.
+// Where a user's Hyperliquid trading stands. Since docs/KEYS.md N4 the way in is an imported key on the
+// Keys page (trade-keys.ts): a Hyperliquid API key or an EVM private key, switched on by the user.
+// The older connect flow below (the server makes an agent key, the user's own wallet signs approveAgent
+// and approveBuilderFee) is kept for accounts made with it; the web app no longer offers it.
 import { z } from "zod";
 import { one, q, config } from "@tome/db";
 import { approveAgentSpec, approveBuilderFeeSpec, baseUrlFor, ExchangeClient, InfoClient, userSignedTypedData, type Network } from "@tome/hl";
-import { newEvmAgent, seal } from "@tome/executor";
+import { KeyError, keyState, liveAccount, newEvmAgent, noKeyMessage, seal } from "@tome/executor";
 
 const AGENT_DAYS = 170; // Hyperliquid allows at most 180; renew before then
 
 export async function hlStatus(userId: string) {
   const net = await config<Network>("hl.network");
-  const a = await one<any>("select * from accounts where user_id = $1 and venue = 'hyperliquid' and network = $2 and address <> 'practice' order by created_at desc limit 1", [userId, net]);
-  if (!a) return { network: net, connected: false, ready: false };
+  // the account live orders would use: an imported key that is on, else an older agent connection
+  let a: any;
+  try { a = await liveAccount(userId, "hyperliquid", net); } catch (e) {
+    if (!(e instanceof KeyError)) throw e;
+    return { network: net, connected: true, ready: false, why: e.message };
+  }
+  // an older connection that was started but never approved still shows, as not ready
+  a ??= await one<any>("select * from accounts where user_id = $1 and venue = 'hyperliquid' and network = $2 and address <> 'practice' and trade_key_id is null and agent_address is not null order by created_at desc limit 1", [userId, net]);
+  if (!a) return { network: net, connected: false, ready: false, why: noKeyMessage("hyperliquid") };
   let accountValueUsd: number | null = null;
   try {
     const st = await InfoClient.forNetwork(net).clearinghouseState(a.address);
     accountValueUsd = Number(st?.marginSummary?.accountValue ?? 0);
   } catch { /* venue unreachable: report unknown, not zero */ }
+  if (keyState(a) === "on") {
+    return { network: net, connected: true, address: a.address, agent: a.agent_address, agentValidUntil: a.agent_valid_until, builderFee: a.builder_fee_approved, accountValueUsd, ready: true, why: null, key: { id: a.trade_key_id, label: a.key_label, kind: a.key_kind } };
+  }
   const agentOk = Boolean(a.agent_key_enc && a.agent_valid_until && new Date(a.agent_valid_until) > new Date());
-  return { network: net, connected: true, address: a.address, agent: a.agent_address, agentValidUntil: a.agent_valid_until, builderFee: a.builder_fee_approved, accountValueUsd, ready: agentOk && Boolean(a.builder_fee_approved) };
+  const ready = agentOk && Boolean(a.builder_fee_approved);
+  return { network: net, connected: true, address: a.address, agent: a.agent_address, agentValidUntil: a.agent_valid_until, builderFee: a.builder_fee_approved, accountValueUsd, ready, why: ready ? null : noKeyMessage("hyperliquid") };
 }
 
 export async function hlConnectStart(userId: string, address: string) {

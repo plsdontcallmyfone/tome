@@ -1,16 +1,19 @@
 // The deterministic executor. It takes a validated Action from a running strategy and the account
 // it trades for, re-checks the strategy's limits, and either simulates the fill (practice) or signs
-// with the user's trading-only agent key (live). The model never reaches this code with raw input.
+// with a key the user imported and switched on (live; live-account.ts picks it). The key is only ever
+// used here to place and close orders: assertAgentMaySend refuses every other action type, and no
+// transfer or withdraw action is built anywhere. The model never reaches this code with raw input.
 import type { Action, Limits, StrategyMode } from "@tome/core";
 import { one, q, config, db } from "@tome/db";
 import {
-  ExchangeClient, InfoClient, assertAgentMaySend, limitOrderWire, loadPerpMarket, orderAction, updateLeverageAction, type Network,
+  ExchangeClient, InfoClient, assertAgentMaySend, limitOrderWire, loadPerpMarket, orderAction, updateLeverageAction, type BuilderFee, type Network,
 } from "@tome/hl";
 import { market } from "@tome/signals";
 import { unseal } from "./keys.ts";
 import { exitPrices, iocPrice, perpOrderSize, pnlUsd, usdOf } from "./sizing.ts";
 import { closeSolPosition, executeSol } from "./sol.ts";
 import { guardOpenOrKill } from "./guard.ts";
+import { accountWithKey, liveAccount, markKeyUsed, noKeyMessage, signRefusal } from "./live-account.ts";
 
 export interface ExecInput {
   /** absent for a one-off trade asked for in chat */
@@ -38,10 +41,34 @@ export const practiceSlipBps = async () => Number(await config<number>("hl.pract
 /** How far a live IOC order may cross the book (config hl.max_slippage_bps). */
 export const maxSlipBps = async () => Number(await config<number>("hl.max_slippage_bps"));
 
+/**
+ * The Hyperliquid account live orders go through: an imported key that is switched on, else an older
+ * agent connection. Never the practice row. Throws when the user's keys are all switched off.
+ */
 export async function hlAccount(userId: string) {
   const net = await config<Network>("hl.network");
-  const acct = await one<any>("select * from accounts where user_id = $1 and venue = 'hyperliquid' and network = $2 order by created_at desc limit 1", [userId, net]);
+  return { net, acct: await liveAccount(userId, "hyperliquid", net) };
+}
+
+/** The account for a live order, or the refusal the user reads. */
+export async function hlLiveAccount(userId: string) {
+  const { net, acct } = await hlAccount(userId);
+  if (!acct?.agent_key_enc) throw new Error(noKeyMessage("hyperliquid"));
   return { net, acct };
+}
+
+/**
+ * The builder fee attached to an order. An older connection must have approved it. An imported key cannot
+ * approve it for the user (that needs the account's own signature, which tome never asks for), so its
+ * orders carry the fee only when Hyperliquid already reports the approval; otherwise they go without it.
+ */
+export async function hlBuilder(acct: any): Promise<BuilderFee | null> {
+  if (!acct.builder_fee_approved) {
+    if (acct.trade_key_id) return null;
+    throw new Error("approve the tome builder fee first");
+  }
+  const builder = (await config<string | null>("fees.builder_address").catch(() => null)) ?? null;
+  return builder ? { b: builder, f: await config<number>("fees.hl_perp_builder_tenths_bp") } : null;
 }
 
 export async function execute(x: ExecInput): Promise<ExecResult> {
@@ -62,7 +89,6 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
   const isBuy = a.side === "long";
   // strategy budget, daily loss and expiry, then the user's account limits (guard.ts)
   await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: lev });
-  const { net, acct } = await hlAccount(x.userId);
 
   if (x.mode === "practice") {
     const px = (pre?.px ?? ctx!.mid ?? ctx!.mark) * (1 + ((isBuy ? 1 : -1) * (await practiceSlipBps())) / 10_000);
@@ -83,11 +109,11 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
     return { ok: true, status: "practice", detail: `practice ${a.side} ${sz} ${a.market} at ${px.toFixed(4)} (${lev}x, $${usd})`, orderId: order!.id, positionId: pos!.id };
   }
 
-  // live
-  if (!acct?.agent_key_enc) throw new Error("connect Hyperliquid and approve the tome agent first");
-  if (!acct.builder_fee_approved) throw new Error("approve the tome builder fee first");
-  const agentKey = unseal(acct.agent_key_enc);
-  const ex = ExchangeClient.forNetwork(agentKey, net);
+  // live: the account whose key is switched on (never the practice row)
+  const { net, acct } = await hlLiveAccount(x.userId);
+  const builder = await hlBuilder(acct);
+  const ex = ExchangeClient.forNetwork(unseal(acct.agent_key_enc), net);
+  await markKeyUsed(acct);
   const info = InfoClient.forNetwork(net);
   // an approved request carries the market metadata and a fresh price, so nothing is looked up here
   const p = x.prepared;
@@ -100,12 +126,10 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
   assertAgentMaySend(lv);
   const lvRes = await ex.postL1(lv);
   if (lvRes.status !== "ok") return { ok: false, status: "rejected", detail: `leverage: ${JSON.stringify(lvRes.response ?? lvRes)}` };
-  const builder = (await config<string | null>("fees.builder_address").catch(() => null)) ?? null;
-  const fee = await config<number>("fees.hl_perp_builder_tenths_bp");
   const act = orderAction(
     [limitOrderWire({ asset: m.assetIndex, isBuy, px: iocPrice(venuePx, isBuy, m.szDecimals, slip), sz, tif: "Ioc" })],
     "na",
-    builder ? { b: builder, f: fee } : null,
+    builder,
   );
   assertAgentMaySend(act);
   x.onSend?.();
@@ -158,8 +182,13 @@ export async function closePosition(p: any, reason: string): Promise<string> {
     await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1", [p.id, px, pnl]);
     return `closed ${p.market} (${reason}) at ${px.toFixed(4)}, ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
   }
+  // the key is read fresh, not from the caller's row: a key switched off or removed since must not sign
+  const acct = await accountWithKey(p.account_id);
+  const no = signRefusal(acct);
+  if (no) return `close ${p.market} not possible: ${no}`;
   const net = await config<Network>("hl.network");
-  const ex = ExchangeClient.forNetwork(unseal(p.agent_key_enc), net);
+  const ex = ExchangeClient.forNetwork(unseal(acct.agent_key_enc), net);
+  await markKeyUsed(acct);
   const info = InfoClient.forNetwork(net);
   const m = await loadPerpMarket(info, p.market);
   const venuePx = Number((await info.allMids())[p.market]);

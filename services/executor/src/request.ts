@@ -12,10 +12,11 @@ import { one, q, config } from "@tome/db";
 import { InfoClient, loadPerpMarket, type Network } from "@tome/hl";
 import { market } from "@tome/signals";
 import { cpOut } from "@tome/sol";
-import { execute, closePosition, hlAccount, practiceAccount, practiceSlipBps, maxSlipBps, type ExecResult } from "./execute.ts";
+import { execute, closePosition, hlBuilder, hlLiveAccount, practiceAccount, practiceSlipBps, maxSlipBps, type ExecResult } from "./execute.ts";
 import { guardOpenOrKill, LimitError, type KillResult } from "./guard.ts";
 import { exitPrices, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill, usdOf } from "./sizing.ts";
-import { assertDevnet, markFor, poolFor, solAccount, solPracticeAccount, solUsd } from "./sol.ts";
+import { assertDevnet, markFor, poolFor, solLiveAccount, solPracticeAccount, solUsd } from "./sol.ts";
+import { keyState } from "./live-account.ts";
 
 export type TradeNotify = (userId: string, event: Record<string, unknown>) => void;
 export type TradeSource = "chat" | "strategy" | "agent";
@@ -146,11 +147,10 @@ async function resolveHl(x: RequestInput) {
     slip = await practiceSlipBps();
     estSlip = slip; // a practice fill applies exactly this
   } else {
-    const { net, acct } = await hlAccount(x.userId);
-    if (!acct?.agent_key_enc) throw new Error("connect Hyperliquid and approve the tome agent first");
-    if (!acct.builder_fee_approved) throw new Error("approve the tome builder fee first");
+    const { net, acct } = await hlLiveAccount(x.userId);
+    await hlBuilder(acct); // an older connection must have approved the builder fee
     accountId = acct.id;
-    label = `Hyperliquid ${short(String(acct.address))}`;
+    label = acct.key_label ? `${acct.key_label} (Hyperliquid ${short(String(acct.address))})` : `Hyperliquid ${short(String(acct.address))}`;
     network = net;
     const info = InfoClient.forNetwork(net);
     const m = await loadPerpMarket(info, a.market);
@@ -203,10 +203,9 @@ async function resolveSol(x: RequestInput) {
     label = "Practice account";
     slip = Number(await config<number>("sol.practice_slippage_bps"));
   } else {
-    const acct = await solAccount(x.userId);
-    if (!acct?.agent_key_enc) throw new Error("open a Solana vault and fund it first");
+    const acct = await solLiveAccount(x.userId);
     accountId = acct.id;
-    label = `Solana vault ${short(String(acct.mandate))}`;
+    label = keyState(acct) === "on" ? `${acct.key_label} (Solana ${short(String(acct.address))})` : `Solana vault ${short(String(acct.mandate))}`;
     slip = Number(await config<number>("sol.max_slippage_bps"));
   }
   const ex = exitPrices(qd.px, "long", 1, a.stopPct, a.targetPct);
