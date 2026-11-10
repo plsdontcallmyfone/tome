@@ -70,3 +70,6 @@
 }
 /* dark: a card and an input share one grey, so fields in this form take the next step up */
 :root[data-theme="dark"] .tk-field .input { background: var(--sunk); }
+
+.keys-why summary { cursor: pointer; font-weight: 500; }
+.keys .set { gap: 8px; }

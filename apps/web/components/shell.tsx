@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { api, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
 import { PendingTrades } from "@/components/pending-trades";
-import { Logo, PixelField } from "@tome/ui-chat";
+import { Logo, PixelField, SignerContext } from "@tome/ui-chat";
+import { useVault } from "@tome/vault/react";
+import { signerFor, vault } from "@/lib/vault";
 
 const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
 
@@ -113,12 +115,17 @@ const BARE = new Set(["/connect"]);
 
 function Frame({ who, out, children }: { who: string; out: () => void; children: React.ReactNode }) {
   const path = usePathname();
+  // live trades are signed in this browser, by the vault, when it holds the key (cards read SignerContext)
+  const vaultState = useVault(vault);
+  const signer = useMemo(() => signerFor(vaultState), [vaultState]);
   if (BARE.has(path)) return <>{children}</>;
   return (
-    <div className="shell">
-      <Suspense><Side who={who} onSignOut={out} /></Suspense>
-      <main className="main">{children}</main>
-    </div>
+    <SignerContext.Provider value={signer}>
+      <div className="shell">
+        <Suspense><Side who={who} onSignOut={out} /></Suspense>
+        <main className="main">{children}</main>
+      </div>
+    </SignerContext.Provider>
   );
 }
 
