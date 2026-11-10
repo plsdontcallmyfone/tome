@@ -1,5 +1,6 @@
 // tome API: chat (SSE), strategies, engine and coach events (SSE), training opt-in, imported trading keys,
-// ideas (tome-1), coach (docs/COACH.md), connect-this-browser sign-in and access keys for the extension.
+// ideas (tome-1), coach (docs/COACH.md), connect-this-browser sign-in and access keys for the extension,
+// consent and data receipts with the public verify call (docs/DATA.md D1).
 // Binds to 127.0.0.1 by default (port 12201, see CLAUDE.md); the web app proxies to it.
 import http from "node:http";
 import { z } from "zod";
@@ -28,6 +29,8 @@ import { opsRoutes, allow, requestLimits, applyAdminEnv } from "./ops.ts";
 import { startCoachLoops, coachExtraRoutes } from "@tome/coach-service";
 import { market } from "@tome/signals";
 import { startIdeaLoops } from "@tome/ideas";
+import { startReceiptLoops } from "@tome/receipts";
+import { receiptRoutes, receiptsPublic, mayOptIn, NEEDS_CONSENT } from "./receipts-routes.ts";
 
 const PORT = Number(process.env.TOME_API_PORT ?? 12201);
 const HOST = process.env.TOME_API_HOST ?? "127.0.0.1";
@@ -70,6 +73,8 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ["POST", /^\/api\/me\/training$/, async (req, res, c) => {
     const { optIn } = z.object({ optIn: z.boolean() }).parse(await body(req));
+    // turning it on needs a consent in force (the Data page records which terms were accepted); off is always allowed
+    if (optIn && !(await mayOptIn(c.userId))) return json(res, 409, { error: NEEDS_CONSENT });
     await q("update users set training_opt_in = $2 where id = $1", [c.userId, optIn]);
     json(res, 200, { optIn });
   }],
@@ -167,9 +172,10 @@ const routes: [string, RegExp, Handler][] = [
   ...royaltyRoutes(json, body),
   ...coachRoutes(json, body, notify),
   ...coachExtraRoutes(json, body),
+  ...receiptRoutes(json, body),
   ...opsRoutes(json, body, () => ({
     uptimeSecs: Math.round(process.uptime()),
-    loops: { engine: process.env.TOME_ENGINE !== "0", ideas: process.env.TOME_IDEAS !== "0", coach: process.env.TOME_COACH !== "0", agents: process.env.TOME_AGENTS !== "0", settle: process.env.TOME_SETTLE !== "0" },
+    loops: { engine: process.env.TOME_ENGINE !== "0", ideas: process.env.TOME_IDEAS !== "0", coach: process.env.TOME_COACH !== "0", agents: process.env.TOME_AGENTS !== "0", settle: process.env.TOME_SETTLE !== "0", receipts: process.env.TOME_RECEIPTS !== "0" },
     eventStreams: [...listeners.values()].reduce((n, s) => n + s.size, 0),
   })),
 ];
@@ -189,6 +195,8 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     // the extension's connect start and claim need no session yet (per-IP limit inside)
     if (await accessPublic(req, res, url.pathname, json, body)) return;
+    // the public receipt check and the terms text need no sign-in either (per-IP limit inside)
+    if (await receiptsPublic(req, res, url.pathname, json, body)) return;
     if (url.pathname === "/api/ready") { await one("select 1"); return json(res, 200, { ready: true }); }
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, privy: Boolean(PRIVY_APP_ID), devAuth: process.env.TOME_DEV_AUTH === "1" });
     for (const [method, re, h] of routes) {
@@ -234,3 +242,4 @@ if (process.env.TOME_COACH !== "0") startCoachLoops(notify);
 if (process.env.TOME_TELEGRAM !== "0") startTelegram();
 if (process.env.TOME_AGENTS !== "0") startAgentLoops(notify, agentDeps());
 if (process.env.TOME_SETTLE !== "0") startSettleLoops();
+if (process.env.TOME_RECEIPTS !== "0") startReceiptLoops();

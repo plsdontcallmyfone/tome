@@ -11,6 +11,7 @@ import path from "node:path";
 import { PublicKey, type Keypair } from "@solana/web3.js";
 import { q, one, db, config } from "@tome/db";
 import { MandateClient, keypairFromFile } from "@tome/sol";
+import { creditPayment } from "@tome/receipts";
 import { split, gainAbove, allot, type ClosedPos, type IdeaInfo, type SplitCtx, type SplitResult } from "./split.ts";
 
 /** A database client inside a transaction. */
@@ -242,6 +243,20 @@ export async function recoverPending(): Promise<number> {
   return n;
 }
 
+/**
+ * A royalty share was credited to an author: the receipt of that idea gets `payment_credited` (docs/DATA.md
+ * D1). The receipt carries the time only, never the amount. Authors without a receipt (no consent) are skipped.
+ */
+export async function creditReceipts(accrualId: number, log: (s: string) => void = () => {}): Promise<number> {
+  const rows = await q<{ idea_id: string; payee_user: string; at: Date }>(
+    "select idea_id, payee_user, min(created_at) as at from royalties where accrual_id = $1 and status = 'owed' and payee_user is not null and idea_id is not null group by idea_id, payee_user", [accrualId]);
+  let n = 0;
+  for (const r of rows) {
+    try { if (await creditPayment("idea", r.idea_id, r.payee_user, new Date(r.at))) n++; } catch (e) { log(`receipt for idea ${r.idea_id}: ${(e as Error).message}`); }
+  }
+  return n;
+}
+
 /** One pass over every account with closed live positions not yet handled (`onlyAccounts` narrows it, for tests). */
 export async function accrueOnce(onBill: (c: Pg, accrualId: number, amountUsdc: string) => Promise<void>, log: (s: string) => void = () => {}, onlyAccounts?: string[]): Promise<AccrualResult[]> {
   const cfg = await royaltyCfg();
@@ -257,6 +272,7 @@ export async function accrueOnce(onBill: (c: Pg, accrualId: number, amountUsdc: 
     try {
       const res = acct.venue === "solana" ? await accrueSolana(acct, positions, cfg) : await accrueHyperliquid(acct, positions, cfg, onBill);
       out.push(...res);
+      for (const r of res) await creditReceipts(r.accrualId, log);
     } catch (e) {
       log(`account ${accountId}: ${(e as Error).message}`);
     }

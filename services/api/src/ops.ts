@@ -9,9 +9,10 @@ import { q, one, config, setConfig } from "@tome/db";
 const buckets = new Map<string, { tokens: number; at: number }>();
 /**
  * True when the call may go ahead. `perMin` comes from config (limits.chat_per_min, limits.api_per_min;
- * limits.connect_per_min for the sign-in calls made before there is a user, keyed by IP).
+ * limits.connect_per_min for the sign-in calls made before there is a user and limits.verify_per_min for
+ * the public receipt check, both keyed by IP).
  */
-export function allow(userId: string, kind: "chat" | "api" | "connect", perMin: number, now = Date.now()): boolean {
+export function allow(userId: string, kind: "chat" | "api" | "connect" | "verify", perMin: number, now = Date.now()): boolean {
   const k = `${kind}:${userId}`;
   const b = buckets.get(k) ?? { tokens: perMin, at: now };
   b.tokens = Math.min(perMin, b.tokens + ((now - b.at) / 60_000) * perMin);

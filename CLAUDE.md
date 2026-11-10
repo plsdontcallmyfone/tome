@@ -26,6 +26,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Claude subagent of f86b265f (backend B6) | 2026-11-09 | docs/BACKEND.md B6 DONE 2026-11-09 (a6a5f2b, 249f66e, 3370e25, 7275190; routes and loops not yet wired into server.ts): royalties (mandate settle fix + devnet upgrade at slot 520534492, services/settle accrual/epochs/claims/HL bills, royalty routes, Royalties page, migration 0013) | programs/mandate, programs/tests, packages/sol (IDL + epoch helpers), services/settle, services/api/src/royalty-routes.ts, apps/web/app/royalties, migration 0013 |
 | Claude subagent of f86b265f (keys N5) | 2026-11-10 | docs/KEYS.md N5 DONE 2026-11-10: always-ask trade requests (requestTrade/approveTrade gate, trade routes, propose_trade chat tool, TradeRequest card, pending strip, migration 0016); see "Trade requests (always ask)" below | services/executor, services/engine, services/agents, services/notify (describe/KINDS), services/api/src/{trade-routes,tools,chat,server}.ts, packages/ui-chat/src/cards.tsx, packages/model/prompts/chat.md, apps/web/components (pending strip), migration 0016 |
 | Claude subagent of f86b265f (keys N4) | 2026-11-10 | docs/KEYS.md N4 DONE 2026-11-10: imported trading keys (trade_keys, import/toggle/remove routes, executor key selection, direct Solana swaps, Keys page section, settings cleanup, migration 0015); see "Trading keys" below | packages/db/migrations/0015, services/api/src/{trade-keys,server}.ts, services/executor/src/{execute,sol,guard,keys}.ts, apps/web/app/{keys,settings}, apps/web/components/trade-keys.tsx |
+| Claude subagent of f86b265f (data D1) | 2026-11-10 | docs/DATA.md D1 DONE 2026-11-10: consent versions, data receipts (trace-v1.0), Solana + Trace anchors, verify API, /verify and /data pages, migration 0017; see "Data receipts and consent" below | services/receipts, packages/db/migrations/0017, services/api/src/{receipts-routes,server,ops}.ts, hooks in services/{ideas,coach,settle}, apps/web/app/{verify,data,settings,coach}, apps/web/components/shell.tsx |
 
 ## Rules
 
@@ -51,7 +52,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 ## Layout
 
 apps/web (Next 16), apps/extension (MV3 side panel, no wallet), packages/{core,db,hl,sol,model,coach,ui-chat},
-services/{api,signals,engine,executor,ideas,coach,notify,agents,settle}, programs/{mandate,testamm} (Anchor).
+services/{api,signals,engine,executor,ideas,coach,notify,agents,settle,receipts}, programs/{mandate,testamm} (Anchor).
 
 ## Programs (programs/, Anchor 0.31.1)
 
@@ -162,7 +163,7 @@ Routes `/api/coach/*`, chat tool `my_trading`. Thresholds: user rules, else `coa
 ## Backend (docs/BACKEND.md, built 2026-11-09/10)
 
 Everything runs inside the API process (`services/api/src/server.ts` wires routes and loops). Each loop has an
-off switch: `TOME_ENGINE`, `TOME_IDEAS`, `TOME_COACH`, `TOME_AGENTS`, `TOME_SETTLE`, `TOME_TELEGRAM` (`=0`).
+off switch: `TOME_ENGINE`, `TOME_IDEAS`, `TOME_COACH`, `TOME_AGENTS`, `TOME_SETTLE`, `TOME_TELEGRAM`, `TOME_RECEIPTS` (`=0`).
 Use `TOME_SETTLE=0 TOME_AGENTS=0` for API instances started by tests (the settle loop settles on chain).
 - Solana: `packages/sol` (mandate client, devnet only) + executor Solana branch; routes `/api/sol/*` (user signs
   open/deposit/withdraw/limits; tome's sealed key only swaps within the on-chain limits). One vault per owner wallet.
@@ -206,6 +207,53 @@ tome asks before every trade, after it has a plan. `services/executor/src/reques
   then `node apps/web/e2e/trade-cards.mjs <chatId>` (headless).
 - Not built: a user-asked close of a one-off position from chat (stops, targets and stop-everything close it).
   Live Hyperliquid approve is written (prepared asset index and price) but unproven without testnet USDC.
+
+## Data receipts and consent (docs/DATA.md D1, built 2026-11-10)
+
+`services/receipts` (`@tome/receipts`), `services/api/src/receipts-routes.ts`, migration 0017, web `/data` and `/verify`.
+- One consent ("Teach tome"): `terms_versions` (kind tos or privacy, hash = sha256 of the text as served) and
+  `consents`. Accept (`POST /api/consent/accept {tos_version, privacy_version}`, must be the versions in force)
+  sets `users.training_opt_in` and `users.teach_opt_in`; withdraw (`POST /api/consent/withdraw`) clears both, sets
+  `chats.train` false and appends `consent_withdrawn` to every receipt of the user. `GET /api/consent` gives the
+  terms and the state. The older switches (`POST /api/me/training`, `/api/coach/teach`) answer 409 when asked to
+  turn on without a consent in force; off always works. The web has one control, on `/data`.
+- THE TERMS TEXT IS A DRAFT ("draft-1", seeded by the migration) pending the owner's approval, and marked so in
+  the UI. A new version is a new `terms_versions` row; never edit a row (its hash is inside receipts).
+- A receipt (`data_receipts`, history in `receipt_events`, seq 0 = registered) is trace-v1.0 metadata: content
+  hash, size, `contributor.anon_id`, the consent versions and hashes, app, timestamps, `provider_payload {kind,
+  schema}` plus a short per-kind list of public fields (`PUBLIC_FIELDS` in `receipt.ts`; anything else throws).
+  Never content, amounts, markets, addresses, names or internal ids: anchors are public. `issueReceipt` returns
+  null without a consent in force. `metadata_root` = "sha256:" + sha256 of the sorted-key compact JSON without
+  the top-level `attestation` (`canonical.ts`).
+- Ids: `anonId(userId)` and `sourceRecordId(kind, recordId)` are HMAC-SHA256 under the secret in
+  `~/.config/tome/receipt-secret` (`TOME_RECEIPT_SECRET_FILE` overrides; made on first use, mode 0600). Never
+  print it; losing it changes every id from then on. Back it up before the first real receipt.
+- Updates (`updateReceipt`: `payment_credited`, `consent_withdrawn`, `corrected`) carry the full state, chain
+  by `prev_metadata_root`, and stop at 100 per receipt (Trace's cap; `receipts.max_updates` can only lower it).
+  Only the first payment credit is stamped, time only.
+- Hooks: an idea when it is stored or published (`receiptForIdea` in `services/ideas/src/pipeline.ts`); a trade
+  fingerprint of a proven address (`receiptTrades` in the coach learning pass); a royalty share credited to an
+  author (`creditReceipts` in `services/settle/src/accrue.ts`). The `tome-ideas` and `tome-trades` commits are
+  unchanged; their signer and devnet check now live in `services/receipts/src/memo.ts`.
+- Anchors (`receipts.anchors`, loop every `receipts.batch_secs`, `TOME_RECEIPTS=0` turns it off): `solana` writes
+  the merkle root of a batch's metadata roots to a devnet memo `tome-receipts:<batch>:<root>` and stores each
+  receipt's merkle path in `receipt_anchors.proof` (devnet only, refused otherwise). `trace` posts to the DATA
+  Foundation's Trace (docs.datafdn.org/trace/integration) and runs only when `receipts.anchors` includes
+  "trace", `receipts.trace_provider` is set and `~/.config/tome/trace.env` holds `TRACE_API_KEY=`; otherwise it
+  is skipped and says so once. OWNER: Trace write access is by invitation; ask the DATA Foundation for provider
+  keys (staging first). The production host is refused in code. The provider policy is sent only once
+  `receipts.public_base` (the API's public address, used for the terms links) is set.
+- Public, no sign-in, per-IP limit `limits.verify_per_min`: `POST /api/verify {hashes}` (content hashes or
+  receipt roots, at most `receipts.verify_max_hashes`) and `GET /api/terms/<kind>/<version>` (the text a hash
+  names). `GET /api/receipts` is the caller's own list. `/verify` renders outside the sign-in gate (`PUBLIC` in
+  `apps/web/components/shell.tsx`), hashes dropped files in the browser, and re-checks each root and merkle
+  path in the browser.
+- Not built: decision and feedback receipts (D3, D4; the kinds exist), re-registering old records after a
+  user withdraws and accepts again (their old receipts stay marked withdrawn), attestation signatures.
+- Tests: `services/receipts` (27, one real devnet memo when the devnet key is present),
+  `services/api/test/receipts.it.test.ts` (8, starts its own API on 12234). Pages by hand: an API on 12231
+  against tome_test, `npx tsx evals/receipts-seed.ts reset|issue` in services/api, then
+  `node apps/web/e2e/data-pages.mjs first|full|withdraw` (headless).
 
 ## Running locally
 

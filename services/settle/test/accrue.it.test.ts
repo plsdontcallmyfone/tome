@@ -4,9 +4,16 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
 import http from "node:http";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { acceptConsent, activeTerms, issueReceipt, sourceRecordId } from "@tome/receipts";
 import { q, one, db } from "@tome/db";
 import { signUserSignedAction, USD_SEND_SIGN_TYPES } from "@tome/hl";
 import { accrueOnce, createBill, billPayStart, billPayFinish, markOverdue, ideaPoolAllowed, royaltySummary, usdcString } from "../src/index.ts";
+
+// receipts use a throwaway id secret in tests, never the real one in ~/.config/tome
+process.env.TOME_RECEIPT_SECRET_FILE ??= path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tome-receipts-")), "receipt-secret");
 
 const PORT = 12228;
 // the well-known public test key (never holds funds)
@@ -75,6 +82,10 @@ test("practice positions never pay", async () => {
 
 let billId = 0;
 test("a profitable close accrues royalty on the gain, split with lineage; bad citations are dropped with reasons", async () => {
+  // alice accepted the data terms and her idea has a public receipt; pat (the parent's author) did not
+  const terms = await activeTerms();
+  await acceptConsent(U.alice, terms.tos.version, terms.privacy.version);
+  const receipt = (await issueReceipt({ kind: "idea", recordId: I.CHILD, contentSha256: crypto.createHash("sha256").update(`child-${tag}`).digest("hex"), sizeBytes: 40, userId: U.alice }))!;
   await closedPosition(200);
   const [r] = (await accrueOnce(createBill, undefined, [accountId])).filter((x) => x.payer === U.payer);
   expect(r).toBeTruthy();
@@ -97,6 +108,15 @@ test("a profitable close accrues royalty on the gain, split with lineage; bad ci
   billId = Number(bill.id);
   // the same positions are never charged twice
   expect((await accrueOnce(createBill, undefined, [accountId])).filter((x) => x.payer === U.payer)).toEqual([]);
+  // the credit is stamped on alice's receipt: the time only, never the amount
+  const rec = await one<any>("select seq, metadata from data_receipts where id = $1", [receipt.id]);
+  expect(rec.seq).toBe(1);
+  expect(rec.metadata.timestamps.payment_credited_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  expect(rec.metadata.provider_payload.reason).toBe("payment_credited");
+  expect(JSON.stringify(rec.metadata)).not.toMatch(/amount|usdc|"7|royalt/i);
+  expect((await one<any>("select reason from receipt_events where receipt_id = $1 and seq = 1", [receipt.id])).reason).toBe("payment_credited");
+  // pat was credited too but never consented, so there is no receipt to stamp
+  expect(await one("select 1 from data_receipts where source_record_id = $1", [sourceRecordId("idea", I.PARENT)])).toBeNull();
 });
 
 test("high-water mark: a loss, then a smaller win, pays nothing; only new highs pay", async () => {

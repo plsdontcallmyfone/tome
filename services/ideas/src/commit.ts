@@ -1,15 +1,10 @@
 // Priority proof: new hashes are batched into a merkle root and written to a Solana memo (devnet).
 // The batch's slot is the timestamp; the leaves are stored so anyone can rebuild the proof. Two kinds
 // share the code: idea hashes (tome-ideas) and fingerprints of real round trips (tome-trades).
-import fs from "node:fs";
-import os from "node:os";
-import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction, sendAndConfirmTransaction } from "@solana/web3.js";
-import { q, one, config } from "@tome/db";
+import { q, one } from "@tome/db";
 import { merkleRoot } from "@tome/model";
-
-const MEMO = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
-const KEY = process.env.TOME_COMMIT_KEY ?? `${os.homedir()}/.config/tome/devnet-deployer.json`;
-const RPC = process.env.TOME_SOL_RPC ?? "https://api.devnet.solana.com";
+// the signer, the connection and the devnet check are shared with the receipt anchors (tome-receipts)
+import { assertDevnet, sendMemo } from "@tome/receipts";
 
 export interface CommitResult { batch: string; root: string; tx: string | null; n: number }
 
@@ -27,21 +22,16 @@ export interface CommitSource {
 
 /** Batch pending hashes into a merkle root and write it to a devnet memo. Null when nothing is pending. */
 export async function commitHashes(src: CommitSource): Promise<CommitResult | null> {
-  const network = await config<string>("sol.network");
-  if (network !== "devnet") throw new Error(`commits run on devnet only (sol.network is ${network})`);
+  const network = await assertDevnet("commits");
   const pending = await src.pending();
   if (pending.length === 0) return null;
   const hashes = pending.map((p) => p.hash);
   const root = merkleRoot(hashes);
   const batch = await src.open(root, hashes, network, pending.map((p) => p.id));
   try {
-    const payer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(KEY, "utf8"))));
-    const conn = new Connection(RPC, "confirmed");
-    const ix = new TransactionInstruction({ programId: MEMO, keys: [], data: Buffer.from(`${src.prefix}:${batch}:${root}`) });
-    const sig = await sendAndConfirmTransaction(conn, new Transaction().add(ix), [payer], { commitment: "confirmed" });
-    const st = await conn.getSignatureStatus(sig);
-    await src.close(batch, { tx: sig, slot: st.value?.slot ?? null });
-    return { batch, root, tx: sig, n: hashes.length };
+    const sent = await sendMemo(`${src.prefix}:${batch}:${root}`);
+    await src.close(batch, { tx: sent.tx, slot: sent.slot });
+    return { batch, root, tx: sent.tx, n: hashes.length };
   } catch (e) {
     await src.close(batch, { error: (e as Error).message.slice(0, 300) });
     return { batch, root, tx: null, n: hashes.length };

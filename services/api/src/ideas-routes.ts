@@ -3,7 +3,7 @@ import http from "node:http";
 import { z } from "zod";
 import { q, one } from "@tome/db";
 import { manifest, conservative, ITEMS } from "@tome/model";
-import { findIdeas, activeScorer, untradeable } from "@tome/ideas";
+import { findIdeas, activeScorer, untradeable, receiptForIdea } from "@tome/ideas";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 
@@ -49,6 +49,8 @@ export function ideaRoutes(json: Json, body: (req: http.IncomingMessage) => Prom
       const { visibility } = z.object({ visibility: z.enum(["public", "private"]) }).parse(await body(req));
       const row = await one("update ideas set visibility = $3 where id = $1 and author_id = $2 and status <> 'merged' returning id, visibility", [m[1], c.userId, visibility]);
       if (!row) return json(res, 404, { error: "not found" });
+      // publishing registers the idea's receipt if the author consents and it has none yet (docs/DATA.md D1)
+      if (visibility === "public") await receiptForIdea(m[1]!);
       json(res, 200, row);
     }],
     ["GET", /^\/api\/leaderboard$/, async (_q, res) => {

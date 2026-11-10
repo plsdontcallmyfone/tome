@@ -151,7 +151,7 @@ type Body = (req: http.IncomingMessage) => Promise<any>;
 type H = (req: http.IncomingMessage, res: http.ServerResponse, c: { userId: string; tokenId?: string }, m: RegExpMatchArray) => Promise<void>;
 
 /** The caller's address for the per-IP limit. Behind the local reverse proxy it is the hop the proxy added. */
-function clientIp(req: http.IncomingMessage): string {
+export function clientIp(req: http.IncomingMessage): string {
   const peer = req.socket?.remoteAddress ?? "unknown";
   const fwd = req.headers["x-forwarded-for"];
   if (typeof fwd === "string" && /^(::1|::ffff:127\.|127\.)/.test(peer)) return fwd.split(",").pop()!.trim() || peer;

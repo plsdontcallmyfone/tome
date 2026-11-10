@@ -8,11 +8,15 @@ import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { q, one, db } from "@tome/db";
 import { commitTradeBatch, realTradeRows } from "@tome/ideas";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { acceptConsent, withdrawConsent, activeTerms, anonId } from "@tome/receipts";
 import {
   linkAddress, listAddresses, getRules, deleteCoachData, setTeachOptIn, recordEvent, coachEvents, dataSummary,
   proposeRules, confirmRules, dismissRules, seedRulesFromStrategies, ruleDefaults,
   proveAddressStart, proveAddressFinish, recoverPersonalSign,
-  computeOutcomes, rateTraders, saveProfiles, linkTrades, fingerprintTrades, refitHabits, habitCosts, habitRows, traderRating, buildProfile,
+  computeOutcomes, rateTraders, saveProfiles, linkTrades, fingerprintTrades, receiptTrades, refitHabits, habitCosts, habitRows, traderRating, buildProfile,
   tripOutcome, rateGames, benchFor, researchTicker, coachExtraRoutes,
 } from "../src/index.ts";
 
@@ -25,6 +29,9 @@ function personalSign(message: string, keyHex = KEY): string {
   const s = secp256k1.sign(digest, keyHex);
   return "0x" + s.toCompactHex() + (27 + s.recovery).toString(16);
 }
+
+// receipts use a throwaway id secret in tests, never the real one in ~/.config/tome
+process.env.TOME_RECEIPT_SECRET_FILE ??= path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tome-receipts-")), "receipt-secret");
 
 const DAY = 86_400_000;
 let user = "", other = "", linkedId = "";
@@ -239,6 +246,37 @@ test("fingerprints of an opted-in user's closed trades go into one devnet memo, 
   expect(c.tx).toBe(r.tx);
   expect(c.hashes).toHaveLength(r.n);
   expect((await dataSummary(user)).fingerprintsOnChain).toBeGreaterThanOrEqual(63);
+}, 120_000);
+
+test("trade fingerprints get public receipts only for a proven address of a user who accepted the data terms", async () => {
+  const mine = () => one<{ n: number }>("select count(*)::int as n from data_receipts where user_id = $1 and kind = 'trade'", [user]).then((r) => r!.n);
+  // opted in the old way but no recorded consent: nothing is issued
+  await receiptTrades();
+  expect(await mine()).toBe(0);
+  const t = await activeTerms();
+  await acceptConsent(user, t.tos.version, t.privacy.version);
+  await receiptTrades();
+  const prints = (await one<{ n: number }>("select count(*)::int as n from trade_fingerprints f join linked_addresses l on l.id = f.linked_id and l.proven where f.user_id = $1", [user]))!.n;
+  expect(prints).toBeGreaterThanOrEqual(63);
+  expect(await mine()).toBe(prints);
+  const before = await mine();
+  await receiptTrades();   // nothing is issued twice
+  expect(await mine()).toBe(before);
+  const rec = await one<any>("select content_sha256, metadata from data_receipts where user_id = $1 and kind = 'trade' limit 1", [user]);
+  expect(await one("select 1 from trade_fingerprints where user_id = $1 and hash = $2", [user, rec.content_sha256])).not.toBeNull();
+  expect(rec.metadata.contributor.anon_id).toBe(anonId(user));
+  expect(rec.metadata.provider_payload).toEqual({ kind: "trade", schema: "tome-trade-v1", venue: "hyperliquid", network: "mainnet" });
+  const text = JSON.stringify(rec.metadata).toLowerCase();
+  expect(text).not.toContain(ADDR.slice(2, 12));
+  expect(text).not.toMatch(/pnl|entry|coin|max_size|address/);
+  expect((await one<{ n: number }>("select count(*)::int as n from data_receipts where user_id = $1", [other]))!.n).toBe(0);
+  // withdrawing marks them all and nothing new is issued
+  const w = await withdrawConsent(user);
+  expect(w.receipts).toBe(before);
+  await receiptTrades();
+  expect(await mine()).toBe(before);
+  // the rest of this file runs with the user opted in, as before
+  await acceptConsent(user, t.tos.version, t.privacy.version);
 }, 120_000);
 
 test("research: templated from live data, cached per ticker, budgeted per hour; a summary with a made-up figure is dropped", async () => {

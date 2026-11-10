@@ -1,0 +1,83 @@
+/* Data and Verify pages. Tokens and base classes come from @tome/ui-chat/styles.css and globals.css. */
+
+/* consent */
+.dt-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--faint); white-space: nowrap; }
+.dt-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--mute); }
+.dt-state.on { color: var(--good); }
+.dt-state.on i { background: var(--good); }
+.dt-lead { padding: 14px 16px 0; color: var(--dim); font-size: 14px; line-height: 20px; }
+.dt-tabs { display: flex; align-items: center; gap: 12px; padding: 12px 16px 8px; flex-wrap: wrap; }
+.dt-tabs .faint { margin-left: auto; overflow-wrap: anywhere; }
+.dt-terms { margin: 0 16px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--inset); max-height: 300px; overflow-y: auto; scrollbar-width: thin; white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 21px; color: var(--dim); overflow-wrap: anywhere; }
+.dt-act { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; }
+.dt-act .grow { color: var(--dim); font-size: 13px; line-height: 18px; min-width: 200px; }
+.dt-confirm { margin: 14px 16px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--inset); display: flex; flex-direction: column; gap: 10px; }
+.dt-confirm ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 18px; color: var(--dim); }
+.dt-confirm b { font-weight: 550; color: var(--text); }
+.dt-confirm .row { flex-wrap: wrap; }
+
+/* counts */
+.dt-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dt-count { padding: 14px 16px; border-right: 2px dotted var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dt-count:last-child { border-right: 0; }
+.dt-count b { font-size: 24px; line-height: 32px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.dt-count span { font-size: 13px; line-height: 16px; color: var(--faint); }
+
+/* receipts table */
+.dt .tbl td { vertical-align: middle; }
+.dt-nw { white-space: nowrap; }
+.dt-hash { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.dt-hash .btn { height: 24px; padding: 0 8px; font-size: 12px; }
+.dt .tbl a, .vf a { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.dt .tbl a:hover, .vf a:hover { text-decoration-color: var(--faint); }
+.dt-more { display: flex; justify-content: center; padding: 12px 16px; border-top: 2px dotted var(--line); }
+
+/* verify: a public page with its own top bar */
+.vf { min-height: 100vh; background: var(--page); }
+.vf-bar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.vf-bar .logo { text-decoration: none; }
+.vf-bar span { font-size: 14px; font-weight: 500; color: var(--faint); }
+.vf-bar .btn { margin-left: auto; text-decoration: none; }
+.vf-main { max-width: 760px; margin: 0 auto; padding: 32px 16px 96px; }
+.vf-main > .card { margin-bottom: 16px; }
+.vf-in { padding: 14px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.vf-in textarea { width: 100%; min-height: 112px; resize: vertical; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.vf-drop { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; text-align: center; padding: 16px; border-radius: var(--radius-sm); background: var(--inset); color: var(--dim); font-size: 13px; line-height: 18px; cursor: pointer; transition: background-color 0.2s ease-out; }
+.vf-drop:hover, .vf-drop.over { background: var(--panel-2); color: var(--text); }
+.vf-drop input { display: none; }
+.vf-files { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
+.vf-files li { display: flex; gap: 8px; min-width: 0; }
+.vf-files b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.vf-files span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vf-res { padding: 14px 16px; border-bottom: 2px dotted var(--line); display: flex; flex-direction: column; gap: 10px; }
+.vf-res:last-child { border-bottom: 0; }
+.vf-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vf-head b { font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.vf-rec { border-radius: var(--radius-sm); background: var(--inset); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.vf-rec .kv dd { overflow-wrap: anywhere; min-width: 0; }
+.vf-h { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--faint); }
+.vf-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 18px; }
+.vf-list li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.vf-list .num { color: var(--faint); min-width: 18px; }
+.vf-list .faint { overflow-wrap: anywhere; }
+.vf-explain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+.vf-explain > div { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.vf-explain > div:first-child { border-right: 2px dotted var(--line); }
+.vf-explain h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 550; }
+.vf-explain ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 18px; color: var(--dim); }
+
+@media (max-width: 760px) {
+  .dt-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dt-count:nth-child(2) { border-right: 0; }
+  .dt-count:nth-child(-n + 2) { border-bottom: 2px dotted var(--line); }
+  .dt-tabs .faint { margin-left: 0; flex-basis: 100%; }
+  .dt .tbl th, .dt .tbl td { padding-left: 12px; padding-right: 12px; }
+  /* phone: the fingerprint links to the verify page, where it can be copied; the column makes room for Anchored */
+  .dt-hash .btn { display: none; }
+  .dt .tbl th, .dt .tbl td { padding-left: 10px; padding-right: 6px; }
+  .dt .tbl span.small { display: block; }
+  .dt .tbl td.dt-nw { white-space: normal; }
+  .vf-main { padding-top: 20px; }
+  .vf-explain { grid-template-columns: minmax(0, 1fr); }
+  .vf-explain > div:first-child { border-right: 0; border-bottom: 2px dotted var(--line); }
+}

@@ -71,7 +71,7 @@ export default function CoachPage() {
         <div>
           <RulesCard rules={d.rules} defaults={defaults} onSaved={load} onError={setErr} />
           <Accounts rows={d.addresses} onChange={load} onError={setErr} />
-          <Teach on={d.teach} onChange={load} />
+          <Teach on={d.teach} />
           <YourData data={learn?.data} onDeleted={load} onError={setErr} />
         </div>
       </div>
@@ -271,16 +271,16 @@ function Accounts({ rows, onChange, onError }: { rows: any[]; onChange: () => vo
   );
 }
 
-function Teach({ on, onChange }: { on: boolean; onChange: () => void }) {
-  const toggle = async () => { await api("/api/coach/teach", { body: { on: !on } }); onChange(); };
+// the switch moved to the Data page: one consent, with the terms it was given under (docs/DATA.md D1)
+function Teach({ on }: { on: boolean }) {
   return (
     <div className="card">
-      <div className="setting">
+      <div className="setting" style={{ alignItems: "center" }}>
         <div className="grow">
-          <div style={{ fontWeight: 600 }}>Teach tome with my trading</div>
-          <div className="muted small">Off: your trades only shape your own coaching. On: trades on accounts you proved also help tome's shared models, counted by your track record, and a fingerprint of each closed trade is timestamped on Solana devnet. The trades themselves stay private.</div>
+          <div style={{ fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>Teach tome with my trading {on ? <span className="chip good">On</span> : <span className="chip">Off</span>}</div>
+          <div className="muted small">Off: your trades only shape your own coaching. On: trades on accounts you proved also help tome's shared models, counted by your track record, and each closed trade gets a public receipt that holds a fingerprint only. You turn it on or off on the Data page, where the terms are.</div>
         </div>
-        <button className="switch" role="switch" aria-checked={on} aria-label="Teach tome with my trading" onClick={toggle} />
+        <a className="btn small" href="/data" style={{ textDecoration: "none" }}>Open Data</a>
       </div>
     </div>
   );

@@ -52,7 +52,7 @@ export default function IdeasPage() {
       {optIn === false && (
         <div className="card card-b row" style={{ marginBottom: 16 }}>
           <span className="grow">Your chats are not turned into ideas. You can still save one by asking in chat ("save this idea").</span>
-          <Link className="btn small" href="/settings">Settings</Link>
+          <Link className="btn small" href="/data">Data</Link>
         </div>
       )}
 

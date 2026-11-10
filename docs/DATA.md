@@ -14,6 +14,15 @@ So: build receipts exactly in Kled's format behind a small adapter (so the ancho
 
 ### D1. Consent and receipts (the Kled record)
 
+Status: BUILT 2026-11-10 (`services/receipts`, migration 0017, `/data` and `/verify`; details in CLAUDE.md,
+"Data receipts and consent"). Receipts anchor on Solana devnet today. Still open, both with the owner: Trace
+write access (the adapter is written and tested against a stand-in for the documented endpoints, but tome has no
+provider keys; ask the DATA Foundation), and the terms text, which ships as "draft-1" and is marked as a draft.
+What differs from the sketch below: updates live in `receipt_events` and anchors in `receipt_anchors` (one
+receipt can be on both anchors), receipts get their own memo (`tome-receipts:`) instead of sharing the idea
+memo, and the time a record itself was made is left out of the receipt (an exact trade or post time can point
+at a person).
+
 - **Consent, versioned:** `terms_versions` (version, hash, uri, kind tos|privacy, effective_at) and `consents` (user, version, accepted_at, withdrawn_at). The two switches today (`training_opt_in`, `teach_opt_in`) become one "Teach tome" consent that records which version was accepted and when. Withdrawing stops all future use and writes a lifecycle event.
 - **Receipts:** `data_receipts` (id, user, kind idea|trade|decision|feedback, source_record_id, content_sha256, metadata_json in `trace-v1.0` shape, metadata_root, seq, prev_metadata_root, anchor, anchor_ref, created_at).
   - `file.content_sha256` = hash of the canonical record JSON (reuse the idea and trade leaf hashing in `services/ideas/src/merkle.ts` and `packages/coach/src/learn.ts`), `mime_type: application/json`, `media_category: document`.

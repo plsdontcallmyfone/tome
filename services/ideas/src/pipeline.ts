@@ -4,9 +4,10 @@ import type { Idea } from "@tome/core";
 import { isFalsifiable } from "@tome/core";
 import { q, one, config } from "@tome/db";
 import {
-  manifest, embed, ideaText, cosine, ideaHash, distill, sanitize, judge, features, predict, priorParams, composite, rankIdeas,
+  manifest, embed, ideaText, cosine, ideaHash, canonical, distill, sanitize, judge, features, predict, priorParams, composite, rankIdeas,
   type Items, type LinearParams,
 } from "@tome/model";
+import { issueReceipt } from "@tome/receipts";
 import { openPaperTrade } from "./papertrade.ts";
 
 export interface IdeaRow {
@@ -38,6 +39,25 @@ const sameCatalyst = (a: Idea, b: Idea) => {
   if (ta.size === 0 && tb.size === 0) return true;
   return [...ta].some((t) => tb.has(t));
 };
+
+/**
+ * The public receipt of an idea (docs/DATA.md D1): its hash, never its text. Issued when the idea is stored
+ * and again (a no-op if it exists) when it is published. Nothing is issued for a user without a consent in
+ * force. A failure here never blocks the idea: it is logged and the idea stands.
+ */
+export async function receiptForIdea(ideaId: string): Promise<void> {
+  try {
+    const i = await one<{ author_id: string; content_hash: string; body: Idea; source: string; model_version: string | null; status: string }>(
+      "select author_id, content_hash, body, source, model_version, status from ideas where id = $1", [ideaId]);
+    if (!i || i.status === "merged") return;
+    await issueReceipt({
+      kind: "idea", recordId: ideaId, contentSha256: i.content_hash, sizeBytes: Buffer.byteLength(canonical(i.body)), userId: i.author_id,
+      payload: { source: i.source, model_version: i.model_version ?? undefined },
+    });
+  } catch (e) {
+    console.error(`[ideas] receipt for ${ideaId}: ${(e as Error).message}`);
+  }
+}
 
 export interface CreateInput { authorId: string; chatId: string | null; title: string; idea: Idea; source: "chat" | "saved"; visibility?: "public" | "private" }
 
@@ -78,6 +98,7 @@ export async function createIdea(x: CreateInput): Promise<{ id: string; status: 
   );
   const parents = pool.filter((p) => p.sim >= childAt && p.sim < mergeAt && p.r.author_id !== x.authorId).slice(0, 3).map((p) => ({ id: p.r.id, w: +p.sim.toFixed(4) }));
   for (const p of parents) await q("insert into idea_parents (child, parent, w) values ($1,$2,$3) on conflict do nothing", [row!.id, p.id, p.w]);
+  await receiptForIdea(row!.id);
   return { id: row!.id, status: "scoring", parents };
 }
 

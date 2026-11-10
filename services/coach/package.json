@@ -21,7 +21,8 @@
     "@tome/ideas": "workspace:*",
     "@tome/model": "workspace:*",
     "@tome/signals": "workspace:*",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "@tome/receipts": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.20.5"

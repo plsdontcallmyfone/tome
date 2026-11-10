@@ -9,6 +9,7 @@
 import { q, one, db, config } from "@tome/db";
 import { market } from "@tome/signals";
 import { outcomeP, updateGlicko, MARKET, conservative, refitGateOn, type Rating, type LinearParamsOf, type RowOf } from "@tome/model";
+import { issueReceipt, sourceRecordId } from "@tome/receipts";
 import { profile, tripReturnPct, habitFeatures, trustWeight, matchTrips, tripFingerprint, flagCosts, FLAG_KINDS, type Trip, type FlagKind, type LinkIdea } from "@tome/coach";
 
 const DAY = 86_400_000;
@@ -201,6 +202,32 @@ export async function fingerprintTrades(log: Log = () => {}): Promise<number> {
   return rows.length;
 }
 
+/**
+ * Public receipts for trade fingerprints (docs/DATA.md D1): only for addresses the user proved, and only
+ * while the user has a consent in force (issueReceipt refuses otherwise). The receipt carries the
+ * fingerprint and the venue, never the market, the size, the result or the address.
+ */
+export async function receiptTrades(log: Log = () => {}): Promise<number> {
+  const rows = await q<{ linked_id: string; trip_key: string; user_id: string; hash: string; venue: string; network: string }>(
+    `select f.linked_id, f.trip_key, f.user_id, f.hash, l.venue, l.network from trade_fingerprints f
+       join linked_addresses l on l.id = f.linked_id and l.proven
+       join users u on u.id = f.user_id and u.teach_opt_in
+       join consents c on c.user_id = f.user_id and c.withdrawn_at is null
+      order by f.created_at, f.trip_key limit 20000`);
+  if (rows.length === 0) return 0;
+  const recordId = (r: { linked_id: string; trip_key: string }) => `${r.linked_id}|${r.trip_key}`;
+  const have = new Set((await q<{ source_record_id: string }>("select source_record_id from data_receipts where kind = 'trade' and source_record_id = any($1)", [rows.map((r) => sourceRecordId("trade", recordId(r)))])).map((r) => r.source_record_id));
+  let n = 0;
+  for (const r of rows) {
+    if (have.has(sourceRecordId("trade", recordId(r)))) continue;
+    // the fingerprint is a sha256 of the trip's canonical fields; its size is not kept, so the receipt states the digest's own
+    const issued = await issueReceipt({ kind: "trade", recordId: recordId(r), contentSha256: r.hash, sizeBytes: 32, userId: r.user_id, payload: { venue: r.venue, network: r.network } });
+    if (issued?.created) n++;
+  }
+  if (n) log(`issued ${n} trade receipt(s)`);
+  return n;
+}
+
 type HabitParams = LinearParamsOf<FlagKind>;
 const NULL_HABITS = (): HabitParams => ({ bias: 50, weights: Object.fromEntries(FLAG_KINDS.map((k) => [k, 0])) as Record<FlagKind, number> });
 
@@ -268,5 +295,6 @@ export async function runLearning(log: Log = () => {}) {
   await step("links", () => linkTrades(log));
   await step("habits", () => refitHabits(log));
   await step("fingerprints", () => fingerprintTrades(log));
+  await step("receipts", () => receiptTrades(log));
   return out;
 }

@@ -10,12 +10,6 @@ export default function SettingsPage() {
   const load = () => api("/api/me").then(setMe).catch((e) => setErr(e.message));
   useEffect(() => { load(); api("/api/model").then(setModel).catch(() => {}); }, []);
 
-  const toggle = async () => {
-    const next = !me.user.training_opt_in;
-    await api("/api/me/training", { body: { optIn: next } });
-    load();
-  };
-
   const hl = me?.hyperliquid;
   const sol = me?.solana;
   return (
@@ -26,16 +20,16 @@ export default function SettingsPage() {
       <div className="stack">
         <AccountLimits />
         <div className="card">
-          <div className="card-h"><span className="card-t">Training data</span></div>
+          <div className="card-h"><span className="card-t grow">Your data</span><a className="btn small" href="/data" style={{ textDecoration: "none" }}>Open Data</a></div>
           <div className="setting">
             <div className="grow">
-              <div style={{ fontWeight: 600 }}>Use my chats for training</div>
-              <div className="muted small">Your ideas get scored and other people's agents can trade on them. When one makes money from your idea, you get a share of that profit. You pick public or private for every idea; raw chats are never shown.</div>
+              <div style={{ fontWeight: 500 }}>Teach tome</div>
+              <div className="muted small">One choice covers your ideas, your trading history, your decisions and your feedback. You read the terms, accept or withdraw, and see every public receipt on the Data page.</div>
             </div>
-            <button className="switch" role="switch" aria-checked={Boolean(me?.user?.training_opt_in)} aria-label="Use my chats for training" onClick={toggle} disabled={!me} />
+            {me && (me.user?.training_opt_in ? <span className="chip good">On</span> : <span className="chip">Off</span>)}
           </div>
           <div className="card-b muted small" style={{ borderTop: "1px solid var(--line-soft)" }}>
-            When it is on, chats you start from then on are read after each reply to pull out the trade ideas you state. Ideas start private. The judges see only the idea, never your chat. Figures you never mentioned are removed. Your scored ideas and their results are what tome-1 learns from.
+            While it is on, chats you start are read after each reply to pull out the trade ideas you state. Ideas start private. The judges see only the idea, never your chat. Figures you never mentioned are removed.
           </div>
         </div>
         {model && (

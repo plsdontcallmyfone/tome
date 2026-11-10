@@ -2,10 +2,17 @@
 // a real devnet memo. Run: TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/ideas test
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { execSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { acceptConsent, activeTerms, sourceRecordId, anonId, metadataRoot } from "@tome/receipts";
 import { q, one, db } from "@tome/db";
 import { market } from "@tome/signals";
 import { sanitize, manifest } from "@tome/model";
 import { createIdea, scoreIdea, findIdeas, resolvePaperTrades, commitBatch, transcriptOf, rebuildBetas, betasFor } from "../src/index.ts";
+
+// receipts use a throwaway id secret in tests, never the real one in ~/.config/tome
+process.env.TOME_RECEIPT_SECRET_FILE ??= path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tome-receipts-")), "receipt-secret");
 
 let a = "", b = "", chat = "", ideaId = "", transcript = "", inval = 0;
 
@@ -119,4 +126,32 @@ test("catalyst betas come from real candles around official dates", async () => 
   const m = await betasFor("macro_print", ["ETH"], 4);
   expect(m.get("ETH")!.n).toBeGreaterThanOrEqual(10);
   expect(m.get("ETH")!.moveMean).toBeGreaterThan(0);
+}, 120_000);
+
+test("an idea gets a public receipt only when its author has accepted the data terms", async () => {
+  // the author of the first idea never accepted: no receipt was written for it
+  expect(await one("select 1 from data_receipts where user_id = $1", [a])).toBeNull();
+  const c = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`ic${Date.now()}`]))!.id;
+  const gold = (thesis: string) => ({
+    thesis, mechanism: [{ cause: "real yields fall", effect: "gold is bid" }], catalysts: [{ desc: "a soft inflation print", type: "macro_print" }],
+    instruments: [{ venue: "hyperliquid", symbol: "PAXG" }], direction: "long", horizonHours: 240, invalidationPrice: 0, confidence: 0.55, confidenceStated: false, abstraction: "trade",
+  }) as any;
+  const before = await createIdea({ authorId: c, chatId: null, title: "Gold on falling real yields", idea: gold("Gold rises as real yields fall after a soft inflation print"), source: "saved" });
+  expect(await one("select 1 from data_receipts where user_id = $1", [c])).toBeNull();
+  const t = await activeTerms();
+  await acceptConsent(c, t.tos.version, t.privacy.version);
+  const r = await createIdea({ authorId: c, chatId: null, title: "Silver follows gold with a lag", idea: { ...gold("Silver catches up to gold over ten days once gold breaks out on falling real yields"), instruments: [{ venue: "hyperliquid", symbol: "SILVER" }] }, source: "saved" });
+  expect(r.status).toBe("scoring");
+  const idea = await one<any>("select content_hash, model_version from ideas where id = $1", [r.id]);
+  const rec = await one<any>("select kind, content_sha256, metadata, metadata_root from data_receipts where source_record_id = $1", [sourceRecordId("idea", r.id)]);
+  expect(rec.kind).toBe("idea");
+  expect(rec.content_sha256).toBe(idea.content_hash);
+  expect(rec.metadata_root).toBe(metadataRoot(rec.metadata));
+  expect(rec.metadata.contributor.anon_id).toBe(anonId(c));
+  expect(rec.metadata.provider_payload).toEqual({ kind: "idea", schema: "tome-idea-v1", source: "saved", model_version: idea.model_version });
+  expect(JSON.stringify(rec.metadata)).not.toMatch(/silver|gold|yields/i);
+  // the idea saved before the consent still has none; only what is stored or published while it is in force is registered
+  expect(await one("select 1 from data_receipts where source_record_id = $1", [sourceRecordId("idea", before.id)])).toBeNull();
+  // the older commit of idea hashes is untouched: the new idea waits for the next tome-ideas batch like any other
+  expect((await one<any>("select commit_batch from ideas where id = $1", [r.id])).commit_batch).toBeNull();
 }, 120_000);

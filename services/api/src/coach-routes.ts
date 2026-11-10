@@ -8,6 +8,7 @@ import {
   getRules, setRules, linkAddress, unlinkAddress, listAddresses, flagsFor, markSeen, checkOrderFor, myTrading,
   startSession, heartbeat, endSession, recordEvent, setTeachOptIn, deleteCoachData, syncUser,
 } from "@tome/coach-service";
+import { mayOptIn, NEEDS_CONSENT } from "./receipts-routes.ts";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 const Uuid = z.string().uuid();
@@ -64,6 +65,8 @@ export function coachRoutes(json: Json, body: (req: http.IncomingMessage) => Pro
     }],
     ["POST", /^\/api\/coach\/teach$/, async (req, res, c) => {
       const { on } = z.object({ on: z.boolean() }).parse(await body(req));
+      // on needs a consent in force (docs/DATA.md D1); off is always allowed
+      if (on && !(await mayOptIn(c.userId))) return json(res, 409, { error: NEEDS_CONSENT });
       await setTeachOptIn(c.userId, on);
       json(res, 200, { teach: on });
     }],

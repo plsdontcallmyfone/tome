@@ -18,6 +18,7 @@ const NAV = [
   { href: "/royalties", label: "Royalties" },
   { href: "/coach", label: "Coach" },
   { href: "/keys", label: "Keys" },
+  { href: "/data", label: "Data" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -121,7 +122,12 @@ function Frame({ who, out, children }: { who: string; out: () => void; children:
   );
 }
 
+// pages anyone can open without signing in: they render outside the sign-in gate and the sidebar
+const PUBLIC = new Set(["/verify"]);
+
 export function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  if (PUBLIC.has(path)) return <>{children}</>;
   const body = (who: string, out: () => void) => <Frame who={who} out={out}>{children}</Frame>;
   if (!PRIVY_APP_ID) return <DevGate>{body}</DevGate>;
   return (
