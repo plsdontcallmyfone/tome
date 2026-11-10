@@ -23,6 +23,10 @@ Key files are mounted read-only from `deploy/secrets/` (ignored by git) and neve
 | `auth.env` | `TOME_AUTH_SECRET=...`, signs wallet sign-in sessions. Changing it signs everyone out. | `~/.config/tome/auth.env` |
 | `key-enc` | Encrypts the stored trading-only agent keys. Losing it means every user reconnects. | `~/.config/tome/key-enc` |
 | `devnet-deployer.json` | Pays for devnet timestamp memos. Devnet only. | `~/.config/tome/devnet-deployer.json` |
+| `attestor.json` | Signs royalty settles and posts payout epochs. Needs a little devnet SOL. | `~/.config/tome/devnet/attestor.json` |
+| `telegram.env` (optional) | `TELEGRAM_BOT_TOKEN=...` for Telegram notices. | not created yet |
+| `helius.env` (optional) | Solana RPC key for the wallet signal. Falls back to the public RPC. | `~/.config/instance/helius.env` |
+| `apify-token` (optional) | X post signals. Without it those signals say they are unavailable. | `~/.config/apify-token` |
 
 Back up `key-enc` and `auth.env` somewhere other than the server.
 
@@ -30,7 +34,7 @@ Back up `key-enc` and `auth.env` somewhere other than the server.
 
 ```
 cp deploy/env.example deploy/.env      # fill it in
-mkdir -p deploy/secrets                # put the four files there
+mkdir -p deploy/secrets                # put the key files there
 docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
 curl http://127.0.0.1:12201/api/ready  # {"ready":true}
 ```
@@ -42,7 +46,7 @@ curl http://127.0.0.1:12201/api/ready  # {"ready":true}
 - `TOME_ADMIN`: a username or sign-in wallet address that becomes the first admin at start. Admins can edit every fee, limit and threshold at `/api/admin/config`; each change is recorded in `config_audit`.
 - `PRIVY_APP_ID`: Google login. Empty means wallet sign-in only.
 - `TOME_DEV_AUTH` must stay unset on a server. It lets any caller name a user and exists for local testing only.
-- Loops can be turned off per process with `TOME_ENGINE=0`, `TOME_IDEAS=0`, `TOME_COACH=0`.
+- Loops can be turned off per process with `TOME_ENGINE=0`, `TOME_IDEAS=0`, `TOME_COACH=0`, `TOME_AGENTS=0`, `TOME_SETTLE=0`, `TOME_TELEGRAM=0`.
 - Limits live in config, not env: `limits.chat_per_min`, `limits.api_per_min`, `limits.llm_daily_usd`.
 
 ## Health
@@ -57,6 +61,8 @@ curl http://127.0.0.1:12201/api/ready  # {"ready":true}
 `deploy/backup.sh` writes a dated, gzipped dump to `deploy/backups/`. Run it from cron and copy the files off the machine. Restore command is in the script's header.
 
 ## Not covered yet
+
+- This stack has not been run end to end yet: the first build attempt filled the test machine's disk. Budget several GB for images and build cache.
 
 - More than one API copy (the loops assume one).
 - Log shipping and alerting.

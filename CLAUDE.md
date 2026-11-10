@@ -13,7 +13,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
-| Claude Code session f86b265f | 2026-11-09 | M2 extension DONE 2026-11-09 (docs/M2-EXTENSION.md; wallet unit 72, UI 15/15, panel e2e 9/9 live). Coach C1 done + wired (docs/COACH.md). Now: full backend, docs/BACKEND.md (B1 to B7), wiring worker output into services/api. Then: coach C2 (Coach page, rules card), C3 watch mode, C3b research while you browse; tome-1.1 evals with browser cases; owner still owes Privy app + HL testnet USDC | apps/extension, packages/ui-chat, services/api, apps/web chat |
+| Claude Code session f86b265f | 2026-11-10 | Backend B1 to B7 built and wired (docs/BACKEND.md), all repo tests pass. Open: Docker stack test (disk was full), admin web page, extension watch mode (coach C3), tome-1.1 evals, B8 token plan; owner still owes Privy app, HL testnet USDC, Telegram bot token | services/api wiring, docs |
 | Claude subagent of f86b265f (coach C1) | 2026-11-09 | coach C1 (docs/COACH.md): HL info wrappers, packages/coach (round trips, 15 detectors, checkOrder), services/coach ingestion loop, migration 0006 (DONE 2026-11-09: 7110d79; wired into the API by the session row, 5435e05) | packages/hl, packages/coach, services/coach, packages/db/migrations/0006 |
 | Claude subagent of f86b265f (backend B1) | 2026-11-09 | docs/BACKEND.md B1: Solana trading through the mandate vault (packages/sol client, executor Solana branch, connect flow functions, migration 0007) (DONE 2026-11-09: ca2c7a3, 55482d1; devnet e2e 7/7; routes not yet wired into server.ts, that is the session row's job) | packages/sol, services/executor, services/engine (venue branch only), services/api/src/sol.ts + sol-routes.ts, migration 0007 |
 | Claude subagent of f86b265f (backend B3) | 2026-11-09 | docs/BACKEND.md B3: signal reader registry + new readers (Solana price, indicators, calendar, news, X, wallet, forecast), HL websocket, migration 0008 | services/signals, packages/hl (ws.ts only), packages/core signal params, migration 0008 |
@@ -43,8 +43,8 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 ## Layout
 
-apps/web (Next 16), apps/extension (Leather fork, MV3 side panel), packages/{core,db,hl,ui-chat},
-services/{api,compiler,signals,engine,executor,agents,ideas,settle,indexer}, programs/mandate (Anchor).
+apps/web (Next 16), apps/extension (Leather fork, MV3 side panel), packages/{core,db,hl,sol,model,coach,ui-chat},
+services/{api,signals,engine,executor,ideas,coach,notify,agents,settle}, programs/{mandate,testamm} (Anchor).
 
 ## Programs (programs/, Anchor 0.31.1)
 
@@ -101,6 +101,28 @@ Not in the pnpm workspace (own lockfile, pnpm 9): `cd apps/extension && pnpm bui
 Hyperliquid addresses read-only, mainnet included; loops start in the API, `TOME_COACH=0` turns them off).
 Routes `/api/coach/*`, chat tool `my_trading`. Thresholds: user rules, else `coach.*` config. C1 done; next C2
 (Coach page, rules card in chat), C3 (extension watch mode), C3b (research while you browse), C4, C5 (learning).
+
+## Backend (docs/BACKEND.md, built 2026-11-09/10)
+
+Everything runs inside the API process (`services/api/src/server.ts` wires routes and loops). Each loop has an
+off switch: `TOME_ENGINE`, `TOME_IDEAS`, `TOME_COACH`, `TOME_AGENTS`, `TOME_SETTLE`, `TOME_TELEGRAM` (`=0`).
+Use `TOME_SETTLE=0 TOME_AGENTS=0` for API instances started by tests (the settle loop settles on chain).
+- Solana: `packages/sol` (mandate client, devnet only) + executor Solana branch; routes `/api/sol/*` (user signs
+  open/deposit/withdraw/limits; tome's sealed key only swaps within the on-chain limits). One vault per owner wallet.
+- Signals: reader registry in `services/signals` (`wiredSignals()` feeds the chat prompt). X posts cost money
+  (Apify, capped by `signals.x_*` config). Live prices: `packages/hl/src/ws.ts`. Liquidations not wired.
+- Limits: strategy budget / daily loss / expiry and per-user account limits (`services/executor/src/guard.ts`),
+  `POST /api/kill`. Notifications: `services/notify` stores every event; Telegram needs
+  `~/.config/tome/telegram.env` (TELEGRAM_BOT_TOKEN).
+- Agents: `services/agents`. Model decides, fixed checks gate, `execute()` trades. Never a house agent.
+- Royalties: `services/settle`. Solana: attestor-signed `settle` (program requires it when a vault has a royalty
+  rate; devnet upgrade slot 520534492), epochs, claims. Hyperliquid: bills the user pays with a signed usdSend;
+  author USDC payout from escrow is NOT built. Attestor key `~/.config/tome/devnet/attestor.json` needs devnet SOL.
+- Ops: `services/api/src/ops.ts` (request limits, model spend ledger + daily cap, admin routes; first admin from
+  `TOME_ADMIN`). Every limit and fee is a config row; edits go through `/api/admin/config` and are audited.
+- Deploy kit: `deploy/` + docs/DEPLOY.md. NOT yet run end to end (the Docker build filled the disk 2026-11-10).
+- Full test run: `TOME_DATABASE_URL=postgres:///tome_test TOME_SETTLE=0 TOME_AGENTS=0 pnpm -r --workspace-concurrency=1 test`
+  (live Hyperliquid, devnet and model calls; run serially or Hyperliquid rate-limits).
 
 ## Running locally
 
