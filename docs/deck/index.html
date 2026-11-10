@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tome pitch deck (first draft)</title>
+<style>
+@font-face {
+  font-family: "bdoGrotesk";
+  src: url("assets/bdo-grotesk.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: block;
+  ascent-override: 97%;
+  descent-override: 24%;
+}
+:root {
+  --page: #fcfcfc; --side: #f7f7f7; --card: #ededed; --line: #dbdbdb;
+  --text: #141414; --text2: #4f4f4f;
+  --orange: #fa5000; --blue: #74aad8; --yellow: #ffbe5b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--card); color: var(--text);
+  font-family: "bdoGrotesk", Arial, sans-serif; font-weight: 400; line-height: 1.25;
+  -webkit-font-smoothing: antialiased; overflow: hidden;
+}
+.viewport { position: fixed; inset: 0; display: grid; place-items: center; }
+.stage { width: 1280px; height: 720px; position: relative; background: var(--page); transform-origin: center center; flex: none; }
+
+.slide { position: absolute; inset: 0; padding: 52px 64px 68px; display: none; flex-direction: column; background: var(--page); overflow: hidden; }
+.slide.on { display: flex; }
+
+h1, h2 { font-weight: 500; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 40px; line-height: 46px; }
+p { text-wrap: pretty; }
+.lede { font-size: 19px; line-height: 28px; font-weight: 450; color: var(--text2); }
+.note { font-size: 13px; line-height: 18px; font-weight: 450; color: var(--text2); }
+.note b, .lede b { font-weight: 550; color: var(--text); }
+
+.foot { position: absolute; left: 64px; right: 64px; bottom: 24px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; line-height: 16px; font-weight: 450; color: var(--text2); }
+.foot .brand { display: flex; align-items: center; gap: 7px; color: var(--text); }
+.foot .brand svg.word { height: 11px; width: auto; }
+.foot .right { display: flex; gap: 20px; }
+.foot .count { color: var(--text); font-weight: 500; min-width: 44px; text-align: right; }
+
+.shot { border-radius: 12px; box-shadow: 0 0 0 2.5px var(--line); overflow: hidden; background: var(--page); flex: none; }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+
+.split { display: flex; gap: 48px; flex: 1; min-height: 0; align-items: stretch; }
+.split .col { display: flex; flex-direction: column; justify-content: center; gap: 22px; min-width: 0; flex: 1; }
+.split .pic { display: flex; flex-direction: column; justify-content: center; gap: 12px; flex: none; }
+
+ul.points { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+ul.points li { position: relative; padding-left: 22px; font-size: 17px; line-height: 25px; font-weight: 450; color: var(--text2); text-wrap: pretty; }
+ul.points li::before { content: ""; position: absolute; left: 0; top: 8px; width: 8px; height: 8px; background: var(--blue); }
+ul.points li b { font-weight: 550; color: var(--text); }
+ul.points.gated li::before { background: var(--orange); }
+
+.status { background: var(--side); border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 20px; font-weight: 450; color: var(--text2); }
+.status b { color: var(--text); font-weight: 550; }
+
+/* 1 title */
+#s1 { padding: 0; background: #ffffff; }
+#s1 canvas { position: absolute; inset: 0; width: 1280px; height: 720px; }
+#s1 .clear { position: absolute; left: 96px; top: 190px; width: 600px; display: flex; flex-direction: column; gap: 22px; }
+#s1 .logo { display: flex; align-items: center; gap: 14px; }
+#s1 .logo svg.word { height: 34px; width: auto; }
+#s1 h1 { font-size: 46px; line-height: 52px; }
+#s1 .lede { max-width: 520px; }
+#s1 .tagrow { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 18px; font-weight: 500; color: var(--text); }
+#s1 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
+#s1 .foot { background: none; }
+#s1 .foot .pill { background: #ffffff; padding: 6px 10px; border-radius: 6px; }
+
+/* 2 problem */
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 40px 0 28px; }
+.tile { background: var(--side); border-radius: 12px; padding: 22px 22px 26px; display: flex; flex-direction: column; gap: 10px; }
+.tile .sq { width: 14px; height: 14px; margin-bottom: 72px; }
+.tile h3 { font-size: 24px; line-height: 30px; font-weight: 500; letter-spacing: -0.01em; }
+.tile p { font-size: 18px; line-height: 27px; font-weight: 450; color: var(--text2); }
+
+/* 4 steps */
+ol.steps { list-style: none; display: flex; flex-direction: column; gap: 4px; counter-reset: s; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; padding: 12px 0; }
+ol.steps li + li { border-top: 2px dotted var(--line); }
+ol.steps li::before { content: counter(s); font-size: 20px; line-height: 24px; font-weight: 500; color: var(--text2); }
+ol.steps h3 { font-size: 20px; line-height: 24px; font-weight: 500; }
+ol.steps p { font-size: 15px; line-height: 22px; font-weight: 450; color: var(--text2); margin-top: 4px; }
+
+/* 5 extension */
+.panels { display: grid; grid-template-columns: repeat(3, 340px); gap: 40px; justify-content: space-between; margin-top: 36px; }
+.panels figure { display: flex; flex-direction: column; gap: 12px; }
+.panels .shot { width: 300px; height: 360px; }
+.panels figcaption { font-size: 15px; line-height: 21px; font-weight: 450; color: var(--text2); }
+.panels figcaption b { color: var(--text); font-weight: 550; }
+
+/* 10 built */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 26px; }
+.list { background: var(--side); border-radius: 12px; padding: 20px 24px 10px; }
+.list h3 { font-size: 20px; line-height: 26px; font-weight: 500; display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
+.list h3 i { width: 10px; height: 10px; display: block; }
+.list .row { min-height: 40px; padding: 15px 0; border-top: 2px dotted var(--line); font-size: 18px; line-height: 26px; font-weight: 450; color: var(--text2); }
+.list .row b { color: var(--text); font-weight: 550; }
+
+/* 12 gaps */
+.blanks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+.blank { background: var(--side); border-radius: 12px; padding: 20px 22px; height: 196px; display: flex; flex-direction: column; }
+.blank h3 { font-size: 20px; line-height: 26px; font-weight: 500; }
+.blank p { font-size: 16px; line-height: 23px; font-weight: 450; color: var(--text2); margin-top: 4px; }
+.blank .fill { margin-top: auto; background: var(--card); border-radius: 6px; height: 36px; display: flex; align-items: center; padding: 0 12px; font-size: 13px; font-weight: 450; color: var(--text2); }
+
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  html, body { height: auto; overflow: visible; background: var(--page); }
+  .viewport { position: static; display: block; }
+  .stage { transform: none !important; width: 1280px; height: auto; }
+  .slide { position: relative; inset: auto; display: flex; width: 1280px; height: 720px; break-after: page; page-break-after: always; }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+<!-- The owner's mark, copied from packages/ui-chat/src/logo.tsx. Do not redraw. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="4.565 4.5645 34.87 34.87" fill="none">
+    <path d="M13.645 10.633Q13.645 9.972 14.219 9.645L19.758 6.481Q21.567 5.448 23.376 6.481L28.916 9.645Q29.490 9.972 29.490 10.633L29.490 24.306Q29.490 24.966 28.916 25.294L23.376 28.457Q21.567 29.491 19.758 28.457L14.219 25.294Q13.645 24.966 13.645 24.306Z" fill="#000000"/>
+    <path d="M16.018 11.011Q15.361 10.636 16.018 10.260L20.777 7.541Q21.567 7.089 22.358 7.541L27.116 10.260Q27.773 10.636 27.116 11.011L22.358 13.731Q21.567 14.183 20.777 13.731Z" fill="#fa5000"/>
+    <path d="M6.006 19.796Q6.006 19.135 6.580 18.807L12.119 15.644Q13.928 14.611 15.737 15.644L21.277 18.807Q21.851 19.135 21.851 19.796L21.851 28.749Q21.851 29.409 21.277 29.737L15.737 32.901Q13.928 33.934 12.119 32.901L6.580 29.737Q6.006 29.409 6.006 28.749Z" fill="#000000"/>
+    <path d="M8.379 20.174Q7.722 19.799 8.379 19.423L13.138 16.704Q13.928 16.252 14.719 16.704L19.477 19.423Q20.134 19.799 19.477 20.174L14.719 22.894Q13.928 23.346 13.138 22.894Z" fill="#74aad8"/>
+    <path d="M22.152 25.154Q22.152 24.493 22.726 24.166L28.265 21.002Q30.074 19.969 31.883 21.002L37.422 24.166Q37.996 24.493 37.996 25.154L37.996 28.749Q37.996 29.409 37.422 29.737L31.883 32.901Q30.074 33.934 28.265 32.901L22.726 29.737Q22.152 29.409 22.152 28.749Z" fill="#000000"/>
+    <path d="M24.525 25.533Q23.868 25.157 24.525 24.782L29.284 22.062Q30.074 21.610 30.864 22.062L35.623 24.782Q36.280 25.157 35.623 25.533L30.864 28.252Q30.074 28.704 29.284 28.252Z" fill="#ffbe5b"/>
+    <path d="M14.079 26.780Q14.079 26.119 14.653 25.791L20.192 22.628Q22.001 21.595 23.810 22.628L29.350 25.791Q29.924 26.119 29.924 26.780L29.924 33.364Q29.924 34.025 29.350 34.353L23.810 37.516Q22.001 38.549 20.192 37.516L14.653 34.353Q14.079 34.025 14.079 33.364Z" fill="#000000"/>
+    <path d="M16.452 27.158Q15.795 26.783 16.452 26.407L21.211 23.688Q22.001 23.236 22.792 23.688L27.550 26.407Q28.207 26.783 27.550 27.158L22.792 29.878Q22.001 30.330 21.211 29.878Z" fill="#ffffff"/>
+  </symbol>
+  <symbol id="word" viewBox="0 0 262 74" fill="none">
+    <text x="0" y="74" fill="currentColor" font-family="bdoGrotesk, sans-serif" font-size="100" font-weight="500" letter-spacing="-2">Tome</text>
+  </symbol>
+</svg>
+
+<div class="viewport"><div class="stage" id="stage">
+
+<!-- 1 -->
+<section class="slide" id="s1">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <div class="clear" id="clear">
+    <div class="logo" role="img" aria-label="Tome">
+      <svg width="56" height="56"><use href="#mark"/></svg>
+      <svg class="word" viewBox="0 0 262 74"><use href="#word"/></svg>
+    </div>
+    <h1>Say what you think will happen. Tome finds the trade, asks you, then acts.</h1>
+    <p class="lede">A chat and a browser side panel for trading your own view of the market, with your keys kept on your own device.</p>
+    <div class="tagrow"><span class="dot"></span>Pre-launch. Everything runs on test networks today.</div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide" id="s2" style="justify-content:center">
+  <h2 style="max-width:1000px">Acting on a market view still takes too many tools and too much trust.</h2>
+  <div class="three">
+    <div class="tile">
+      <div class="sq" style="background:var(--blue)"></div>
+      <h3>Finding the trade</h3>
+      <p>A view like "AI spending slows" could be traded in dozens of markets. Working out which one moves most for the risk is manual work.</p>
+    </div>
+    <div class="tile">
+      <div class="sq" style="background:var(--yellow)"></div>
+      <h3>Wiring it up</h3>
+      <p>The condition, the size, the stop and the target live in different tools, and none of them says why nothing has happened yet.</p>
+    </div>
+    <div class="tile">
+      <div class="sq" style="background:var(--orange)"></div>
+      <h3>Handing over control</h3>
+      <p>Automating it usually means giving a bot your keys or your funds, then hoping it does only what you meant.</p>
+    </div>
+  </div>
+  <p class="note" style="max-width:760px">This slide is framing, not evidence. It carries no market size or usage figures because none have been sourced yet; see the last slide.</p>
+</section>
+
+<!-- 3 -->
+<section class="slide" id="s3">
+  <div class="split">
+    <div class="col">
+      <h2>Tome turns a sentence about the market into a trade you approve.</h2>
+      <p class="lede">You describe the view in your own words. Tome checks live market data, proposes the best way to trade it, and always asks before a trade.</p>
+      <p class="note">Screenshot: the web app's opening screen, local build.</p>
+    </div>
+    <div class="pic"><div class="shot" style="width:556px;height:550px"><img src="assets/web-chat.png" alt="Tome web app: What do you think will happen?"></div></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="slide" id="s4">
+  <div class="split">
+    <div class="col" style="gap:18px">
+      <h2>You say it, Tome plans it, you approve it, and it executes at once.</h2>
+      <ol class="steps">
+        <li><div><h3>You say it</h3><p>A view in plain words, with any condition you care about.</p></div></li>
+        <li><div><h3>Tome plans</h3><p>It ranks the markets that express the view and drafts a signal, a trigger and an action.</p></div></li>
+        <li><div><h3>You approve</h3><p>Every open is a request showing size, stop and target. An unanswered request expires.</p></div></li>
+        <li><div><h3>It executes</h3><p>No model call sits between your approval and the order. In practice-mode tests, approval to order sent measured 4 to 8 ms.</p></div></li>
+      </ol>
+    </div>
+    <div class="pic">
+      <div class="shot" style="width:520px;height:487px"><img src="assets/card-strategy.png" alt="Strategy card: signals, trigger met, practice fill"></div>
+      <p class="note" style="width:520px">A real run in practice mode: simulated fills, no real money, and not a performance claim. Timing from docs/KEYS.md (N5).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="slide" id="s5">
+  <h2 style="max-width:1040px">The side panel reads the page you are on and can act on it, once you allow the site.</h2>
+  <div class="panels">
+    <figure>
+      <div class="shot"><img src="assets/ext-look-chat.png" alt="Side panel: What can I watch for you?"></div>
+      <figcaption><b>The same chat, beside any page.</b> It asks the first time it reads or uses a site.</figcaption>
+    </figure>
+    <figure>
+      <div class="shot"><img src="assets/ext-explore-cursors.png" alt="Explore: Tome's cursors on the links of a test page"></div>
+      <figcaption><b>Explore.</b> Its cursors fan out over the links and read what is behind them. Shown on a test page.</figcaption>
+    </figure>
+    <figure>
+      <div class="shot"><img src="assets/ext-explore-summary.png" alt="Side panel: summary of the pages read"></div>
+      <figcaption><b>Then it sums up what it read</b> in the chat. Private fields are never read or typed.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide" id="s6">
+  <div class="split">
+    <div class="col">
+      <h2>Tome coaches your own trading against your own rules.</h2>
+      <ul class="points">
+        <li>It <b>reads your linked Hyperliquid account</b> (read only) and rebuilds your trades.</li>
+        <li><b>15 behaviour checks</b>, each with exact evidence: too much leverage, no stop, revenge trades, cutting winners early.</li>
+        <li>The thresholds are <b>your rules</b>, or defaults you can change.</li>
+      </ul>
+      <div class="status"><b>Built:</b> account reading, the checks, rules, the Coach page. <b>Planned:</b> watching live in the side panel, with a check before you place an order.</div>
+    </div>
+    <div class="pic"><div class="shot" style="width:624px;height:537px"><img src="assets/web-coach.png" alt="Coach page with the rules panel"></div></div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="slide" id="s7">
+  <div class="split">
+    <div class="col">
+      <h2>Your keys stay on your device, and nothing opens without your yes.</h2>
+      <ul class="points">
+        <li><b>A password-locked vault on your device.</b> The server prepares an order; your device signs it.</li>
+        <li><b>Tome asks before every open.</b> Only the stop and target shown on the request you approved fire without asking.</li>
+        <li><b>Limits you set:</b> budget, daily loss and expiry per strategy, plus limits across the account.</li>
+        <li><b>Stop everything</b> halts strategies and agents and cancels waiting requests.</li>
+      </ul>
+      <div class="status"><b>Status:</b> the vault is built, tested and in the extension settings. Removing every key from the server is in progress (docs/VAULT.md, V2).</div>
+    </div>
+    <div class="pic"><div class="shot" style="width:296px;height:569px"><img src="assets/ext-vault-unlocked.png" alt="Extension settings: trading keys unlocked, limits, hold to stop everything"></div></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide" id="s8">
+  <div class="split">
+    <div class="col">
+      <h2>Data use is consented and receipted, and models change only when they measurably improve.</h2>
+      <ul class="points">
+        <li><b>One versioned consent</b>, off by default, and you can withdraw it.</li>
+        <li><b>A public receipt</b> for each contribution: a fingerprint and the consent version, never the content.</li>
+        <li><b>Accept only if better:</b> a new scorer is adopted only if it predicts later results better on held-out data.</li>
+      </ul>
+      <p class="note">Receipts use trace-v1.0, the format of the DATA Foundation's Trace, whose docs use Kled as the live example (docs.datafdn.org/trace/integration, read 2026-11-10). Today they anchor on Solana devnet; Trace write access is by invitation and not yet granted. No scorer refit has been adopted yet.</p>
+    </div>
+    <div class="pic" style="gap:18px">
+      <div class="shot" style="width:540px;height:170px"><img src="assets/web-data-consent.png" alt="Data page: Teach tome, draft terms, off"></div>
+      <div class="shot" style="width:540px;height:205px"><img src="assets/web-verify-receipt.png" alt="Verify page: what a receipt proves and does not prove"></div>
+      <p class="note" style="width:540px">The Data page (terms are a draft) and the public Verify page.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="slide" id="s9">
+  <div class="split">
+    <div class="col">
+      <h2>When someone else profits from your idea, a share of that profit is yours.</h2>
+      <ul class="points">
+        <li><b>Ideas are scored twice:</b> by three judges from different AI labs, then by a paper trade at the live price.</li>
+        <li><b>An agent must cite the ideas it used.</b> Royalties come only from profit above its previous high.</li>
+        <li><b>The rate is a setting, not a promise:</b> 10% by default, capped at 20%, both adjustable.</li>
+        <li><b>No house agents.</b> Every agent belongs to a user and trades only that user's money.</li>
+      </ul>
+      <p class="note">Built on Solana devnet (settle, claims) and as bills on Hyperliquid. Author payout from Hyperliquid escrow is not built. Practice trades never pay.</p>
+    </div>
+    <div class="pic">
+      <div class="shot" style="width:600px;height:465px"><img src="assets/web-ideas.png" alt="Ideas page: two scored ideas"></div>
+      <p class="note" style="width:600px">The Ideas page on the local build: two test ideas, scored and paper traded.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide" id="s10">
+  <h2 style="max-width:1000px">What exists today is working software on test networks, not a launch.</h2>
+  <div class="two">
+    <div class="list">
+      <h3><i style="background:var(--blue)"></i>Built and tested</h3>
+      <div class="row"><b>Chat to strategy to fill</b> in practice mode, with always-ask requests</div>
+      <div class="row"><b>Side panel extension:</b> page reading, Explore, connect sign-in, local key vault</div>
+      <div class="row"><b>Idea pipeline:</b> three judges, paper trades, commitments on Solana devnet</div>
+      <div class="row"><b>Coach checks, user-owned agents, royalties,</b> data receipts and public verify</div>
+    </div>
+    <div class="list">
+      <h3><i style="background:var(--orange)"></i>Not proven yet</h3>
+      <div class="row"><b>A live Hyperliquid testnet order:</b> written, waiting on testnet funds</div>
+      <div class="row"><b>A server that holds no keys,</b> end to end: in progress</div>
+      <div class="row"><b>The deploy kit:</b> never run end to end</div>
+      <div class="row"><b>Real sign-in and final terms:</b> sign-in runs on test names; the data terms are a draft</div>
+    </div>
+  </div>
+  <p class="status" style="margin-top:16px"><b>No mainnet, no real money, no audit, no token.</b> Unit tests re-run for this deck on 2026-11-10: vault 64, coach 36, model 12, core 4, all passing. Networks: Hyperliquid testnet and Solana devnet.</p>
+</section>
+
+<!-- 11 -->
+<section class="slide" id="s11">
+  <div class="split" style="gap:56px">
+    <div class="col" style="flex:1.25">
+      <h2>Next is finishing what is planned. Mainnet and a token wait for the owner's decision.</h2>
+      <ul class="points">
+        <li><b>Finish the on-device vault:</b> approve and sign from the extension and the web app, no key on the server.</li>
+        <li><b>Routing:</b> on-chain orders take the best route for fees and slippage.</li>
+        <li><b>Coach in the side panel:</b> live watching and research while you browse.</li>
+        <li><b>Learning from use:</b> every approve or reject becomes a label; feedback grows the eval set.</li>
+      </ul>
+    </div>
+    <div class="col" style="flex:.75">
+      <div class="tile" style="gap:14px;padding-top:20px">
+        <h3>Only on the owner's go</h3>
+        <ul class="points gated">
+          <li><b>Mainnet.</b> Test networks only until the owner says otherwise.</li>
+          <li><b>Token.</b> Planned in the docs, tested on a test network first, not launched.</li>
+        </ul>
+      </div>
+      <p class="note">From docs/VAULT.md, docs/KEYS.md (N6), docs/COACH.md (C3) and docs/DATA.md (D2 to D6). No dates are promised.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="slide" id="s12">
+  <h2 style="max-width:1000px">These are the blanks only the owner can fill before this deck goes out.</h2>
+  <div class="blanks">
+    <div class="blank"><h3>Team</h3><p>Who is building this and why them.</p><div class="fill">To be filled by the owner</div></div>
+    <div class="blank"><h3>Traction</h3><p>Real users, volume or waitlist. None is claimed in this draft.</p><div class="fill">To be filled by the owner</div></div>
+    <div class="blank"><h3>Raise and use of funds</h3><p>Amount, terms, what it pays for.</p><div class="fill">To be filled by the owner</div></div>
+    <div class="blank"><h3>Market and comparables</h3><p>Sourced market size and named competitors.</p><div class="fill">To be filled by the owner</div></div>
+    <div class="blank"><h3>Timeline</h3><p>Dates for mainnet and the token, if any.</p><div class="fill">To be filled by the owner</div></div>
+    <div class="blank"><h3>Business model</h3><p>Which fees apply and at what rates.</p><div class="fill">To be filled by the owner</div></div>
+  </div>
+  <p class="note" style="margin-top:auto">The full list, with what each blank needs, is in NOTES.md next to this file.</p>
+</section>
+
+</div></div>
+
+<script>
+(function () {
+  var stage = document.getElementById("stage");
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var n = slides.length, cur = 0;
+
+  // footer on every slide: mark + wordmark, status, counter
+  slides.forEach(function (s, i) {
+    var f = document.createElement("div");
+    f.className = "foot";
+    var first = i === 0;
+    f.innerHTML =
+      (first ? "<span></span>" :
+        '<span class="brand"><svg width="16" height="16"><use href="#mark"/></svg><svg class="word" viewBox="0 0 262 74"><use href="#word"/></svg></span>') +
+      '<span class="right' + (first ? " pill" : "") + '"><span>First draft, pre-launch, test networks</span><span class="count">' + (i + 1) + " / " + n + "</span></span>";
+    s.appendChild(f);
+  });
+
+  function fit() {
+    var k = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.transform = "scale(" + k + ")";
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(n - 1, i));
+    slides.forEach(function (s, j) { s.classList.toggle("on", j === cur); });
+    try { history.replaceState(null, "", "#" + (cur + 1)); } catch (e) {}
+    if (cur === 0) field.again();
+  }
+  window.addEventListener("resize", fit);
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); show(cur + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(cur - 1); }
+    else if (e.key === "Home") show(0);
+    else if (e.key === "End") show(n - 1);
+  });
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("a")) return;
+    show(cur + (e.clientX < window.innerWidth * 0.3 ? -1 : 1));
+  });
+
+  // Title background: a plain-JS port of the product's opening pixel field
+  // (packages/ui-chat/src/pixel-field.tsx), in the three logo colours. Cells stay on a grid, nothing fades.
+  var field = (function () {
+    var canvas = document.getElementById("field"), ctx = canvas.getContext("2d");
+    var W = 1280, H = 720, DPR = 2, CELL = 22, SEED = 12, LEVELS = [0.45, 0.52, 0.58, 0.65];
+    var OPEN_MS = 900, OPEN_STEPS = 12, FRAME_MS = 1000 / 24, COLOR_SECS = 8, COLOR_SPREAD = 0.4;
+    var BG = "#ffffff", COLORS = ["#74aad8", "#fa5000", "#ffbe5b"];
+    var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var printing = false, raf = 0, last = 0, t0 = performance.now(), clear = [], centre = { x: W / 2, y: H / 2 }, inks = [];
+    canvas.width = W * DPR; canvas.height = H * DPR;
+
+    function hash(x, y, s) {
+      var h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+    }
+    function noise(x, y, s) {
+      var xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+      var u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+      var a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    }
+    function fbm(x, y, s) { return 0.6 * noise(x, y, s) + 0.3 * noise(2 * x, 2 * y, s + 1) + 0.1 * noise(4 * x, 4 * y, s + 2); }
+    function fieldAt(x, y, morph) {
+      var k = Math.floor(morph), t = morph - k, u = t * t * (3 - 2 * t), a = fbm(x, y, SEED + k * 10);
+      if (u === 0) return a;
+      var w = (u * Math.PI) / 2;
+      return 0.5 + (a - 0.5) * Math.cos(w) + (fbm(x, y, SEED + (k + 1) * 10) - 0.5) * Math.sin(w);
+    }
+    function cellTone(cx, cy, shift, morph) {
+      var h = 2.4 / W, stretch = 2.2, px = (cx + 0.5) * CELL + shift, py = (cy + 0.5) * CELL, big = CELL * 3;
+      if (noise(px * h * 1.3, py * h * 1.3, SEED + 7) > 0.6) {
+        px = Math.floor(px / big) * big + big / 2; py = Math.floor(py / big) * big + big / 2;
+      }
+      var f = fieldAt(px * h, py * h * stretch, morph), tone = 0, i;
+      for (i = 0; i < LEVELS.length; i++) if (f > LEVELS[i]) tone++;
+      var x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, lift = 0;
+      for (i = 0; i < clear.length; i++) {
+        var r = clear[i], rx = (r.r - r.l) / 2 + CELL * 1.5, ry = (r.b - r.t) / 2 + CELL * 1.5;
+        var ex = (x - (r.l + r.r) / 2) / (rx * 1.18), ey = (y - (r.t + r.b) / 2) / (ry * 1.3);
+        var dist = (Math.hypot(ex, ey) - 1) * Math.min(rx, ry);
+        var inside = x > r.l - CELL && x < r.r + CELL && y > r.t - CELL && y < r.b + CELL;
+        var rag = (fieldAt(x / (CELL * 3.2), y / (CELL * 2.6), morph * 0.7 + 3) - 0.5) * 7;
+        var nn = inside ? 0 : Math.max(0, dist / CELL + rag);
+        var l = nn === 0 ? 4 : ([4, 3, 2, 1][Math.ceil(nn)] || 0);
+        if (l > lift) lift = l;
+      }
+      return Math.max(tone, lift);
+    }
+    function lighten(hex, bg) {
+      var p = function (h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); };
+      var a = p(hex), b = p(bg);
+      return "#" + a.map(function (v, i) { return Math.round((v + b[i]) / 2).toString(16).padStart(2, "0"); }).join("");
+    }
+    function tile(a, b) {
+      var sq = Math.max(1, Math.round((CELL / 10) * DPR)), c = document.createElement("canvas");
+      c.width = c.height = sq * 2;
+      var g = c.getContext("2d");
+      g.fillStyle = b; g.fillRect(0, 0, sq * 2, sq * 2);
+      g.fillStyle = a; g.fillRect(0, 0, sq, sq); g.fillRect(sq, sq, sq, sq);
+      return ctx.createPattern(c, "repeat");
+    }
+    function measure() {
+      inks = COLORS.map(function (solid) {
+        var light = lighten(solid, BG);
+        return { solid: solid, light: light, checkA: tile(solid, light), checkB: tile(light, BG) };
+      });
+      var el = document.getElementById("clear");
+      // stage coordinates (the stage is scaled on screen, so offsets are used, not client rects)
+      clear = [{ l: el.offsetLeft, t: el.offsetTop, r: el.offsetLeft + el.offsetWidth, b: el.offsetTop + el.offsetHeight }];
+      centre = { x: (clear[0].l + clear[0].r) / 2, y: (clear[0].t + clear[0].b) / 2 };
+    }
+    function draw(now) {
+      var still = calm || printing;
+      var secs = still ? 0 : (now - t0) / 1000;
+      var p = still ? 1 : Math.min(1, Math.ceil(Math.min(1, (now - t0) / OPEN_MS) * OPEN_STEPS) / OPEN_STEPS);
+      var shift = (secs * W) / 60, morph = secs / 9;
+      var turn = Math.floor(secs / COLOR_SECS);
+      var change = Math.max(0, ((secs / COLOR_SECS) % 1) - (1 - COLOR_SPREAD)) / COLOR_SPREAD;
+      var nowInk = inks[turn % inks.length], next = inks[(turn + 1) % inks.length];
+      var far = Math.max(Math.hypot(centre.x, centre.y), Math.hypot(W - centre.x, centre.y), Math.hypot(centre.x, H - centre.y), Math.hypot(W - centre.x, H - centre.y)) || 1;
+      var size = CELL * DPR;
+      ctx.fillStyle = BG; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      var cols = Math.ceil(W / CELL), rows = Math.ceil(H / CELL);
+      for (var cy = 0; cy < rows; cy++) for (var cx = 0; cx < cols; cx++) {
+        if (p < 1) {
+          var d = Math.hypot((cx + 0.5) * CELL - centre.x, (cy + 0.5) * CELL - centre.y) / far;
+          if (d * 0.82 + hash(cx, cy, 99) * 0.18 >= p) continue;
+        }
+        var tone = cellTone(cx, cy, shift, morph);
+        if (tone === 4) continue;
+        var ink = change > 0 && hash(cx, cy, 200 + turn) < change ? next : nowInk;
+        ctx.fillStyle = tone === 0 ? ink.solid : tone === 2 ? ink.light : ((tone === 1 ? ink.checkA : ink.checkB) || ink.light);
+        var x0 = Math.round(cx * size), y0 = Math.round(cy * size);
+        ctx.fillRect(x0, y0, Math.round((cx + 1) * size) - x0, Math.round((cy + 1) * size) - y0);
+      }
+    }
+    function active() { return !calm && !printing && cur === 0 && !document.hidden; }
+    function loop(now) {
+      raf = 0;
+      if (now - last >= FRAME_MS) { last = now; draw(now); }
+      if (active()) raf = requestAnimationFrame(loop);
+    }
+    function kick() { if (!raf && active()) raf = requestAnimationFrame(loop); }
+    function again() { measure(); draw(performance.now()); kick(); }
+    document.addEventListener("visibilitychange", kick);
+    window.addEventListener("beforeprint", function () { printing = true; cancelAnimationFrame(raf); raf = 0; measure(); draw(0); });
+    window.addEventListener("afterprint", function () { printing = false; t0 = performance.now() - OPEN_MS; kick(); });
+    var mq = matchMedia("print");
+    if (mq.addEventListener) mq.addEventListener("change", function (e) { if (e.matches) { printing = true; cancelAnimationFrame(raf); raf = 0; measure(); draw(0); } });
+    return { kick: kick, again: again };
+  })();
+
+  fit();
+  var start = parseInt((location.hash || "").slice(1), 10);
+  show(start >= 1 && start <= n ? start - 1 : 0);
+  field.again();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(field.again);
+})();
+</script>
+</body>
+</html>
