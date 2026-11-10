@@ -1,0 +1,34 @@
+{
+  "name": "@tome/vault",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.src.json && tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.9.7",
+    "@noble/hashes": "^1.8.0",
+    "@scure/base": "^1.2.6"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true }
+  },
+  "devDependencies": {
+    "@solana/web3.js": "^1.99.0",
+    "@tome/hl": "workspace:*",
+    "@types/react": "19.2.7",
+    "fake-indexeddb": "^6.0.0",
+    "react": "19.2.3",
+    "typescript": "5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
