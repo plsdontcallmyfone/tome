@@ -20,7 +20,7 @@ try {
   const errors = [];
   panel.on('pageerror', e => errors.push(e.message));
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
-  await panel.getByRole('button', { name: 'Connect' }).click();
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   await panel.getByRole('button', { name: 'Settings' }).waitFor({ timeout: 15000 });
   await panel.waitForTimeout(250);
   await panel.screenshot({ path: `${SHOTS}/look-chat-arriving.png` });

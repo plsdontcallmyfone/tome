@@ -14,6 +14,8 @@ export default defineConfig({
     alias: {
       '@shared': path.resolve('./src/shared'),
       '@tome/ui-chat': path.resolve('../../packages/ui-chat/src/index.ts'),
+      '@tome/vault/react': path.resolve('../../packages/vault/src/react.ts'),
+      '@tome/vault': path.resolve('../../packages/vault/src/index.ts'),
     },
   },
 });

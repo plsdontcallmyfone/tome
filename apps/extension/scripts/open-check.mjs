@@ -126,13 +126,13 @@ const stored = key => sw.evaluate(async k => (await chrome.storage.local.get(k))
 const signOut = async p => {
   await p.getByRole('button', { name: 'Settings' }).click();
   await p.getByRole('button', { name: 'Sign out' }).click();
-  await p.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: 'Connect', exact: true }).waitFor({ timeout: 5000 });
 };
 
 try {
   // 1. the opening screen, on a test API
   let panel = await openPanel();
-  await panel.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 15000 });
+  await panel.getByRole('button', { name: 'Connect', exact: true }).waitFor({ timeout: 15000 });
   await sleep(1500);
   await panel.screenshot({ path: `${SHOTS}/open-idle.png` });
   const px = await panel.evaluate(() => {
@@ -169,7 +169,7 @@ try {
     await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
   );
   check('no wallet wording', !/wallet/i.test(await panel.locator('body').innerText()));
-  await panel.getByRole('button', { name: 'Connect' }).click();
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   await sleep(250);
   check('the line turns green before the chat', (await phase(panel)) === 'ok');
   await panel.screenshot({ path: `${SHOTS}/open-connected.png` });
@@ -190,13 +190,13 @@ try {
   // 2. a real API: Connect shows a code and opens the connect page
   mock.devAuth = false;
   panel = await openPanel();
-  await panel.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 15000 });
+  await panel.getByRole('button', { name: 'Connect', exact: true }).waitFor({ timeout: 15000 });
   check(
     'no Test name link without dev auth',
     (await panel.getByRole('button', { name: 'Test name' }).count()) === 0
   );
   const tabOpened = ctx.waitForEvent('page', { timeout: 10000 });
-  await panel.getByRole('button', { name: 'Connect' }).click();
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   const tab = await tabOpened;
   await tab.waitForLoadState();
   const challenge = [...mock.connects.keys()][0];
@@ -260,7 +260,7 @@ try {
   // 3. a token the API stops accepting drops back to the opening screen
   mock.tokens.clear();
   await panel.reload();
-  await panel.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 10000 });
+  await panel.getByRole('button', { name: 'Connect', exact: true }).waitFor({ timeout: 10000 });
   check('a revoked token returns to the opening screen', (await stored('tome:session')) === null);
 
   // 4. access keys
@@ -289,7 +289,7 @@ try {
 
   // 5. cancel a connect
   await signOut(panel);
-  await panel.getByRole('button', { name: 'Connect' }).click();
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   await panel.locator('.open-code').waitFor({ timeout: 5000 });
   await panel.getByRole('button', { name: 'Cancel' }).click();
   check(

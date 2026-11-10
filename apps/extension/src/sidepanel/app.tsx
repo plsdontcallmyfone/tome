@@ -26,6 +26,7 @@ import {
   startConnect,
 } from './connect';
 import { glowOffAll, glowRunEnded, glowWatch } from './glow';
+import { LimitsSection } from './limits-ui';
 import {
   API_BASE,
   type Session,
@@ -39,6 +40,7 @@ import {
 } from './session';
 import { type SiteGrant, grants, revokeSite } from './sites';
 import { runBrowserTool, targetTab } from './tools';
+import { KeysSection } from './vault-ui';
 
 type View = 'chat' | 'settings';
 const CHAT_KEY = 'tome:panel-chat';
@@ -541,6 +543,8 @@ function Settings({ who, onSignOut }: { who: string | null | undefined; onSignOu
           </a>
         </div>
       </section>
+      <KeysSection />
+      <LimitsSection />
       <section className="set">
         <div className="set-h">Sites tome may use</div>
         <p className="muted small" style={{ margin: 0 }}>

@@ -130,10 +130,10 @@ try {
 
   // the opening screen; on a test API Connect goes straight in
   await panel.setViewportSize({ width: 380, height: 760 });
-  await panel.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 15000 });
+  await panel.getByRole('button', { name: 'Connect', exact: true }).waitFor({ timeout: 15000 });
   await sleep(1500); // the opening has drawn
   await panel.screenshot({ path: `${SHOTS}/panel-signin.png` });
-  await panel.getByRole('button', { name: 'Connect' }).click();
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   await panel.getByText('What can I watch for you?').waitFor({ timeout: 15000 });
   check('Connect enters the chat on the test API', true);
   // the glow means tome is on and watching: the page tome sees glows as soon as the chat is shown,
@@ -318,7 +318,7 @@ try {
   await site.screenshot({ path: `${SHOTS}/glow-ending.png` });
   await sleep(1500);
   check('glow is gone afterwards', (await site.locator('#tome-glow').count()) === 0);
-  await panel.getByRole('button', { name: 'Connect' }).click();
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   check('glow returns on signing in again', await lit(site));
   await sleep(1000);
   off = offSeen();

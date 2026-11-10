@@ -16,7 +16,9 @@
     "baseUrl": "src",
     "paths": {
       "@shared/*": ["shared/*"],
-      "@tome/ui-chat": ["../../../packages/ui-chat/src/index.ts"]
+      "@tome/ui-chat": ["../../../packages/ui-chat/src/index.ts"],
+      "@tome/vault": ["../../../packages/vault/src/index.ts"],
+      "@tome/vault/react": ["../../../packages/vault/src/react.ts"]
     },
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
