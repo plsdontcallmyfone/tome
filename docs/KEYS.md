@@ -43,6 +43,8 @@ This reverses two written rules ("a user's main key never reaches the server", "
 
 ### N3. Sign-in: connect this browser, or paste an access key
 
+**Status 2026-11-10: server and web done** (migration 0014, `services/api/src/access-routes.ts`, `/connect` and `/keys` pages, wallet login removed, 10 API tests). Open: the extension side (Connect press, claim polling, Use an access key) and the headless end to end.
+
 - **Migration 0014:** `access_tokens` (id, user_id, kind `browser`|`key`, label, token_hash, created_at, last_used_at, revoked_at) and `browser_connects` (challenge pk, code, user_id, approved_at, claimed_at, created_at).
 - **Tokens** are opaque (`tome_` + 32 random bytes), stored hashed, revocable. `authenticate()` in `services/api/src/auth.ts` accepts them ahead of Privy and dev auth.
 - **Connect flow** (no extension id or messaging needed):

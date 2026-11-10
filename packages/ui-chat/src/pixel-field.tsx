@@ -71,9 +71,20 @@ export function cellTone(cx: number, cy: number, o: { cell: number; width: numbe
   return Math.max(tone, lift);
 }
 
-const BLUE: [string, string, string] = ["#00AAFF", "#77CCFF", "#FFFFFF"];
+// Colours the field moves through; the change spreads cell by cell, never a blend.
+const BRAND = ["#00AAFF", "#FA5000", "#FFBE5B", "#74AAD8"];
+const COLOR_SECS = 14;
+const COLOR_SPREAD = 0.4; // the last part of each period is the change-over
 
-export function PixelField({ colors = BLUE, className }: { colors?: [string, string, string]; className?: string }) {
+function lighten(hex: string, bg: string): string {
+  const n = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const a = n(hex), b = n(bg);
+  return "#" + a.map((v, i) => Math.round((v + b[i]!) / 2).toString(16).padStart(2, "0")).join("");
+}
+
+type Inks = { solid: string; light: string; checkA: CanvasPattern | null; checkB: CanvasPattern | null };
+
+export function PixelField({ colors = BRAND, background = "#FFFFFF", className }: { colors?: string[]; background?: string; className?: string }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -82,7 +93,7 @@ export function PixelField({ colors = BLUE, className }: { colors?: [string, str
     if (!canvas || !host || !ctx) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let w = 0, h = 0, dpr = 1, cell = 22, clear: Rect[] = [], centre = { x: 0, y: 0 };
-    let checks: [CanvasPattern | null, CanvasPattern | null] = [null, null];
+    let inks: Inks[] = [];
     let raf = 0, last = 0, onScreen = true;
     const t0 = performance.now();
 
@@ -101,7 +112,10 @@ export function PixelField({ colors = BLUE, className }: { colors?: [string, str
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       cell = w < 520 ? 16 : 22;
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-      checks = [tile(colors[0], colors[1]), tile(colors[1], colors[2])];
+      inks = colors.map((solid) => {
+        const light = lighten(solid, background);
+        return { solid, light, checkA: tile(solid, light), checkB: tile(light, background) };
+      });
       clear = [...host.querySelectorAll<HTMLElement>("[data-pixel-clear]")].map((el) => {
         const r = el.getBoundingClientRect();
         return { l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top };
@@ -114,9 +128,12 @@ export function PixelField({ colors = BLUE, className }: { colors?: [string, str
       const p = calm ? 1 : Math.min(1, Math.ceil(Math.min(1, (now - t0) / OPEN_MS) * OPEN_STEPS) / OPEN_STEPS);
       const shift = (secs * Math.max(w, 640)) / 60;
       const morph = secs / 9; // a new field every 9 s, blended, so it never repeats or settles
+      const turn = Math.floor(secs / COLOR_SECS);
+      const change = Math.max(0, ((secs / COLOR_SECS) % 1) - (1 - COLOR_SPREAD)) / COLOR_SPREAD;
+      const now_ = inks[turn % inks.length]!, next = inks[(turn + 1) % inks.length]!;
       const far = Math.max(Math.hypot(centre.x, centre.y), Math.hypot(w - centre.x, centre.y), Math.hypot(centre.x, h - centre.y), Math.hypot(w - centre.x, h - centre.y)) || 1;
       const size = cell * dpr;
-      ctx.fillStyle = colors[2];
+      ctx.fillStyle = background;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       const cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
       for (let cy = 0; cy < rows; cy++) {
@@ -127,7 +144,8 @@ export function PixelField({ colors = BLUE, className }: { colors?: [string, str
           }
           const tone = cellTone(cx, cy, { cell, width: w, shift, morph, clear });
           if (tone === 4) continue;
-          ctx.fillStyle = tone === 0 ? colors[0] : tone === 2 ? colors[1] : (checks[tone === 1 ? 0 : 1] ?? colors[1]);
+          const ink = change > 0 && hash(cx, cy, 200 + turn) < change ? next : now_;
+          ctx.fillStyle = tone === 0 ? ink.solid : tone === 2 ? ink.light : ((tone === 1 ? ink.checkA : ink.checkB) ?? ink.light);
           const x0 = Math.round(cx * size), y0 = Math.round(cy * size);
           ctx.fillRect(x0, y0, Math.round((cx + 1) * size) - x0, Math.round((cy + 1) * size) - y0);
         }
@@ -154,6 +172,6 @@ export function PixelField({ colors = BLUE, className }: { colors?: [string, str
       ro.disconnect(); io.disconnect();
       document.removeEventListener("visibilitychange", kick);
     };
-  }, [colors]);
+  }, [colors, background]);
   return <canvas ref={ref} className={className ?? "pixel-field"} aria-hidden />;
 }

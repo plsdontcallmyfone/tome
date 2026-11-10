@@ -16,6 +16,7 @@ const NAV = [
   { href: "/ideas", label: "Ideas" },
   { href: "/royalties", label: "Royalties" },
   { href: "/coach", label: "Coach" },
+  { href: "/keys", label: "Keys" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -104,13 +105,22 @@ function PrivyGate({ children }: { children: (who: string, out: () => void) => R
   return <>{children(user?.google?.email ?? user?.email?.address ?? "signed in", logout)}</>;
 }
 
-export function Shell({ children }: { children: React.ReactNode }) {
-  const body = (who: string, out: () => void) => (
+// pages that fill the whole window themselves (the opening-screen look), so no sidebar around them
+const BARE = new Set(["/connect"]);
+
+function Frame({ who, out, children }: { who: string; out: () => void; children: React.ReactNode }) {
+  const path = usePathname();
+  if (BARE.has(path)) return <>{children}</>;
+  return (
     <div className="shell">
       <Suspense><Side who={who} onSignOut={out} /></Suspense>
       <main className="main">{children}</main>
     </div>
   );
+}
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  const body = (who: string, out: () => void) => <Frame who={who} out={out}>{children}</Frame>;
   if (!PRIVY_APP_ID) return <DevGate>{body}</DevGate>;
   return (
     <PrivyProvider appId={PRIVY_APP_ID} config={{ loginMethods: ["google", "email"], embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, solana: { createOnLogin: "users-without-wallets" } } }}>

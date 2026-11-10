@@ -36,7 +36,6 @@ services:
       PRIVY_APP_ID: ${PRIVY_APP_ID:-}
       # key files, mounted read-only from ./secrets (never baked into the image)
       TOME_PROVIDERS_ENV: /secrets/providers.env
-      TOME_AUTH_ENV: /secrets/auth.env
       TOME_KEY_ENC_FILE: /secrets/key-enc
       TOME_COMMIT_KEY: /secrets/devnet-deployer.json
       TOME_ATTESTOR_KEY: /secrets/attestor.json

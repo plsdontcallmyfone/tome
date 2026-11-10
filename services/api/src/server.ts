@@ -1,5 +1,5 @@
 // tome API: chat (SSE), strategies, engine and coach events (SSE), training opt-in, Hyperliquid connect,
-// ideas (tome-1), coach (docs/COACH.md), wallet sign-in for the extension.
+// ideas (tome-1), coach (docs/COACH.md), connect-this-browser sign-in and access keys for the extension.
 // Binds to 127.0.0.1 by default (port 12201, see CLAUDE.md); the web app proxies to it.
 import http from "node:http";
 import { z } from "zod";
@@ -7,13 +7,15 @@ import { StrategyDraft, StrategyMode } from "@tome/core";
 import { q, one } from "@tome/db";
 import { startEngine, killStrategy, type Notify } from "@tome/engine";
 import { authenticate, PRIVY_APP_ID, type Caller } from "./auth.ts";
-import { newNonce, walletLogin, loginMessage } from "./auth-wallet.ts";
+import { accessRoutes, accessPublic } from "./access-routes.ts";
 import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
 import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
 import { limitsRoutes } from "./limits-routes.ts";
+import { tradeRoutes } from "./trade-routes.ts";
+import { setToolNotify } from "./tools.ts";
 import { agentRoutes, agentDeps } from "./agents-routes.ts";
 import { startAgentLoops } from "@tome/agents";
 import { royaltyRoutes } from "./royalty-routes.ts";
@@ -36,6 +38,8 @@ const push: Notify = (userId, event) => {
 };
 // every event is also stored as a notification (and sent to Telegram when the user linked it)
 const notify: Notify = makeNotifier(push);
+// the chat tool propose_trade reports its request through the same notifier (bell, Telegram, events stream)
+setToolNotify(notify);
 
 function json(res: http.ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json" });
@@ -151,9 +155,11 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/api\/hl\/connect\/finish$/, async (req, res, c) => {
     json(res, 200, await hlConnectFinish(c.userId, await body(req)));
   }],
+  ...accessRoutes(json, body),
   ...ideaRoutes(json, body),
   ...solRoutes(json, body),
   ...limitsRoutes(json, body, notify),
+  ...tradeRoutes(json, body, notify),
   ...agentRoutes(json, body, notify),
   ...royaltyRoutes(json, body),
   ...coachRoutes(json, body, notify),
@@ -178,15 +184,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   try {
     const url = new URL(req.url ?? "/", "http://x");
-    // wallet sign-in needs no session yet
-    if (url.pathname === "/api/auth/nonce" && req.method === "GET") {
-      const n = await newNonce();
-      return json(res, 200, { ...n, template: loginMessage({ address: "<address>", ...n }) });
-    }
-    if (url.pathname === "/api/auth/wallet" && req.method === "POST") {
-      const b = z.object({ address: z.string().min(32).max(44), nonce: z.string().regex(/^[0-9a-f]{32}$/), issuedAt: z.string(), expiresAt: z.string(), signature: z.string().min(64).max(100) }).parse(await body(req));
-      try { return json(res, 200, await walletLogin(b)); } catch (e) { return json(res, 401, { error: (e as Error).message }); }
-    }
+    // the extension's connect start and claim need no session yet (per-IP limit inside)
+    if (await accessPublic(req, res, url.pathname, json, body)) return;
     if (url.pathname === "/api/ready") { await one("select 1"); return json(res, 200, { ready: true }); }
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, privy: Boolean(PRIVY_APP_ID), devAuth: process.env.TOME_DEV_AUTH === "1" });
     for (const [method, re, h] of routes) {

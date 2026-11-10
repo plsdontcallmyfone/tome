@@ -20,7 +20,6 @@ Key files are mounted read-only from `deploy/secrets/` (ignored by git) and neve
 | File in `deploy/secrets/` | What it is | Local source |
 | --- | --- | --- |
 | `providers.env` | `OPENROUTER_API_KEY=...` (and `ANTHROPIC_API_KEY` if the direct route is used) | `~/.config/units/providers.env` |
-| `auth.env` | `TOME_AUTH_SECRET=...`, signs wallet sign-in sessions. Changing it signs everyone out. | `~/.config/tome/auth.env` |
 | `key-enc` | Encrypts the stored trading-only agent keys. Losing it means every user reconnects. | `~/.config/tome/key-enc` |
 | `devnet-deployer.json` | Pays for devnet timestamp memos. Devnet only. | `~/.config/tome/devnet-deployer.json` |
 | `attestor.json` | Signs royalty settles and posts payout epochs. Needs a little devnet SOL. | `~/.config/tome/devnet/attestor.json` |
@@ -28,7 +27,7 @@ Key files are mounted read-only from `deploy/secrets/` (ignored by git) and neve
 | `helius.env` (optional) | Solana RPC key for the wallet signal. Falls back to the public RPC. | `~/.config/instance/helius.env` |
 | `apify-token` (optional) | X post signals. Without it those signals say they are unavailable. | `~/.config/apify-token` |
 
-Back up `key-enc` and `auth.env` somewhere other than the server.
+Back up `key-enc` somewhere other than the server.
 
 ## Start
 

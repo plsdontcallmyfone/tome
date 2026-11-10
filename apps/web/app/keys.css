@@ -1,0 +1,22 @@
+/* Keys page. Tokens and base classes come from @tome/ui-chat/styles.css and globals.css. */
+.keys-new { margin: 14px 16px 2px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--good) 40%, var(--line)); border-radius: var(--radius-sm); background: var(--good-soft); }
+.keys-new-row { display: flex; align-items: center; gap: 10px; }
+.keys-token { flex: 1; min-width: 0; font-weight: 550; overflow-wrap: anywhere; user-select: all; color: var(--text); }
+.keys-new p { margin: 8px 0 0; font-size: 13px; color: var(--dim); }
+.keys-form { display: flex; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line-soft); }
+.keys-form .input { flex: 1; min-width: 0; }
+.keys .tbl td:last-child, .keys .tbl th:last-child { text-align: right; white-space: nowrap; }
+.keys .tbl { table-layout: fixed; }
+.keys .tbl th { white-space: nowrap; }
+.keys .tbl .keys-created { width: 150px; }
+.keys .tbl .keys-used { width: 170px; }
+.keys .tbl th:last-child { width: 104px; }
+.keys .tbl td.keys-label { font-weight: 500; overflow-wrap: anywhere; }
+.keys-count { font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .keys-new-row { flex-wrap: wrap; }
+  .keys-token { flex-basis: 100%; }
+  .keys .tbl th, .keys .tbl td { padding-left: 12px; padding-right: 12px; }
+  .keys .tbl .keys-used { width: 124px; }
+  .keys .tbl th:last-child { width: 92px; }
+}

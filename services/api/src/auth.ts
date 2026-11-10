@@ -1,5 +1,5 @@
-// Who is calling. Production: tome's own session token (wallet sign-in, auth-wallet.ts) or a Privy access
-// token (Google sign-in) verified against Privy's JWKS.
+// Who is calling. A tome access token first (a connected browser or an access key, access-routes.ts),
+// then a Privy access token (Google sign-in on the web) verified against Privy's JWKS.
 // Local dev without a Privy app: TOME_DEV_AUTH=1 and an `x-tome-user` header naming the user; the
 // server binds to 127.0.0.1 so this is never reachable from outside the machine.
 import fs from "node:fs";
@@ -8,7 +8,7 @@ import type { IncomingMessage } from "node:http";
 import { createRemoteJWKSet } from "jose";
 import { verifyAccessToken } from "@privy-io/node";
 import { one } from "@tome/db";
-import { verifySession } from "./auth-wallet.ts";
+import { verifyAccessToken as verifyTomeToken, TOKEN_PREFIX } from "./access-routes.ts";
 
 function privyEnv(): { appId?: string } {
   const f = process.env.TOME_PRIVY_ENV ?? `${os.homedir()}/.config/tome/privy.env`;
@@ -23,14 +23,15 @@ function privyEnv(): { appId?: string } {
 export const PRIVY_APP_ID = privyEnv().appId;
 const jwks = PRIVY_APP_ID ? createRemoteJWKSet(new URL(`https://api.privy.io/v1/apps/${PRIVY_APP_ID}/jwks.json`), { timeoutDuration: 5000 }) : null;
 
-export interface Caller { userId: string; privyDid: string | null }
+/** tokenId is set when the caller came in with a tome access token rather than a web sign-in. */
+export interface Caller { userId: string; privyDid: string | null; tokenId?: string }
 
 export async function authenticate(req: IncomingMessage): Promise<Caller | null> {
   const h = req.headers.authorization;
-  // tome's own session token (wallet sign-in from the extension) first, then Privy
-  if (h?.startsWith("Bearer ")) {
-    const userId = await verifySession(h.slice(7));
-    if (userId) return { userId, privyDid: null };
+  // a tome access token is opaque and looked up; an unknown or revoked one is refused outright
+  if (h?.startsWith(`Bearer ${TOKEN_PREFIX}`)) {
+    const t = await verifyTomeToken(h.slice(7));
+    return t ? { userId: t.userId, privyDid: null, tokenId: t.tokenId } : null;
   }
   if (h?.startsWith("Bearer ") && jwks && PRIVY_APP_ID) {
     try {

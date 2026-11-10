@@ -7,8 +7,11 @@ import { q, one, config, setConfig } from "@tome/db";
 // ---- request limits: one token bucket per user and class, refilled per minute
 
 const buckets = new Map<string, { tokens: number; at: number }>();
-/** True when the call may go ahead. `perMin` comes from config (limits.chat_per_min, limits.api_per_min). */
-export function allow(userId: string, kind: "chat" | "api", perMin: number, now = Date.now()): boolean {
+/**
+ * True when the call may go ahead. `perMin` comes from config (limits.chat_per_min, limits.api_per_min;
+ * limits.connect_per_min for the sign-in calls made before there is a user, keyed by IP).
+ */
+export function allow(userId: string, kind: "chat" | "api" | "connect", perMin: number, now = Date.now()): boolean {
   const k = `${kind}:${userId}`;
   const b = buckets.get(k) ?? { tokens: perMin, at: now };
   b.tokens = Math.min(perMin, b.tokens + ((now - b.at) / 60_000) * perMin);

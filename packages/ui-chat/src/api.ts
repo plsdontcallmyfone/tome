@@ -1,5 +1,5 @@
 // Talks to the tome API. Shared by the web app and the extension side panel. Auth is a bearer token
-// (Privy on the web, tome's wallet session in the extension) when one is set, else the local dev user
+// (Privy on the web, a tome access token in the extension) when one is set, else the local dev user
 // name (the API only accepts that on 127.0.0.1 with TOME_DEV_AUTH=1).
 let API = "http://127.0.0.1:12201";
 let WEB = "";

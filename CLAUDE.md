@@ -2,7 +2,7 @@
 
 Chat for trade ideas, your own agents, and paid ideas. Plan: `docs/PLAN.md` (approved 2026-11-05).
 
-Sign in with Google (Privy makes EVM + Solana wallets) or with the tome extension wallet. Chat about markets and
+Sign in with Google on the web (Privy makes EVM + Solana wallets); the extension signs in by connecting the browser or with an access key. Chat about markets and
 turn an idea into a Signal -> Trigger -> Action strategy that runs from your own wallet (Hyperliquid perps via a
 trading-only agent key, Solana spot via the mandate vault). Or create your own agent, funded only by you. Opted-in
 chats become scored ideas; when another user's agent profits from your idea, you get a share of that profit.
@@ -14,6 +14,8 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
 | Claude Code session f86b265f | 2026-11-10 | docs/KEYS.md (owner direction change): N1 pixel opening screen done; next N2 remove the wallet from apps/extension, N3 connect-browser sign-in + access keys, N4 imported trading keys, N5 always-ask trade requests, N6 routing | apps/extension, packages/ui-chat, services/api auth, services/executor, apps/web keys + connect pages |
+| Claude subagent of f86b265f (keys N2) | 2026-11-10 | docs/KEYS.md N2 + extension half of N3: remove the wallet from apps/extension, token sign-in (connect this browser, access key), checks rewritten | apps/extension only (plus the Extension section here and the N2 status line in docs/KEYS.md) |
+| Claude subagent of f86b265f (keys N3) | 2026-11-10 | docs/KEYS.md N3 server + web: access tokens, connect-browser flow, access keys, wallet login removed, /connect and /keys pages, migration 0014 (DONE 2026-11-10; api access tests 10 pass; the extension side of N3 is the session row's) | services/api/src/{auth,auth-wallet,access-routes,server,ops}.ts, services/api/test/access*, apps/web/app/{connect,keys}, apps/web/components/shell.tsx, migration 0014 |
 | Claude Code session f86b265f | 2026-11-10 | Backend B1 to B7 built and wired (docs/BACKEND.md), all repo tests pass. Open: Docker stack test (disk was full), admin web page, extension watch mode (coach C3), tome-1.1 evals, B8 token plan; owner still owes Privy app, HL testnet USDC, Telegram bot token | services/api wiring, docs |
 | Claude subagent of f86b265f (coach C1) | 2026-11-09 | coach C1 (docs/COACH.md): HL info wrappers, packages/coach (round trips, 15 detectors, checkOrder), services/coach ingestion loop, migration 0006 (DONE 2026-11-09: 7110d79; wired into the API by the session row, 5435e05) | packages/hl, packages/coach, services/coach, packages/db/migrations/0006 |
 | Claude subagent of f86b265f (backend B1) | 2026-11-09 | docs/BACKEND.md B1: Solana trading through the mandate vault (packages/sol client, executor Solana branch, connect flow functions, migration 0007) (DONE 2026-11-09: ca2c7a3, 55482d1; devnet e2e 7/7; routes not yet wired into server.ts, that is the session row's job) | packages/sol, services/executor, services/engine (venue branch only), services/api/src/sol.ts + sol-routes.ts, migration 0007 |
@@ -22,6 +24,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Claude subagent of f86b265f (backend B2) | 2026-11-09 | docs/BACKEND.md B2: enforce strategy limits (budget, daily loss, expiry), account limits, kill-all, partial-close fix, notifications (stored + SSE + Telegram), migration 0011 (DONE 2026-11-09: 1913b07, d14d07e, de61bfc, 1fcc1f5; executor 14, engine 7, notify 3, api limits 3 + sol devnet 7 pass; routes and web components await wiring by the session row) | services/executor, services/engine, services/notify, services/api/src/limits-routes.ts, apps/web/components/{notifications,account-limits}.tsx, apps/web/app/notify.css, migration 0011 |
 | Claude subagent of f86b265f (backend B5) | 2026-11-09 | docs/BACKEND.md B5: user-owned agents (services/agents tick loop with cited ideas and deterministic checks, core Agent type, agents routes, Agents web pages, migration 0012) (DONE 2026-11-09: 83a5df1, 20f6bdb; unit 19, integration 7 live in practice; routes and loop not yet wired into server.ts) | services/agents, packages/core/src/agent.ts, services/api/src/agents-routes.ts, apps/web/app/agents, migration 0012 |
 | Claude subagent of f86b265f (backend B6) | 2026-11-09 | docs/BACKEND.md B6 DONE 2026-11-09 (a6a5f2b, 249f66e, 3370e25, 7275190; routes and loops not yet wired into server.ts): royalties (mandate settle fix + devnet upgrade at slot 520534492, services/settle accrual/epochs/claims/HL bills, royalty routes, Royalties page, migration 0013) | programs/mandate, programs/tests, packages/sol (IDL + epoch helpers), services/settle, services/api/src/royalty-routes.ts, apps/web/app/royalties, migration 0013 |
+| Claude subagent of f86b265f (keys N5) | 2026-11-10 | docs/KEYS.md N5: always-ask trade requests (requestTrade/approveTrade gate, trade routes, propose_trade chat tool, TradeRequest card, pending strip, migration 0016) | services/executor, services/engine, services/agents, services/notify (describe/KINDS), services/api/src/{trade-routes,tools,chat,server}.ts, packages/ui-chat/src/cards.tsx, packages/model/prompts/chat.md, apps/web/components (pending strip), migration 0016 |
 
 ## Rules
 
@@ -91,10 +94,28 @@ Not in the pnpm workspace (own lockfile, pnpm 9): `cd apps/extension && pnpm bui
   "tome"), Hyperliquid typed data in plain words, Hyperliquid tab (Connect to tome).
 - Side panel (`src/sidepanel/`): the tome chat via `packages/ui-chat` (shared with the web app) with browser tools
   run in the user's tab after a per-site ask (`tome:agent-sites`). Private fields are never read or typed.
-  Server side: `services/api/src/{client-tools,chat}.ts` (turn pauses on a browser tool, `tool-results` resumes),
-  wallet sign-in `auth-wallet.ts` (secret in `~/.config/tome/auth.env`).
+  Server side: `services/api/src/{client-tools,chat}.ts` (turn pauses on a browser tool, `tool-results` resumes).
+  Sign-in: see "Access and sign-in" below (wallet sign-in is gone).
 - Tests: `pnpm test:unit`, `node scripts/ui-check.mjs` (wallet, mocks on 12220-12223), `node scripts/panel-check.mjs`
   (side panel e2e, live model, test page 12224 + its own API on 12226 against tome_test). Headless only.
+
+## Access and sign-in (docs/KEYS.md N3)
+
+`services/api/src/access-routes.ts`, migration 0014. `authenticate()` tries, in order: a tome access token
+(`Bearer tome_...`; an unknown or revoked one is refused outright), a Privy token, the dev header. Wallet login is
+gone: no `/api/auth/nonce`, no `/api/auth/wallet`, no `auth-wallet.ts`, no session JWT, no `auth.env` secret (the
+`auth_nonces` table and `users.sol_login` remain, unused for sign-in).
+- Token: `tome_` + 32 random bytes base64url, shown once, stored as sha256 hex in `access_tokens` (kind `browser`
+  or `key`), revocable. `Caller.tokenId` is set for token callers; they cannot approve a connect or make keys.
+- Connect this browser: the extension keeps a secret and sends its sha256 as `challenge`.
+  `POST /api/auth/connect/start {challenge}` -> `{code}` (no auth); web page `/connect?c=<challenge>` calls
+  `GET /api/auth/connect/info?c=` -> `{code, status}` (pending, approved, expired; unknown reads as expired with
+  a null code) and `POST /api/auth/connect/approve {challenge}`; the extension polls
+  `POST /api/auth/connect/claim {verifier}` (no auth): 202 `{pending:true}`, 200 `{token, who}` once, 410 after.
+- Keys page (`/keys`): `GET /api/access` -> `{tokens, maxKeys}` (never a token or hash), `POST /api/access {label}`
+  -> `{id, token}`, `POST /api/access/:id/revoke`.
+- Config: `auth.connect_ttl_secs`, `auth.max_access_keys`, `auth.token_touch_secs`, `limits.connect_per_min`
+  (start + claim, per IP).
 
 ## Coach (docs/COACH.md)
 
