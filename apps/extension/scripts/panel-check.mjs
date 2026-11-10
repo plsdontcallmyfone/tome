@@ -134,10 +134,13 @@ try {
       () => false
     );
   check('the watched page glows once the panel is in the chat', await lit(site));
-  await sleep(1200);
+  await sleep(700);
   const green = await shadow();
-  check('glow settles on green', /rgba?\(34, 197, 94/.test(green), green.slice(0, 60));
+  check('glow pulses green', /rgba?\(34, 197, 94, 0\.[1-9]/.test(green), green.slice(0, 60));
   await site.screenshot({ path: `${SHOTS}/glow-watching.png` });
+  await sleep(2500);
+  const rest = await shadow();
+  check('then it disappears', /rgba?\(34, 197, 94, 0\)/.test(rest), rest.slice(0, 60));
   check(
     'no site is allowed yet',
     (await panel.evaluate(

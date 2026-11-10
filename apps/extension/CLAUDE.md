@@ -31,7 +31,8 @@ Never edit ~/cadre-extension-rebuild (another project).
   chrome.storage.session `tome:connect`, `tome:panel-chat`.
 - Page glow (src/shared/tome/page-glow.ts, src/sidepanel/glow.ts): means "tome is on and watching
   this page". While the panel is open and signed in, the tab tome sees (the "Sees" line) blinks
-  white once then glows green, with no tool call or site permission needed (it reads nothing). It
+  white once, pulses green twice and disappears (owner: a constant border is annoying while trading),
+  with no tool call or site permission needed (it reads nothing). It
   follows the user from tab to tab (the tab left behind is cleared quietly) and comes back steady
   after a reload. On sign-out, or when the panel closes (background port `tome:glow`), it blinks
   white, turns red and fades. It does not turn off when a chat run ends. Hidden during screenshots.
