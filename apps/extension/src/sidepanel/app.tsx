@@ -1,6 +1,6 @@
 // The side panel: tome's chat next to the page you are on (it can read and use the page once you allow
-// the site), the wallet, and the list of sites tome may use.
-import { useCallback, useEffect, useState } from 'react';
+// the site), and the list of sites tome may use. Signed out, the opening screen has the whole panel.
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   Composer,
@@ -12,23 +12,32 @@ import {
   useChat,
 } from '@tome/ui-chat';
 
-import { call } from '@app/query/tome/api';
-
-import { glowOffAll } from './glow';
 import {
+  CONNECT_POLL_MS,
+  type PendingConnect,
+  claimConnect,
+  clearConnect,
+  connectExpired,
+  connectUrl,
+  pendingConnect,
+  startConnect,
+} from './connect';
+import { glowOffAll, glowWatch } from './glow';
+import {
+  API_BASE,
   type Session,
-  apiBase,
   devUserName,
   loadSession,
   setDevUserName,
-  signIn,
+  signInWithKey,
   signOut,
+  tokenRejected,
   webBaseFor,
 } from './session';
 import { type SiteGrant, grants, revokeSite } from './sites';
 import { runBrowserTool, targetTab } from './tools';
 
-type View = 'chat' | 'wallet' | 'sites';
+type View = 'chat' | 'sites';
 const CHAT_KEY = 'tome:panel-chat';
 
 const EXAMPLES = [
@@ -40,46 +49,66 @@ const EXAMPLES = [
 export function App() {
   const [view, setView] = useState<View>('chat');
   const [ready, setReady] = useState(false);
-  const [api, setApi] = useState('');
   const [devAuth, setDevAuth] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [dev, setDev] = useState<string | null>(null);
 
+  const out = useCallback(async () => {
+    await signOut();
+    setDevUser(null);
+    setSession(null);
+    setDev(null);
+    setView('chat');
+  }, []);
+  // a token the API no longer accepts (revoked on the Keys page) drops back to the opening screen
+  const verify = useCallback(async () => {
+    const s = await loadSession();
+    if (s && (await tokenRejected(API_BASE, s.token))) await out();
+  }, [out]);
+
   useEffect(() => {
     (async () => {
-      const base = await apiBase();
-      configure({ apiBase: base, webBase: webBaseFor(base) });
+      configure({ apiBase: API_BASE, webBase: webBaseFor(API_BASE) });
       setTokenGetter(async () => (await loadSession())?.token ?? null);
-      setApi(base);
       const [s, d] = await Promise.all([loadSession(), devUserName()]);
       setSession(s);
       setDev(d);
       setDevUser(d);
       try {
-        setDevAuth(Boolean((await (await fetch(`${base}/api/health`)).json()).devAuth));
+        setDevAuth(Boolean((await (await fetch(`${API_BASE}/api/health`)).json()).devAuth));
       } catch {
         /* API down: the chat says so on send */
       }
+      await verify();
       setReady(true);
     })().catch(() => setReady(true));
-  }, []);
+  }, [verify]);
+  useEffect(() => {
+    const seen = () => {
+      if (document.visibilityState === 'visible') void verify();
+    };
+    document.addEventListener('visibilitychange', seen);
+    return () => document.removeEventListener('visibilitychange', seen);
+  }, [verify]);
 
-  const approval = usePendingApproval();
   const signedIn = Boolean(session || dev);
-  const out = async () => {
-    await signOut();
-    setDevUser(null);
-    setSession(null);
-    setDev(null);
-  };
+  // the glow says tome is on and watching: it follows the tab tome sees while the panel is signed in,
+  // and goes out (white, red) on sign-out; closing the panel does the same through the worker
+  const tab = useSeenTab(ready && signedIn);
+  const tabId = tab?.id ?? null;
+  useEffect(() => {
+    if (!ready) return;
+    if (signedIn) void glowWatch(tabId);
+    else void glowOffAll();
+  }, [ready, signedIn, tabId]);
 
   return (
     <div className="panel">
       {/* signed out, the opening screen has the whole panel */}
-      <header className="panel-h" hidden={ready && !signedIn && view === 'chat'}>
+      <header className="panel-h" hidden={ready && !signedIn}>
         <span className="brand">tome</span>
         <div className="seg" role="tablist" aria-label="Views">
-          {(['chat', 'wallet', 'sites'] as View[]).map(v => (
+          {(['chat', 'sites'] as View[]).map(v => (
             <button
               key={v}
               role="tab"
@@ -87,78 +116,75 @@ export function App() {
               aria-selected={view === v}
               onClick={() => setView(v)}
             >
-              {v === 'chat' ? 'Chat' : v === 'wallet' ? 'Wallet' : 'Sites'}
+              {v === 'chat' ? 'Chat' : 'Sites'}
             </button>
           ))}
         </div>
       </header>
       <main className="panel-b">
-        {view === 'chat' &&
-          (!ready ? null : signedIn ? (
-            <ChatView />
-          ) : (
-            <SignIn
-              api={api}
-              devAuth={devAuth}
-              onSession={setSession}
-              onDev={async n => {
-                await setDevUserName(n);
-                setDevUser(n);
-                setDev(n);
-              }}
-            />
-          ))}
-        {view === 'wallet' && <iframe className="wallet-frame" title="Wallet" src="popup.html" />}
-        {view === 'sites' && (
-          <Sites signedIn={signedIn} who={session?.address ?? dev} onSignOut={out} />
+        {!ready ? null : !signedIn ? (
+          <SignIn
+            api={API_BASE}
+            devAuth={devAuth}
+            onSession={setSession}
+            onDev={async n => {
+              await setDevUserName(n);
+              setDevUser(n);
+              setDev(n);
+            }}
+          />
+        ) : view === 'chat' ? (
+          <ChatView tab={tab} onRunEnd={verify} />
+        ) : (
+          <Sites who={session?.who || dev} onSignOut={out} />
         )}
       </main>
-      {approval && (
-        // approvals (a site or tome asking to connect or sign) cover the panel until answered; what is
-        // underneath keeps its state
-        <div className="approval-layer" role="dialog" aria-label="Approval">
-          <iframe
-            key={approval}
-            className="wallet-frame"
-            title="Approval"
-            src={`popup.html#/approve/${approval}`}
-          />
-        </div>
-      )}
     </div>
   );
 }
 
-/** The oldest approval waiting in the wallet, kept current as requests arrive and get answered. */
-function usePendingApproval(): string | null {
-  const [id, setId] = useState<string | null>(null);
-  const refresh = useCallback(() => {
-    call<{ id: string; createdAt: number }[]>('listApprovals')
-      .then(list => setId([...list].sort((a, b) => a.createdAt - b.createdAt)[0]?.id ?? null))
-      .catch(() => setId(null));
-  }, []);
-  useEffect(() => {
-    refresh();
-    const onRuntime = (m: { channel?: string }) => {
-      if (m?.channel === 'tome:panel') refresh();
-    };
-    const onFrame = (e: MessageEvent) => {
-      if (e.origin === location.origin && e.data?.type === 'tome:wallet-close') refresh();
-    };
-    chrome.runtime.onMessage.addListener(onRuntime);
-    window.addEventListener('message', onFrame);
-    return () => {
-      chrome.runtime.onMessage.removeListener(onRuntime);
-      window.removeEventListener('message', onFrame);
-    };
-  }, [refresh]);
-  return id;
+interface SeenTab {
+  id: number;
+  title: string;
+  host: string;
 }
 
-function ChatView() {
+/** The web tab tome sees (the one the user is looking at), kept current as tabs change. */
+function useSeenTab(on: boolean): SeenTab | null {
+  const [tab, setTab] = useState<SeenTab | null>(null);
+  useEffect(() => {
+    if (!on) {
+      setTab(null);
+      return;
+    }
+    let live = true;
+    const refresh = () => {
+      targetTab()
+        .then(t => live && setTab({ id: t.id, title: t.title ?? '', host: new URL(t.url!).host }))
+        .catch(() => live && setTab(null));
+    };
+    refresh();
+    const u = (_: number, info: chrome.tabs.TabChangeInfo) => {
+      if (info.status === 'complete' || info.title) refresh();
+    };
+    chrome.tabs.onActivated.addListener(refresh);
+    chrome.tabs.onUpdated.addListener(u);
+    chrome.tabs.onRemoved.addListener(refresh);
+    chrome.windows?.onFocusChanged?.addListener(refresh);
+    return () => {
+      live = false;
+      chrome.tabs.onActivated.removeListener(refresh);
+      chrome.tabs.onUpdated.removeListener(u);
+      chrome.tabs.onRemoved.removeListener(refresh);
+      chrome.windows?.onFocusChanged?.removeListener(refresh);
+    };
+  }, [on]);
+  return tab;
+}
+
+function ChatView({ tab, onRunEnd }: { tab: SeenTab | null; onRunEnd(): void }) {
   const [chatId, setChatId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [tab, setTab] = useState<{ title: string; host: string } | null>(null);
   useEffect(() => {
     chrome.storage.session
       .get(CHAT_KEY)
@@ -168,24 +194,6 @@ function ChatView() {
       })
       .catch(() => setLoaded(true));
   }, []);
-  const refreshTab = useCallback(() => {
-    targetTab()
-      .then(t => setTab({ title: t.title ?? '', host: new URL(t.url!).host }))
-      .catch(() => setTab(null));
-  }, []);
-  useEffect(() => {
-    refreshTab();
-    const a = () => refreshTab();
-    const u = (_: number, info: chrome.tabs.TabChangeInfo) => {
-      if (info.status === 'complete' || info.title) refreshTab();
-    };
-    chrome.tabs.onActivated.addListener(a);
-    chrome.tabs.onUpdated.addListener(u);
-    return () => {
-      chrome.tabs.onActivated.removeListener(a);
-      chrome.tabs.onUpdated.removeListener(u);
-    };
-  }, [refreshTab]);
   const chat = useChat({
     chatId: loaded ? chatId : null,
     onChatId: id => {
@@ -193,10 +201,15 @@ function ChatView() {
     },
     runTool: runBrowserTool,
   });
-  // the page glow lasts as long as the run: finished or stopped, it blinks out
+  // a run that just ended may have failed on a revoked token: check it
+  const ran = useRef(false);
   useEffect(() => {
-    if (!chat.busy) void glowOffAll();
-  }, [chat.busy]);
+    if (chat.busy) ran.current = true;
+    else if (ran.current) {
+      ran.current = false;
+      onRunEnd();
+    }
+  }, [chat.busy, onRunEnd]);
   const fresh = () => {
     void chrome.storage.session.remove(CHAT_KEY);
     setChatId(null);
@@ -233,8 +246,8 @@ function ChatView() {
         <div className="hello">
           <h1>Ask about the page you are on</h1>
           <p className="muted">
-            tome can read this page and use it for you once you allow the site. Anything that moves
-            money still needs your click in the wallet.
+            tome can read this page and use it for you once you allow the site. It always asks you
+            before a trade.
           </p>
           <div className="examples">
             {EXAMPLES.map(e => (
@@ -252,6 +265,8 @@ function ChatView() {
   );
 }
 
+const TEST_NAME = /^[a-z0-9_]{2,24}$/;
+
 function SignIn({
   api,
   devAuth,
@@ -264,9 +279,64 @@ function SignIn({
   onDev(n: string): void;
 }) {
   const [err, setErr] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [testing, setTesting] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'busy' | 'ok' | 'err'>('idle');
+  const [pending, setPending] = useState<PendingConnect | null>(null);
+  const [extra, setExtra] = useState<'none' | 'key' | 'test'>('none');
+  const [name, setName] = useState('');
+  const [key, setKey] = useState('');
+
+  // the line turns green for a moment before the chat takes over
+  const enter = useCallback(
+    (s: Session) => {
+      setPending(null);
+      setErr(null);
+      setPhase('ok');
+      setTimeout(() => onSession(s), 650);
+    },
+    [onSession]
+  );
+  const fail = useCallback((message: string) => {
+    setPending(null);
+    setErr(message);
+    setPhase('err');
+  }, []);
+  const openTab = (p: PendingConnect) =>
+    void chrome.tabs.create({ url: connectUrl(webBaseFor(api), p.challenge) });
+
+  // a connect started before the panel was closed is still waiting: pick it up
+  useEffect(() => {
+    pendingConnect()
+      .then(p => {
+        if (!p) return;
+        setPending(p);
+        setPhase('busy');
+      })
+      .catch(() => {});
+  }, []);
+  // while a connect waits for its approval, ask every two seconds; stops when the panel closes
+  useEffect(() => {
+    if (!pending) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      if (connectExpired(pending)) {
+        await clearConnect();
+        if (!stopped) fail('This connect request expired. Press Connect again.');
+        return;
+      }
+      const r = await claimConnect(api, pending);
+      if (r.status === 'ok') enter(r.session);
+      else if (stopped) return;
+      else if (r.status === 'gone') fail(r.error);
+      else timer = setTimeout(tick, CONNECT_POLL_MS);
+    };
+    timer = setTimeout(tick, CONNECT_POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [pending, api, enter, fail]);
+
   const connect = async () => {
     setPhase('busy');
     setErr(null);
@@ -277,33 +347,80 @@ function SignIn({
       return;
     }
     try {
-      const s = await signIn(api);
-      // the line turns green for a moment before the chat takes over
-      setPhase('ok');
-      setTimeout(() => onSession(s), 650);
+      const p = await startConnect(api);
+      openTab(p);
+      setPending(p);
     } catch (e) {
-      setErr((e as Error).message);
-      setPhase('err');
+      fail((e as Error).message);
     }
   };
+  const cancel = async () => {
+    await clearConnect();
+    setPending(null);
+    setPhase('idle');
+  };
+  const submitKey = async () => {
+    setPhase('busy');
+    setErr(null);
+    try {
+      enter(await signInWithKey(api, key));
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  };
+  const working = phase === 'busy' || phase === 'ok';
+
   return (
     <div className="open" data-phase={phase}>
       <PixelField />
       <div className="open-box" data-pixel-clear>
         <div className="open-mark">tome</div>
         <div className="open-line" aria-hidden />
+        {pending && (
+          <div className="open-code" aria-label="Connect code">
+            {pending.code}
+          </div>
+        )}
         <p className="open-say" role={err ? 'alert' : undefined}>
-          {err ?? (phase === 'busy' ? 'Connecting' : phase === 'ok' ? 'Connected' : '\u00a0')}
+          {err ??
+            (pending
+              ? 'Approve in the tab that opened. Check the code matches.'
+              : phase === 'busy'
+                ? 'Connecting'
+                : phase === 'ok'
+                  ? 'Connected'
+                  : ' ')}
         </p>
-        <button className="open-go" onClick={connect} disabled={phase === 'busy' || phase === 'ok'}>
+        <button className="open-go" onClick={connect} disabled={working}>
           Connect
         </button>
-        {testing && (
+        {!pending && extra === 'key' && (
           <form
             className="open-field"
             onSubmit={e => {
               e.preventDefault();
-              if (/^[a-z0-9_]{2,24}$/.test(name)) onDev(name);
+              if (key.trim() && !working) void submitKey();
+            }}
+          >
+            <input
+              value={key}
+              type="password"
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              onChange={e => setKey(e.target.value)}
+              placeholder="tome_..."
+              aria-label="Access key"
+            />
+            <button disabled={!key.trim() || working}>Use</button>
+          </form>
+        )}
+        {!pending && extra === 'test' && (
+          <form
+            className="open-field"
+            onSubmit={e => {
+              e.preventDefault();
+              if (TEST_NAME.test(name)) onDev(name);
             }}
           >
             <input
@@ -313,26 +430,32 @@ function SignIn({
               placeholder="test name"
               aria-label="Test name"
             />
-            <button disabled={!/^[a-z0-9_]{2,24}$/.test(name)}>Use</button>
+            <button disabled={!TEST_NAME.test(name)}>Use</button>
           </form>
         )}
         <div className="open-links">
-          {devAuth && !testing && <button onClick={() => setTesting(true)}>Test name</button>}
+          {pending ? (
+            <>
+              <button onClick={() => openTab(pending)}>Open the tab again</button>
+              <button onClick={cancel}>Cancel</button>
+            </>
+          ) : (
+            <>
+              {extra !== 'key' && (
+                <button onClick={() => setExtra('key')}>Use an access key</button>
+              )}
+              {devAuth && extra !== 'test' && (
+                <button onClick={() => setExtra('test')}>Test name</button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function Sites({
-  signedIn,
-  who,
-  onSignOut,
-}: {
-  signedIn: boolean;
-  who: string | null | undefined;
-  onSignOut(): void;
-}) {
+function Sites({ who, onSignOut }: { who: string | null | undefined; onSignOut(): void }) {
   const [rows, setRows] = useState<SiteGrant[] | null>(null);
   const load = () => {
     grants()
@@ -375,16 +498,14 @@ function Sites({
           ))
         )}
       </div>
-      {signedIn && (
-        <div className="row small muted" style={{ flexWrap: 'wrap' }}>
-          <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Signed in as {who}
-          </span>
-          <button className="btn small" onClick={onSignOut}>
-            Sign out
-          </button>
-        </div>
-      )}
+      <div className="row small muted" style={{ flexWrap: 'wrap' }}>
+        <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {who ? `Signed in as ${who}` : 'Signed in'}
+        </span>
+        <button className="btn small" onClick={onSignOut}>
+          Sign out
+        </button>
+      </div>
     </div>
   );
 }

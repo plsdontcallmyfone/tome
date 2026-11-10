@@ -63,7 +63,7 @@ export async function ensureAllowed(url: string | undefined, ui: RunnerUi): Prom
   const host = new URL(url!).host;
   const choice = await ui.ask({
     title: `Let tome use ${host}?`,
-    body: 'tome can read this page and click or type on it for you. It never types passwords or keys, and it never signs anything: your wallet asks you for that.',
+    body: 'tome can read this page and click or type on it for you. It never types passwords or keys.',
     choices: [
       { id: 'always', label: 'Always on this site', primary: true },
       { id: 'once', label: 'Allow for now' },

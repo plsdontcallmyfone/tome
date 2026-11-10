@@ -1,6 +1,6 @@
-// Which tabs are glowing. The panel lights a tab the first time tome touches it in a run and turns every
-// lit tab off when the run ends. The background worker holds the same list over a port, so closing the
-// panel mid-run also turns the glow off.
+// Which tabs are glowing. The glow means "tome is on and watching this page": while the panel is open
+// and signed in, the tab tome sees glows (glowWatch follows it from tab to tab). The background worker
+// holds the same list over a port, so closing the panel turns the glow off (white blink, red, gone).
 import { GLOW_PORT, type GlowMode, pageGlow } from '@shared/tome/page-glow';
 
 const lit = new Set<number>();
@@ -29,7 +29,7 @@ async function run(tabId: number, mode: GlowMode) {
   }
 }
 
-/** Light the tab: a white blink then green the first time, plain green again after a reload. */
+/** Light a tab tome works on: a white blink then green the first time, plain green if already lit. */
 export async function glowOn(tabId: number) {
   const first = !lit.has(tabId);
   lit.add(tabId);
@@ -37,7 +37,23 @@ export async function glowOn(tabId: number) {
   await run(tabId, first ? 'on' : 'steady');
 }
 
-/** The run ended or was stopped: every lit tab blinks white, turns red and fades. */
+let moving: Promise<void> = Promise.resolve();
+/**
+ * The tab tome sees changed (or there is none: null). The tab left behind loses the glow quietly, the
+ * new one blinks white then green. Calls are applied in order.
+ */
+export function glowWatch(tabId: number | null): Promise<void> {
+  moving = moving.then(async () => {
+    const left = [...lit].filter(t => t !== tabId);
+    for (const t of left) lit.delete(t);
+    if (left.length > 0) tell();
+    await Promise.all(left.map(t => run(t, 'clear')));
+    if (tabId !== null) await glowOn(tabId);
+  });
+  return moving;
+}
+
+/** The user signed out: every lit tab blinks white, turns red and fades. */
 export async function glowOffAll() {
   const tabs = [...lit];
   if (tabs.length === 0) return;

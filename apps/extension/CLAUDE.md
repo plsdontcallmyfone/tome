@@ -1,36 +1,50 @@
 # apps/extension (tome's browser extension)
 
 Chrome MV3 extension: a side panel with tome's chat that can read and act on the page you are on
-(per-site permission, asked in the chat), plus a wallet for Solana (ed25519, m/44'/501'/i'/0') and
-EVM / Hyperliquid (secp256k1, m/44'/60'/0'/0/i) from one phrase. Repo rules: ~/tome/CLAUDE.md.
-Plan: ~/tome/docs/M2-EXTENSION.md.
+(per-site permission, asked in the chat). It is not a wallet: no keys, no signing, nothing injected
+into pages. Repo rules: ~/tome/CLAUDE.md. Plan: ~/tome/docs/KEYS.md (N2, N3).
 
-Base: a copy of the Cadre wallet (~/cadre-extension-rebuild 7641e9d26), itself a fork of Leather
-(github.com/leather-io/extension, MIT, Hiro Systems PBC). Keep LICENSE and the Hiro copyright. The
-Cadre chain is stripped. Never edit ~/cadre-extension-rebuild (another project).
+The build setup (webpack, manifest script) derives from Leather (github.com/leather-io/extension,
+MIT, Hiro Systems PBC) by way of ~/cadre-extension-rebuild. Keep LICENSE and the Hiro copyright.
+Never edit ~/cadre-extension-rebuild (another project).
 
 - Own lockfile, not in the pnpm workspace (`!apps/extension`). Install with
   `pnpm install --ignore-workspace` (pnpm 10).
-- Layout: src/background/tome (keyring, router, site providers, HL connect), src/inpage/tome
-  (window.ethereum EIP-1193/6963 + Solana Wallet Standard), src/app (wallet pages, Leather UI kit
-  under @kit/*), src/sidepanel (chat + browser tools), src/shared/tome (codecs, summaries, types).
-- The model never signs. Every signature goes through the approval window
-  (src/app/pages/approve/approve-request.tsx); tome's own pages ask with `internal: true`.
-- UI channel (`chrome.runtime.sendMessage({ channel: 'tome:ui', type, ... })`, extension pages only):
-  state, selectedAccount, evmAccounts, signTypedData {data, title?}, signLoginMessage {text},
-  hlState, hlConnect, permissions, revoke {origin}, plus the wallet's own calls (router.ts).
-- Storage: chrome.storage.local `tome:*` (public data, encrypted imported keys); `tome:session`
-  {token} is the side panel's sign-in; `tome:dev-user` the local dev user (TOME_DEV_AUTH=1 API).
-- Page glow (src/shared/tome/page-glow.ts, src/sidepanel/glow.ts): a tab tome is working on blinks
-  white once then glows green; when the run ends, is stopped, or the panel closes (background port
-  `tome:glow`), it blinks white, turns red and fades. Hidden during screenshots.
-- Fonts: Geist only (public/assets/fonts/geist, OFL). The UI kit's Diatype/Marche/Fira Code names
-  resolve to Geist in public/assets/base.css. No icons until the owner supplies one; never
+- Layout: src/sidepanel (app.tsx: opening screen, Chat and Sites views; session.ts + connect.ts:
+  sign-in; tools.ts, page-scripts.ts, page-text.ts, sites.ts: browser tools; glow.ts),
+  src/background (background.ts: the toolbar icon opens the panel; tome/glow.ts),
+  src/shared/tome (page-glow.ts, constants.ts with APP_NAME, read by scripts/generate-manifest.js).
+  The chat UI, opening styles (.open*) and PixelField come from packages/ui-chat (shared with the
+  web app; import it, edit it there).
+- API address: build constant `TOME_API` (default http://127.0.0.1:12201):
+  `TOME_API=https://api.example pnpm build`. The web app address is derived from it
+  (session.ts webBaseFor). `TOME_DIST` builds into another folder (the checks use it).
+- Sign-in (opening screen, data-phase idle | busy | ok | err):
+  - Connect: makes a secret (kept in chrome.storage.session `tome:connect`), sends its sha256 to
+    `POST /api/auth/connect/start`, shows the code, opens `<web>/connect?c=<hash>` in a tab, then
+    polls `POST /api/auth/connect/claim` every 2 s for up to 10 minutes. A reopened panel resumes.
+  - "Use an access key": a pasted `tome_...` key, checked with `GET /api/me`.
+  - On an API with dev auth, Connect goes straight in as test user `owner` ("Test name" picks another).
+  - A token the API answers 401 to (checked on start, when the panel is shown again, and after
+    each run) is dropped and the opening screen returns.
+- Storage: chrome.storage.local `tome:session` {token, who}, `tome:dev-user`, `tome:agent-sites`;
+  chrome.storage.session `tome:connect`, `tome:panel-chat`.
+- Page glow (src/shared/tome/page-glow.ts, src/sidepanel/glow.ts): means "tome is on and watching
+  this page". While the panel is open and signed in, the tab tome sees (the "Sees" line) blinks
+  white once then glows green, with no tool call or site permission needed (it reads nothing). It
+  follows the user from tab to tab (the tab left behind is cleared quietly) and comes back steady
+  after a reload. On sign-out, or when the panel closes (background port `tome:glow`), it blinks
+  white, turns red and fades. It does not turn off when a chat run ends. Hidden during screenshots.
+- Private fields are never read or typed (page-scripts.ts). Page text reaches the model fenced in
+  `<page>` tags (page-text.ts).
+- Fonts: Geist only (public/assets/fonts/geist, OFL). No icons until the owner supplies one; never
   generate logos.
 
 ## Checks
 
 `pnpm build`, `pnpm typecheck`, `pnpm lint:eslint`, `pnpm test:unit` (vitest),
-`pnpm test:ui` (headless Chromium, mocks on 12220-12223; screenshots in screenshots/, gitignored),
-`node scripts/panel-check.mjs` (side panel e2e). Headless only, never the owner's Chrome.
-Ports: 12220-12229.
+`node scripts/open-check.mjs` (opening screen and sign-in against its own mock API on 12227),
+`node scripts/panel-check.mjs` (side panel e2e: live model, test page on 12224, its own API on
+12226 against tome_test). Both build their own copy of the extension, run headless Chromium with a
+throwaway profile (scripts/launch.mjs) and write screenshots/ (gitignored). Never the owner's
+Chrome. Ports: 12220-12229.

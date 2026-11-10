@@ -31,6 +31,8 @@ This reverses two written rules ("a user's main key never reaches the server", "
 
 ### N2. Remove the wallet from the extension
 
+Status: DONE 2026-11-10, together with the extension half of N3 (Connect with code and claim poll, access key, 401 drop). The glow now follows the panel, not a tool run (apps/extension/CLAUDE.md).
+
 - **Delete:** `src/app`, `src/vendor`, `src/inpage`, `src/content-scripts`, `src/background/tome/*` except `glow.ts`, `src/shared/*` except `tome/page-glow.ts` and `tome/constants.ts`, panda/Leather styling (`leather-styles`, `theme`, `panda.config.ts`), wallet HTML pages, `scripts/{ui-check,mocks,debug}`, the 16 wallet unit tests.
 - **Rewrite:**
   - `src/background/background.ts`: `initGlow()` + `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })`;

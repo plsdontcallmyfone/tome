@@ -1,145 +1,75 @@
-import { execSync } from 'node:child_process';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
-import Dotenv from 'dotenv-webpack';
 import GenerateJsonPlugin from 'generate-json-webpack-plugin';
 import HtmlWebpackPlugin from 'html-webpack-plugin';
-import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import ProgressBarPlugin from 'progress-bar-webpack-plugin';
-import TsconfigPathsPlugin from 'tsconfig-paths-webpack-plugin';
+import * as url from 'node:url';
 import webpack from 'webpack';
-import { BundleAnalyzerPlugin } from 'webpack-bundle-analyzer';
-import * as url from 'url';
 
-import packageJson from '../package.json' with { type: 'json' };
 import generateManifest from '../scripts/generate-manifest.js';
-
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
-const SRC_ROOT_PATH = path.join(__dirname, '../', 'src');
-const DIST_ROOT_PATH = path.join(__dirname, '../', 'dist');
+const ROOT_PATH = path.join(__dirname, '../');
+const packageJson = JSON.parse(readFileSync(path.join(ROOT_PATH, 'package.json'), 'utf8'));
+const SRC_ROOT_PATH = path.join(ROOT_PATH, 'src');
+// TOME_DIST: the checks build a copy pointed at their own test API into a throwaway folder
+const DIST_ROOT_PATH = process.env.TOME_DIST
+  ? path.resolve(process.env.TOME_DIST)
+  : path.join(ROOT_PATH, 'dist');
 
-const WALLET_ENVIRONMENT = process.env.WALLET_ENVIRONMENT ?? 'development';
-const ANALYZE_BUNDLE = process.env.ANALYZE === 'true';
+const IS_DEV = process.env.TOME_ENVIRONMENT === 'development';
 const IS_PUBLISHING = !!process.env.IS_PUBLISHING;
 
-const IS_DEV = WALLET_ENVIRONMENT === 'development';
-const IS_PROD = !IS_DEV;
-const MAIN_BRANCH = 'refs/heads/main';
+// Where tome's API lives is fixed at build time: TOME_API=https://api.example pnpm build
+const TOME_API = (process.env.TOME_API ?? 'http://127.0.0.1:12201').replace(/\/$/, '');
 
-function executeGitCommand(command) {
-  return execSync(command)
-    .toString('utf8')
-    .replace(/[\n\r\s]+$/, '');
+function gitBranch() {
+  try {
+    return execSync('git rev-parse --abbrev-ref HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString('utf8')
+      .trim();
+  } catch {
+    return ''; // built outside a git checkout
+  }
 }
 
-const BRANCH_NAME = executeGitCommand('git rev-parse --abbrev-ref HEAD');
-const COMMIT_SHA = process.env.COMMIT_SHA ?? executeGitCommand('git rev-parse HEAD');
-
-console.log({
-  BRANCH_NAME,
-  envSha: process.env.COMMIT_SHA,
-  locallyExe: executeGitCommand('git rev-parse HEAD'),
-});
-
-const require = createRequire(import.meta.url);
-
-// For non main branch builds, add a random number
-const getVersionWithRandomSuffix = ref => {
-  if (ref === MAIN_BRANCH || !ref || IS_PUBLISHING) return packageJson.version;
-  return `${packageJson.version}.${Math.floor(Math.floor(Math.random() * 1000))}`;
-};
-const VERSION = getVersionWithRandomSuffix(BRANCH_NAME);
-
-const HTML_OPTIONS = {
-  inject: 'body',
-  chunks: ['index', 'common'],
-};
-
-const HTML_PROD_OPTIONS = IS_DEV
-  ? HTML_OPTIONS
-  : {
-      ...HTML_OPTIONS,
-      minify: {
-        removeComments: true,
-        collapseWhitespace: true,
-        removeRedundantAttributes: true,
-        useShortDoctype: true,
-        removeEmptyAttributes: true,
-        removeStyleLinkTypeAttributes: true,
-        keepClosingSlash: true,
-        minifyJS: true,
-        minifyCSS: true,
-        minifyURLs: true,
-      },
-    };
-
-// The wallet imports the UI library under its own names (@kit/*, kit-styles); the library
-// itself keeps importing its generated styles by their upstream name.
-const aliases = {
-  'leather-styles': path.resolve('leather-styles'),
-  'kit-styles': path.resolve('leather-styles'),
-  '@kit/ui$': path.resolve('src/vendor/ui.ts'),
-  '@kit/utils$': path.resolve('src/vendor/utils.ts'),
-  '@kit/tokens$': path.resolve('src/vendor/tokens.ts'),
-  '@kit/ui-styles$': path.resolve('src/vendor/ui-styles.ts'),
-  // the shared chat UI (TS source in the monorepo, compiled by the TS rule below)
-  '@tome/ui-chat$': path.resolve('../../packages/ui-chat/src/index.ts'),
-  '@tome/ui-chat/styles.css$': path.resolve('../../packages/ui-chat/src/styles.css'),
-  'react': path.resolve('./node_modules/react'),
-  'react-dom': path.resolve('./node_modules/react-dom'),
-};
+// Builds off the main branch get a random last number, so Chrome sees a reload as a new version
+const BRANCH_NAME = gitBranch();
+const VERSION =
+  !BRANCH_NAME || BRANCH_NAME === 'main' || IS_PUBLISHING
+    ? packageJson.version
+    : `${packageJson.version}.${Math.floor(Math.random() * 1000)}`;
 
 export const config = {
   entry: {
     'tome-background': path.join(SRC_ROOT_PATH, 'background', 'background.ts'),
-    'tome-inpage': path.join(SRC_ROOT_PATH, 'inpage', 'tome', 'tome-inpage.ts'),
-    // the side panel (chat + browser tools); src/sidepanel/** belongs to the side panel work
     sidepanel: path.join(SRC_ROOT_PATH, 'sidepanel', 'index.tsx'),
-    'content-script': path.join(SRC_ROOT_PATH, 'content-scripts', 'content-script.ts'),
-    index: path.join(SRC_ROOT_PATH, 'app', 'index.tsx'),
-    'decryption-worker': path.join(SRC_ROOT_PATH, 'shared/workers/decryption-worker.ts'),
-    debug: path.join(SRC_ROOT_PATH, '../scripts/debug.js'),
   },
   output: {
     path: DIST_ROOT_PATH,
-    chunkFilename: !IS_DEV ? '[name].[contenthash:8].chunk.js' : IS_DEV && '[name].chunk.js',
-    filename: () => '[name].js',
+    filename: '[name].js',
   },
   resolve: {
-    extensions: ['.js', '.ts', '.tsx', '.json', '.d.ts', '.mdx'],
-    plugins: [new TsconfigPathsPlugin()],
-    alias: aliases,
-    fallback: {
-      global: false,
-      node: false,
-      buffer: require.resolve("buffer/"),
-      crypto: require.resolve('crypto-browserify'),
-      stream: require.resolve('stream-browserify'),
-      vm: require.resolve('vm-browserify'),
-      assert: require.resolve('assert'),
-      'lottie-web': path.resolve('node_modules/lottie-web/build/player/lottie_light.js'),
-      fs: require.resolve('browserify-fs'),
-      path: require.resolve('path-browserify'),
-      os: require.resolve('os-browserify/browser'),
-      process: require.resolve('process/browser'),
+    extensions: ['.js', '.ts', '.tsx', '.json'],
+    alias: {
+      '@shared': path.join(SRC_ROOT_PATH, 'shared'),
+      // the shared chat UI (TS source in the monorepo, compiled by the TS rule below)
+      '@tome/ui-chat$': path.resolve(ROOT_PATH, '../../packages/ui-chat/src/index.ts'),
+      '@tome/ui-chat/styles.css$': path.resolve(ROOT_PATH, '../../packages/ui-chat/src/styles.css'),
+      react: path.resolve(ROOT_PATH, 'node_modules/react'),
+      'react-dom': path.resolve(ROOT_PATH, 'node_modules/react-dom'),
     },
   },
-  externals: {
-    'cross-fetch': 'fetch',
-  },
+  performance: { hints: false },
   optimization: {
     minimize: false,
     usedExports: true,
-    splitChunks: {
-      chunks: 'all',
-      name: 'common',
-    },
+    splitChunks: false,
     runtimeChunk: false,
   },
   module: {
-    noParse: /argon2\.wasm$/,
     rules: [
       {
         test: /\.css$/i,
@@ -147,176 +77,33 @@ export const config = {
           'style-loader',
           // absolute URLs (/assets/fonts/...) are files copied into dist, not modules
           { loader: 'css-loader', options: { url: { filter: url => !url.startsWith('/') } } },
-          {
-            loader: 'postcss-loader',
-            options: {
-              postcssOptions: {
-                plugins: ['postcss-preset-env', '@pandacss/dev/postcss'],
-              },
-            },
-          },
         ],
-      },
-      {
-        test: /\.m?js$/,
-        resolve: {
-          fullySpecified: false, // disable the behavior, reference: https://webpack.js.org/configuration/module/#resolvefullyspecified
-        },
       },
       {
         test: /\.(ts|tsx)$/,
         // our own TS, including ../../packages/ui-chat (outside this folder)
         exclude: /node_modules/,
         loader: 'esbuild-loader',
-        options: { tsconfig: './tsconfig.json', target: 'es2020' },
+        options: { tsconfigRaw: { compilerOptions: { jsx: 'react-jsx' } }, target: 'es2022' },
       },
-      {
-        test: /\.(js)$/,
-        include: [/node_modules\/@leather.io\/ui/],
-        loader: 'esbuild-loader',
-        options: { tsconfig: './tsconfig.json', loader: 'jsx',target: 'es2020' },
-      },
-      {
-        test: /\.mdx?$/,
-        use: [
-          {
-            loader: '@mdx-js/loader',
-          },
-        ],
-      },
-      {
-        test: /\.(png|jpe?g|gif)$/i,
-        use: [
-          {
-            loader: 'file-loader',
-          },
-        ],
-      },
-      {
-        test: /\.svg$/,
-        use: [
-          {
-            loader: "@svgr/webpack",
-            options: {
-              svgoConfig: {
-                plugins: [
-                  {
-                    name: 'preset-default',
-                    params: {
-                      overrides: {
-                        removeViewBox: false
-                      },
-                    },
-                  },
-                ]
-              }
-            }
-          },
-        ],
-      },
-      {
-        test: /argon2\.wasm$/,
-        // Tells WebPack that this module should be included as
-        // base64-encoded binary file and not as code
-        loader: 'base64-loader',
-        // Disables WebPack's opinion where WebAssembly should be,
-        // makes it think that it's not WebAssembly
-        //
-        // Error: WebAssembly module is included in initial chunk.
-        type: 'javascript/auto',
-      },
-      {
-        test: /cfddlcjs_wasm\.wasm/,
-        type: 'asset/resource',
-        generator: {
-          filename: '[name].wasm',
-        },
-      },
-    ].filter(Boolean),
+    ],
   },
-  watch: false,
   plugins: [
-    // the UI kit's Favicon asks a Google service for each site's icon; ours shows a letter, no request
-    new webpack.NormalModuleReplacementPlugin(
-      /[\\/]favicon[\\/]favicon\.web(\.js)?$/,
-      path.join(SRC_ROOT_PATH, 'vendor', 'site-letter.tsx')
-    ),
-    new webpack.IgnorePlugin({
-      resourceRegExp: /^\.\/wordlists\/(?!english)/,
-      contextRegExp: /bip39\/src$/,
-    }),
     new HtmlWebpackPlugin({
-      template: path.join(SRC_ROOT_PATH, '../', 'public', 'html', 'index.html'),
-      filename: 'index.html',
-      ...HTML_PROD_OPTIONS,
-    }),
-    new HtmlWebpackPlugin({
-      template: path.join(SRC_ROOT_PATH, '../', 'public', 'html', 'popup.html'),
-      filename: 'popup.html',
-      ...HTML_PROD_OPTIONS,
-    }),
-    new HtmlWebpackPlugin({
-      template: path.join(SRC_ROOT_PATH, '../', 'public', 'html', 'action-popup.html'),
-      filename: 'action-popup.html',
-      ...HTML_PROD_OPTIONS,
-    }),
-    new HtmlWebpackPlugin({
-      template: path.join(SRC_ROOT_PATH, '../', 'public', 'html', 'sidepanel.html'),
+      template: path.join(ROOT_PATH, 'public', 'html', 'sidepanel.html'),
       filename: 'sidepanel.html',
-      ...HTML_PROD_OPTIONS,
-      chunks: ['sidepanel', 'common'],
+      inject: 'body',
+      chunks: ['sidepanel'],
+      minify: IS_DEV ? false : { removeComments: true, collapseWhitespace: true },
     }),
-    new HtmlWebpackPlugin({
-      template: path.join(SRC_ROOT_PATH, '../', 'public', 'html', 'debug.html'),
-      filename: 'debug.html',
-      title: 'Wallet debugger',
-      chunks: ['debug'],
-    }),
-    new GenerateJsonPlugin(
-      'manifest.json',
-      generateManifest(VERSION),
-      undefined,
-      2 // space tabs
-    ),
+    new GenerateJsonPlugin('manifest.json', generateManifest(VERSION), undefined, 2),
     new CopyWebpackPlugin({
       patterns: [
-        {
-          from: path.join(SRC_ROOT_PATH, '../', 'public', 'assets'),
-          to: path.join(DIST_ROOT_PATH, 'assets'),
-        },
-        { from: 'node_modules/argon2-browser/dist/argon2.wasm', to: '.' },
+        { from: path.join(ROOT_PATH, 'public', 'assets'), to: path.join(DIST_ROOT_PATH, 'assets') },
       ],
     }),
-    new CopyWebpackPlugin({
-      patterns: [
-        { from: 'node_modules/webextension-polyfill/dist/browser-polyfill.js' },
-        { from: 'node_modules/webextension-polyfill/dist/browser-polyfill.js.map' },
-      ],
-    }),
-
-    new Dotenv({
-      allowEmptyValues: true,
-      systemvars: true,
-    }),
-
     new webpack.DefinePlugin({
-      VERSION: JSON.stringify(VERSION),
+      TOME_API: JSON.stringify(TOME_API),
     }),
-
-    new webpack.EnvironmentPlugin({
-      BRANCH_NAME: BRANCH_NAME,
-      COMMIT_SHA: COMMIT_SHA,
-    }),
-    new webpack.ProvidePlugin({
-      Buffer: ['buffer', 'Buffer'],
-      process: 'process/browser',
-    }),
-
-    new ProgressBarPlugin(),
-
-    ...(ANALYZE_BUNDLE ? [new BundleAnalyzerPlugin()] : []),
   ],
-  experiments: {
-    asyncWebAssembly: true,
-  },
 };

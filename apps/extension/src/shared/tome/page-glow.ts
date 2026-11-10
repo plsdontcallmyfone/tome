@@ -1,11 +1,13 @@
-// The glow around a page while tome is working on it. Runs inside the page (chrome.scripting), so the
-// function must be self-contained: no imports, no outer variables.
-//   on:     one white blink, then green while tome is running
-//   steady: green with no blink (the page reloaded mid-run)
-//   off:    one white blink, then red, then gone
+// The glow around the page tome is watching: the tab the open, signed-in side panel sees. Runs inside
+// the page (chrome.scripting), so the function must be self-contained: no imports, no outer variables.
+// The glow reads nothing from the page.
+//   on:     one white blink, then green while tome is watching
+//   steady: green with no blink (the page reloaded or navigated)
+//   off:    one white blink, then red, then gone (the panel closed or the user signed out)
+//   clear:  gone at once, quietly (the user moved to another tab)
 //   hide / show: taken off screen for a screenshot
 export const GLOW_PORT = 'tome:glow';
-export type GlowMode = 'on' | 'steady' | 'off' | 'hide' | 'show';
+export type GlowMode = 'on' | 'steady' | 'off' | 'clear' | 'hide' | 'show';
 
 export function pageGlow(mode: GlowMode): void {
   const ID = 'tome-glow';
@@ -24,6 +26,10 @@ export function pageGlow(mode: GlowMode): void {
       'position:fixed;inset:0;z-index:2147483647;pointer-events:none;margin:0;padding:0;border:0;background:none;box-shadow:' +
       glow(GREEN, 0);
     document.documentElement.appendChild(el);
+  }
+  if (mode === 'clear') {
+    el.remove();
+    return;
   }
   if (mode === 'hide' || mode === 'show') {
     el.style.visibility = mode === 'hide' ? 'hidden' : 'visible';

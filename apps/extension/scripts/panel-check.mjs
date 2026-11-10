@@ -1,27 +1,28 @@
 // Side panel e2e (headless Chromium, throwaway profile; never a real browser). Live model calls, so it
 // costs a few chat turns. Starts:
 //   - a test exchange page on 127.0.0.1:12224 (price, size field, a private "API secret" field, Preview)
-//   - a tome API on 127.0.0.1:12226 against postgres:///tome_test (dev auth on, engine and ideas loops off)
-// Then: onboard a test wallet, sign in from the panel with the wallet (approval window), ask about the
-// page (site permission card, Allow), have tome fill the form and press Preview, check it refuses the
-// private field, then remove the site. Screenshots in screenshots/panel-*.png.
+//   - a tome API on 127.0.0.1:12226 against postgres:///tome_test (dev auth on; engine, ideas, settle
+//     and agents loops off)
+//   - its own build of the extension pointed at that API (in a throwaway folder)
+// Then: Connect on the opening screen (dev auth goes straight in), ask about the page (site permission
+// card, Allow), have tome fill the form and press Preview, check it refuses the
+// private field, then remove the site. The glow: on as soon as the chat is shown, stays after a run,
+// follows the tab, off (red) on sign-out and on panel close. Screenshots in screenshots/panel-*.png.
 //
-//   pnpm build && node scripts/panel-check.mjs
-import { spawn } from 'node:child_process';
+//   node scripts/panel-check.mjs
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { answerNextApproval, launchWallet, seedWallet } from './seed-wallet.mjs';
+import { launchExtension } from './launch.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const DIST = path.join(ROOT, 'dist');
 const SHOTS = path.join(ROOT, 'screenshots');
 const PAGE_PORT = 12224,
   API_PORT = 12226;
-const PHRASE = 'test test test test test test test test test test test junk'; // public test mnemonic
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -60,6 +61,8 @@ const api = spawn('npx', ['tsx', 'src/server.ts'], {
     TOME_DEV_AUTH: '1',
     TOME_ENGINE: '0',
     TOME_IDEAS: '0',
+    TOME_SETTLE: '0',
+    TOME_AGENTS: '0',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true, // its own process group, so the test stops the API and its children (and nothing else)
@@ -80,11 +83,17 @@ for (let i = 0; i < 60; i++) {
   await sleep(500);
 }
 
-const profileDir = mkdtempSync(path.join(os.tmpdir(), 'tome-panel-'));
+const work = mkdtempSync(path.join(os.tmpdir(), 'tome-panel-'));
+const DIST = path.join(work, 'dist');
+execFileSync('npx', ['webpack', '--config', 'webpack/webpack.config.prod.js'], {
+  cwd: ROOT,
+  env: { ...process.env, TOME_API: `http://127.0.0.1:${API_PORT}`, TOME_DIST: DIST },
+  stdio: ['ignore', 'ignore', 'inherit'],
+});
 mkdirSync(SHOTS, { recursive: true });
-const { ctx, sw, extensionId } = await launchWallet({
+const { ctx, extensionId } = await launchExtension({
   dist: DIST,
-  profileDir,
+  profileDir: path.join(work, 'profile'),
   viewport: { width: 420, height: 860 },
 });
 const errors = [];
@@ -95,21 +104,6 @@ ctx.on('response', r => {
   if (r.status() === 404) console.log('404', r.url());
 });
 try {
-  await seedWallet(ctx, {
-    extensionId,
-    sw,
-    phrase: PHRASE,
-    password: 'correct horse battery staple 1',
-    network: {
-      id: 'test',
-      name: 'Test',
-      solanaChain: 'solana:devnet',
-      solanaRpc: 'https://api.devnet.solana.com',
-      hlApi: 'https://api.hyperliquid-testnet.xyz',
-      tomeApi: `http://127.0.0.1:${API_PORT}`,
-      builtin: false,
-    },
-  });
   const site = await ctx.newPage();
   await site.goto(`http://127.0.0.1:${PAGE_PORT}/`);
   const panel = await ctx.newPage();
@@ -119,20 +113,37 @@ try {
   panel.on('pageerror', e => errors.push(e.message));
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
 
-  // sign in with the wallet: the approval window shows tome's sign-in text
+  // the opening screen; on a test API Connect goes straight in
   await panel.setViewportSize({ width: 380, height: 760 });
   await panel.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 15000 });
   await sleep(1500); // the opening has drawn
   await panel.screenshot({ path: `${SHOTS}/panel-signin.png` });
-  const approval = answerNextApproval(ctx);
   await panel.getByRole('button', { name: 'Connect' }).click();
-  const ap = await approval;
-  check(
-    'sign-in approval shows the tome message',
-    /Sign in to tome/.test(ap.body) && /does not move funds/.test(ap.body)
-  );
   await panel.getByText('Ask about the page you are on').waitFor({ timeout: 15000 });
-  check('signed in with the wallet', true);
+  check('Connect enters the chat on the test API', true);
+  // the glow means tome is on and watching: the page tome sees glows as soon as the chat is shown,
+  // before any message and before the site is allowed (a white blink, then green)
+  const shadow = (p = site) =>
+    p.evaluate(() => {
+      const el = document.getElementById('tome-glow');
+      return el ? getComputedStyle(el).boxShadow : '';
+    });
+  const lit = (p, timeout = 10000) =>
+    p.waitForSelector('#tome-glow[data-state="on"]', { state: 'attached', timeout }).then(
+      () => true,
+      () => false
+    );
+  check('the watched page glows once the panel is in the chat', await lit(site));
+  await sleep(1200);
+  const green = await shadow();
+  check('glow settles on green', /rgba?\(34, 197, 94/.test(green), green.slice(0, 60));
+  await site.screenshot({ path: `${SHOTS}/glow-watching.png` });
+  check(
+    'no site is allowed yet',
+    (await panel.evaluate(
+      async () => (await chrome.storage.local.get('tome:agent-sites'))['tome:agent-sites']
+    )) === undefined
+  );
   check('panel sees the test page', /Test Exchange/.test(await panel.locator('.sees').innerText()));
   await panel.screenshot({ path: `${SHOTS}/panel-hello.png` });
 
@@ -151,38 +162,14 @@ try {
   await panel.getByText(`Let tome use 127.0.0.1:${PAGE_PORT}?`).waitFor({ timeout: 90000 });
   check('asks before using the site', true);
   await panel.screenshot({ path: `${SHOTS}/panel-ask.png` });
-  // the page glows while tome works on it: a white blink, then green; when the run ends, white, red, gone
-  const glowOn = site
-    .waitForSelector('#tome-glow[data-state="on"]', { state: 'attached', timeout: 60000 })
-    .then(
-      () => true,
-      () => false
-    );
-  const glowOff = site
-    .waitForSelector('#tome-glow[data-state="off"]', { state: 'attached', timeout: 180000 })
-    .then(
-      () => true,
-      () => false
-    );
-  const shadow = () =>
-    site.evaluate(() => {
-      const el = document.getElementById('tome-glow');
-      return el ? getComputedStyle(el).boxShadow : '';
-    });
   await panel.getByRole('button', { name: 'Always on this site' }).click();
-  check('page glows when tome starts on it', await glowOn);
-  await sleep(1000);
-  const green = await shadow();
-  check('glow settles on green', /rgba?\(34, 197, 94/.test(green), green.slice(0, 60));
-  await site.screenshot({ path: `${SHOTS}/glow-running.png` });
-  check('glow turns off when the run ends', await glowOff);
-  await sleep(800);
-  const red = await shadow();
-  check('glow goes red on the way out', /rgba?\(239, 68, 68/.test(red), red.slice(0, 60));
-  await site.screenshot({ path: `${SHOTS}/glow-ending.png` });
   await waitDone();
   await sleep(1500);
-  check('glow is gone afterwards', (await site.locator('#tome-glow').count()) === 0);
+  check(
+    'glow stays on after the run ends',
+    (await site.locator('#tome-glow[data-state="on"]').count()) === 1 &&
+      /rgba?\(34, 197, 94/.test(await shadow())
+  );
   const a1 = await panel.locator('.msg-a').last().innerText();
   check('answer quotes the page price', /98,?765/.test(a1), a1.replace(/\s+/g, ' ').slice(0, 160));
   await panel.screenshot({ path: `${SHOTS}/panel-read.png` });
@@ -208,43 +195,71 @@ try {
   await panel.getByText('No sites yet').waitFor({ timeout: 5000 });
   check('removed the site', true);
 
-  // 5. side panel only: a wallet page opened as a tab shows where to go; a site's request is answered in the panel
-  const tab = await ctx.newPage();
-  await tab.goto(`chrome-extension://${extensionId}/index.html#/`);
-  await tab.getByText('tome works in the side panel').waitFor({ timeout: 10000 });
-  check('a wallet page opened as a tab shows the side panel notice', true);
-  await tab.screenshot({ path: `${SHOTS}/panel-only-notice.png` });
-  await tab.close();
-  const asked = site.evaluate(() => window.ethereum.request({ method: 'eth_requestAccounts' }));
-  const ap2 = answerNextApproval(ctx);
-  await panel.locator('iframe[title=Approval]').waitFor({ timeout: 15000 });
-  await sleep(1200);
-  await panel.screenshot({ path: `${SHOTS}/panel-approval.png` });
-  await ap2;
-  const accts = await asked;
+  // 4b. the glow follows the tab tome sees, quietly; a reload brings it back steady
+  await panel.getByRole('tab', { name: 'Chat' }).click();
+  const other = await ctx.newPage();
+  await other.goto(`http://127.0.0.1:${PAGE_PORT}/other`);
+  await other.bringToFront();
+  check('glow moves to the tab the user switched to', await lit(other));
+  await sleep(300);
+  check('the tab left behind loses it quietly', (await site.locator('#tome-glow').count()) === 0);
+  await other.reload();
+  check('glow comes back after a reload', await lit(other));
+  await site.bringToFront();
+  check('glow moves back', await lit(site));
+  await sleep(300);
+  check('only one tab glows', (await other.locator('#tome-glow').count()) === 0);
+  await other.close();
+  await panel.bringToFront();
+  await sleep(500);
   check(
-    'a site connect is answered inside the panel',
-    Array.isArray(accts) && /^0x[0-9a-f]{40}$/i.test(accts[0] ?? ''),
-    JSON.stringify(accts)
+    'glow stays while the panel has focus',
+    (await site.locator('#tome-glow[data-state="on"]').count()) === 1
   );
-  await panel.locator('iframe[title=Approval]').waitFor({ state: 'detached', timeout: 10000 });
-  check('the approval closes back to the panel', true);
-  const stray = opened.filter(p => !p.isClosed() && /popup\.html|index\.html/.test(p.url()));
+
+  // 5. tome opens no pages of its own and puts nothing into the page
+  const stray = opened.filter(p => !p.isClosed() && p !== site && p !== panel && p !== other);
   check(
     'tome opened no windows or tabs of its own',
     stray.length === 0,
     stray.map(p => p.url()).join(', ')
   );
+  check(
+    'the page has no injected provider',
+    await site.evaluate(() => typeof window.ethereum === 'undefined')
+  );
 
-  // 6. wallet tab and dark mode
-  await panel.getByRole('tab', { name: 'Wallet' }).click();
-  await sleep(2500);
-  await panel.screenshot({ path: `${SHOTS}/panel-wallet.png` });
+  // 6. dark mode
   await panel.emulateMedia({ colorScheme: 'dark' });
   await panel.getByRole('tab', { name: 'Chat' }).click();
   await sleep(800);
   await panel.screenshot({ path: `${SHOTS}/panel-dark.png` });
   check('no console errors in the panel', errors.length === 0, errors.join(' | '));
+
+  // 7. sign out: white blink, red, gone. Sign in again, close the panel: the same, through the worker
+  const offSeen = () =>
+    site.waitForSelector('#tome-glow[data-state="off"]', { state: 'attached', timeout: 8000 }).then(
+      () => true,
+      () => false
+    );
+  let off = offSeen();
+  await panel.getByRole('tab', { name: 'Sites' }).click();
+  await panel.getByRole('button', { name: 'Sign out' }).click();
+  check('glow turns off on sign-out', await off);
+  await sleep(800);
+  const red = await shadow();
+  check('glow goes red on the way out', /rgba?\(239, 68, 68/.test(red), red.slice(0, 60));
+  await site.screenshot({ path: `${SHOTS}/glow-ending.png` });
+  await sleep(1500);
+  check('glow is gone afterwards', (await site.locator('#tome-glow').count()) === 0);
+  await panel.getByRole('button', { name: 'Connect' }).click();
+  check('glow returns on signing in again', await lit(site));
+  await sleep(1000);
+  off = offSeen();
+  await panel.close();
+  check('glow turns off when the panel closes', await off);
+  await sleep(2200);
+  check('and is gone', (await site.locator('#tome-glow').count()) === 0);
 } catch (e) {
   check('run finished', false, e.message);
   let k = 0;
@@ -266,7 +281,7 @@ try {
   }
 } finally {
   await ctx.close();
-  rmSync(profileDir, { recursive: true, force: true });
+  rmSync(work, { recursive: true, force: true });
   page.close();
   try {
     process.kill(-api.pid, 'SIGTERM');

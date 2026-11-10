@@ -14,7 +14,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
 | Claude Code session f86b265f | 2026-11-10 | docs/KEYS.md (owner direction change): N1 pixel opening screen done; next N2 remove the wallet from apps/extension, N3 connect-browser sign-in + access keys, N4 imported trading keys, N5 always-ask trade requests, N6 routing | apps/extension, packages/ui-chat, services/api auth, services/executor, apps/web keys + connect pages |
-| Claude subagent of f86b265f (keys N2) | 2026-11-10 | docs/KEYS.md N2 + extension half of N3: remove the wallet from apps/extension, token sign-in (connect this browser, access key), checks rewritten | apps/extension only (plus the Extension section here and the N2 status line in docs/KEYS.md) |
+| Claude subagent of f86b265f (keys N2) | 2026-11-10 | docs/KEYS.md N2 + extension half of N3: remove the wallet from apps/extension, token sign-in (connect this browser, access key), glow follows the panel, checks rewritten (DONE 2026-11-10: unit 21, open-check 29, panel-check 26 pass) | apps/extension only (plus the Extension section here and the N2 status line in docs/KEYS.md) |
 | Claude subagent of f86b265f (keys N3) | 2026-11-10 | docs/KEYS.md N3 server + web: access tokens, connect-browser flow, access keys, wallet login removed, /connect and /keys pages, migration 0014 (DONE 2026-11-10; api access tests 10 pass; the extension side of N3 is the session row's) | services/api/src/{auth,auth-wallet,access-routes,server,ops}.ts, services/api/test/access*, apps/web/app/{connect,keys}, apps/web/components/shell.tsx, migration 0014 |
 | Claude Code session f86b265f | 2026-11-10 | Backend B1 to B7 built and wired (docs/BACKEND.md), all repo tests pass. Open: Docker stack test (disk was full), admin web page, extension watch mode (coach C3), tome-1.1 evals, B8 token plan; owner still owes Privy app, HL testnet USDC, Telegram bot token | services/api wiring, docs |
 | Claude subagent of f86b265f (coach C1) | 2026-11-09 | coach C1 (docs/COACH.md): HL info wrappers, packages/coach (round trips, 15 detectors, checkOrder), services/coach ingestion loop, migration 0006 (DONE 2026-11-09: 7110d79; wired into the API by the session row, 5435e05) | packages/hl, packages/coach, services/coach, packages/db/migrations/0006 |
@@ -47,7 +47,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 ## Layout
 
-apps/web (Next 16), apps/extension (Leather fork, MV3 side panel), packages/{core,db,hl,sol,model,coach,ui-chat},
+apps/web (Next 16), apps/extension (MV3 side panel, no wallet), packages/{core,db,hl,sol,model,coach,ui-chat},
 services/{api,signals,engine,executor,ideas,coach,notify,agents,settle}, programs/{mandate,testamm} (Anchor).
 
 ## Programs (programs/, Anchor 0.31.1)
@@ -86,18 +86,21 @@ local embeddings (bge-small via transformers.js, no API), retrieval, merkle. `se
 - Ideas integration test: `TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/ideas test` (live judges,
   live prices, one devnet memo).
 
-## Extension (docs/M2-EXTENSION.md)
+## Extension (docs/KEYS.md N2, apps/extension/CLAUDE.md)
 
-`apps/extension`: copy of the Cadre wallet (Leather fork, MIT, Hiro notice kept) with the Cadre chain removed.
-Not in the pnpm workspace (own lockfile, pnpm 9): `cd apps/extension && pnpm build` (dist/), load unpacked.
-- Wallet: Solana + EVM accounts (m/44'/60'/0'/0/i), Solana Wallet Standard + window.ethereum (EIP-6963
-  "tome"), Hyperliquid typed data in plain words, Hyperliquid tab (Connect to tome).
+`apps/extension`: MV3 side panel only (chat, browser tools, page glow). Not a wallet: the wallet was removed
+2026-11-10 (no keys, no signing, no content scripts). Build setup derives from Leather (MIT, Hiro notice kept).
+Not in the pnpm workspace (own lockfile, pnpm 10): `cd apps/extension && pnpm build` (dist/), load unpacked.
+API address is a build constant: `TOME_API=... pnpm build` (default http://127.0.0.1:12201).
 - Side panel (`src/sidepanel/`): the tome chat via `packages/ui-chat` (shared with the web app) with browser tools
   run in the user's tab after a per-site ask (`tome:agent-sites`). Private fields are never read or typed.
   Server side: `services/api/src/{client-tools,chat}.ts` (turn pauses on a browser tool, `tool-results` resumes).
-  Sign-in: see "Access and sign-in" below (wallet sign-in is gone).
-- Tests: `pnpm test:unit`, `node scripts/ui-check.mjs` (wallet, mocks on 12220-12223), `node scripts/panel-check.mjs`
-  (side panel e2e, live model, test page 12224 + its own API on 12226 against tome_test). Headless only.
+- Sign-in: Connect (connect this browser: code + `/connect` tab + claim poll) or a pasted access key; see
+  "Access and sign-in" below. On a dev-auth API, Connect goes straight in as `owner`.
+- Glow: the tab the open, signed-in panel sees glows green; red and gone on sign-out or panel close.
+- Tests: `pnpm test:unit`, `node scripts/open-check.mjs` (opening + sign-in, mock API on 12227),
+  `node scripts/panel-check.mjs` (side panel e2e, live model, test page 12224 + its own API on 12226 against
+  tome_test). Headless only.
 
 ## Access and sign-in (docs/KEYS.md N3)
 

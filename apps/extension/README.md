@@ -1,16 +1,15 @@
 # tome extension
 
 tome's browser extension: chat with tome in a side panel next to any page. With your permission
-per site, tome reads the page and can click, type and navigate for you. It also holds your
-Solana and Hyperliquid accounts. Every signature waits for your click in the wallet's approval
-window; the model never signs.
+per site, tome reads the page and can click, type and navigate for you. It is not a wallet and
+holds no keys.
 
 Build: `pnpm install --ignore-workspace && pnpm build`, then load `dist/` unpacked in
-chrome://extensions (Developer mode). Clicking the toolbar icon opens the side panel.
+chrome://extensions (Developer mode). Clicking the toolbar icon opens the side panel. The API
+address is set at build time: `TOME_API=https://api.example pnpm build` (default
+http://127.0.0.1:12201).
 
-For sites: `window.ethereum` (EIP-1193, announced via EIP-6963 as "tome"; `eth_requestAccounts`,
-`eth_accounts`, `eth_chainId`, `personal_sign`, `eth_signTypedData_v4`; no EVM transactions) and a
-Solana Wallet Standard wallet named "tome" (`signTransaction`, `signAndSendTransaction`,
-`signMessage`).
+Sign in with Connect (approve this browser on the tome website) or paste an access key made on the
+website's Keys page.
 
-Based on Leather (MIT, Copyright Hiro Systems PBC), see LICENSE.
+The build setup derives from Leather (MIT, Copyright Hiro Systems PBC), see LICENSE.

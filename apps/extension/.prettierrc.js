@@ -1,4 +1,4 @@
-// Formatting and import order for the wallet (imports of the UI library come as @cadre/*).
+// Formatting and import order.
 export default {
   printWidth: 100,
   tabWidth: 2,
@@ -8,16 +8,9 @@ export default {
   singleQuote: true,
   arrowParens: 'avoid',
   plugins: ['@trivago/prettier-plugin-sort-imports'],
-  importOrder: [
-    '^react',
-    '<THIRD_PARTY_MODULES>',
-    '^@cadre/(.*)$',
-    '^@shared/(.*)$',
-    '^@(app|content-script|inpage|background)/(.*)$',
-    '^[./]',
-  ],
+  importOrder: ['^react', '<THIRD_PARTY_MODULES>', '^@tome/(.*)$', '^@shared/(.*)$', '^[./]'],
   importOrderSeparation: true,
   importOrderSortSpecifiers: true,
-  importOrderParserPlugins: ['typescript', 'jsx', 'decorators-legacy'],
-  overrides: [{ files: ['*.jsonc', '.eslintrc', 'tsconfig*.json'], options: { trailingComma: 'none' } }],
+  importOrderParserPlugins: ['typescript', 'jsx'],
+  overrides: [{ files: ['tsconfig*.json'], options: { trailingComma: 'none' } }],
 };
