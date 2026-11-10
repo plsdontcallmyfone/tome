@@ -18,7 +18,8 @@
       "@shared/*": ["shared/*"],
       "@tome/ui-chat": ["../../../packages/ui-chat/src/index.ts"],
       "@tome/vault": ["../../../packages/vault/src/index.ts"],
-      "@tome/vault/react": ["../../../packages/vault/src/react.ts"]
+      "@tome/vault/react": ["../../../packages/vault/src/react.ts"],
+      "@tome/vault/ui": ["../../../packages/vault/src/ui.tsx"]
     },
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,

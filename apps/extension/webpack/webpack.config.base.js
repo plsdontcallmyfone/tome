@@ -58,6 +58,7 @@ export const config = {
       // the shared chat UI (TS source in the monorepo, compiled by the TS rule below)
       '@tome/ui-chat$': path.resolve(ROOT_PATH, '../../packages/ui-chat/src/index.ts'),
       '@tome/vault$': path.resolve(ROOT_PATH, '../../packages/vault/src/index.ts'),
+      '@tome/vault/ui$': path.resolve(ROOT_PATH, '../../packages/vault/src/ui.tsx'),
       '@tome/vault/react$': path.resolve(ROOT_PATH, '../../packages/vault/src/react.ts'),
       '@tome/ui-chat/styles.css$': path.resolve(ROOT_PATH, '../../packages/ui-chat/src/styles.css'),
       react: path.resolve(ROOT_PATH, 'node_modules/react'),

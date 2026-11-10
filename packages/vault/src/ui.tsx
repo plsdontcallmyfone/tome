@@ -1,0 +1,460 @@
+// The key vault's screens and its link to tome, shared by the extension panel and the web app.
+// The host passes its vault, where it lives, and its `api` function (so this package needs no HTTP client).
+// Classes used (set, set-h, set-row, set-form, chip, btn, input, ell) come from @tome/ui-chat/styles.css.
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+
+import { VaultError } from './errors';
+import { useVault } from './react';
+import type { Vault, VaultStatus } from './vault';
+
+type Api = <T = any>(path: string, opts?: { body?: unknown }) => Promise<T>;
+
+/** What a trade card needs to sign on this device (the shape of TradeSigner in @tome/ui-chat). */
+export interface VaultSigner {
+  ready: boolean;
+  lockedReason?: string;
+  holds: (keyAddress: string) => boolean;
+  sign: (sign: any) => Promise<Record<string, unknown>>;
+}
+
+export const KIND_WORDS = {
+  hl_api: 'Hyperliquid API key',
+  evm_pk: 'EVM private key',
+  sol_pk: 'Solana private key',
+} as const;
+export type KeyKind = keyof typeof KIND_WORDS;
+
+/** Networks a key of each kind can be imported for (test networks only for now). */
+export const NETWORKS: Record<KeyKind, { id: string; label: string }[]> = {
+  hl_api: [{ id: 'hyperliquid:testnet', label: 'Hyperliquid testnet' }],
+  evm_pk: [
+    { id: 'hyperliquid:testnet', label: 'Hyperliquid testnet' },
+    { id: 'evm:sepolia', label: 'Sepolia' },
+    { id: 'evm:base-sepolia', label: 'Base Sepolia' },
+  ],
+  sol_pk: [{ id: 'solana:devnet', label: 'Solana devnet' }],
+};
+
+export const short = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
+
+export interface Registered {
+  id: string;
+  kind: KeyKind;
+  network: string;
+  address: string;
+  enabled: boolean;
+}
+const say = (e: unknown) =>
+  e instanceof VaultError ? e.message : ((e as Error)?.message ?? 'Something went wrong.');
+const IDLE = [5, 15, 30, 60, 240];
+
+function Create({ busy, onCreate }: { busy: boolean; onCreate(pw: string): void }) {
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const ok = a.length >= 10 && a === b;
+  return (
+    <form
+      className="set-form"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        if (ok) onCreate(a);
+      }}
+    >
+      <input
+        className="input"
+        type="password"
+        autoComplete="new-password"
+        placeholder="Vault password, 10 characters or more"
+        aria-label="Vault password"
+        value={a}
+        onChange={e => setA(e.target.value)}
+      />
+      <input
+        className="input"
+        type="password"
+        autoComplete="new-password"
+        placeholder="Same password again"
+        aria-label="Vault password again"
+        value={b}
+        onChange={e => setB(e.target.value)}
+      />
+      <p className="muted small" style={{ margin: 0 }}>
+        There is no reset. If you lose this password you import your keys again.
+      </p>
+      <button className="btn primary" disabled={!ok || busy}>
+        Create the vault
+      </button>
+    </form>
+  );
+}
+
+function Unlock({ busy, onUnlock }: { busy: boolean; onUnlock(pw: string): void }) {
+  const [pw, setPw] = useState('');
+  return (
+    <form
+      className="set-row"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        if (pw) onUnlock(pw);
+        setPw('');
+      }}
+    >
+      <input
+        className="input grow"
+        type="password"
+        autoComplete="current-password"
+        placeholder="Vault password"
+        aria-label="Vault password"
+        value={pw}
+        onChange={e => setPw(e.target.value)}
+      />
+      <button className="btn primary small" disabled={!pw || busy}>
+        Unlock
+      </button>
+    </form>
+  );
+}
+
+function Forget({ onForget, disabled }: { onForget(): void; disabled: boolean }) {
+  const [sure, setSure] = useState(false);
+  return sure ? (
+    <>
+      <button className="btn small danger" disabled={disabled} onClick={onForget}>
+        Forget it
+      </button>
+      <button className="btn small" onClick={() => setSure(false)}>
+        Keep
+      </button>
+    </>
+  ) : (
+    <button className="btn small" onClick={() => setSure(true)}>
+      Forget
+    </button>
+  );
+}
+
+function Import({
+  busy,
+  onImport,
+}: {
+  busy: boolean;
+  onImport(input: {
+    kind: KeyKind;
+    secret: string;
+    label: string;
+    network: string;
+    mainAddress?: string;
+  }): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<KeyKind>('hl_api');
+  const [network, setNetwork] = useState(NETWORKS.hl_api[0]!.id);
+  const [label, setLabel] = useState('');
+  const [secret, setSecret] = useState('');
+  const [main, setMain] = useState('');
+  if (!open)
+    return (
+      <button className="btn" onClick={() => setOpen(true)}>
+        Import a key
+      </button>
+    );
+  const ready =
+    label.trim() && secret.trim() && (kind !== 'hl_api' || /^0x[0-9a-fA-F]{40}$/.test(main));
+  return (
+    <form
+      className="set-form"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        if (!ready) return;
+        onImport({
+          kind,
+          network,
+          label: label.trim(),
+          secret: secret.trim(),
+          ...(kind === 'hl_api' ? { mainAddress: main } : {}),
+        });
+        setSecret('');
+        setOpen(false);
+      }}
+    >
+      <select
+        className="input"
+        aria-label="Kind of key"
+        value={kind}
+        onChange={e => {
+          const k = e.target.value as KeyKind;
+          setKind(k);
+          setNetwork(NETWORKS[k][0]!.id);
+        }}
+      >
+        {(Object.keys(KIND_WORDS) as KeyKind[]).map(k => (
+          <option key={k} value={k}>
+            {KIND_WORDS[k]}
+          </option>
+        ))}
+      </select>
+      <select
+        className="input"
+        aria-label="Network"
+        value={network}
+        onChange={e => setNetwork(e.target.value)}
+      >
+        {NETWORKS[kind].map(n => (
+          <option key={n.id} value={n.id}>
+            {n.label}
+          </option>
+        ))}
+      </select>
+      <input
+        className="input"
+        placeholder="A name for this key"
+        aria-label="Key name"
+        value={label}
+        maxLength={40}
+        onChange={e => setLabel(e.target.value)}
+      />
+      {kind === 'hl_api' && (
+        <input
+          className="input"
+          placeholder="Your Hyperliquid account address (0x...)"
+          aria-label="Hyperliquid account address"
+          value={main}
+          onChange={e => setMain(e.target.value.trim())}
+        />
+      )}
+      <input
+        className="input"
+        type="password"
+        autoComplete="off"
+        placeholder={kind === 'sol_pk' ? 'Secret key (base58)' : 'Private key (64 hex characters)'}
+        aria-label="Private key"
+        value={secret}
+        onChange={e => setSecret(e.target.value)}
+      />
+      <p className="muted small" style={{ margin: 0 }}>
+        Encrypted here and never sent anywhere. tome can only ask this vault to sign orders, cancels
+        and leverage changes; it refuses transfers and withdrawals. Test networks only for now.
+      </p>
+      <div className="row">
+        <button className="btn primary" disabled={!ready || busy}>
+          Import
+        </button>
+        <button type="button" className="btn" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The vault screens and helpers for one host: `location` says where this vault lives. */
+export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api; location: 'extension' | 'web' }) {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+  async function registered(): Promise<Registered[]> {
+    return (await api<{ keys: Registered[] }>('/api/keys/trading')).keys;
+  }
+
+  /** Prove to tome that this vault holds the key (it signs a one-time text) and switch the signer on. */
+  async function register(keyId: string): Promise<void> {
+    const st = await vault.status();
+    const k = st.keys.find(x => x.id === keyId);
+    if (!k) throw new Error('That key is not in this vault.');
+    const { challenge } = await api<{ challenge: string }>('/api/keys/trading/challenge');
+    const proof = await vault.signChallenge({ keyId, challenge });
+    const { key } = await api<{ key: { id: string } }>('/api/keys/trading', {
+      body: {
+        kind: k.kind,
+        label: k.label,
+        network: k.network,
+        address: k.address,
+        ...(k.mainAddress ? { mainAddress: k.mainAddress } : {}),
+        location,
+        proof,
+        challenge,
+      },
+    });
+    await api(`/api/keys/trading/${key.id}/toggle`, { body: { enabled: true } });
+  }
+
+  /** Take the address off tome's list (the key itself is forgotten locally by the vault). */
+  async function unregister(address: string): Promise<void> {
+    for (const r of await registered())
+      if (same(r.address, address)) await api(`/api/keys/trading/${r.id}/remove`, { body: {} });
+  }
+
+  /** What the trade cards use to sign on this device. */
+  function signerFor(st: VaultStatus | null): VaultSigner {
+    const keys = st?.keys ?? [];
+    const find = (addr: string) => keys.find(k => same(k.address, addr));
+    return {
+      ready: Boolean(st?.unlocked && keys.length > 0),
+      lockedReason: !st?.exists
+        ? 'Add a trading key in Settings to approve live trades'
+        : !st.unlocked
+          ? 'Unlock your key vault in Settings to approve'
+          : keys.length === 0
+            ? 'Add a trading key in Settings to approve live trades'
+            : undefined,
+      holds: addr => Boolean(find(addr)),
+      sign: async (sign: any) => {
+        const k = find(String(sign.keyAddress));
+        if (!k) throw new Error('This device does not hold the key for this trade.');
+        if (sign.venue === 'solana') {
+          return {
+            signedTxBase64: await vault.signSolanaTx({ keyId: k.id, txBase64: sign.txBase64 }),
+          };
+        }
+        const one = (x: { action: any; nonce: number }) =>
+          vault.signHlAction({
+            keyId: k.id,
+            action: x.action,
+            nonce: x.nonce,
+            network: sign.network,
+          });
+        const pre = sign.pre ? await Promise.all(sign.pre.map(one)) : undefined;
+        const signature = await one(sign);
+        const post = sign.post ? await Promise.all(sign.post.map(one)) : undefined;
+        return { signature, ...(pre ? { pre } : {}), ...(post ? { post } : {}) };
+      },
+    };
+  }
+
+  function KeysSection() {
+    const st = useVault(vault);
+    const [err, setErr] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const run = async (job: () => Promise<unknown>) => {
+      setErr(null);
+      setBusy(true);
+      try {
+        await job();
+      } catch (e) {
+        setErr(say(e));
+      } finally {
+        setBusy(false);
+      }
+    };
+    // which of this vault's addresses tome knows it may ask to sign
+    const [known, setKnown] = useState<Registered[] | null>(null);
+    const reload = useCallback(() => {
+      registered()
+        .then(setKnown)
+        .catch(() => setKnown(null));
+    }, []);
+    useEffect(reload, [reload, st?.keys.length]);
+    const isKnown = (address: string) =>
+      known?.some(r => r.address.toLowerCase() === address.toLowerCase() && r.enabled) ?? null;
+    if (!st) return null;
+
+    return (
+      <section className="set">
+        <div className="set-h">
+          Trading keys
+          {st.exists && (
+            <span className={`chip ${st.unlocked ? 'good' : ''}`} style={{ marginLeft: 8 }}>
+              {st.unlocked ? 'Unlocked' : 'Locked'}
+            </span>
+          )}
+        </div>
+        <p className="muted small" style={{ margin: 0 }}>
+          Keys stay in this {location === 'extension' ? 'extension' : 'browser'}, encrypted with your password. tome&apos;s server never receives
+          one: it prepares an order and this vault signs it when you approve.
+        </p>
+
+        {!st.exists && <Create busy={busy} onCreate={pw => run(() => vault.create(pw))} />}
+
+        {st.exists && !st.unlocked && (
+          <Unlock busy={busy} onUnlock={pw => run(() => vault.unlock(pw))} />
+        )}
+
+        {st.exists &&
+          st.keys.map(k => (
+            <div key={k.id} className="set-row">
+              <span className="grow" style={{ minWidth: 0 }}>
+                <span className="ell" style={{ display: 'block', fontWeight: 500 }}>
+                  {k.label}
+                </span>
+                <span className="faint small num">
+                  {KIND_WORDS[k.kind]}, {k.network.split(':')[1] ?? k.network}, {short(k.address)}
+                </span>
+              </span>
+              {st.unlocked && isKnown(k.address) === false && (
+                <button
+                  className="btn small primary"
+                  disabled={busy}
+                  title="Show tome that this device holds the key, so it can ask it to sign"
+                  onClick={() => run(() => register(k.id).then(reload))}
+                >
+                  Connect
+                </button>
+              )}
+              {isKnown(k.address) && <span className="chip good">Connected</span>}
+              {st.unlocked && (
+                <Forget
+                  disabled={busy}
+                  onForget={() =>
+                    run(async () => {
+                      await unregister(k.address).catch(() => {});
+                      await vault.forget(k.id);
+                      reload();
+                    })
+                  }
+                />
+              )}
+            </div>
+          ))}
+        {st.exists && st.keys.length === 0 && (
+          <div className="set-row muted small">
+            No keys yet. The safest one to add is a Hyperliquid API key (on Hyperliquid: More, then
+            API): it can trade but cannot withdraw.
+          </div>
+        )}
+
+        {st.unlocked && (
+          <Import
+            busy={busy}
+            onImport={input =>
+              run(async () => {
+                const k = await vault.importKey(input);
+                // the key is safe in the vault either way; connecting it to tome can be retried from its row
+                await register(k.id).finally(reload);
+              })
+            }
+          />
+        )}
+
+        {st.unlocked && (
+          <div className="set-row">
+            <label className="grow" htmlFor="idle">
+              Lock after
+            </label>
+            <select
+              id="idle"
+              className="input"
+              value={st.idleMinutes}
+              onChange={e => run(() => vault.setIdleMinutes(Number(e.target.value)))}
+            >
+              {IDLE.map(m => (
+                <option key={m} value={m}>
+                  {m < 60 ? `${m} minutes idle` : `${m / 60} ${m === 60 ? 'hour' : 'hours'} idle`}
+                </option>
+              ))}
+            </select>
+            <button className="btn small" onClick={() => vault.lock()}>
+              Lock now
+            </button>
+          </div>
+        )}
+        {err && (
+          <p className="err" role="alert" style={{ margin: 0 }}>
+            {err}
+          </p>
+        )}
+      </section>
+    );
+  }
+
+
+  return { KeysSection, signerFor, register, unregister, registered };
+}

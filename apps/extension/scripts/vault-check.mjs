@@ -61,6 +61,32 @@ try {
     /Hyperliquid API key, testnet, 0x[0-9a-fA-F]{4}\.\.\.[0-9a-fA-F]{4}/.test(row),
     row.replace(/\s+/g, ' ')
   );
+  await panel
+    .locator('.set-row', { hasText: 'Test API key' })
+    .getByText('Connected')
+    .waitFor({ timeout: 20000 });
+  check('the key proved itself to tome and shows Connected', true);
+  const listed = async () =>
+    (
+      await (
+        await fetch('http://127.0.0.1:12201/api/keys/trading', {
+          headers: { 'x-tome-user': 'owner' },
+        })
+      ).json()
+    ).keys;
+  const addr = /0x[0-9a-fA-F]{4}\.\.\.[0-9a-fA-F]{4}/.exec(row)?.[0] ?? '';
+  const mine = (await listed()).find(
+    k => k.label === 'Test API key' && k.address.startsWith(addr.slice(0, 6))
+  );
+  check(
+    'tome lists the signer: on, kept in the extension',
+    mine?.enabled === true && mine?.location === 'extension',
+    JSON.stringify(mine ?? null).slice(0, 140)
+  );
+  check(
+    'what tome stored has no key material',
+    mine && !JSON.stringify(mine).toLowerCase().includes(secret) && !('key_enc' in mine)
+  );
   await panel.screenshot({ path: `${SHOTS}/vault-unlocked.png` });
 
   await panel.getByRole('button', { name: 'Lock now' }).click();
@@ -112,6 +138,10 @@ try {
   await panel.getByRole('button', { name: 'Forget it' }).click();
   await panel.getByText('No keys yet').waitFor({ timeout: 10000 });
   check('forget removes the key', true);
+  check(
+    "forget also takes it off tome's list",
+    !(await listed()).some(k => k.label === 'Test API key')
+  );
   check('no page errors', errors.length === 0, errors[0] ?? '');
 } catch (e) {
   check(`run finished (${e.message.split('\n')[0]})`, false);

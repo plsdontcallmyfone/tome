@@ -1,12 +1,13 @@
 // The side panel: tome's chat next to the page you are on (it can read and use the page once you allow
 // the site), and the list of sites tome may use. Signed out, the opening screen has the whole panel.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Composer,
   Hello,
   Logo,
   PixelField,
+  SignerContext,
   Thread,
   api,
   configure,
@@ -14,6 +15,7 @@ import {
   setTokenGetter,
   useChat,
 } from '@tome/ui-chat';
+import { useVault } from '@tome/vault/react';
 
 import {
   CONNECT_POLL_MS,
@@ -40,7 +42,7 @@ import {
 } from './session';
 import { type SiteGrant, grants, revokeSite } from './sites';
 import { runBrowserTool, targetTab } from './tools';
-import { KeysSection } from './vault-ui';
+import { KeysSection, signerFor, vault } from './vault';
 
 type View = 'chat' | 'settings';
 const CHAT_KEY = 'tome:panel-chat';
@@ -116,6 +118,9 @@ export function App() {
   }, [verify]);
 
   const signedIn = Boolean(session || dev);
+  // live trades are signed here, by the vault on this device; the cards get it through SignerContext
+  const vaultState = useVault(vault);
+  const signer = useMemo(() => signerFor(vaultState), [vaultState]);
   // the glow says tome is on and watching: it follows the tab tome sees while the panel is signed in,
   // and goes out (white, red) on sign-out; closing the panel does the same through the worker
   const tab = useSeenTab(ready && signedIn);
@@ -188,16 +193,18 @@ export function App() {
           />
         ) : view === 'chat' ? (
           chatLoaded && (
-            <ChatView
-              key={chatKey}
-              tab={tab}
-              chatId={chatId}
-              onChatId={id => {
-                setChatId(id);
-                void chrome.storage.session.set({ [CHAT_KEY]: id });
-              }}
-              onRunEnd={verify}
-            />
+            <SignerContext.Provider value={signer}>
+              <ChatView
+                key={chatKey}
+                tab={tab}
+                chatId={chatId}
+                onChatId={id => {
+                  setChatId(id);
+                  void chrome.storage.session.set({ [CHAT_KEY]: id });
+                }}
+                onRunEnd={verify}
+              />
+            </SignerContext.Provider>
           )
         ) : (
           <Settings who={session?.who || dev} onSignOut={out} />

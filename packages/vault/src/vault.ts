@@ -11,7 +11,12 @@
 //
 // What is in memory while unlocked: the AES key (a non-extractable CryptoKey) and each secret as
 // a Uint8Array. Locking fills every one of those arrays with zeroes and drops the key.
+import { ed25519 } from "@noble/curves/ed25519";
+import { keccak_256 } from "@noble/hashes/sha3";
 import { VaultError } from "./errors";
+
+/** The only text signChallenge will sign begins with this line (services/api/src/trade-keys.ts issues it). */
+export const CHALLENGE_PREFIX = "tome: register this key as a signer\n";
 import { Bytes, concat, copy, fromBase64, fromHex, fromUtf8, toBase64, toHex, utf8 } from "./bytes";
 import type { VaultStorage } from "./storage";
 import {
@@ -127,6 +132,12 @@ export interface Vault {
   exportSecret(id: string, password: string): Promise<string>;
   signHlAction(input: SignHlActionInput): Promise<HlSignature>;
   signSolanaTx(input: SignSolanaTxInput): Promise<string>;
+  /**
+   * Sign tome's "register this key as a signer" challenge, to show the server this device holds the key.
+   * It signs nothing else: any text that is not that challenge is refused. EVM and Hyperliquid keys give a
+   * personal_sign signature (0x + 130 hex); Solana keys give an ed25519 signature over the text, base64.
+   */
+  signChallenge(input: { keyId: string; challenge: string }): Promise<string>;
   /** Lock when the page is going away (pagehide). Pass `document` or `window`. Returns an
    *  unsubscribe. */
   lockOnHide(target: HideTarget | { defaultView: HideTarget | null }): () => void;
@@ -714,6 +725,23 @@ export function createVault(storage: VaultStorage, opts: VaultOptions = {}): Vau
         if (!signed) throw new VaultError("bad_input", "This transaction does not ask for a signature from this key.");
         s.lastActivity = now();
         return toBase64(signed);
+      }),
+
+    signChallenge: (input) =>
+      run(async () => {
+        const s = unlocked();
+        const { record, secret } = findRecord(s, input.keyId);
+        const text = input.challenge;
+        if (typeof text !== "string" || !text.startsWith(CHALLENGE_PREFIX) || text.length > 600) {
+          throw new VaultError("bad_input", "This is not a tome signer challenge, so it was not signed.");
+        }
+        s.lastActivity = now();
+        if (record.kind === "sol_pk") return toBase64(ed25519.sign(utf8(text), secret.subarray(0, 32)));
+        const body = utf8(text);
+        const digest = keccak_256(concat([utf8(`\x19Ethereum Signed Message:\n${body.length}`), body]));
+        const sig = signDigestBytes(digest, secret);
+        const pad = (h: string) => h.slice(2).padStart(64, "0");
+        return `0x${pad(sig.r)}${pad(sig.s)}${sig.v.toString(16)}`;
       }),
 
     lockOnHide: (target) => {

@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./ui": "./src/ui.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.src.json && tsc -p .",
@@ -20,7 +21,9 @@
     "react": ">=19"
   },
   "peerDependenciesMeta": {
-    "react": { "optional": true }
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@solana/web3.js": "^1.99.0",
