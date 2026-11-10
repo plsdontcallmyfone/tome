@@ -4,7 +4,12 @@ export const DATABASE_URL = process.env.TOME_DATABASE_URL ?? "postgres:///tome";
 
 let pool: pg.Pool | null = null;
 export function db(): pg.Pool {
-  pool ??= new pg.Pool({ connectionString: DATABASE_URL, max: 10 });
+  if (!pool) {
+    pool = new pg.Pool({ connectionString: DATABASE_URL, max: 10 });
+    // an idle connection the server drops (restart, full disk) must not crash the process: the pool
+    // replaces it on the next query
+    pool.on("error", (e) => console.error(`[db] idle connection lost: ${e.message}`));
+  }
   return pool;
 }
 
