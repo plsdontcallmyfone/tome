@@ -6,7 +6,7 @@
 import { useEffect, useRef } from "react";
 
 const SEED = 12;
-const LEVELS = [0.42, 0.49, 0.55, 0.61];
+const LEVELS = [0.45, 0.52, 0.58, 0.65];
 const OPEN_MS = 900;
 const OPEN_STEPS = 12;
 const FRAME_MS = 1000 / 24;
@@ -27,35 +27,48 @@ const fbm = (x: number, y: number, s: number) => 0.6 * noise(x, y, s) + 0.3 * no
 
 type Rect = { l: number; t: number; r: number; b: number };
 
+/** The field value at a point; `morph` blends between two noise fields over time, so shapes keep changing. */
+function field(x: number, y: number, morph: number): number {
+  const k = Math.floor(morph), t = morph - k;
+  const u = t * t * (3 - 2 * t);
+  const a = fbm(x, y, SEED + k * 10);
+  if (u === 0) return a;
+  // equal-power blend: a plain average would flatten the field into mid tones halfway through
+  const w = (u * Math.PI) / 2;
+  return 0.5 + (a - 0.5) * Math.cos(w) + (fbm(x, y, SEED + (k + 1) * 10) - 0.5) * Math.sin(w);
+}
+
 /** Tone of one cell: 0 full colour, 1 colour/light checker, 2 light, 3 light/background checker, 4 background. */
-export function cellTone(cx: number, cy: number, o: { cell: number; width: number; shift: number; clear: Rect[] }): number {
-  const { cell, width, shift, clear } = o;
-  const h = 2.4 / Math.max(width, 640);
+export function cellTone(cx: number, cy: number, o: { cell: number; width: number; shift: number; morph: number; clear: Rect[] }): number {
+  const { cell, width, shift, morph, clear } = o;
+  const narrow = width < 520;
+  // narrow screens get smaller, rounder shapes: wide flat bands read as hard straight edges there
+  const h = 2.4 / Math.max(width, narrow ? 300 : 640);
+  const stretch = narrow ? 1.25 : 2.2;
   let px = (cx + 0.5) * cell + shift, py = (cy + 0.5) * cell;
-  // some regions use 3x3 blocks, for a chunkier pixel
-  if (noise(px * h * 1.3, py * h * 1.3, SEED + 7) > 0.6) {
-    const big = cell * 3;
+  // some regions use bigger blocks, for a chunkier pixel
+  const big = cell * (narrow ? 2 : 3);
+  if (noise(px * h * 1.3, py * h * 1.3, SEED + 7) > (narrow ? 0.68 : 0.6)) {
     px = Math.floor(px / big) * big + big / 2;
     py = Math.floor(py / big) * big + big / 2;
   }
-  const f = fbm(px * h, py * h * 2.2, SEED);
+  const f = field(px * h, py * h * stretch, morph);
   let tone = 0;
   for (const l of LEVELS) if (f > l) tone++;
-  // the clearing: plain background near the marked content, stepping down one tone per cell, ragged edge
+  // the clearing: plain background around the marked content, a rounded shape with a ragged edge that
+  // steps down one tone per cell
   const x = (cx + 0.5) * cell, y = (cy + 0.5) * cell;
-  let dist = Infinity;
+  let lift = 0;
   for (const r of clear) {
-    const dx = Math.max(r.l - x, 0, x - r.r), dy = Math.max(r.t - y, 0, y - r.b);
-    dist = Math.min(dist, Math.hypot(dx, dy));
+    const rx = (r.r - r.l) / 2 + cell * 1.5, ry = (r.b - r.t) / 2 + cell * 1.5;
+    const ex = (x - (r.l + r.r) / 2) / (rx * 1.18), ey = (y - (r.t + r.b) / 2) / (ry * 1.3);
+    const dist = (Math.hypot(ex, ey) - 1) * Math.min(rx, ry);
+    const inside = x > r.l - cell && x < r.r + cell && y > r.t - cell && y < r.b + cell;
+    const rag = (field(x / (cell * 3.2), y / (cell * 2.6), morph * 0.7 + 3) - 0.5) * 7;
+    const n = inside ? 0 : Math.max(0, dist / cell + rag);
+    lift = Math.max(lift, n === 0 ? 4 : ([4, 3, 2, 1][Math.ceil(n)] ?? 0));
   }
-  if (dist !== Infinity) {
-    const rag = (fbm(x / (cell * 4), y / (cell * 3), SEED + 21) - 0.5) * 6;
-    // the content itself, and one cell around it, is always clear
-    const n = dist < cell ? 0 : Math.max(0, dist / cell - 3 + rag);
-    const lift = n === 0 ? 4 : ([4, 3, 2, 1][Math.ceil(n)] ?? 0);
-    tone = Math.max(tone, lift);
-  }
-  return tone;
+  return Math.max(tone, lift);
 }
 
 const BLUE: [string, string, string] = ["#00AAFF", "#77CCFF", "#FFFFFF"];
@@ -99,7 +112,8 @@ export function PixelField({ colors = BLUE, className }: { colors?: [string, str
     const draw = (now: number) => {
       const secs = calm ? 0 : (now - t0) / 1000;
       const p = calm ? 1 : Math.min(1, Math.ceil(Math.min(1, (now - t0) / OPEN_MS) * OPEN_STEPS) / OPEN_STEPS);
-      const shift = (secs * Math.max(w, 640)) / 40;
+      const shift = (secs * Math.max(w, 640)) / 60;
+      const morph = secs / 9; // a new field every 9 s, blended, so it never repeats or settles
       const far = Math.max(Math.hypot(centre.x, centre.y), Math.hypot(w - centre.x, centre.y), Math.hypot(centre.x, h - centre.y), Math.hypot(w - centre.x, h - centre.y)) || 1;
       const size = cell * dpr;
       ctx.fillStyle = colors[2];
@@ -111,7 +125,7 @@ export function PixelField({ colors = BLUE, className }: { colors?: [string, str
             const d = Math.hypot((cx + 0.5) * cell - centre.x, (cy + 0.5) * cell - centre.y) / far;
             if (d * 0.82 + hash(cx, cy, 99) * 0.18 >= p) continue;
           }
-          const tone = cellTone(cx, cy, { cell, width: w, shift, clear });
+          const tone = cellTone(cx, cy, { cell, width: w, shift, morph, clear });
           if (tone === 4) continue;
           ctx.fillStyle = tone === 0 ? colors[0] : tone === 2 ? colors[1] : (checks[tone === 1 ? 0 : 1] ?? colors[1]);
           const x0 = Math.round(cx * size), y0 = Math.round(cy * size);

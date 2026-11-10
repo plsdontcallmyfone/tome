@@ -19,7 +19,7 @@ const check = (name, ok) => {
 const { ctx, extensionId } = await launchWallet({
   dist: path.join(ROOT, 'dist'),
   profileDir,
-  viewport: { width: 380, height: 760 },
+  viewport: { width: 360, height: 880 },
 });
 try {
   const panel = await ctx.newPage();
@@ -29,6 +29,8 @@ try {
   await panel.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 15000 });
   await sleep(1500);
   await panel.screenshot({ path: `${SHOTS}/open-idle.png` });
+  await sleep(6000);
+  await panel.screenshot({ path: `${SHOTS}/open-later.png` });
   check('no tabs on the opening screen', (await panel.getByRole('tab').count()) === 0);
   check(
     'fits the panel width',
