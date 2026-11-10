@@ -3,6 +3,8 @@
 // holds the same list over a port, so closing the panel turns the glow off (white blink, red, gone).
 import { GLOW_PORT, type GlowMode, pageGlow } from '@shared/tome/page-glow';
 
+import { trackPointer } from './explore-page';
+
 const lit = new Set<number>();
 let port: chrome.runtime.Port | null = null;
 
@@ -24,6 +26,9 @@ function tell() {
 async function run(tabId: number, mode: GlowMode) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, func: pageGlow, args: [mode] });
+    // a watched page also remembers where the pointer is, so Explore's cursors can start from it
+    if (mode === 'on' || mode === 'steady')
+      await chrome.scripting.executeScript({ target: { tabId }, func: trackPointer });
   } catch {
     // a page tome cannot run in (browser pages, the web store): no glow there
   }

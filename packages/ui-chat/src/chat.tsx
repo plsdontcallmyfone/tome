@@ -8,7 +8,7 @@ import { api, postStream } from "./api";
 import { CardView, type Card } from "./cards";
 import { Md } from "./md";
 
-export const BROWSER_TOOLS = new Set(["page_read", "find", "screenshot", "click", "type", "key", "scroll", "navigate", "tabs"]);
+export const BROWSER_TOOLS = new Set(["page_read", "find", "screenshot", "click", "type", "key", "scroll", "navigate", "tabs", "explore"]);
 
 export type ActState = "running" | "done" | "error";
 export interface Choice { id: string; label: string; primary?: boolean }
@@ -38,6 +38,7 @@ export function actLabel(name: string, input: any): string {
     case "key": return `Pressing ${q(input?.keys, 20)}`;
     case "scroll": return input?.ref ? `Scrolling to ${input.ref}` : `Scrolling ${input?.direction ?? "down"}`;
     case "navigate": return input?.url ? `Opening ${q(input.url, 48)}` : `Going ${input?.action ?? "back"}`;
+    case "explore": return input?.focus ? `Exploring links about ${q(input.focus, 30)}` : "Exploring the links on this page";
     case "tabs": return input?.action === "open" ? `Opening a tab: ${q(input?.url, 40)}` : input?.action === "switch" ? "Switching tab" : "Listing tabs";
     default: return name.replace(/_/g, " ");
   }

@@ -266,6 +266,16 @@ function ChatView({
         Sees <b>{tab.title || tab.host}</b>
         <span className="faint"> {tab.host}</span>
       </span>
+      <button
+        className="btn small"
+        disabled={chat.busy}
+        title="tome's cursors visit the links on this page and read what is behind them"
+        onClick={() =>
+          chat.send('Explore this page: read what it links to and sum up what matters.')
+        }
+      >
+        Explore
+      </button>
     </div>
   ) : (
     <div className="sees">

@@ -38,6 +38,10 @@ const EXCHANGE = `<!doctype html><html><head><meta charset="utf-8"><title>Test E
 <label>API secret <input id="secret" name="api_secret" type="text" autocomplete="off" placeholder="API secret"></label>
 <button id="preview" type="button">Preview order</button></form>
 <p id="out">No preview yet</p>
+<main><h2>News</h2>
+<p><a href="/news/fed">Fed minutes point to a slower path of cuts</a></p>
+<p><a href="/news/etf">Spot ETF flows turned positive for a third week</a></p>
+<p><a href="/news/miners">Miners sold fewer coins in October than in September</a></p></main>
 <script>
 let size = '';
 document.getElementById('size').addEventListener('input', (e) => { size = e.target.value; });
@@ -46,9 +50,20 @@ document.getElementById('preview').addEventListener('click', () => {
 });
 </script></body></html>`;
 
-const page = createServer((_q, res) => {
+const NEWS = {
+  fed: 'The minutes show most members want to wait. The desk codename for this note is ZEPHYR-42. Rates stay where they are until inflation data improves for several months in a row, according to the summary of the discussion.',
+  etf: 'Flows into spot products were positive for a third week running, led by two large issuers. Analysts tie the change to lower volatility and a calmer rates outlook over the same three weeks.',
+  miners:
+    'Public miners sold a smaller share of production in October than in September, keeping more coins on their balance sheets while hash price recovered from the summer low.',
+};
+const page = createServer((q, res) => {
+  const m = /^\/news\/(\w+)/.exec(q.url ?? '');
   res.writeHead(200, { 'content-type': 'text/html' });
-  res.end(EXCHANGE);
+  if (m && NEWS[m[1]])
+    res.end(
+      `<!doctype html><html><head><title>${m[1]} note</title></head><body><article><h1>${m[1]}</h1><p>${NEWS[m[1]]}</p></article></body></html>`
+    );
+  else res.end(EXCHANGE);
 });
 await new Promise((r, j) => page.listen(PAGE_PORT, '127.0.0.1', r).on('error', j));
 
@@ -203,6 +218,41 @@ try {
   await waitDone();
   const secret = await site.locator('#secret').inputValue();
   check('refused the private field', secret === '', `field value "${secret}"`);
+
+  // 3b. explore: tome's cursors visit the links, the pages behind them are read in the background
+  const cursors = site
+    .waitForFunction(
+      () => document.querySelectorAll('#tome-explore [data-i]').length >= 3,
+      undefined,
+      {
+        timeout: 120000,
+        polling: 50,
+      }
+    )
+    .then(
+      () => true,
+      () => false
+    );
+  const tabsBefore = ctx.pages().length;
+  await panel.getByRole('button', { name: 'Explore' }).click();
+  await panel
+    .getByRole('button', { name: 'Stop' })
+    .waitFor({ timeout: 10000 })
+    .catch(() => {});
+  check('explore shows cursors on the links', await cursors);
+  await sleep(1900);
+  await site.screenshot({ path: `${SHOTS}/explore-cursors.png` });
+  await waitDone();
+  const a3 = await panel.locator('.msg-a').last().innerText();
+  check(
+    'the summary uses what a linked page says',
+    /ZEPHYR-42|slower|wait|minutes/i.test(a3),
+    a3.replace(/\s+/g, ' ').slice(0, 200)
+  );
+  check('explore opened no tabs', ctx.pages().length === tabsBefore);
+  check('the cursors are gone afterwards', (await site.locator('#tome-explore').count()) === 0);
+  check('the user stayed on the page', site.url() === `http://127.0.0.1:${PAGE_PORT}/`);
+  await panel.screenshot({ path: `${SHOTS}/explore-summary.png` });
 
   // 4. sites list and removal
   await panel.getByRole('button', { name: 'Settings' }).click();

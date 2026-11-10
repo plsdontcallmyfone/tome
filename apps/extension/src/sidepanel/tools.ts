@@ -2,9 +2,11 @@
 // checks the site is allowed (asking in the chat the first time), and runs a small script in the page.
 import type { RunnerUi, ToolCall, ToolContent } from '@tome/ui-chat';
 
+import { pooled, readUrl } from './explore';
+import { collectLinks, exploreEnd, exploreMark, exploreShow } from './explore-page';
 import { glowAct, glowHide, glowShow } from './glow';
 import { clickAt, pressKeys, readPage, scrollBy, typeInto, viewport } from './page-scripts';
-import { pageBlock } from './page-text';
+import { fence, pageBlock } from './page-text';
 import { blockedReason, ensureAllowed } from './sites';
 
 const MAX_PAGE_CHARS = 20_000;
@@ -197,6 +199,48 @@ export async function runBrowserTool(
         await inPage(tab.id, pressKeys, [String(i.keys ?? '')]);
         await sleep(SETTLE_MS);
         return { content: json({ ok: true }) };
+      }
+      case 'explore': {
+        const links = await inPage(tab.id, collectLinks, [
+          i.focus ? String(i.focus) : null,
+          Number(i.max ?? 6),
+        ]);
+        if (links.length === 0) throw new Error('no links worth visiting on this page');
+        await inPage(tab.id, exploreShow, [links.map(l => ({ x: l.x, y: l.y }))]);
+        // a fast page must not beat its cursor: marks wait until the cursor has landed
+        const t0 = Date.now();
+        const landed = (n: number) => sleep(Math.max(0, t0 + 1300 + n * 170 - Date.now()));
+        const read = await pooled(links, 4, async (l, n) => {
+          try {
+            const p = await readUrl(l.url);
+            await landed(n);
+            void inPage(tab.id, exploreMark, [n, true]).catch(() => {});
+            return { link: l, page: p, error: null as string | null };
+          } catch (e) {
+            await landed(n);
+            void inPage(tab.id, exploreMark, [n, false]).catch(() => {});
+            return { link: l, page: null, error: (e as Error).message };
+          }
+        });
+        // leave the last marks on screen for a moment, then take the cursors away
+        await sleep(1100);
+        await inPage(tab.id, exploreEnd, []).catch(() => {});
+        const ok = read.filter(r => r.page);
+        ui.note(`${ok.length} of ${read.length} pages read`);
+        const blocks = read.map(r =>
+          r.page
+            ? pageBlock(
+                { ...r.page, truncated: false, selection: '' },
+                `Link "${fence(r.link.text)}":`
+              )
+            : `Link "${fence(r.link.text)}" (${fence(r.link.url)}) could not be read: ${r.error}.`
+        );
+        return {
+          content:
+            `Explored ${read.length} links from ${host(tab.url)}; ${ok.length} could be read. ` +
+            "Read without the user's sign-in, so only public content is here.\n\n" +
+            blocks.join('\n\n'),
+        };
       }
       case 'scroll': {
         const r = await inPage(tab.id, scrollBy, [
