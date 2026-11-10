@@ -1,8 +1,9 @@
-// One decision tick of one agent: what it sees, what the model says, what the checks allow, what the
-// executor did. Every tick is stored in agent_ticks, including the ones that did nothing.
+// One decision tick of one agent: what it sees, what the model says, what the checks allow, and the trade
+// request that goes to the owner (docs/KEYS.md N5: an agent never opens or closes early without an approve;
+// its stops, targets and halts still act by themselves). Every tick is stored in agent_ticks, including the ones that did nothing.
 import type { Action, AgentCite, AgentDecision, Limits } from "@tome/core";
 import { q, one, config } from "@tome/db";
-import { execute, closePosition, markFor, pnlUsd, budgetUsed, LimitError } from "@tome/executor";
+import { requestTrade, requestClose, markFor, pnlUsd, budgetUsed, LimitError } from "@tome/executor";
 import { findIdeas } from "@tome/ideas";
 import { market, readSignal } from "@tome/signals";
 import { checkDecision, haltReason, type Check, type CheckCtx } from "./checks.ts";
@@ -11,7 +12,7 @@ import { agentPnl, ensureStrategy, openPositions, stopAgent, type AgentDeps, typ
 
 export type Notify = (userId: string, event: Record<string, unknown>) => void;
 export interface TickDeps extends AgentDeps { decide?: Decide; checkCites?: CheckCitesModel }
-export interface TickResult { tickId: string; outcome: string; detail: string; positionId?: string; cites: AgentCite[]; checks: Check[]; decision: AgentDecision | null }
+export interface TickResult { tickId: string; outcome: string; detail: string; positionId?: string; requestId?: string; cites: AgentCite[]; checks: Check[]; decision: AgentDecision | null }
 
 /** Hyperliquid's smallest order, in USD of position value. A venue rule, not a tome setting. */
 const HL_MIN_NOTIONAL_USD = 10;
@@ -63,12 +64,14 @@ async function store(a: AgentRow, t: { context: unknown; retrieved: string[]; de
 export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}): Promise<TickResult> {
   const usage: ModelUsage[] = [];
   const budget = Number(a.budget_usd);
-  const finish = async (t: { context?: unknown; retrieved?: string[]; decision?: AgentDecision | null; checks?: Check[]; cites?: AgentCite[]; outcome: string; detail: string; positionId?: string }): Promise<TickResult> => {
+  const finish = async (t: { context?: unknown; retrieved?: string[]; decision?: AgentDecision | null; checks?: Check[]; cites?: AgentCite[]; outcome: string; detail: string; positionId?: string; requestId?: string }): Promise<TickResult> => {
     for (const u of usage) await deps.recordUsage?.(a.user_id, u.model, "agent", u as unknown as Record<string, number>).catch(() => {});
     const tickId = await store(a, { context: t.context ?? {}, retrieved: t.retrieved ?? [], decision: t.decision ?? null, checks: t.checks ?? [], cites: t.cites ?? [], outcome: t.outcome, detail: t.detail, positionId: t.positionId, usage });
     await q("update agents set last_tick_at = now() where id = $1", [a.id]);
+    // the request remembers its tick, so the log shows what became of it once the owner answers
+    if (t.requestId) await q("update trade_requests set meta = meta || $2::jsonb where id = $1", [t.requestId, JSON.stringify({ tickId })]);
     if (t.outcome !== "none" && t.outcome !== "skipped") notify(a.user_id, { type: "agent", agentId: a.id, name: a.name, mode: a.mode, outcome: t.outcome, detail: t.detail, tickId, positionId: t.positionId });
-    return { tickId, outcome: t.outcome, detail: t.detail, positionId: t.positionId, cites: t.cites ?? [], checks: t.checks ?? [], decision: t.decision ?? null };
+    return { tickId, outcome: t.outcome, detail: t.detail, positionId: t.positionId, requestId: t.requestId, cites: t.cites ?? [], checks: t.checks ?? [], decision: t.decision ?? null };
   };
 
   try {
@@ -88,6 +91,9 @@ export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}
       const r = deps.ready ? await deps.ready(a.user_id, a.venue) : { ready: false, why: "live trading is not available here" };
       if (!r.ready) return finish({ outcome: "skipped", detail: `Not trading: ${r.why ?? "the venue is not connected"}.` });
     }
+    // a request the owner has not answered yet: do not think (or spend) again until they have
+    const waiting = await one("select 1 from trade_requests where agent_id = $1 and (status = 'approved' or (status = 'pending' and expires_at > now()))", [a.id]);
+    if (waiting) return finish({ outcome: "skipped", detail: "Not thinking: a trade request is waiting for your answer." });
     const cap = deps.usageToday ? await deps.usageToday(a.user_id) : null;
     if (cap?.over) return finish({ outcome: "skipped", detail: `Not thinking: you reached today's usage limit ($${cap.capUsd}). It resets at midnight UTC.` });
     const maxCalls = Number(await config("agents.daily_model_calls"));
@@ -125,9 +131,11 @@ export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}
     const plan = checked.planned;
 
     if (plan.kind === "close") {
-      const notes: string[] = [];
-      for (const p of open.filter((p) => p.market.toLowerCase() === plan.market.toLowerCase())) notes.push(await closePosition(p, "agent decision"));
-      return finish({ ...base, checks, outcome: "closed", detail: `${notes.join("; ")}. ${decision.thesis}` });
+      // closing early is the agent's own decision, not a stop or a target, so the owner is asked first
+      const held = open.filter((p) => p.market.toLowerCase() === plan.market.toLowerCase());
+      const req = await requestClose({ userId: a.user_id, source: "agent", agentId: a.id, strategyId, positionIds: held.map((p) => p.id), reason: "agent decision", plan: decision.thesis, meta: { name: a.name } }, { notify });
+      if (!req) return finish({ ...base, checks, outcome: "refused", detail: `Nothing open in ${plan.market} to close.` });
+      return finish({ ...base, checks, outcome: "asked", detail: `Asked you to approve: ${req.summary}. ${decision.thesis}`, requestId: req.id });
     }
 
     // 6. a second, cheaper model confirms each cited idea really supports the thesis
@@ -154,24 +162,23 @@ export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}
       }
     }
 
-    // 7. the executor places it, inside the same limits again
+    // 7. the owner is asked; on approve the executor places it, inside the same limits again, with no model call
     const action: Action = {
       id: `agent-${Date.now()}`, venue: a.venue, kind: a.venue === "solana" ? "buy" : "open", market: plan.market,
       side: a.venue === "solana" ? undefined : plan.side, size: { usd: plan.marginUsd! }, leverage: plan.leverage, stopPct: plan.stopPct, targetPct: plan.targetPct,
       label: `${a.name}: ${plan.side ?? "buy"} ${plan.market}`,
     };
     const limits: Limits = { budgetUsd: budget, maxPerTradeUsd: budget, maxLeverage: Number(a.max_leverage), dailyLossUsd: (budget * a.risk.dailyLossPct) / 100, maxRuns: 1 };
-    let res;
+    let req;
     try {
-      res = await execute({ strategyId, userId: a.user_id, mode: a.mode, action, limits });
+      req = await requestTrade({ userId: a.user_id, source: "agent", agentId: a.id, strategyId, mode: a.mode, action, limits, plan: decision.thesis, meta: { name: a.name, cites } }, { notify });
     } catch (e) {
       const why = (e as Error).message;
       checks.push({ check: e instanceof LimitError ? "limit" : "venue", ok: false, note: why });
       return finish({ ...base, checks, cites: [], outcome: "refused", detail: `Not placed: ${why}.` });
     }
-    if (!res.ok || !res.positionId) return finish({ ...base, checks, cites: [], outcome: "refused", detail: `Not placed: ${res.detail}` });
-    for (const c of cites) await q("insert into citations (strategy_id, position_id, idea_id, w) values ($1,$2,$3,$4)", [strategyId, res.positionId, c.ideaId, c.w]);
-    return finish({ ...base, checks, cites, outcome: "opened", detail: `${res.detail}. ${decision.thesis}`, positionId: res.positionId });
+    // citations are stored when the request executes (request.ts afterOpen), against the position it opens
+    return finish({ ...base, checks, cites, outcome: "asked", detail: `Asked you to approve: ${req.summary}. ${decision.thesis}`, requestId: req.id });
   } catch (e) {
     return finish({ outcome: "error", detail: (e as Error).message });
   }

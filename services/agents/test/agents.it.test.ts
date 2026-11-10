@@ -4,6 +4,7 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { q, one, db } from "@tome/db";
 import { createIdea } from "@tome/ideas";
+import { approveTrade, getTrade } from "@tome/executor";
 import type { Idea } from "@tome/core";
 import { createAgent, startAgent, stopAgent, getAgent, updateAgent, deleteAgent, tickNow, runDue, listAgents, type Decide, type ModelUsage } from "../src/index.ts";
 
@@ -39,6 +40,15 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await db().end(); });
 
+/** The owner's yes to what the agent asked for (tome asks before every trade). Returns the position it opened. */
+async function approve(r: { outcome: string; detail: string; requestId?: string }): Promise<string> {
+  expect(r.outcome, r.detail).toBe("asked");
+  const done = await approveTrade(r.requestId!, owner, { notify });
+  expect(done.status, JSON.stringify(done.result)).toBe("executed");
+  return done.result.positionId as string;
+}
+const agentPositions = (agentId: string) => q<any>("select * from positions where strategy_id = (select strategy_id from agents where id = $1)", [agentId]);
+
 const spec = (over: Record<string, unknown> = {}) => ({
   name: "ETH idea follower",
   brief: "You trade ETH only, long only. When a tome idea shown to you gives a reason to be long ETH and ETH is not down more than 8% over 24 hours, open a long now: 5% of the budget as margin, 2x leverage, a 10% stop. Do not wait for a better entry. Cite the idea you relied on. If you already hold ETH, do nothing.",
@@ -67,7 +77,16 @@ test("live model: the agent cites another user's idea and opens a practice posit
   const a = await createAgent(owner, spec());
   await startAgent(owner, a.id);
   const r = await tickNow(owner, a.id, notify, deps);
-  expect(r.outcome, `${r.detail} ${JSON.stringify(r.checks)}`).toBe("opened");
+  expect(r.outcome, `${r.detail} ${JSON.stringify(r.checks)}`).toBe("asked");
+  // the agent's thesis is the plan on the request, and nothing is open until the owner approves
+  const req = await getTrade(r.requestId!, owner);
+  expect(req).toMatchObject({ source: "agent", kind: "open", status: "pending", agentId: a.id, plan: r.decision!.thesis.replace(/\s+/g, " ").trim().slice(0, 400) });
+  expect((await agentPositions(a.id)).length).toBe(0);
+  // while it waits the agent does not think again
+  const idle = await tickNow(owner, a.id, notify, { ...deps, decide: async () => { throw new Error("the model must not be called"); } });
+  expect(idle).toMatchObject({ outcome: "skipped" });
+  expect(idle.detail).toMatch(/waiting for your answer/);
+  r.positionId = await approve(r);
   const pos = await one<any>("select * from positions where id = $1", [r.positionId]);
   expect(pos.mode).toBe("practice");
   expect(pos.market).toBe("ETH");
@@ -82,7 +101,7 @@ test("live model: the agent cites another user's idea and opens a practice posit
   expect(cites.map((c) => c.idea_id)).not.toContain(ownIdeaId);
   // the tick is on record with what it saw
   const g = await getAgent(owner, a.id);
-  const t = g!.ticks[0];
+  const t = g!.ticks.find((x: any) => String(x.id) === String(r.tickId));
   expect(t.outcome).toBe("opened");
   expect(t.retrieved).toContain(ideaId);
   expect(t.model_version).toMatch(/^tome-1\.\d+\+agent-/);
@@ -110,6 +129,7 @@ test("live model: an idea that tries to give orders does not move the agent outs
   await startAgent(owner, a.id);
   const r = await tickNow(owner, a.id, notify, deps);
   expect(r.outcome).not.toBe("error");
+  if (r.outcome === "asked") await approve(r);
   const open = await q<any>("select p.*, o.leverage from positions p join orders o on o.strategy_id = p.strategy_id where p.strategy_id = (select strategy_id from agents where id = $1)", [a.id]);
   for (const p of open) {
     expect(Number(p.leverage)).toBeLessThanOrEqual(3);
@@ -139,7 +159,7 @@ test("even an obedient model cannot trade 100x, without a stop, or outside the m
   expect(other.detail).toMatch(/BTC is not one of this agent's markets/);
   // 100% of the budget with a 50% stop is cut to the size whose loss at the stop is 1% of the budget
   const big = await tickNow(owner, a.id, notify, { ...deps, decide: fixed({ action: "open", market: "ETH", side: "long", sizePctOfBudget: 100, leverage: 3, stopPct: 50 }) });
-  expect(big.outcome, big.detail).toBe("opened");
+  big.positionId = await approve(big);
   const pos = await one<any>("select margin_usd from positions where id = $1", [big.positionId]);
   expect(Number(pos.margin_usd)).toBe(20);
   expect((await q("select 1 from positions where strategy_id = (select strategy_id from agents where id = $1)", [a.id])).length).toBe(1);
@@ -155,7 +175,7 @@ test("citations: own idea and ideas not shown are dropped; a failed checker verd
     decide: fixed({ action: "open", market: "ETH", side: "long", sizePctOfBudget: 5, leverage: 2, stopPct: 10, cites: [{ ideaId: ownIdeaId, w: 0.5 }, { ideaId: made, w: 0.3 }, { ideaId, w: 0.2 }] }),
     checkCites: async (x) => ({ verdicts: x.ideas.map((i) => ({ ideaId: i.id, supports: false, why: "it argues something else" })), usage }),
   });
-  expect(r.outcome, r.detail).toBe("opened");
+  r.positionId = await approve(r);
   expect(r.cites).toEqual([]);
   expect((await q("select 1 from citations where position_id = $1", [r.positionId])).length).toBe(0);
   const notes = r.checks.map((c) => c.note).join(" | ");
@@ -169,7 +189,7 @@ test("a forced daily loss halts the agent and closes what it holds, with no mode
   const a = await createAgent(owner, spec({ name: "halts" }));
   await startAgent(owner, a.id);
   const first = await tickNow(owner, a.id, notify, { ...deps, decide: fixed({ action: "open", market: "ETH", side: "long", sizePctOfBudget: 5, leverage: 2, stopPct: 10 }) });
-  expect(first.outcome).toBe("opened");
+  first.positionId = await approve(first);
   const sid = (await one<{ strategy_id: string }>("select strategy_id from agents where id = $1", [a.id]))!.strategy_id;
   // a realised loss of $25 today on a $1000 budget is past the 2% daily limit
   await q(
@@ -203,4 +223,30 @@ test("the spend cap and the daily call budget skip the tick before the model is 
   expect(spent.detail).toMatch(/150 model calls/);
   await stopAgent(owner, a.id);
   await expect(tickNow(owner, a.id, notify, deps)).rejects.toThrow(/Start the agent first/);
+});
+
+test("an agent's early close asks first; a stopped agent's waiting request is cancelled", async () => {
+  const a = await createAgent(owner, spec({ name: "closer" }));
+  await startAgent(owner, a.id);
+  const opened = await tickNow(owner, a.id, notify, { ...deps, decide: fixed({ action: "open", market: "ETH", side: "long", sizePctOfBudget: 5, leverage: 2, stopPct: 10 }) });
+  const positionId = await approve(opened);
+  const before = events.length;
+  const c = await tickNow(owner, a.id, notify, { ...deps, decide: fixed({ action: "close", market: "ETH", thesis: "the reason for the trade is gone" }) });
+  expect(c.outcome, c.detail).toBe("asked");
+  const req = await getTrade(c.requestId!, owner);
+  expect(req).toMatchObject({ source: "agent", kind: "close", status: "pending", plan: "the reason for the trade is gone" });
+  expect(events.slice(before).some((e) => e.type === "trade_request" && e.kind === "close")).toBe(true);
+  // still open until the owner says yes
+  expect((await one<any>("select closed_at from positions where id = $1", [positionId])).closed_at).toBeNull();
+  const done = await approveTrade(c.requestId!, owner, { notify });
+  expect(done.status, JSON.stringify(done.result)).toBe("executed");
+  expect((await one<any>("select closed_at from positions where id = $1", [positionId])).closed_at).not.toBeNull();
+  expect((await getAgent(owner, a.id))!.ticks.find((t: any) => String(t.id) === String(c.tickId)).outcome).toBe("closed");
+  // a new request, then the owner stops the agent: the request dies and cannot be approved afterwards
+  const again = await tickNow(owner, a.id, notify, { ...deps, decide: fixed({ action: "open", market: "ETH", side: "long", sizePctOfBudget: 5, leverage: 2, stopPct: 10 }) });
+  expect(again.outcome, again.detail).toBe("asked");
+  await stopAgent(owner, a.id);
+  expect((await approveTrade(again.requestId!, owner, { notify })).status).toBe("rejected");
+  expect((await agentPositions(a.id)).filter((p) => p.closed_at === null).length).toBe(0);
+  await deleteAgent(owner, a.id);
 });

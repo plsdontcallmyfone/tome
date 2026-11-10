@@ -13,6 +13,7 @@ export function CardView({ card }: { card: Card }) {
     case "ideas": return <IdeasFound data={card.data} />;
     case "idea": return <IdeaSaved data={card.data} />;
     case "rules": return <RulesProposal data={card.data} />;
+    case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} />;
     default: return null;
   }
 }
@@ -278,6 +279,124 @@ function RulesProposal({ data }: { data: any }) {
           {err && <span className="err">{err}</span>}
         </div>
       )}
+    </div>
+  );
+}
+
+const shortAddr = (m: string) => (m.length > 12 ? `${m.slice(0, 4)}...${m.slice(-4)}` : m);
+const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const bps = (n: number) => `${(n / 100).toFixed(2)}%`;
+
+/**
+ * tome asks before every trade. This card is the ask: the resolved order, the price when it was asked,
+ * the stop and target that approving pre-approves, the plan, and a countdown. Approve and Reject call the
+ * API directly (no chat turn, no model). It keeps reading the request, so one answered somewhere else
+ * (another tab, the extension) or expired updates here too. Every figure comes from the stored request.
+ */
+export function TradeRequest({ id, initial, onSettled }: { id: string; initial?: any; onSettled?: (status: string) => void }) {
+  const [t, setT] = useState<any>(initial ?? null);
+  const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  // the countdown runs on the server's clock: this is how far this device's clock is from it
+  const skew = useRef(initial?.serverNow ? new Date(initial.serverNow).getTime() - Date.now() : 0);
+  const take = (r: any) => { if (r?.serverNow) skew.current = new Date(r.serverNow).getTime() - Date.now(); setT(r); };
+  const load = async () => { try { take(await api(`/api/trades/${id}`)); setErr(null); } catch (e) { setErr((e as Error).message); } };
+  const status: string | undefined = t?.status;
+  const open = status === "pending" || status === "approved";
+  useEffect(() => { load(); }, [id]);
+  useEffect(() => {
+    if (!open) return;
+    const p = setInterval(load, 2000);
+    const c = setInterval(() => setNow(Date.now()), 250);
+    return () => { clearInterval(p); clearInterval(c); };
+  }, [id, open]);
+  useEffect(() => { if (status && !open) onSettled?.(status); }, [status, open]);
+  if (!t) return err ? <div className="card card-b err">{err}</div> : null;
+
+  const o = t.order ?? {}, qt = t.quote ?? {}, ex = t.exits ?? {}, res = t.result ?? {};
+  const isClose = t.kind === "close";
+  const sol = o.venue === "solana";
+  const name = sol ? shortAddr(String(o.market)) : String(o.market);
+  const left = new Date(t.expiresAt).getTime() - (now + skew.current);
+  const total = new Date(t.expiresAt).getTime() - new Date(t.createdAt).getTime();
+  const sending = busy === "approve" || status === "approved";
+  const act = async (what: "approve" | "reject") => {
+    setBusy(what); setErr(null);
+    try { take(await api(`/api/trades/${id}/${what}`, { body: {} })); } catch (e) { setErr((e as Error).message); await load(); } finally { setBusy(null); }
+  };
+  const title = isClose ? `Close ${name}${o.side ? ` ${o.side}` : ""}` : sol ? `Buy ${name}` : `${o.side === "short" ? "Short" : "Long"} ${name}${o.leverage ? ` ${o.leverage}x` : ""}`;
+  const from = t.source === "strategy" ? `Strategy${t.name ? `: ${t.name}` : ""}` : t.source === "agent" ? `Agent${t.name ? `: ${t.name}` : ""}` : "From this chat";
+  const chip = status === "pending" ? (left > 0 ? <span className="chip warn">Waiting for you</span> : <span className="chip">Expired</span>)
+    : status === "approved" ? <span className="chip info">Sending</span>
+    : status === "executed" ? <span className="chip good">{isClose ? "Closed" : res.status === "practice" ? "Practice fill" : "Filled"}</span>
+    : status === "failed" ? <span className="chip bad">Not placed</span>
+    : status === "rejected" ? <span className="chip">Rejected</span> : <span className="chip">Expired</span>;
+  return (
+    <div className="card trade" data-status={status}>
+      <div className="card-h">
+        <span className="card-t">{title}</span>
+        <span className={`chip ${o.mode === "live" ? "info" : ""}`}>{o.mode === "live" ? "Live" : "Practice"}</span>
+        <span className="faint small grow trade-from">{from}</span>
+        {chip}
+      </div>
+      <dl className="kv trade-kv">
+        {isClose ? (
+          <>
+            {Number.isFinite(Number(o.size)) && <><dt>Size</dt><dd>{Number(o.size)} {sol ? "tokens" : name}</dd></>}
+            {qt.entry_px != null && <><dt>Entry</dt><dd>{price(Number(qt.entry_px))}</dd></>}
+            {qt.px != null && <><dt>Price when asked</dt><dd>{price(Number(qt.px))}</dd></>}
+            {qt.est_pnl_usd != null && <><dt>Result if closed then</dt><dd className={Number(qt.est_pnl_usd) >= 0 ? "pos" : "neg"}>{usd(Number(qt.est_pnl_usd))}</dd></>}
+          </>
+        ) : (
+          <>
+            <dt>Margin</dt><dd>{usd(Number(o.size_usd))}</dd>
+            {!sol && <><dt>Position</dt><dd>{usd(Number(o.notional_usd))} at {o.leverage}x</dd></>}
+            {Number.isFinite(Number(o.size)) && <><dt>Size</dt><dd>{Number(o.size)} {sol ? "tokens" : name}</dd></>}
+            {qt.px != null && <><dt>Price when asked</dt><dd>{price(Number(qt.px))}</dd></>}
+            {ex.stop_pct != null && <><dt>Stop</dt><dd>-{ex.stop_pct}% on the position{ex.stop_px != null ? `, near ${price(Number(ex.stop_px))}` : ""}</dd></>}
+            {ex.target_pct != null && <><dt>Target</dt><dd>+{ex.target_pct}% on the position{ex.target_px != null ? `, near ${price(Number(ex.target_px))}` : ""}</dd></>}
+          </>
+        )}
+        {o.account_label && <><dt>Account</dt><dd>{o.account_label}</dd></>}
+        {qt.est_slippage_bps != null && <><dt>Estimated slippage</dt><dd>{bps(Number(qt.est_slippage_bps))}</dd></>}
+        {o.max_slippage_bps != null && qt.est_slippage_bps == null && <><dt>Slippage limit</dt><dd>{bps(Number(o.max_slippage_bps))}</dd></>}
+        {qt.est_fee_usd != null && <><dt>Estimated fee</dt><dd>{usd(Number(qt.est_fee_usd), 4)}{qt.fee_note ? <span className="faint"> ({qt.fee_note})</span> : null}</dd></>}
+        {qt.route && <><dt>Route</dt><dd>{qt.route}</dd></>}
+      </dl>
+      <div className="trade-plan" title={t.plan}>{t.plan}</div>
+      {!isClose && (ex.stop_pct != null || ex.target_pct != null) && status === "pending" && left > 0 && (
+        <div className="trade-note faint small">Approving also approves the {ex.stop_pct != null && ex.target_pct != null ? "stop and target" : ex.stop_pct != null ? "stop" : "target"} above. They act without asking again.</div>
+      )}
+      <div className="actions-row">
+        {status === "pending" && left > 0 || sending ? (
+          <>
+            <button className="btn primary" disabled={busy !== null || sending} onClick={() => act("approve")}>{sending ? "Sending" : "Approve"}</button>
+            {!sending && <button className="btn" disabled={busy !== null} onClick={() => act("reject")}>Reject</button>}
+            <span className="grow" />
+            {!sending && (
+              <span className="trade-count" role="timer" aria-label="Time left to answer">
+                <span className="faint small">Expires in</span> <span className="num">{mmss(left)}</span>
+                <span className="trade-bar" aria-hidden><span style={{ transform: `scaleX(${total > 0 ? Math.max(0, Math.min(1, left / total)) : 0})` }} /></span>
+              </span>
+            )}
+          </>
+        ) : status === "executed" ? (
+          <span className="trade-done">
+            {isClose
+              ? <>Closed{res.fill_px != null ? <> at <strong className="num">{price(Number(res.fill_px))}</strong></> : null}{res.pnl_usd != null ? <>, <span className={Number(res.pnl_usd) >= 0 ? "pos" : "neg"}>{usd(Number(res.pnl_usd))}</span></> : null}.</>
+              : <>{res.status === "practice" ? "Practice fill" : "Filled"}: <strong className="num">{Number(res.fill_sz)} {sol ? "tokens" : name}</strong> at <strong className="num">{price(Number(res.fill_px))}</strong>.</>}
+            {t.latencyMs != null && <span className="faint"> Order sent <span className="num">{t.latencyMs} ms</span> after you approved.</span>}
+          </span>
+        ) : status === "failed" ? (
+          <span className="err">{res.reason ?? "The order was not placed."}</span>
+        ) : status === "rejected" ? (
+          <span className="faint">{res.reason && res.reason !== "rejected by you" ? `Cancelled: ${res.reason}. Nothing was traded.` : "You rejected this. Nothing was traded."}</span>
+        ) : (
+          <span className="faint">Expired without an answer. Nothing was traded.</span>
+        )}
+        {err && <span className="err">{err}</span>}
+      </div>
     </div>
   );
 }

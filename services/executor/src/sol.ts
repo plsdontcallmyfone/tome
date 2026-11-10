@@ -39,7 +39,7 @@ export async function solAccount(userId: string) {
 
 const sol = (lamports: bigint) => (Number(lamports) / 1e9).toFixed(4);
 
-async function poolFor(mint: PublicKey): Promise<PoolQuote> {
+export async function poolFor(mint: PublicKey): Promise<PoolQuote> {
   const p = await solClient().pool(mint);
   if (!p) throw new Error(`no pool for ${mint.toBase58()} on devnet, so it cannot be traded yet`);
   return p;
@@ -62,7 +62,7 @@ export async function solMark(p: { market: string; size: string | number }): Pro
   return (await sellQuoteUsd(mint, rawOf(Number(p.size), pool.decimals))).usd;
 }
 
-async function practiceAccount(userId: string): Promise<string> {
+export async function solPracticeAccount(userId: string): Promise<string> {
   const row = await one<{ id: string }>(
     `insert into accounts (user_id, venue, network, address) values ($1,'solana','devnet','practice')
      on conflict (user_id, venue, network, address) do update set address = excluded.address returning id`,
@@ -92,16 +92,17 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
     const got = minOut(quote, slip);
     const f = tokenUsdFromFill(lamports, got, pool.decimals, su);
     const { stop, target } = exitPrices(f.usd, "long", 1, a.stopPct, a.targetPct);
-    const accountId = await practiceAccount(x.userId);
+    const accountId = await solPracticeAccount(x.userId);
+    x.onSend?.();
     const order = await one<{ id: string }>(
       `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
        values ($1,$2,'practice','solana',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
-      [x.strategyId, accountId, a.market, usd, JSON.stringify({ action: a, lamportsIn: lamports.toString(), solUsd: su, solUsdSource: `Hyperliquid SOL mark (${market.network})`, priceSource: "devnet pool quote", solPerToken: f.solPerToken }), f.usd, f.tokens],
+      [x.strategyId ?? null, accountId, a.market, usd, JSON.stringify({ action: a, lamportsIn: lamports.toString(), solUsd: su, solUsdSource: `Hyperliquid SOL mark (${market.network})`, priceSource: "devnet pool quote", solPerToken: f.solPerToken }), f.usd, f.tokens],
     );
     const pos = await one<{ id: string }>(
       `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
        values ($1,$2,'practice','solana',$3,'long',$4,$5,$6,$7,$8) returning id`,
-      [x.strategyId, accountId, a.market, f.usd, f.tokens, stop, target, usd],
+      [x.strategyId ?? null, accountId, a.market, f.usd, f.tokens, stop, target, usd],
     );
     return { ok: true, status: "practice", detail: `practice buy ${f.tokens} tokens for ${sol(lamports)} SOL ($${usd}) at $${f.usd.toPrecision(6)} each`, orderId: order!.id, positionId: pos!.id };
   }
@@ -130,13 +131,14 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
   const tokensBefore = await c.vaultTokens(mandate, mint);
   const request = { action: a, mandate: acct.mandate, lamportsIn: lamports.toString(), quoteOut: quote.toString(), minOut: least.toString(), slippageBps: slippage, solUsd: su, solUsdSource: `Hyperliquid SOL mark (${market.network})` };
   let signature: string;
+  x.onSend?.();
   try {
     signature = await c.send(ixs, [agent]);
   } catch (e) {
     const order = await one<{ id: string }>(
       `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, response, status)
        values ($1,$2,'live','solana',$3,'long',$4,1,$5,$6,'rejected') returning id`,
-      [x.strategyId, acct.id, a.market, usd, JSON.stringify(request), JSON.stringify({ error: (e as Error).message })],
+      [x.strategyId ?? null, acct.id, a.market, usd, JSON.stringify(request), JSON.stringify({ error: (e as Error).message })],
     );
     return { ok: false, status: "rejected", detail: (e as Error).message, orderId: order!.id };
   }
@@ -147,19 +149,20 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
   const order = await one<{ id: string }>(
     `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, response, status, fill_px, fill_sz)
      values ($1,$2,'live','solana',$3,'long',$4,1,$5,$6,'filled',$7,$8) returning id`,
-    [x.strategyId, acct.id, a.market, usd, JSON.stringify(request), JSON.stringify({ signature, spentLamports: spent.toString(), gotRaw: got.toString(), decimals: pool.decimals, solPerToken: f.solPerToken }), f.usd, f.tokens],
+    [x.strategyId ?? null, acct.id, a.market, usd, JSON.stringify(request), JSON.stringify({ signature, spentLamports: spent.toString(), gotRaw: got.toString(), decimals: pool.decimals, solPerToken: f.solPerToken }), f.usd, f.tokens],
   );
   const { stop, target } = exitPrices(f.usd, "long", 1, a.stopPct, a.targetPct);
   const pos = await one<{ id: string }>(
     `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
      values ($1,$2,'live','solana',$3,'long',$4,$5,$6,$7,$8) returning id`,
-    [x.strategyId, acct.id, a.market, f.usd, f.tokens, stop, target, f.usd * f.tokens],
+    [x.strategyId ?? null, acct.id, a.market, f.usd, f.tokens, stop, target, f.usd * f.tokens],
   );
   return { ok: true, status: "filled", detail: `bought ${f.tokens} tokens for ${sol(spent)} SOL at $${f.usd.toPrecision(6)} each on devnet (${signature})`, orderId: order!.id, positionId: pos!.id };
 }
 
 /** A sell or close action: sell what the strategy holds of that token. */
-async function closeSolForStrategy(x: { strategyId: string; userId: string }, mintStr: string, reason: string): Promise<ExecResult> {
+async function closeSolForStrategy(x: { strategyId?: string; userId: string }, mintStr: string, reason: string): Promise<ExecResult> {
+  if (!x.strategyId) return { ok: false, status: "rejected", detail: "nothing to close: this trade does not belong to a strategy" };
   const open = await q<any>(
     "select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id where p.strategy_id = $1 and p.closed_at is null and p.venue = 'solana' and p.market = $2",
     [x.strategyId, mintStr],

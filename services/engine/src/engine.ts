@@ -1,10 +1,11 @@
 // The engine: every few seconds, evaluate each running strategy that is due, store the evaluation
-// (so the UI can say rule by rule why it has not traded), fire its actions when every trigger holds,
-// and watch open positions for their stops and targets.
+// (so the UI can say rule by rule why it has not traded), ask the user to approve its actions when every
+// trigger holds (docs/KEYS.md N5: nothing opens without an approve), and watch open positions for their
+// stops and targets, which fire without asking.
 import { StrategyDraft } from "@tome/core";
 import { q, one } from "@tome/db";
 import { evaluate, readSignal, type History, type Reading } from "@tome/signals";
-import { execute, closePosition, exitHit, markFor, LimitError, dayPnl, getAccountLimits, killAll, type KillResult } from "@tome/executor";
+import { execute, closePosition, exitHit, markFor, LimitError, dayPnl, getAccountLimits, killAll, requestTrade, requestClose, strategyHold, expireTrades, cancelRequests, type KillResult } from "@tome/executor";
 
 export type Notify = (userId: string, event: Record<string, unknown>) => void;
 
@@ -41,13 +42,34 @@ export async function tickStrategy(s: any, notify: Notify): Promise<void> {
   notify(s.user_id, { type: "evaluation", strategyId: s.id, values: e.values, met: e.met, missing: e.missing, fired: e.fired });
   if (!e.fired) return;
   if (s.runs >= draft.limits.maxRuns) return;
-  // claim the run first so two ticks can never both fire it
-  const claimed = await one("update strategies set runs = runs + 1 where id = $1 and runs = $2 returning runs", [s.id, s.runs]);
-  if (!claimed) return;
+  const alerts = s.mode === "alerts";
+  if (alerts) {
+    // alerts never trade: the run is claimed first so two ticks can never both report it
+    const claimed = await one("update strategies set runs = runs + 1 where id = $1 and runs = $2 returning runs", [s.id, s.runs]);
+    if (!claimed) return;
+  } else if (await strategyHold(s.id)) {
+    // tome asks before every trade: while a request waits for the user (or was just turned down) a
+    // trigger that keeps firing does not stack more requests
+    return;
+  }
+  // every action of this firing shares one id, so the run is counted once, when a request executes
+  const fire = `${s.id}:${Date.now()}`;
+  const plan = `Your strategy "${draft.name}" fired: ${draft.triggers.map((t) => t.label).join(", ")}. ${draft.thesis}`;
   for (const action of draft.actions) {
     try {
-      const r = await execute({ strategyId: s.id, userId: s.user_id, mode: s.mode, action, limits: draft.limits });
-      notify(s.user_id, { type: "action", strategyId: s.id, actionId: action.id, ...r });
+      if (alerts) {
+        const r = await execute({ strategyId: s.id, userId: s.user_id, mode: s.mode, action, limits: draft.limits });
+        notify(s.user_id, { type: "action", strategyId: s.id, actionId: action.id, ...r });
+      } else if (action.kind === "open" || action.kind === "buy") {
+        await requestTrade({ userId: s.user_id, source: "strategy", strategyId: s.id, chatId: s.chat_id ?? undefined, mode: s.mode, action, limits: draft.limits, plan, meta: { name: draft.name, fire } }, { notify });
+      } else {
+        // a close the strategy decides on is not a stop or a target, so it asks too
+        const held = await q<{ id: string }>(
+          "select id from positions where strategy_id = $1 and closed_at is null and venue = $2 and ($3::text is null or market = $3)",
+          [s.id, action.venue, action.venue === "solana" ? action.market : null],
+        );
+        await requestClose({ userId: s.user_id, source: "strategy", strategyId: s.id, positionIds: held.map((p) => p.id), reason: action.label, plan, actionId: action.id, meta: { name: draft.name, fire } }, { notify });
+      }
     } catch (err) {
       const msg = (err as Error).message;
       await q("update strategies set last_error = $2 where id = $1", [s.id, msg]);
@@ -64,7 +86,8 @@ export async function tickStrategy(s: any, notify: Notify): Promise<void> {
       notify(s.user_id, { type: "action", strategyId: s.id, actionId: action.id, ok: false, status: "rejected", detail: msg });
     }
   }
-  if (s.runs + 1 >= draft.limits.maxRuns) {
+  // a trading strategy is finished by the executor when its last run's request executes (request.ts countRun)
+  if (alerts && s.runs + 1 >= draft.limits.maxRuns) {
     const open = await one("select 1 from positions where strategy_id = $1 and closed_at is null", [s.id]);
     if (!open) await q("update strategies set status = 'done', stopped_at = now() where id = $1", [s.id]);
   }
@@ -72,7 +95,8 @@ export async function tickStrategy(s: any, notify: Notify): Promise<void> {
 
 export async function watchPositions(notify: Notify): Promise<void> {
   const open = await q<any>(
-    "select p.*, a.agent_key_enc, s.user_id from positions p join accounts a on a.id = p.account_id join strategies s on s.id = p.strategy_id where p.closed_at is null",
+    // every open position, including one-off trades that belong to no strategy; the owner is the account's user
+    "select p.*, a.agent_key_enc, a.user_id from positions p join accounts a on a.id = p.account_id where p.closed_at is null",
   );
   for (const p of open) {
     try {
@@ -82,6 +106,7 @@ export async function watchPositions(notify: Notify): Promise<void> {
       if (!hit) continue;
       const note = await closePosition(p, hit);
       notify(p.user_id, { type: "exit", strategyId: p.strategy_id, positionId: p.id, reason: hit, detail: note });
+      if (!p.strategy_id) continue;
       const s = await one<any>("select * from strategies where id = $1", [p.strategy_id]);
       const more = await one("select 1 from positions where strategy_id = $1 and closed_at is null", [p.strategy_id]);
       if (s && !more && s.runs >= StrategyDraft.parse(s.draft).limits.maxRuns) await q("update strategies set status = 'done', stopped_at = now() where id = $1", [p.strategy_id]);
@@ -94,6 +119,7 @@ export async function watchPositions(notify: Notify): Promise<void> {
 /** Stop a running strategy; with `close`, also close what it holds. Returns the close notes. */
 async function stopStrategy(strategyId: string, close: boolean, reason: string): Promise<string[]> {
   await q("update strategies set status = 'stopped', stopped_at = now(), last_error = $2 where id = $1 and status = 'running'", [strategyId, `stopped: ${reason}`]);
+  await cancelRequests({ strategyId }, `the strategy was stopped: ${reason}`);
   if (!close) return [];
   const open = await q<any>("select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id where p.strategy_id = $1 and p.closed_at is null", [strategyId]);
   const notes: string[] = [];
@@ -129,7 +155,7 @@ export async function enforceLimits(notify: Notify): Promise<void> {
   }
   // account daily loss: only users with something open, one mode at a time
   const users = await q<{ user_id: string; mode: "practice" | "live" }>(
-    "select distinct s.user_id, p.mode from positions p join strategies s on s.id = p.strategy_id where p.closed_at is null and p.mode in ('practice','live')",
+    "select distinct a.user_id, p.mode from positions p join accounts a on a.id = p.account_id where p.closed_at is null and p.mode in ('practice','live')",
   );
   for (const u of users) {
     try {
@@ -150,6 +176,7 @@ export async function killStrategy(strategyId: string, userId: string): Promise<
   const s = await one<any>("select * from strategies where id = $1 and user_id = $2", [strategyId, userId]);
   if (!s) throw new Error("no such strategy");
   await q("update strategies set status = 'stopped', stopped_at = now() where id = $1", [strategyId]);
+  await cancelRequests({ strategyId }, "the strategy was stopped by you");
   const open = await q<any>("select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id where p.strategy_id = $1 and p.closed_at is null", [strategyId]);
   const notes: string[] = [];
   for (const p of open) notes.push(await closePosition(p, "stopped by you"));
@@ -162,6 +189,8 @@ export function startEngine(notify: Notify, everyMs = 5_000): () => void {
     if (busy) return;
     busy = true;
     try {
+      // unanswered trade requests past their time expire; nothing trades
+      await expireTrades(notify).catch((e) => console.error(`[engine] expire requests: ${(e as Error).message}`));
       const due = await q<any>(
         `select * from strategies where status = 'running'
          and (last_eval_at is null or last_eval_at < now() - make_interval(secs => coalesce((draft->>'checkEverySecs')::int, 30)))`,

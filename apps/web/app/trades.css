@@ -1,0 +1,13 @@
+/* Pending trade requests in the side bar. Tokens come from @tome/ui-chat/styles.css. */
+.asks-wrap { padding: 0 0 8px; }
+.asks { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line)); background: var(--warn-soft); color: var(--text); border-radius: var(--radius-sm); cursor: pointer; text-align: left; font-size: 13px; }
+.asks .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asks-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; }
+.asks-n { min-width: 20px; padding: 0 6px; height: 20px; border-radius: 999px; background: var(--warn); color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.asks-panel { position: fixed; z-index: 30; left: 252px; top: 72px; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 96px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.asks-panel > .card { box-shadow: 0 2px 6px rgba(25, 25, 23, 0.08), 0 12px 40px rgba(25, 25, 23, 0.16); }
+@media (max-width: 760px) {
+  .asks-wrap { padding: 0; }
+  .asks { width: auto; max-width: 60vw; }
+  .asks-panel { left: 12px; top: 64px; }
+}

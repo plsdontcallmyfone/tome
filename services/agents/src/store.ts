@@ -2,7 +2,7 @@
 // always belongs to one user; every query here is scoped by that user's id.
 import { AgentRisk, AgentSpec, type StrategyDraft } from "@tome/core";
 import { q, one, config } from "@tome/db";
-import { closePosition, markFor, pnlUsd } from "@tome/executor";
+import { closePosition, markFor, pnlUsd, cancelRequests } from "@tome/executor";
 import { market } from "@tome/signals";
 
 export interface AgentRow {
@@ -179,6 +179,8 @@ export async function stopAgent(userId: string, id: string, opts: { close?: bool
   const a = await mine(userId, id);
   if (!a) throw new Error("no such agent");
   const row = await one<AgentRow>("update agents set status = $2, halted_reason = $3, updated_at = now() where id = $1 returning *", [id, opts.status ?? "stopped", opts.reason ?? null]);
+  // a request still waiting for an answer dies with the stop
+  await cancelRequests({ agentId: id }, `the agent was ${opts.status ?? "stopped"}${opts.reason ? `: ${opts.reason}` : ""}`);
   const closed: string[] = [];
   if (opts.close) for (const p of await openPositions(a)) {
     try { closed.push(await closePosition(p, opts.reason ?? "agent stopped")); } catch (e) { closed.push(`could not close ${p.market}: ${(e as Error).message}`); }

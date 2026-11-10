@@ -14,6 +14,17 @@ import { markFor } from "./sol.ts";
 
 export type Mode = "practice" | "live";
 
+/** Reject trade requests that are still waiting (stop everything, a stopped strategy or agent). Returns how many. */
+export async function cancelRequests(scope: { userId?: string; strategyId?: string; agentId?: string; mode?: Mode }, reason: string): Promise<number> {
+  const rows = await q(
+    `update trade_requests set status = 'rejected', decided_at = now(), result = $5
+      where status = 'pending' and ($1::uuid is null or user_id = $1) and ($2::uuid is null or strategy_id = $2)
+        and ($3::uuid is null or agent_id = $3) and ($4::text is null or "order"->>'mode' = $4) returning id`,
+    [scope.userId ?? null, scope.strategyId ?? null, scope.agentId ?? null, scope.mode ?? null, JSON.stringify({ ok: false, reason })],
+  );
+  return rows.length;
+}
+
 export interface AccountLimits { dailyLossUsd: number | null; maxExposureUsd: number | null; maxRunningStrategies: number | null }
 export interface AccountLimitsView { limits: AccountLimits; yours: AccountLimits; defaults: AccountLimits }
 
@@ -73,14 +84,15 @@ export interface DayPnl { realisedUsd: number; unrealisedUsd: number; totalUsd: 
  * A position whose price cannot be read right now is counted in `unpriced` and left out of unrealised.
  */
 export async function dayPnl(scope: { strategyId: string } | { userId: string; mode: Mode }): Promise<DayPnl> {
-  const where = "strategyId" in scope ? "p.strategy_id = $1" : "s.user_id = $1 and p.mode = $2";
+  // account scope goes through the position's account, so one-off trades (no strategy) count too
+  const where = "strategyId" in scope ? "p.strategy_id = $1" : "a.user_id = $1 and p.mode = $2";
   const args = "strategyId" in scope ? [scope.strategyId] : [scope.userId, scope.mode];
   const realised = await one<{ s: string | null }>(
-    `select sum(p.pnl_usd) as s from positions p join strategies s on s.id = p.strategy_id
+    `select sum(p.pnl_usd) as s from positions p join accounts a on a.id = p.account_id
       where ${where} and p.closed_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`,
     args,
   );
-  const open = await q<any>(`select p.* from positions p join strategies s on s.id = p.strategy_id where ${where} and p.closed_at is null`, args);
+  const open = await q<any>(`select p.* from positions p join accounts a on a.id = p.account_id where ${where} and p.closed_at is null`, args);
   let unrealised = 0, exposure = 0, unpriced = 0;
   for (const p of open) {
     const entry = Number(p.entry_px), size = Number(p.size);
@@ -97,15 +109,16 @@ export async function budgetUsed(strategyId: string): Promise<number> {
   return Number(r?.s ?? 0);
 }
 
-export interface OpenCheck { strategyId: string; userId: string; mode: Mode; limits: Limits; usd: number; leverage: number }
+export interface OpenCheck { strategyId?: string; userId: string; mode: Mode; limits: Limits; usd: number; leverage: number }
 
 /** Throws a LimitError when opening `usd` of margin at `leverage` would break a strategy or account limit. */
 export async function guardOpen(x: OpenCheck): Promise<void> {
   const L = x.limits;
   if (L.expiresAt && Date.now() >= Date.parse(L.expiresAt)) throw new LimitError(`this strategy expired on ${L.expiresAt.slice(0, 10)}`, "strategy", "expired");
-  const used = await budgetUsed(x.strategyId);
+  // a one-off trade (no strategy) has nothing at work before it; its own size is its budget
+  const used = x.strategyId ? await budgetUsed(x.strategyId) : 0;
   if (used + x.usd > L.budgetUsd + 1e-9) throw new LimitError(`${money(x.usd)} more would put ${money(used + x.usd)} at work, above this strategy's budget of ${money(L.budgetUsd)}`, "strategy");
-  if (L.dailyLossUsd !== undefined) {
+  if (L.dailyLossUsd !== undefined && x.strategyId) {
     const d = await dayPnl({ strategyId: x.strategyId });
     if (d.totalUsd <= -L.dailyLossUsd) throw new LimitError(`this strategy is down ${money(d.totalUsd)} today, at its daily loss limit of ${money(L.dailyLossUsd)}`, "strategy", "strategy_daily_loss");
   }
@@ -148,7 +161,7 @@ export async function startRefusal(userId: string): Promise<string | null> {
   return n >= limits.maxRunningStrategies ? `You already have ${n} strategies running, and your limit is ${limits.maxRunningStrategies}. Stop one first or raise the limit.` : null;
 }
 
-export interface KillResult { strategiesStopped: number; agentsHalted: number; closed: string[]; failed: string[]; solanaLive: boolean }
+export interface KillResult { strategiesStopped: number; agentsHalted: number; requestsCancelled: number; closed: string[]; failed: string[]; solanaLive: boolean }
 
 /**
  * Stop everything for a user: every running strategy (optionally only one mode), their agents, and every
@@ -164,10 +177,12 @@ export async function killAll(userId: string, opts: { mode?: Mode; reason?: stri
   // agents have their own mode (practice or live): a stop limited to one mode halts the agents in that mode
   const halted = await q("update agents set status = 'halted', halted_reason = $3 where user_id = $1 and status = 'running' and ($2::text is null or mode = $2) returning id", [userId, opts.mode ?? null, opts.reason ?? "stopped by the account"]);
   const open = await q<any>(
-    `select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id join strategies s on s.id = p.strategy_id
-      where s.user_id = $1 and p.closed_at is null and ($2::text is null or p.mode = $2)`,
+    `select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id
+      where a.user_id = $1 and p.closed_at is null and ($2::text is null or p.mode = $2)`,
     [userId, opts.mode ?? null],
   );
+  // a request still waiting for an answer dies with the stop: nothing may open after "stop everything"
+  const cancelled = await cancelRequests({ userId, mode: opts.mode }, "everything was stopped");
   const closed: string[] = [], failed: string[] = [];
   for (const p of open) {
     try {
@@ -178,5 +193,5 @@ export async function killAll(userId: string, opts: { mode?: Mode; reason?: stri
     }
   }
   const sol = await one("select 1 from accounts where user_id = $1 and venue = 'solana' and mandate is not null and mandate_opened_at is not null", [userId]);
-  return { strategiesStopped: stopped.length, agentsHalted: halted.length, closed, failed, solanaLive: Boolean(sol) && opts.mode !== "practice" };
+  return { strategiesStopped: stopped.length, agentsHalted: halted.length, requestsCancelled: cancelled, closed, failed, solanaLive: Boolean(sol) && opts.mode !== "practice" };
 }

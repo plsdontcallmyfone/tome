@@ -71,6 +71,8 @@ Status: DONE 2026-11-10, together with the extension half of N3 (Connect with co
 
 ### N5. Always ask, then execute fast
 
+Status 2026-11-10: built and tested in practice mode (strategy, agent and chat sources); approve to order sent measured at 4 to 8 ms with the live feed; live Hyperliquid approve unproven until testnet USDC. Details in CLAUDE.md, "Trade requests (always ask)".
+
 - **Migration 0016:** `trade_requests` (id, user_id, source `chat`|`strategy`|`agent`, strategy_id, agent_id, order jsonb fully resolved, plan text, quote jsonb, exits jsonb, status `pending`|`approved`|`rejected`|`expired`|`executed`|`failed`, expires_at, result jsonb, timestamps).
 - **One gate** `requestTrade()` in `services/executor`: every open goes through it. Call sites switched: `engine.ts:49` (strategies), `agents/tick.ts:166` (agents), and a new chat tool `propose_trade` for one-off trades (today every order needs a strategy; `ExecInput.strategyId` becomes optional).
 - **The ask:** an approval card with market, side, size, leverage, key used, route, estimated fee and slippage, stop and target, tome's plan in two lines, and a countdown. It appears in the chat (web and extension), the notification bell, and Telegram.

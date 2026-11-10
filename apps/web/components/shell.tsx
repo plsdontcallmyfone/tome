@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { api, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
+import { PendingTrades } from "@/components/pending-trades";
 import { PixelField } from "@tome/ui-chat";
 
 const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
@@ -44,6 +45,7 @@ function Side({ who, onSignOut }: { who: string; onSignOut: () => void }) {
         {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={(n.href === "/" ? path === "/" && !params.get("c") : path.startsWith(n.href)) ? "page" : undefined}>{n.label}</Link>)}
       </nav>
       <Notifications />
+      <PendingTrades />
       <Suspense><Recent /></Suspense>
       <div className="side-foot">
         <span>{who}</span>

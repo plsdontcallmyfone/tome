@@ -223,7 +223,9 @@ process.on("uncaughtException", (e) => {
 
 server.listen(PORT, HOST, () => console.log(`tome api on http://${HOST}:${PORT} (privy ${PRIVY_APP_ID ? "on" : "off"}, dev auth ${process.env.TOME_DEV_AUTH === "1" ? "on" : "off"})`));
 void applyAdminEnv().catch((e) => console.error(`[admin] ${(e as Error).message}`));
-if (process.env.TOME_ENGINE !== "0") { market.startLive(); startEngine(notify); }
+// the live price feed serves the engine and the approve path of trade requests (no REST wait on approve)
+if (process.env.TOME_ENGINE !== "0" || process.env.TOME_LIVE === "1") market.startLive();
+if (process.env.TOME_ENGINE !== "0") startEngine(notify);
 if (process.env.TOME_IDEAS !== "0") startIdeaLoops();
 if (process.env.TOME_COACH !== "0") startCoachLoops(notify);
 if (process.env.TOME_TELEGRAM !== "0") startTelegram();

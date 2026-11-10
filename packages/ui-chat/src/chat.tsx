@@ -50,6 +50,7 @@ export function cardFrom(name: string, input: any, result: any): Card | null {
   if (name === "draft_strategy" && result.strategyId) return { kind: "strategy", data: { id: result.strategyId, draft: input } };
   if (name === "save_idea" && result.ideaId) return { kind: "idea", data: { id: result.ideaId, title: input.title, status: result.status } };
   if (name === "set_rules" && result.proposalId) return { kind: "rules", data: result };
+  if (name === "propose_trade" && result.requestId) return { kind: "trade", data: { id: result.requestId } };
   if (name === "find_ideas") return { kind: "ideas", data: { query: input.query, rows: Array.isArray(result) ? result : [] } };
   return null;
 }

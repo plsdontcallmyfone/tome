@@ -9,6 +9,7 @@ import "../../agents.css";
 
 const OUTCOME: Record<string, { label: string; cls: string }> = {
   opened: { label: "Opened", cls: "good" },
+  asked: { label: "Asked you", cls: "info" },
   closed: { label: "Closed", cls: "info" },
   none: { label: "No trade", cls: "" },
   refused: { label: "Refused by the checks", cls: "warn" },

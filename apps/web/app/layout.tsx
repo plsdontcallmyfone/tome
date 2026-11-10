@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import "@tome/ui-chat/styles.css";
 import "./globals.css";
 import "./notify.css";
+import "./trades.css";
 import { Shell } from "@/components/shell";
 
 export const metadata: Metadata = {

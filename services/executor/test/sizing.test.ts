@@ -9,8 +9,8 @@ test("size is notional over price, rounded to szDecimals", () => {
 });
 
 test("IOC crosses the book in the trade's direction", () => {
-  expect(iocPrice(2500, true, 4)).toBeGreaterThan(2500);
-  expect(iocPrice(2500, false, 4)).toBeLessThan(2500);
+  expect(iocPrice(2500, true, 4, 100)).toBeGreaterThan(2500);
+  expect(iocPrice(2500, false, 4, 100)).toBeLessThan(2500);
 });
 
 test("stop and target are measured on the position, so price moves by pct / leverage", () => {

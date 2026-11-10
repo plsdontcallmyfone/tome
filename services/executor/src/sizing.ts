@@ -31,8 +31,8 @@ export function perpOrderSize(usd: number, leverage: number, px: number, szDecim
   return sz;
 }
 
-/** An IOC limit that crosses the book by `slipBps`, rounded to Hyperliquid's price rules. */
-export function iocPrice(px: number, isBuy: boolean, szDecimals: number, slipBps = 100): number {
+/** An IOC limit that crosses the book by `slipBps` (config hl.max_slippage_bps), rounded to Hyperliquid's price rules. */
+export function iocPrice(px: number, isBuy: boolean, szDecimals: number, slipBps: number): number {
   const p = isBuy ? px * (1 + slipBps / 10_000) : px * (1 - slipBps / 10_000);
   return roundPerpPrice(p, szDecimals);
 }

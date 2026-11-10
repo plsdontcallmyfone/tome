@@ -180,6 +180,9 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
     const unavailable: ToolResult[] = clientUses.map((u) => ({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: "browser tools only work in the tome extension's side panel" }), is_error: true }));
     const all = new Map([...server, ...unavailable].map((r) => [r.tool_use_id, r]));
     await save(chatId, "tool", uses.map((u) => all.get(u.id)!));
+    // a trade request ends the turn: the card carries Approve and Reject, and the model is not called again
+    // to think it over (docs/KEYS.md N5). The approve button talks to the API directly.
+    if (uses.some((u) => u.name === "propose_trade" && all.get(u.id)?.is_error === false)) break;
   }
   emit("done", { chatId, model: m.version, pending: paused });
   // opted-in chats become scored ideas in the background (distillChat checks chats.train)

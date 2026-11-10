@@ -45,6 +45,25 @@ export class HlMarket {
   /** true when mids are coming from the websocket right now */
   get live() { return Boolean(this.ws?.mids()); }
 
+  /**
+   * A mid for right now without waiting on the network: the live feed when it is on and fresh, else the
+   * last snapshot when it is younger than `maxAgeMs`, else null (the caller then does a fresh read).
+   * The approve path of a trade request uses it, so an approved order never waits on a REST call.
+   */
+  midNow(coin: string, maxAgeMs = this.ttlMs): number | null {
+    if (this.ws) {
+      for (const dex of this.dexes?.names ?? [""]) {
+        const v = Number(this.ws.mids(dex)?.[coin]);
+        if (Number.isFinite(v) && v > 0) return v;
+      }
+    }
+    if (this.snap && Date.now() - this.snap.at < maxAgeMs) {
+      const c = this.snap.ctx.get(coin);
+      if (c) return c.mid ?? c.mark;
+    }
+    return null;
+  }
+
   /** "" is the main perp exchange; the rest are HIP-3 builder-deployed exchanges (stocks, commodities, forex). */
   async dexNames(): Promise<string[]> {
     if (this.dexes && Date.now() - this.dexes.at < 3600e3) return this.dexes.names;

@@ -9,6 +9,12 @@ import { market, readSignal } from "@tome/signals";
 import { manifest } from "@tome/model";
 import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
 import { myTrading, flagsFor, proposeRules, SetRulesInput, researchTicker } from "@tome/coach-service";
+import { requestTrade, LimitError } from "@tome/executor";
+import type { Action, Limits } from "@tome/core";
+
+/** Where a trade request made from chat is announced (the server sets its notifier; tests may leave it unset). */
+let toolNotify: ((userId: string, event: Record<string, unknown>) => void) | undefined;
+export function setToolNotify(n: typeof toolNotify) { toolNotify = n; }
 
 export type Card = { kind: string; data: unknown };
 export interface ToolCtx { userId: string; chatId: string }
@@ -42,6 +48,18 @@ const SaveInput = z.object({
   confidence: z.number().min(0).max(1).default(0.6),
   confidenceStated: z.boolean().describe("true only if the user stated how sure they are"),
   abstraction: z.enum(["trade", "principle"]),
+});
+
+const TradeInput = z.object({
+  venue: z.enum(["hyperliquid", "solana"]),
+  market: z.string().min(1).max(64).describe("Hyperliquid perp (ETH, SOL, xyz:NVDA) or a Solana token mint address"),
+  side: z.enum(["long", "short"]).describe("Solana is buy only: use long"),
+  sizeUsd: z.number().positive().describe("margin in USD; the position is this times leverage"),
+  leverage: z.number().positive().max(1000).optional().describe("Hyperliquid only, default 1"),
+  stopPct: z.number().positive().max(100).optional().describe("loss on the position (margin) that closes it; pre-approved with the trade"),
+  targetPct: z.number().positive().optional().describe("gain on the position that closes it; pre-approved with the trade"),
+  mode: z.enum(["practice", "live"]).describe("practice = pretend money at real prices (the default unless the user asked for live)"),
+  plan: z.string().min(10).max(400).describe("your plan in at most two short sentences: why this trade, and what closes it"),
 });
 
 function schema(z_: z.ZodTypeAny): Anthropic.Tool.InputSchema {
@@ -97,6 +115,13 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
     name: "my_trading",
     description: "The user's own trading on the accounts they linked in tome (Hyperliquid): profile (win rate, payoff, hold times of winners vs losers, average leverage, best and worst markets), recent round trips, and recent coach flags where they broke their own rules. Use when the user asks about their trading, habits, risk or rules. Empty when they linked no account.",
     input_schema: schema(z.object({ days: z.number().int().min(1).max(365).optional().describe("look back this many days, default 30") })),
+    eager_input_streaming: true,
+  },
+  {
+    name: "propose_trade",
+    description:
+      "Ask the user to approve one trade now (not a strategy with triggers). Nothing is placed by this call: the user sees a card with the order, the price, the stop and target and your plan, and presses Approve or Reject. On approve tome places it at once with no further thinking. The request expires if unanswered. Call it once, after you have decided; your turn ends when it returns.",
+    input_schema: schema(TradeInput),
     eager_input_streaming: true,
   },
   {
@@ -163,6 +188,29 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       const [t, flags] = await Promise.all([myTrading(ctx.userId, { days, recent: 10 }), flagsFor(ctx.userId, { limit: 15 })]);
       if (t.addresses === 0) return { result: { linked: 0, note: "No trading account linked yet. The user can link a Hyperliquid address on the Coach page or let the extension watch them trade." } };
       return { result: { days, ...t, flags: flags.map((f: any) => ({ kind: f.kind, severity: f.severity, coin: f.coin, line: f.line, at: f.at })) } };
+    }
+    case "propose_trade": {
+      const p = TradeInput.safeParse(input);
+      if (!p.success) return { result: { error: "invalid trade", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
+      const t = p.data;
+      const sol = t.venue === "solana";
+      if (sol && t.side === "short") return { result: { error: "Solana is spot only: buy and sell, no shorts" }, isError: true };
+      const lev = sol ? 1 : t.leverage ?? 1;
+      const action: Action = {
+        id: `chat-${Date.now()}`, venue: t.venue, kind: sol ? "buy" : "open", market: t.market, side: sol ? undefined : t.side, size: { usd: t.sizeUsd },
+        leverage: sol ? undefined : lev, stopPct: t.stopPct, targetPct: t.targetPct, label: sol ? `Buy ${t.market} with $${t.sizeUsd}` : `${t.side === "long" ? "Long" : "Short"} ${t.market} ${lev}x with $${t.sizeUsd}`,
+      };
+      // a one-off trade is its own budget; the user's account limits still apply (guard.ts)
+      const limits: Limits = { budgetUsd: t.sizeUsd, maxPerTradeUsd: t.sizeUsd, maxLeverage: lev, maxRuns: 1 };
+      try {
+        const req = await requestTrade({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, mode: t.mode, action, limits, plan: t.plan, meta: { name: "tome" } }, { notify: toolNotify });
+        return {
+          result: { requested: true, requestId: req.id, status: "pending", expiresAt: req.expiresAt, quotedPrice: req.quote?.px, note: "The user now sees a card with Approve and Reject. NOTHING HAS TRADED. Do not say it was placed, filled or opened. Your turn is over." },
+          card: { kind: "trade", data: { id: req.id, request: req } },
+        };
+      } catch (e) {
+        return { result: { error: (e as Error).message, limit: e instanceof LimitError ? e.scope : undefined, note: "No request was made and nothing traded. Tell the user why in one sentence." }, isError: true };
+      }
     }
     case "draft_strategy": {
       const p = StrategyDraft.safeParse(input);

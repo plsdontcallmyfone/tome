@@ -24,7 +24,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Claude subagent of f86b265f (backend B2) | 2026-11-09 | docs/BACKEND.md B2: enforce strategy limits (budget, daily loss, expiry), account limits, kill-all, partial-close fix, notifications (stored + SSE + Telegram), migration 0011 (DONE 2026-11-09: 1913b07, d14d07e, de61bfc, 1fcc1f5; executor 14, engine 7, notify 3, api limits 3 + sol devnet 7 pass; routes and web components await wiring by the session row) | services/executor, services/engine, services/notify, services/api/src/limits-routes.ts, apps/web/components/{notifications,account-limits}.tsx, apps/web/app/notify.css, migration 0011 |
 | Claude subagent of f86b265f (backend B5) | 2026-11-09 | docs/BACKEND.md B5: user-owned agents (services/agents tick loop with cited ideas and deterministic checks, core Agent type, agents routes, Agents web pages, migration 0012) (DONE 2026-11-09: 83a5df1, 20f6bdb; unit 19, integration 7 live in practice; routes and loop not yet wired into server.ts) | services/agents, packages/core/src/agent.ts, services/api/src/agents-routes.ts, apps/web/app/agents, migration 0012 |
 | Claude subagent of f86b265f (backend B6) | 2026-11-09 | docs/BACKEND.md B6 DONE 2026-11-09 (a6a5f2b, 249f66e, 3370e25, 7275190; routes and loops not yet wired into server.ts): royalties (mandate settle fix + devnet upgrade at slot 520534492, services/settle accrual/epochs/claims/HL bills, royalty routes, Royalties page, migration 0013) | programs/mandate, programs/tests, packages/sol (IDL + epoch helpers), services/settle, services/api/src/royalty-routes.ts, apps/web/app/royalties, migration 0013 |
-| Claude subagent of f86b265f (keys N5) | 2026-11-10 | docs/KEYS.md N5: always-ask trade requests (requestTrade/approveTrade gate, trade routes, propose_trade chat tool, TradeRequest card, pending strip, migration 0016) | services/executor, services/engine, services/agents, services/notify (describe/KINDS), services/api/src/{trade-routes,tools,chat,server}.ts, packages/ui-chat/src/cards.tsx, packages/model/prompts/chat.md, apps/web/components (pending strip), migration 0016 |
+| Claude subagent of f86b265f (keys N5) | 2026-11-10 | docs/KEYS.md N5 DONE 2026-11-10: always-ask trade requests (requestTrade/approveTrade gate, trade routes, propose_trade chat tool, TradeRequest card, pending strip, migration 0016); see "Trade requests (always ask)" below | services/executor, services/engine, services/agents, services/notify (describe/KINDS), services/api/src/{trade-routes,tools,chat,server}.ts, packages/ui-chat/src/cards.tsx, packages/model/prompts/chat.md, apps/web/components (pending strip), migration 0016 |
 
 ## Rules
 
@@ -139,7 +139,7 @@ Use `TOME_SETTLE=0 TOME_AGENTS=0` for API instances started by tests (the settle
 - Limits: strategy budget / daily loss / expiry and per-user account limits (`services/executor/src/guard.ts`),
   `POST /api/kill`. Notifications: `services/notify` stores every event; Telegram needs
   `~/.config/tome/telegram.env` (TELEGRAM_BOT_TOKEN).
-- Agents: `services/agents`. Model decides, fixed checks gate, `execute()` trades. Never a house agent.
+- Agents: `services/agents`. Model decides, fixed checks gate, the owner approves the request, `execute()` trades. Never a house agent.
 - Royalties: `services/settle`. Solana: attestor-signed `settle` (program requires it when a vault has a royalty
   rate; devnet upgrade slot 520534492), epochs, claims. Hyperliquid: bills the user pays with a signed usdSend;
   author USDC payout from escrow is NOT built. Attestor key `~/.config/tome/devnet/attestor.json` needs devnet SOL.
@@ -148,6 +148,32 @@ Use `TOME_SETTLE=0 TOME_AGENTS=0` for API instances started by tests (the settle
 - Deploy kit: `deploy/` + docs/DEPLOY.md. NOT yet run end to end (the Docker build filled the disk 2026-11-10).
 - Full test run: `TOME_DATABASE_URL=postgres:///tome_test TOME_SETTLE=0 TOME_AGENTS=0 pnpm -r --workspace-concurrency=1 test`
   (live Hyperliquid, devnet and model calls; run serially or Hyperliquid rate-limits).
+
+## Trade requests (always ask) (docs/KEYS.md N5, built 2026-11-10)
+
+tome asks before every trade, after it has a plan. `services/executor/src/request.ts` is the one gate:
+- `requestTrade` / `requestClose` run the limit checks, resolve the account, market metadata, size and a quote,
+  store a `trade_requests` row (migration 0016) and emit `trade_request` (bell, Telegram, events stream).
+  Call sites: engine `tickStrategy`, agents `tick.ts` (the thesis is the plan), chat tool `propose_trade`
+  (one-off trades; `ExecInput.strategyId` is optional, positions then have no strategy).
+- `approveTrade` (`POST /api/trades/:id/approve`, `services/api/src/trade-routes.ts`): atomic pending to approved,
+  one fresh price (`market.midNow`: websocket mid, REST fallback), drift check against the quote, then `execute()`
+  directly. No model call on this path; never add one. `latency_ms` = approve received to order sent.
+- Never asks: stops and targets (`watchPositions`), stop-everything, limit and halt closes. Always asks: every
+  open, and any early close an agent or a strategy action decides on. Alerts mode never trades and never asks.
+- A strategy run is counted when a request of that firing executes. One unanswered request per strategy action;
+  after a rejected, expired or failed request a strategy waits `trade.reask_cooldown_secs`. Stopping a
+  strategy or agent, or stop-everything, cancels its waiting requests. An agent does not think while one waits.
+- A propose_trade call ends the chat turn (`chat.ts`); the card (`TradeRequest` in `packages/ui-chat/src/cards.tsx`)
+  and the side bar strip (`apps/web/components/pending-trades.tsx`) call the API directly.
+- Config: `trade.approval_ttl_secs` 120, `trade.max_drift_bps` 50, `trade.reask_cooldown_secs` 300,
+  `trade.stuck_after_secs` 120, `hl.max_slippage_bps` 100, `hl.practice_slippage_bps` 5.
+- The live feed must be on for a fast approve: it starts with the engine, or with `TOME_LIVE=1` when the engine
+  is off. Without it approve does one REST read (about 2 s).
+- Card states by hand: start an API on 12233 against tome_test, `npx tsx evals/trade-seed.ts` in services/api,
+  then `node apps/web/e2e/trade-cards.mjs <chatId>` (headless).
+- Not built: a user-asked close of a one-off position from chat (stops, targets and stop-everything close it).
+  Live Hyperliquid approve is written (prepared asset index and price) but unproven without testnet USDC.
 
 ## Running locally
 

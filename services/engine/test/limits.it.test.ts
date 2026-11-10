@@ -2,7 +2,7 @@
 // daily loss. Real Postgres (tome_test), live Hyperliquid prices, practice mode.
 import { test, expect, beforeAll, beforeEach } from "vitest";
 import { q, one } from "@tome/db";
-import { setAccountLimits } from "@tome/executor";
+import { setAccountLimits, approveTrade } from "@tome/executor";
 import { tickStrategy, enforceLimits } from "../src/engine.ts";
 
 let userId = "";
@@ -28,11 +28,16 @@ function draft(limits: any = {}) {
   };
 }
 const make = async (limits: any = {}) => one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft(limits))]);
+/** Tick, then answer yes to what the strategy asks (tome asks before every trade). */
+async function fire(st: any) {
+  await tickStrategy(st, notify);
+  for (const r of await q<{ id: string }>("select id from trade_requests where strategy_id = $1 and status = 'pending'", [st.id])) await approveTrade(r.id, userId, { notify });
+}
 const status = async (id: string) => (await one<any>("select status, last_error from strategies where id = $1", [id]))!;
 
 test("an expired strategy is stopped; its open position stays under its stop and target", async () => {
   const s = await make();
-  await tickStrategy(s, notify);
+  await fire(s);
   expect((await q("select 1 from positions where strategy_id = $1 and closed_at is null", [s.id])).length).toBe(1);
   await q("update strategies set draft = jsonb_set(draft, '{limits,expiresAt}', to_jsonb($2::text)) where id = $1", [s.id, new Date(Date.now() - 1000).toISOString()]);
   await enforceLimits(notify);
@@ -43,7 +48,7 @@ test("an expired strategy is stopped; its open position stays under its stop and
 
 test("a strategy at its daily loss limit is stopped and its position closed at the live price", async () => {
   const s = await make({ dailyLossUsd: 5 });
-  await tickStrategy(s, notify);
+  await fire(s);
   const pos = await one<any>("select * from positions where strategy_id = $1", [s.id]);
   // nothing happens while it is inside the limit
   await enforceLimits(notify);
@@ -64,8 +69,10 @@ test("a strategy at its daily loss limit is stopped and its position closed at t
 
 test("an open refused by a strategy limit is reported as a limit, not as a failed trade", async () => {
   const s = await make({ budgetUsd: 20 });
-  await tickStrategy(s, notify);
+  await fire(s);
+  // the next firing is refused before anything is asked
   await tickStrategy(await one<any>("select * from strategies where id = $1", [s.id]), notify);
+  expect((await q("select 1 from trade_requests where strategy_id = $1 and status = 'pending'", [s.id])).length).toBe(0);
   const ev = events.find((e) => e.type === "limit");
   expect(ev.scope).toBe("strategy");
   expect(ev.detail).toMatch(/budget of \$20\.00/);
@@ -74,8 +81,8 @@ test("an open refused by a strategy limit is reported as a limit, not as a faile
 
 test("an account at its daily loss limit has everything in that mode stopped and closed", async () => {
   const a = await make(), b = await make();
-  await tickStrategy(a, notify);
-  await tickStrategy(b, notify);
+  await fire(a);
+  await fire(b);
   await setAccountLimits(userId, { dailyLossUsd: 10 });
   await enforceLimits(notify);
   expect(events.some((e) => e.type === "kill")).toBe(false);

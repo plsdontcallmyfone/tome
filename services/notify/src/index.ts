@@ -1,7 +1,7 @@
 // Notifications. The engine, the coach and the limits code all report through one function,
 // `notify(userId, event)`. makeNotifier wraps the live push (the /api/events stream) so that every event
 // worth keeping is also stored (the in-app list) and sent to Telegram when the user linked it.
-// Evaluations (one per strategy tick) are pushed live but never stored.
+// Evaluations (one per strategy tick) and trade_update (a request changed state) are pushed live but never stored.
 import { q, one } from "@tome/db";
 import { telegramSend } from "./telegram.ts";
 
@@ -26,6 +26,11 @@ export function describe(e: Record<string, unknown>): Notice | null {
       if (e.status === "practice") return { kind: "trade", title: "Practice trade", body: detail };
       if (e.status === "filled") return { kind: "trade", title: "Trade filled", body: detail };
       return { kind: "rejected", title: "Trade not placed", body: detail };
+    case "trade_request":
+      // tome asks before every trade; the request reaches the bell and Telegram like any other notice
+      return { kind: "trade", title: e.kind === "close" ? "Approve this close?" : e.mode === "practice" ? "Approve this practice trade?" : "Approve this trade?", body: `${named}${detail}` };
+    case "trade_expired":
+      return { kind: "rejected", title: "Trade request expired", body: `${named}${detail}` };
     case "exit":
       return { kind: "exit", title: e.reason === "stop" ? "Stop hit" : e.reason === "target" ? "Target hit" : "Position closed", body: detail };
     case "limit":
