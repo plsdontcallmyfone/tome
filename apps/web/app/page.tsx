@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { StatusChip } from "@/components/cards";
-import { useChat, Thread, Composer } from "@tome/ui-chat";
+import { useChat, Thread, Composer, Hello } from "@tome/ui-chat";
 
 const EXAMPLES = [
   "Long ETH 3x with $50 if funding turns negative, stop at 15%",
@@ -20,18 +20,19 @@ function ChatInner() {
   const chat = useChat({ chatId: urlChat, onChatId: (id) => router.replace(`/?c=${id}`, { scroll: false }) });
 
   return (
-    <div className="chat">
+    <div className={chat.turns.length === 0 ? "chat empty" : "chat"}>
       {chat.turns.length === 0 ? (
-        <div className="hello">
-          <h1>What do you think will happen?</h1>
-          <p className="muted">Say it in your own words. tome checks the market, finds the best way to trade it, and drafts a strategy you can read before anything runs.</p>
-          <div className="examples">{EXAMPLES.map((e) => <button key={e} className="example" onClick={() => chat.send(e)}>{e}</button>)}</div>
-          <YourStrategies />
-        </div>
+        <Hello title="What do you think will happen?">Say it in your own words. tome checks the market, finds the best way to trade it, and always asks before a trade.</Hello>
       ) : (
         <Thread chat={chat} />
       )}
       <Composer chat={chat} />
+      {chat.turns.length === 0 && (
+        <>
+          <div className="examples">{EXAMPLES.map((e) => <button key={e} className="example" onClick={() => chat.send(e)}>{e}</button>)}</div>
+          <div className="below"><YourStrategies /></div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,7 +1,9 @@
 // The chat, shared by the web app and the extension side panel: a hook that streams a turn and, in the
 // extension, runs the browser tools the server asks for (then posts the results so the turn continues),
 // plus the thread and composer views.
+import { LogoMark } from "./logo";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api, postStream } from "./api";
 import { CardView, type Card } from "./cards";
 import { Md } from "./md";
@@ -202,6 +204,8 @@ export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinkin
         <div key={i} className="msg-u">{t.parts.map((p, j) => (p.t === "text" ? <span key={j}>{p.text}</span> : null))}</div>
       ) : (
         <div key={i} className="msg-a">
+          <span className="msg-mark"><LogoMark size={24} /></span>
+          <div className="msg-body">
           {group(t.parts).map((g, j) => Array.isArray(g)
             ? <div key={j} className="acts">{g.map((a) => <ActLine key={a.id} a={a} />)}</div>
             : g.t === "text" ? <Md key={j} text={g.text} />
@@ -209,6 +213,7 @@ export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinkin
             : g.t === "ask" ? <Ask key={j} a={g} onAnswer={(c) => chat.answer(g.id, c)} />
             : g.t === "status" ? <div key={j} className="status">{g.text}</div> : null)}
           {chat.busy && i === chat.turns.length - 1 && t.parts.length === 0 && <div className="status">{thinking}</div>}
+          </div>
         </div>
       ))}
       <div ref={endRef} />
@@ -250,9 +255,38 @@ function Ask({ a, onAnswer }: { a: Extract<Part, { t: "ask" }>; onAnswer: (choic
   );
 }
 
-export function Composer({ chat, placeholder = "Describe your trade idea", above }: { chat: UseChat; placeholder?: string; above?: React.ReactNode }) {
+const SendIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+    <path d="m21.854 2.147-10.94 10.939" />
+  </svg>
+);
+const StopIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="7" y="7" width="10" height="10" rx="1" /></svg>
+);
+
+/** The greeting above the composer on an empty chat. */
+export function Hello({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="hello">
+      <LogoMark size={48} />
+      <h1>{title}</h1>
+      {children ? <p>{children}</p> : null}
+    </div>
+  );
+}
+
+export function Composer({ chat, placeholder = "Describe your trade idea", above, note }: { chat: UseChat; placeholder?: string; above?: React.ReactNode; note?: React.ReactNode }) {
   const [text, setText] = useState("");
-  const go = () => { if (!text.trim() || chat.busy) return; const t = text; setText(""); void chat.send(t); };
+  const go = () => {
+    if (!text.trim() || chat.busy) return;
+    const t = text;
+    const send = () => { setText(""); void chat.send(t); };
+    // the first message moves the composer from the middle to its dock: let the browser animate that
+    const vt = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
+    if (chat.turns.length === 0 && vt && !matchMedia("(prefers-reduced-motion: reduce)").matches) vt.call(document, () => flushSync(send));
+    else send();
+  };
   return (
     <div className="composer-wrap">
       {above}
@@ -260,10 +294,13 @@ export function Composer({ chat, placeholder = "Describe your trade idea", above
         <textarea rows={1} value={text} placeholder={placeholder} aria-label="Message"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }} />
-        {chat.busy
-          ? <button type="button" className="btn" onClick={() => chat.stop()}>Stop</button>
-          : <button className="btn primary" disabled={!text.trim()}>Send</button>}
+        <div className="composer-row">
+          {chat.busy
+            ? <button type="button" className="sq" aria-label="Stop" title="Stop" onClick={() => chat.stop()}><StopIcon /></button>
+            : <button className="sq primary" aria-label="Send" title="Send" disabled={!text.trim()}><SendIcon /></button>}
+        </div>
       </form>
+      {note ? <div className="composer-note">{note}</div> : null}
     </div>
   );
 }

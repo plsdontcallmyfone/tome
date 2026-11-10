@@ -1,26 +1,30 @@
 /* web-only layout. Tokens, cards, chat and buttons come from @tome/ui-chat/styles.css (shared with the extension). */
 
-/* shell */
-.shell { display: grid; grid-template-columns: 232px 1fr; height: 100vh; }
-.side { border-right: 1px solid var(--line); padding: 20px 14px; display: flex; flex-direction: column; gap: 2px; height: 100vh; overflow-y: auto; }
-.brand { font-weight: 650; font-size: 18px; letter-spacing: -0.02em; padding: 0 10px 18px; }
-.nav a { display: block; padding: 7px 10px; border-radius: var(--radius-sm); text-decoration: none; color: var(--dim); }
-.nav a[aria-current="page"] { background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
-.nav a:hover { color: var(--text); }
-.side-foot { margin-top: auto; padding: 10px; color: var(--faint); font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
-.main { min-width: 0; height: 100vh; overflow-y: auto; }
-.recent { margin-top: 22px; display: flex; flex-direction: column; gap: 1px; }
-.recent-h { font-size: 12px; color: var(--faint); padding: 0 10px 6px; }
-.recent a { display: block; padding: 6px 10px; border-radius: var(--radius-sm); text-decoration: none; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
-.recent a:hover, .recent a[aria-current="page"] { color: var(--text); background: var(--panel-2); }
-.strip { margin-top: 28px; }
+@font-face { font-family: "bdoGrotesk"; src: url("/fonts/bdo-grotesk.woff2") format("woff2"); font-display: swap; font-weight: 300 900; font-style: normal; ascent-override: 97%; descent-override: 24%; }
+
+/* shell: the sidebar of the main web repo (272px, grey, one hairline) */
+.shell { display: grid; grid-template-columns: 272px 1fr; height: 100vh; }
+.side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; height: 100vh; overflow-y: auto; scrollbar-width: thin; }
+.brand { height: 56px; flex: none; display: flex; align-items: center; padding: 0 16px; }
+.nav { display: flex; flex-direction: column; gap: 2px; padding: 0 12px; }
+.nav a, .recent a { display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 8px; text-decoration: none; color: var(--dim); font-size: 14px; line-height: 18px; font-weight: 450; transition: background-color 0.2s ease-out, color 0.2s ease-out; }
+.nav a:hover, .recent a:hover { background: var(--hover); color: var(--text); }
+.nav a[aria-current="page"], .recent a[aria-current="page"] { background: rgba(20, 20, 20, 0.06); color: var(--text); }
+.nav a:first-child { font-weight: 500; color: var(--text); }
+.side-foot { margin-top: auto; border-top: 1px solid var(--line); padding: 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); }
+.side-foot > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.main { min-width: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sunk) transparent; }
+.recent { margin-top: 16px; padding: 0 12px 24px; display: flex; flex-direction: column; gap: 2px; }
+.recent-h { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--faint); padding: 0 10px 6px; }
+.recent a { display: block; line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip { margin-top: 28px; text-align: left; }
 .strip-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .strip-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); text-decoration: none; }
 .strip-row:last-child { border-bottom: 0; }
 .strip-row:hover { background: var(--panel-2); }
 .page { max-width: 880px; margin: 0 auto; padding: 32px 28px 120px; }
-.h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; margin: 0 0 4px; }
-.sub { color: var(--dim); margin: 0 0 24px; }
+.h1 { font-size: 32px; line-height: 40px; font-weight: 550; letter-spacing: -0.01em; margin: 0 0 4px; }
+.sub { color: var(--faint); font-size: 15px; line-height: 1.625; margin: 0 0 24px; }
 
 @media (max-width: 760px) {
   .shell { display: block; height: auto; }
@@ -28,12 +32,12 @@
   .recent { display: none; }
   .hide-sm { display: none; }
   .actions-row .hint { flex-basis: 100%; }
-  .side { height: auto; overflow: visible; flex-direction: row; align-items: center; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .brand { padding: 0 12px 0 0; }
-  .nav { display: flex; gap: 2px; }
+  .side { height: auto; overflow-x: auto; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
+  .nav { flex-direction: row; padding: 0 8px 0 0; }
+  .nav a { white-space: nowrap; }
   .side-foot { display: none; }
   .examples { grid-template-columns: 1fr; }
-  .page, .thread { padding-left: 16px; padding-right: 16px; }
+  .page { padding-left: 16px; padding-right: 16px; }
 }
 
 /* ideas (tome-1) */

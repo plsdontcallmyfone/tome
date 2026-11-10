@@ -121,10 +121,10 @@ const openPanel = async () => {
   return p;
 };
 const phase = p => p.locator('.open').getAttribute('data-phase');
-const inChat = p => p.getByText('Ask about the page you are on').waitFor({ timeout: 10000 });
+const inChat = p => p.getByText('What can I watch for you?').waitFor({ timeout: 10000 });
 const stored = key => sw.evaluate(async k => (await chrome.storage.local.get(k))[k] ?? null, key);
 const signOut = async p => {
-  await p.getByRole('tab', { name: 'Sites' }).click();
+  await p.getByRole('button', { name: 'Settings' }).click();
   await p.getByRole('button', { name: 'Sign out' }).click();
   await p.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 5000 });
 };
@@ -160,7 +160,10 @@ try {
     px?.middle.every(v => v >= 250),
     String(px?.middle)
   );
-  check('no tabs on the opening screen', (await panel.getByRole('tab').count()) === 0);
+  check(
+    'no header on the opening screen',
+    (await panel.getByRole('button', { name: 'Settings' }).isVisible()) === false
+  );
   check(
     'fits the panel width',
     await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
@@ -173,8 +176,10 @@ try {
   await inChat(panel);
   check('Connect goes straight to the chat on a test API', true);
   check(
-    'the chat has two views, Chat and Sites',
-    (await panel.getByRole('tab').allInnerTexts()).join() === 'Chat,Sites'
+    'the header has chats, new chat and settings',
+    (await panel.getByRole('button', { name: 'Chats' }).count()) === 1 &&
+      (await panel.getByRole('button', { name: 'New chat' }).count()) === 1 &&
+      (await panel.getByRole('button', { name: 'Settings' }).count()) === 1
   );
   check('no wallet wording in the chat', !/wallet/i.test(await panel.locator('body').innerText()));
   await panel.screenshot({ path: `${SHOTS}/open-chat.png` });
@@ -246,7 +251,7 @@ try {
   check('after approval the panel enters the chat', true);
   const s1 = await stored('tome:session');
   check('the token and name are stored', mock.tokens.has(s1?.token) && s1?.who === 'owner');
-  await panel.getByRole('tab', { name: 'Sites' }).click();
+  await panel.getByRole('button', { name: 'Settings' }).click();
   await panel.getByText('Signed in as owner').waitFor({ timeout: 5000 });
   check('Sites shows who is signed in', true);
   await panel.screenshot({ path: `${SHOTS}/open-sites.png` });

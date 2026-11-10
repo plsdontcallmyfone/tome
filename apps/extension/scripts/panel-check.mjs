@@ -119,7 +119,7 @@ try {
   await sleep(1500); // the opening has drawn
   await panel.screenshot({ path: `${SHOTS}/panel-signin.png` });
   await panel.getByRole('button', { name: 'Connect' }).click();
-  await panel.getByText('Ask about the page you are on').waitFor({ timeout: 15000 });
+  await panel.getByText('What can I watch for you?').waitFor({ timeout: 15000 });
   check('Connect enters the chat on the test API', true);
   // the glow means tome is on and watching: the page tome sees glows as soon as the chat is shown,
   // before any message and before the site is allowed (a white blink, then green)
@@ -205,7 +205,7 @@ try {
   check('refused the private field', secret === '', `field value "${secret}"`);
 
   // 4. sites list and removal
-  await panel.getByRole('tab', { name: 'Sites' }).click();
+  await panel.getByRole('button', { name: 'Settings' }).click();
   await panel.getByText(`127.0.0.1:${PAGE_PORT}`).waitFor({ timeout: 5000 });
   await panel.screenshot({ path: `${SHOTS}/panel-sites.png` });
   await panel.getByRole('button', { name: 'Remove' }).click();
@@ -213,7 +213,7 @@ try {
   check('removed the site', true);
 
   // 4b. the glow follows the tab tome sees, quietly; a reload brings it back steady
-  await panel.getByRole('tab', { name: 'Chat' }).click();
+  await panel.getByRole('button', { name: 'Back to chat' }).click();
   const other = await ctx.newPage();
   await other.goto(`http://127.0.0.1:${PAGE_PORT}/other`);
   await other.bringToFront();
@@ -248,7 +248,6 @@ try {
 
   // 6. dark mode
   await panel.emulateMedia({ colorScheme: 'dark' });
-  await panel.getByRole('tab', { name: 'Chat' }).click();
   await sleep(800);
   await panel.screenshot({ path: `${SHOTS}/panel-dark.png` });
   check('no console errors in the panel', errors.length === 0, errors.join(' | '));
@@ -260,7 +259,7 @@ try {
       () => false
     );
   let off = offSeen();
-  await panel.getByRole('tab', { name: 'Sites' }).click();
+  await panel.getByRole('button', { name: 'Settings' }).click();
   await panel.getByRole('button', { name: 'Sign out' }).click();
   check('glow turns off on sign-out', await off);
   await sleep(800);

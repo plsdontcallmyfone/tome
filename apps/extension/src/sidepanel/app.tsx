@@ -4,8 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   Composer,
+  Hello,
+  Logo,
   PixelField,
   Thread,
+  api,
   configure,
   setDevUser,
   setTokenGetter,
@@ -37,7 +40,7 @@ import {
 import { type SiteGrant, grants, revokeSite } from './sites';
 import { runBrowserTool, targetTab } from './tools';
 
-type View = 'chat' | 'sites';
+type View = 'chat' | 'settings';
 const CHAT_KEY = 'tome:panel-chat';
 
 const EXAMPLES = [
@@ -52,6 +55,25 @@ export function App() {
   const [devAuth, setDevAuth] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [dev, setDev] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  // the open chat lives here so the chats drawer and the New chat button can change it
+  const [chatId, setChatId] = useState<string | null>(null);
+  const [chatKey, setChatKey] = useState(0);
+  const [chatLoaded, setChatLoaded] = useState(false);
+  useEffect(() => {
+    chrome.storage.session
+      .get(CHAT_KEY)
+      .then(r => setChatId((r[CHAT_KEY] as string | undefined) ?? null))
+      .catch(() => {})
+      .finally(() => setChatLoaded(true));
+  }, []);
+  const pickChat = useCallback((id: string | null) => {
+    if (id) void chrome.storage.session.set({ [CHAT_KEY]: id });
+    else void chrome.storage.session.remove(CHAT_KEY);
+    setChatId(id);
+    setChatKey(k => k + 1); // a fresh chat view: nothing of the previous thread stays
+    setView('chat');
+  }, []);
 
   const out = useCallback(async () => {
     await signOut();
@@ -106,21 +128,40 @@ export function App() {
     <div className="panel">
       {/* signed out, the opening screen has the whole panel */}
       <header className="panel-h" hidden={ready && !signedIn}>
-        <span className="brand">tome</span>
-        <div className="seg" role="tablist" aria-label="Views">
-          {(['chat', 'sites'] as View[]).map(v => (
-            <button
-              key={v}
-              role="tab"
-              aria-pressed={view === v}
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-            >
-              {v === 'chat' ? 'Chat' : 'Sites'}
+        {view === 'settings' ? (
+          <>
+            <button className="icon-btn" aria-label="Back to chat" onClick={() => setView('chat')}>
+              <BackIcon />
             </button>
-          ))}
-        </div>
+            <span className="panel-t">Settings</span>
+          </>
+        ) : (
+          <>
+            <button className="icon-btn" aria-label="Chats" onClick={() => setDrawer(true)}>
+              <PanelIcon />
+            </button>
+            <span className="brand">
+              <Logo />
+            </span>
+            <button className="icon-btn" aria-label="New chat" onClick={() => pickChat(null)}>
+              <PenIcon />
+            </button>
+            <button className="icon-btn" aria-label="Settings" onClick={() => setView('settings')}>
+              <GearIcon />
+            </button>
+          </>
+        )}
       </header>
+      {drawer && signedIn && (
+        <Chats
+          current={chatId}
+          onPick={id => {
+            pickChat(id);
+            setDrawer(false);
+          }}
+          onClose={() => setDrawer(false)}
+        />
+      )}
       <main className="panel-b">
         {!ready ? null : !signedIn ? (
           <SignIn
@@ -134,9 +175,20 @@ export function App() {
             }}
           />
         ) : view === 'chat' ? (
-          <ChatView tab={tab} onRunEnd={verify} />
+          chatLoaded && (
+            <ChatView
+              key={chatKey}
+              tab={tab}
+              chatId={chatId}
+              onChatId={id => {
+                setChatId(id);
+                void chrome.storage.session.set({ [CHAT_KEY]: id });
+              }}
+              onRunEnd={verify}
+            />
+          )
         ) : (
-          <Sites who={session?.who || dev} onSignOut={out} />
+          <Settings who={session?.who || dev} onSignOut={out} />
         )}
       </main>
     </div>
@@ -182,25 +234,18 @@ function useSeenTab(on: boolean): SeenTab | null {
   return tab;
 }
 
-function ChatView({ tab, onRunEnd }: { tab: SeenTab | null; onRunEnd(): void }) {
-  const [chatId, setChatId] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    chrome.storage.session
-      .get(CHAT_KEY)
-      .then(r => {
-        setChatId((r[CHAT_KEY] as string | undefined) ?? null);
-        setLoaded(true);
-      })
-      .catch(() => setLoaded(true));
-  }, []);
-  const chat = useChat({
-    chatId: loaded ? chatId : null,
-    onChatId: id => {
-      void chrome.storage.session.set({ [CHAT_KEY]: id });
-    },
-    runTool: runBrowserTool,
-  });
+function ChatView({
+  tab,
+  chatId,
+  onChatId,
+  onRunEnd,
+}: {
+  tab: SeenTab | null;
+  chatId: string | null;
+  onChatId(id: string): void;
+  onRunEnd(): void;
+}) {
+  const chat = useChat({ chatId, onChatId, runTool: runBrowserTool });
   // each run gives the page one short green pulse when tome first touches it
   useEffect(() => {
     if (!chat.busy) glowRunEnded();
@@ -214,12 +259,6 @@ function ChatView({ tab, onRunEnd }: { tab: SeenTab | null; onRunEnd(): void }) 
       onRunEnd();
     }
   }, [chat.busy, onRunEnd]);
-  const fresh = () => {
-    void chrome.storage.session.remove(CHAT_KEY);
-    setChatId(null);
-    chat.reset();
-  };
-
   const sees = tab ? (
     <div className="sees">
       <span className="dot" aria-hidden />
@@ -227,44 +266,33 @@ function ChatView({ tab, onRunEnd }: { tab: SeenTab | null; onRunEnd(): void }) 
         Sees <b>{tab.title || tab.host}</b>
         <span className="faint"> {tab.host}</span>
       </span>
-      {chat.turns.length > 0 && (
-        <button className="linkbtn" onClick={fresh}>
-          New chat
-        </button>
-      )}
     </div>
   ) : (
     <div className="sees">
       <span className="what faint">No web page open</span>
-      {chat.turns.length > 0 && (
-        <button className="linkbtn" onClick={fresh}>
-          New chat
-        </button>
-      )}
     </div>
   );
 
   return (
-    <div className="chat">
+    <div className={chat.turns.length === 0 ? 'chat empty' : 'chat'}>
       {chat.turns.length === 0 ? (
-        <div className="hello">
-          <h1>Ask about the page you are on</h1>
-          <p className="muted">
-            tome can read this page and use it for you once you allow the site. It always asks you
-            before a trade.
-          </p>
-          <div className="examples">
-            {EXAMPLES.map(e => (
-              <button key={e} className="example" onClick={() => chat.send(e)}>
-                {e}
-              </button>
-            ))}
-          </div>
-        </div>
+        <Hello title="What can I watch for you?">
+          tome can read the page you are on and use it for you once you allow the site. It always
+          asks before a trade.
+        </Hello>
       ) : (
         <Thread chat={chat} />
       )}
       <Composer chat={chat} placeholder="Ask tome, or tell it what to do here" above={sees} />
+      {chat.turns.length === 0 && (
+        <div className="examples">
+          {EXAMPLES.map(e => (
+            <button key={e} className="example" onClick={() => chat.send(e)}>
+              {e}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -459,7 +487,7 @@ function SignIn({
   );
 }
 
-function Sites({ who, onSignOut }: { who: string | null | undefined; onSignOut(): void }) {
+function Settings({ who, onSignOut }: { who: string | null | undefined; onSignOut(): void }) {
   const [rows, setRows] = useState<SiteGrant[] | null>(null);
   const load = () => {
     grants()
@@ -468,14 +496,34 @@ function Sites({ who, onSignOut }: { who: string | null | undefined; onSignOut()
   };
   useEffect(load, []);
   return (
-    <div className="page-p stack">
-      <div>
-        <div className="card-t">Sites tome may use</div>
-        <p className="muted small" style={{ margin: '4px 0 0' }}>
+    <div className="page-p stack view-in">
+      <section className="set">
+        <div className="set-h">Account</div>
+        <div className="set-row">
+          <span className="grow ell">{who ? `Signed in as ${who}` : 'Signed in'}</span>
+          <button className="btn small" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
+        <div className="set-row">
+          <span className="grow">Keys, limits and strategies</span>
+          <a
+            className="btn small"
+            href={`${webBaseFor(API_BASE)}/keys`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open the web app
+          </a>
+        </div>
+      </section>
+      <section className="set">
+        <div className="set-h">Sites tome may use</div>
+        <p className="muted small" style={{ margin: 0 }}>
           tome asks the first time it reads or uses a site. Sites you allowed for good are listed
           here.
         </p>
-      </div>
+      </section>
       <div className="card">
         {rows === null ? null : rows.length === 0 ? (
           <div className="empty small">No sites yet. tome will ask when it first needs one.</div>
@@ -502,14 +550,107 @@ function Sites({ who, onSignOut }: { who: string | null | undefined; onSignOut()
           ))
         )}
       </div>
-      <div className="row small muted" style={{ flexWrap: 'wrap' }}>
-        <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {who ? `Signed in as ${who}` : 'Signed in'}
-        </span>
-        <button className="btn small" onClick={onSignOut}>
-          Sign out
+    </div>
+  );
+}
+
+const ICON = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.75,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+};
+function PanelIcon() {
+  return (
+    <svg {...ICON}>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}
+function PenIcon() {
+  return (
+    <svg {...ICON}>
+      <path d="M12 20h9" />
+      <path d="M16.4 3.6a2 2 0 0 1 2.9 2.9L7.5 18.3 3.5 19.5l1.2-4z" />
+    </svg>
+  );
+}
+function GearIcon() {
+  return (
+    <svg {...ICON}>
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+function BackIcon() {
+  return (
+    <svg {...ICON}>
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+  );
+}
+
+/** The chats drawer: start a new chat or go back to an earlier one, without leaving the panel. */
+function Chats({
+  current,
+  onPick,
+  onClose,
+}: {
+  current: string | null;
+  onPick(id: string | null): void;
+  onClose(): void;
+}) {
+  const [rows, setRows] = useState<{ id: string; title: string | null }[] | null>(null);
+  useEffect(() => {
+    api<{ id: string; title: string | null }[]>('/api/chats')
+      .then(c => setRows(c.slice(0, 40)))
+      .catch(() => setRows([]));
+  }, []);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="drawer-layer">
+      <button className="drawer-scrim" aria-label="Close chats" onClick={onClose} />
+      <aside className="drawer" role="dialog" aria-label="Chats">
+        <div className="drawer-h">
+          <Logo />
+          <button className="icon-btn" aria-label="Close chats" onClick={onClose}>
+            <PanelIcon />
+          </button>
+        </div>
+        <button className="drawer-row strong" onClick={() => onPick(null)}>
+          <PenIcon />
+          New chat
         </button>
-      </div>
+        <div className="drawer-l">Recent</div>
+        <div className="drawer-list">
+          {rows === null ? null : rows.length === 0 ? (
+            <div className="drawer-none">No chats yet.</div>
+          ) : (
+            rows.map(c => (
+              <button
+                key={c.id}
+                className="drawer-row"
+                aria-current={c.id === current ? 'true' : undefined}
+                title={c.title ?? ''}
+                onClick={() => onPick(c.id)}
+              >
+                <span className="ell">{c.title ?? 'Untitled'}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </aside>
     </div>
   );
 }
