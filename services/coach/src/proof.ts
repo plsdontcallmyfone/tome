@@ -61,9 +61,19 @@ export async function proveAddressFinish(userId: string, address: string, signat
   if (signer !== a) throw new Error("the signature was made by a different address");
   const burned = await one("update address_proofs set used_at = now() where nonce = $1 and used_at is null returning nonce", [p.nonce]);
   if (!burned) throw new Error("this proof request was already used");
-  // an address proven before it was linked is linked now (mainnet, where real trading happens)
+  return { proven: true, address: a, linked: await markAddressProven(userId, a) };
+}
+
+/**
+ * Mark every linked row of this address as proven. With `link` (the default) an address that is not
+ * linked yet is linked first, on `network` (mainnet by default, where real trading happens). Call it only after the user has shown
+ * control of the address: the signed text above, or a key registered as a signer with a signed challenge
+ * (services/api/src/trade-keys.ts). Returns how many linked rows are now proven.
+ */
+export async function markAddressProven(userId: string, address: string, network: "mainnet" | "testnet" = "mainnet", link = true): Promise<number> {
+  const a = address.toLowerCase();
   const has = await one("select 1 from linked_addresses where user_id = $1 and address = $2", [userId, a]);
-  if (!has) await q("insert into linked_addresses (user_id, network, address, proven, proven_at) values ($1,'mainnet',$2,true,now())", [userId, a]);
+  if (!has && link) await q("insert into linked_addresses (user_id, network, address, proven, proven_at) values ($1,$3,$2,true,now())", [userId, a, network]);
   const rows = await q("update linked_addresses set proven = true, proven_at = coalesce(proven_at, now()) where user_id = $1 and address = $2 returning id", [userId, a]);
-  return { proven: true, address: a, linked: rows.length };
+  return rows.length;
 }

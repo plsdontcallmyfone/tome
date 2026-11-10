@@ -1,19 +1,19 @@
-// The deterministic executor. It takes a validated Action from a running strategy and the account
-// it trades for, re-checks the strategy's limits, and either simulates the fill (practice) or signs
-// with a key the user imported and switched on (live; live-account.ts picks it). The key is only ever
-// used here to place and close orders: assertAgentMaySend refuses every other action type, and no
-// transfer or withdraw action is built anywhere. The model never reaches this code with raw input.
+// The deterministic executor for everything that needs no key: alerts and practice trades. It takes a
+// validated Action, re-checks the limits and simulates the fill.
+//
+// Live orders do not pass through here any more (docs/VAULT.md V2). The server holds no key, so it cannot
+// sign: a live order is prepared, signed on the user's device and relayed by sign.ts, driven by
+// request.ts (approve, then submit). Closing a live position is the same: closePosition() below only
+// closes practice positions and says so for a live one; callers that must close live positions raise a
+// close request the device signs (request.ts closeOrAsk).
 import type { Action, Limits, StrategyMode } from "@tome/core";
 import { one, q, config, db } from "@tome/db";
-import {
-  ExchangeClient, InfoClient, assertAgentMaySend, limitOrderWire, loadPerpMarket, orderAction, updateLeverageAction, type BuilderFee, type Network,
-} from "@tome/hl";
+import type { BuilderFee, Network } from "@tome/hl";
 import { market } from "@tome/signals";
-import { unseal } from "./keys.ts";
-import { exitPrices, iocPrice, perpOrderSize, pnlUsd, usdOf } from "./sizing.ts";
+import { exitPrices, perpOrderSize, pnlUsd, usdOf } from "./sizing.ts";
 import { closeSolPosition, executeSol } from "./sol.ts";
 import { guardOpenOrKill } from "./guard.ts";
-import { accountWithKey, liveAccount, markKeyUsed, noKeyMessage, signRefusal } from "./live-account.ts";
+import { NEEDS_DEVICE, keyState, liveAccount, noKeyMessage } from "./live-account.ts";
 
 export interface ExecInput {
   /** absent for a one-off trade asked for in chat */
@@ -42,8 +42,8 @@ export const practiceSlipBps = async () => Number(await config<number>("hl.pract
 export const maxSlipBps = async () => Number(await config<number>("hl.max_slippage_bps"));
 
 /**
- * The Hyperliquid account live orders go through: an imported key that is switched on, else an older
- * agent connection. Never the practice row. Throws when the user's keys are all switched off.
+ * The Hyperliquid account live orders go through: a registered signer that is switched on. Never the
+ * practice row. Throws when the user's keys are all switched off.
  */
 export async function hlAccount(userId: string) {
   const net = await config<Network>("hl.network");
@@ -53,20 +53,18 @@ export async function hlAccount(userId: string) {
 /** The account for a live order, or the refusal the user reads. */
 export async function hlLiveAccount(userId: string) {
   const { net, acct } = await hlAccount(userId);
-  if (!acct?.agent_key_enc) throw new Error(noKeyMessage("hyperliquid"));
+  if (!acct || keyState(acct) !== "on") throw new Error(noKeyMessage("hyperliquid"));
+  if (net !== "testnet") throw new Error("tome trades on the Hyperliquid testnet only for now");
   return { net, acct };
 }
 
 /**
- * The builder fee attached to an order. An older connection must have approved it. An imported key cannot
- * approve it for the user (that needs the account's own signature, which tome never asks for), so its
- * orders carry the fee only when Hyperliquid already reports the approval; otherwise they go without it.
+ * The builder fee attached to an order. tome never asks for the account's own approval signature, so an
+ * order carries the fee only when Hyperliquid already reports the approval (read when the signer was
+ * registered); otherwise it goes without it.
  */
 export async function hlBuilder(acct: any): Promise<BuilderFee | null> {
-  if (!acct.builder_fee_approved) {
-    if (acct.trade_key_id) return null;
-    throw new Error("approve the tome builder fee first");
-  }
+  if (!acct.builder_fee_approved) return null;
   const builder = (await config<string | null>("fees.builder_address").catch(() => null)) ?? null;
   return builder ? { b: builder, f: await config<number>("fees.hl_perp_builder_tenths_bp") } : null;
 }
@@ -74,7 +72,7 @@ export async function hlBuilder(acct: any): Promise<BuilderFee | null> {
 export async function execute(x: ExecInput): Promise<ExecResult> {
   const a = x.action;
   if (x.mode === "alerts") return { ok: true, status: "alert", detail: `alert: ${a.label}` };
-  // Solana spot goes through the user's mandate vault (sol.ts); everything below is Hyperliquid perps
+  // Solana spot practice fills live in sol.ts; everything below is Hyperliquid perps
   if (a.venue === "solana") return executeSol(x);
   if (a.venue !== "hyperliquid") return { ok: false, status: "rejected", detail: `${a.venue} is not a venue tome trades on` };
   if (a.kind !== "open") return closeStrategyPositions(x, a.label);
@@ -109,48 +107,8 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
     return { ok: true, status: "practice", detail: `practice ${a.side} ${sz} ${a.market} at ${px.toFixed(4)} (${lev}x, $${usd})`, orderId: order!.id, positionId: pos!.id };
   }
 
-  // live: the account whose key is switched on (never the practice row)
-  const { net, acct } = await hlLiveAccount(x.userId);
-  const builder = await hlBuilder(acct);
-  const ex = ExchangeClient.forNetwork(unseal(acct.agent_key_enc), net);
-  await markKeyUsed(acct);
-  const info = InfoClient.forNetwork(net);
-  // an approved request carries the market metadata and a fresh price, so nothing is looked up here
-  const p = x.prepared;
-  const m = p?.assetIndex !== undefined && p.szDecimals !== undefined ? { assetIndex: p.assetIndex, szDecimals: p.szDecimals } : await loadPerpMarket(info, a.market);
-  const venuePx = p?.px ?? Number((await info.allMids())[a.market]);
-  if (!Number.isFinite(venuePx)) throw new Error(`no ${net} mid for ${a.market}`);
-  const slip = await maxSlipBps();
-  const sz = perpOrderSize(usd, lev, venuePx, m.szDecimals);
-  const lv = updateLeverageAction(m.assetIndex, true, Math.round(lev));
-  assertAgentMaySend(lv);
-  const lvRes = await ex.postL1(lv);
-  if (lvRes.status !== "ok") return { ok: false, status: "rejected", detail: `leverage: ${JSON.stringify(lvRes.response ?? lvRes)}` };
-  const act = orderAction(
-    [limitOrderWire({ asset: m.assetIndex, isBuy, px: iocPrice(venuePx, isBuy, m.szDecimals, slip), sz, tif: "Ioc" })],
-    "na",
-    builder,
-  );
-  assertAgentMaySend(act);
-  x.onSend?.();
-  const res = await ex.postL1(act);
-  const st = res?.response?.data?.statuses?.[0];
-  const filled = st?.filled;
-  const order = await one<{ id: string }>(
-    `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, response, status, fill_px, fill_sz)
-     values ($1,$2,'live','hyperliquid',$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
-    [x.strategyId ?? null, acct.id, a.market, a.side, usd, lev, JSON.stringify(act), JSON.stringify(res), filled ? "filled" : "rejected", filled?.avgPx ?? null, filled?.totalSz ?? null],
-  );
-  if (!filled) return { ok: false, status: "rejected", detail: JSON.stringify(st ?? res), orderId: order!.id };
-  const entry = Number(filled.avgPx);
-  const { stop, target } = exitPrices(entry, a.side!, lev, a.stopPct, a.targetPct);
-  const pos = await one<{ id: string }>(
-    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
-     values ($1,$2,'live','hyperliquid',$3,$4,$5,$6,$7,$8,$9) returning id`,
-    // a partial fill commits margin in proportion to what filled
-    [x.strategyId ?? null, acct.id, a.market, a.side, entry, Number(filled.totalSz), stop, target, (usd * Number(filled.totalSz)) / sz],
-  );
-  return { ok: true, status: "filled", detail: `${a.side} ${filled.totalSz} ${a.market} at ${entry} on ${net}`, orderId: order!.id, positionId: pos!.id };
+  // live: the server cannot sign. request.ts prepares the order and the device signs it.
+  return { ok: false, status: "rejected", detail: `a live order is signed on your device: ${NEEDS_DEVICE}` };
 }
 
 /** Practice trades need an account row; it is a bookkeeping account with no keys. */
@@ -163,10 +121,10 @@ export async function practiceAccount(userId: string): Promise<string> {
   return row!.id;
 }
 
-/** Close every open position of a strategy at the current price (practice) or reduce-only IOC (live). */
+/** Close every open practice position of a strategy at the current price. Live ones need the device (request.ts closeOrAsk). */
 export async function closeStrategyPositions(x: { strategyId?: string; userId: string }, reason: string): Promise<ExecResult> {
   if (!x.strategyId) return { ok: false, status: "rejected", detail: "nothing to close: this trade does not belong to a strategy" };
-  const open = await q<any>("select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id where p.strategy_id = $1 and p.closed_at is null", [x.strategyId]);
+  const open = await q<any>("select p.* from positions p where p.strategy_id = $1 and p.closed_at is null", [x.strategyId]);
   const notes: string[] = [];
   for (const p of open) notes.push(await closePosition(p, reason));
   return { ok: true, status: open.some((p) => p.mode === "live") ? "filled" : "practice", detail: notes.join("; ") || "nothing open" };
@@ -182,22 +140,8 @@ export async function closePosition(p: any, reason: string): Promise<string> {
     await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1", [p.id, px, pnl]);
     return `closed ${p.market} (${reason}) at ${px.toFixed(4)}, ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
   }
-  // the key is read fresh, not from the caller's row: a key switched off or removed since must not sign
-  const acct = await accountWithKey(p.account_id);
-  const no = signRefusal(acct);
-  if (no) return `close ${p.market} not possible: ${no}`;
-  const net = await config<Network>("hl.network");
-  const ex = ExchangeClient.forNetwork(unseal(acct.agent_key_enc), net);
-  await markKeyUsed(acct);
-  const info = InfoClient.forNetwork(net);
-  const m = await loadPerpMarket(info, p.market);
-  const venuePx = Number((await info.allMids())[p.market]);
-  const act = orderAction([limitOrderWire({ asset: m.assetIndex, isBuy: !isLong, px: iocPrice(venuePx, !isLong, m.szDecimals, await maxSlipBps()), sz: Number(p.size), tif: "Ioc", reduceOnly: true })]);
-  assertAgentMaySend(act);
-  const res = await ex.postL1(act);
-  const filled = res?.response?.data?.statuses?.[0]?.filled;
-  if (!filled) return `close ${p.market} rejected: ${JSON.stringify(res?.response ?? res)}`;
-  return applyHlClose(p, { avgPx: Number(filled.avgPx), totalSz: Number(filled.totalSz) }, reason);
+  // live: only the user's device can sign the close
+  return `close ${p.market} not possible: ${NEEDS_DEVICE}`;
 }
 
 /**

@@ -12,7 +12,7 @@ const buckets = new Map<string, { tokens: number; at: number }>();
  * limits.connect_per_min for the sign-in calls made before there is a user and limits.verify_per_min for
  * the public receipt check, both keyed by IP).
  */
-export function allow(userId: string, kind: "chat" | "api" | "connect" | "verify", perMin: number, now = Date.now()): boolean {
+export function allow(userId: string, kind: "chat" | "api" | "connect" | "verify" | "keys", perMin: number, now = Date.now()): boolean {
   const k = `${kind}:${userId}`;
   const b = buckets.get(k) ?? { tokens: perMin, at: now };
   b.tokens = Math.min(perMin, b.tokens + ((now - b.at) / 60_000) * perMin);

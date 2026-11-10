@@ -14,7 +14,7 @@
 //      "HyperliquidSignTransaction", with the environment carried in the signed
 //      `hyperliquidChain` field ("Mainnet" / "Testnet").
 import { packb, MsgpackValue } from "./msgpack";
-import { keccak, signDigest, typedDataDigest, Eip712Domain, Signature, TypedField } from "./eip712";
+import { keccak, recoverAddress, signDigest, typedDataDigest, Eip712Domain, Signature, TypedField } from "./eip712";
 
 export type Action = { [key: string]: MsgpackValue };
 
@@ -95,6 +95,25 @@ export function signL1Action(
   isMainnet: boolean
 ): Signature {
   return signDigest(l1Digest(action, vaultAddress, nonce, expiresAfter, isMainnet), privateKeyHex);
+}
+
+/**
+ * Who signed an L1 action: the address the {r, s, v} recovers to over the same digest `signL1Action`
+ * signs. This is how a server that holds no key checks a signature made on the user's device before it
+ * relays the action. Lowercase 0x address. Throws on a malformed signature.
+ */
+export function recoverL1Signer(
+  action: Action,
+  vaultAddress: string | null,
+  nonce: number | bigint,
+  expiresAfter: number | bigint | null,
+  isMainnet: boolean,
+  sig: Signature
+): string {
+  if (!/^0x[0-9a-fA-F]{1,64}$/.test(String(sig?.r)) || !/^0x[0-9a-fA-F]{1,64}$/.test(String(sig?.s)) || (sig.v !== 27 && sig.v !== 28)) {
+    throw new Error("not a signature: expected { r, s, v } with hex r and s and v of 27 or 28");
+  }
+  return recoverAddress(l1Digest(action, vaultAddress, nonce, expiresAfter, isMainnet), sig).toLowerCase();
 }
 
 /** The chain id the wallet signs under for user-signed actions. The vendor's SDK hardcodes

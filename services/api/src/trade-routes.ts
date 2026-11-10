@@ -1,13 +1,17 @@
-// Trade requests (docs/KEYS.md N5): tome asks, the user answers here. Approve goes straight to the
-// executor (requestTrade resolved everything already); there is no chat turn and no model call on it.
+// Trade requests (docs/KEYS.md N5, docs/VAULT.md V2): tome asks, the user answers here. There is no chat
+// turn and no model call on these routes.
+//   approve  practice: fills at once and returns the request.
+//            live: returns { status: "sign", sign, summary, trade }: the exact payload a device must sign.
+//   submit   the device's signature (Hyperliquid) or signed transaction (Solana). The server checks that
+//            the registered key signed exactly what approve prepared, relays it and returns the request.
 import http from "node:http";
 import type { Notify } from "@tome/engine";
-import { approveTrade, rejectTrade, getTrade, listTrades, expireTrades } from "@tome/executor";
+import { approveTrade, rejectTrade, submitTrade, getTrade, listTrades, expireTrades, SubmitError } from "@tome/executor";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 const STATUSES = new Set(["pending", "approved", "rejected", "expired", "executed", "failed"]);
 
-export function tradeRoutes(json: Json, _body: (req: http.IncomingMessage) => Promise<any>, notify: Notify) {
+export function tradeRoutes(json: Json, body: (req: http.IncomingMessage) => Promise<any>, notify: Notify) {
   type H = (req: http.IncomingMessage, res: http.ServerResponse, c: { userId: string }, m: RegExpMatchArray) => Promise<void>;
   const r: [string, RegExp, H][] = [
     ["GET", /^\/api\/trades$/, async (req, res, c) => {
@@ -26,6 +30,16 @@ export function tradeRoutes(json: Json, _body: (req: http.IncomingMessage) => Pr
     ["POST", /^\/api\/trades\/([0-9a-f-]{36})\/approve$/, async (_q, res, c, m) => {
       try { json(res, 200, await approveTrade(m[1]!, c.userId, { notify })); }
       catch (e) { json(res, /no such/.test((e as Error).message) ? 404 : 400, { error: (e as Error).message }); }
+    }],
+    ["POST", /^\/api\/trades\/([0-9a-f-]{36})\/submit$/, async (req, res, c, m) => {
+      let b: any;
+      try { b = await body(req); } catch { return json(res, 400, { error: "The request could not be read." }); }
+      try { json(res, 200, await submitTrade(m[1]!, c.userId, b ?? {}, { notify })); }
+      catch (e) {
+        // a refusal that changed nothing (wrong signer, expired payload, not waiting): the device may try again
+        if (e instanceof SubmitError) return json(res, /expired/.test(e.message) ? 410 : /not waiting|already sent/.test(e.message) ? 409 : 400, { error: e.message });
+        json(res, /no such/.test((e as Error).message) ? 404 : 400, { error: (e as Error).message });
+      }
     }],
     ["POST", /^\/api\/trades\/([0-9a-f-]{36})\/reject$/, async (_q, res, c, m) => {
       try { json(res, 200, await rejectTrade(m[1]!, c.userId, { notify })); }

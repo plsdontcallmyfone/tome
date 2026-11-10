@@ -5,7 +5,6 @@ import { z } from "zod";
 import type { Notify } from "@tome/engine";
 import { getAccountLimits, setAccountLimits, dayPnl, runningStrategies, killAll } from "@tome/executor";
 import { KINDS, listNotifications, markRead, setMuted, telegramStatus, telegramLink, telegramUnlink } from "@tome/notify";
-import { solBuildTx } from "./sol.ts";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 
@@ -34,16 +33,15 @@ export function limitsRoutes(json: Json, body: (req: http.IncomingMessage) => Pr
       json(res, 200, await limitsView(c.userId));
     }],
     ["POST", /^\/api\/kill$/, async (_q, res, c) => {
-      const result = await killAll(c.userId, { reason: "stopped by you" });
-      // tome's key can stop trading but only the owner can pause the vault itself: hand back that transaction to sign
-      let solana: { tx: string; summary: string } | { error: string } | null = null;
-      if (result.solanaLive) {
-        try { solana = await solBuildTx(c.userId, { kind: "pause", paused: true }) as { tx: string; summary: string }; }
-        catch (e) { solana = { error: (e as Error).message }; }
-      }
-      const detail = `Stopped ${result.strategiesStopped} ${result.strategiesStopped === 1 ? "strategy" : "strategies"}, closed ${result.closed.length} ${result.closed.length === 1 ? "position" : "positions"}${result.agentsHalted ? `, halted ${result.agentsHalted} ${result.agentsHalted === 1 ? "agent" : "agents"}` : ""}${result.failed.length ? `; ${result.failed.length} could not be closed: ${result.failed.join("; ")}` : ""}.`;
+      // strategies, agents and waiting requests stop here and now. Practice positions close at once; a live
+      // position needs a signature from a device that holds its key, so each becomes an urgent close request
+      // (result.signRequests: approve, sign, submit). needsSignature says how many are still open on the venue.
+      const result = await killAll(c.userId, { reason: "stopped by you", notify });
+      const n = result.needsSignature;
+      const detail = `Stopped ${result.strategiesStopped} ${result.strategiesStopped === 1 ? "strategy" : "strategies"}, closed ${result.closed.length} ${result.closed.length === 1 ? "position" : "positions"}${result.agentsHalted ? `, halted ${result.agentsHalted} ${result.agentsHalted === 1 ? "agent" : "agents"}` : ""}${result.failed.length ? `; ${result.failed.length} could not be closed: ${result.failed.join("; ")}` : ""}.${n ? ` ${n} live ${n === 1 ? "position is" : "positions are"} still open: ${n === 1 ? "it needs" : "they need"} a signature from a device that holds the key. Open tome there and approve the ${n === 1 ? "close" : "closes"}.` : ""}`;
       notify(c.userId, { type: "kill", reason: "stopped by you", detail, ...result });
-      json(res, 200, { ...result, detail, solana });
+      // `solana` stays in the answer as null for older clients (it used to carry a vault pause transaction)
+      json(res, 200, { ...result, detail, solana: null });
     }],
     ["GET", /^\/api\/notifications$/, async (req, res, c) => {
       const u = new URL(req.url ?? "/", "http://x");

@@ -77,3 +77,41 @@ test("program errors come back in plain words", () => {
   expect(programError(e)).toBe("Paused: Trading is paused");
   expect(programError(new Error("boom\nmore"))).toBe("boom");
 });
+
+// ---- docs/VAULT.md V2: a transaction signed on the user's device is relayed only if it is the prepared one
+import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
+import { checkSignedTx } from "../src/index.ts";
+
+test("checkSignedTx accepts the prepared transaction signed by the registered key and refuses anything else", () => {
+  const key = Keypair.generate(), other = Keypair.generate();
+  const blockhash = Keypair.generate().publicKey.toBase58(); // any 32 bytes: nothing is sent here
+  const build = (lamports: number, payer = key.publicKey) =>
+    new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight: 1 }).add(SystemProgram.transfer({ fromPubkey: payer, toPubkey: payer, lamports }));
+  const b64 = (t: Transaction) => t.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+  const prepared = b64(build(1000));
+  const me = key.publicKey.toBase58();
+
+  const good = Transaction.from(Buffer.from(prepared, "base64"));
+  good.sign(key);
+  expect(checkSignedTx(b64(good), prepared, me).signatures[0]!.publicKey.toBase58()).toBe(me);
+
+  // a different amount, signed properly by the right key: not the prepared message
+  const tampered = build(2000);
+  tampered.sign(key);
+  expect(() => checkSignedTx(b64(tampered), prepared, me)).toThrow(/not the one tome prepared/);
+
+  // the prepared message with one signature byte flipped
+  const raw = Buffer.from(b64(good), "base64");
+  raw[10] = raw[10]! ^ 0xff;
+  expect(() => checkSignedTx(raw.toString("base64"), prepared, me)).toThrow(/does not verify/);
+
+  // never signed
+  expect(() => checkSignedTx(prepared, prepared, me)).toThrow(/does not verify/);
+
+  // the same instructions paid and signed by another key
+  const theirs = build(1000, other.publicKey);
+  theirs.sign(other);
+  expect(() => checkSignedTx(b64(theirs), prepared, me)).toThrow(/not the one tome prepared/);
+  expect(() => checkSignedTx(b64(theirs), b64(build(1000, other.publicKey)), me)).toThrow(/registered key/);
+  expect(() => checkSignedTx("AAAA", prepared, me)).toThrow(/not a Solana transaction/);
+});

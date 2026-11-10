@@ -1,13 +1,17 @@
-// Connect and manage a user's Solana vault (the mandate program, devnet only). The server makes a fresh
-// trading key and keeps it sealed. The user's OWN wallet signs every transaction that opens the vault,
-// moves money in or out, changes limits or revokes the key: the API only builds those transactions
-// (unsigned, the user pays the fee) and can relay them once signed. The trading key can swap inside
-// the user's on-chain limits and nothing else; the user can always withdraw.
-import { PublicKey, SystemProgram } from "@solana/web3.js";
+// A user's Solana side (devnet only). Since docs/VAULT.md V2 the server holds no key: a live Solana trade
+// is a swap from a key in the user's device vault, prepared here and signed there (services/executor
+// sign.ts). This file reports where that stands (solStatus), quotes the pool, and still serves the OWNER'S
+// OWN transactions for a mandate vault opened before V2: deposit, withdraw, limits, pause, revoke. Those are
+// built unsigned, signed by the owner's wallet and relayed.
+//
+// What is gone: opening a vault (it sealed a trading key on the server) and "resume" (it named tome's
+// trading key, which no longer exists). The mandate trading path is not reachable from the API any more;
+// the on-chain program and packages/sol are untouched, and royalties still settle through them.
+import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
 import { one, q, config } from "@tome/db";
-import { KeyError, assertDevnet, keyState, liveAccount, newSolAgent, seal, solAccount, solClient, solUsd } from "@tome/executor";
-import { cpOut, mandatePda, minOut, vaultPda, type Limits, type MandateState, type Terms } from "@tome/sol";
+import { KeyError, assertDevnet, keyState, liveAccount, noKeyMessage, solAccount, solClient, solUsd } from "@tome/executor";
+import { cpOut, minOut, type Limits, type MandateState } from "@tome/sol";
 import { market } from "@tome/signals";
 
 const Address = z.string().refine((s) => { try { return new PublicKey(s).toBase58() === s; } catch { return false; } }, "not a Solana address");
@@ -22,13 +26,6 @@ export const LimitsInput = z.object({
   maxTradesPerWindow: z.number().int().positive(),
   expiryTs: z.number().int().nonnegative().default(0),
 });
-export const ConnectInput = z.object({
-  owner: Address,
-  depositLamports: Lamports,
-  limits: LimitsInput,
-  royaltyBps: z.number().int().nonnegative().optional(),
-});
-
 const str = (v: bigint) => v.toString();
 const limitsOut = (l: Limits) => ({ ...l, maxInPerTrade: str(l.maxInPerTrade), windowCap: str(l.windowCap) });
 
@@ -63,110 +60,28 @@ function view(m: MandateState, su: number | null) {
 export async function solStatus(userId: string) {
   const network = await config<string>("sol.network");
   if (network !== "devnet") return { network, connected: false, ready: false, why: `Solana trading runs on devnet only (sol.network is ${network})` };
-  // an imported Solana key (Keys page) comes first: it trades from its own wallet, no vault
+  // a registered Solana key trades from its own wallet; the device signs each swap
   let live: any;
   try { live = await liveAccount(userId, "solana", "devnet"); } catch (e) {
     if (!(e instanceof KeyError)) throw e;
     return { network, connected: true, ready: false, why: e.message };
   }
   if (live && keyState(live) === "on") {
-    const key = { id: live.trade_key_id, label: live.key_label, kind: live.key_kind };
+    const key = { id: live.trade_key_id, label: live.key_label, kind: live.key_kind, address: live.key_address, location: live.key_location };
     let lamports: number;
     try { lamports = await solClient().conn.getBalance(new PublicKey(live.address)); } catch { return { network, connected: true, ready: false, why: "Solana devnet is not reachable right now", owner: live.address, key }; }
     const reserve = Number(await config<number>("sol.direct_fee_reserve_lamports"));
     return { network, connected: true, ready: lamports > reserve, why: lamports > reserve ? null : "this Solana key holds too little SOL to trade and pay fees", owner: live.address, key, balanceLamports: String(lamports), balanceSol: lamports / 1e9 };
   }
+  // a vault from before V2 is shown so its owner can withdraw; nothing can trade it (tome holds no key for it)
   const a = await row(userId);
-  if (!a) return { network, connected: false, ready: false, why: "Import a Solana key in Keys and switch it on before trading live." };
-  const c = solClient();
+  if (!a?.mandate_opened_at) return { network, connected: false, ready: false, why: noKeyMessage("solana") };
+  const why = `${noKeyMessage("solana")} Your older vault cannot trade any more; you can withdraw from it.`;
   let m: MandateState | null;
-  try { m = await c.mandate(new PublicKey(a.mandate)); } catch { return { network, connected: Boolean(a.mandate_opened_at), ready: false, why: "Solana devnet is not reachable right now", mandate: a.mandate, owner: a.address }; }
-  if (!m) return { network, connected: false, pending: true, ready: false, why: "the vault is not open on chain yet: sign the open transaction, then finish", mandate: a.mandate, owner: a.address, agent: a.agent_address };
-  const [agentLamports, su, minAgent] = await Promise.all([
-    c.conn.getBalance(new PublicKey(a.agent_address)),
-    solUsd().catch(() => null),
-    config<number>("sol.min_agent_lamports"),
-  ]);
-  const tokens = await Promise.all(m.limits.mints.map(async (mint) => {
-    const [raw, pool] = await Promise.all([c.vaultTokens(new PublicKey(m!.address), new PublicKey(mint)), c.pool(new PublicKey(mint))]);
-    return { mint, amountRaw: str(raw), decimals: pool?.decimals ?? null, amount: pool ? Number(raw) / 10 ** pool.decimals : null, tradeable: Boolean(pool) };
-  }));
-  const confirmed = Boolean(a.mandate_opened_at);
-  const expired = m.limits.expiryTs !== 0 && Date.now() / 1000 >= m.limits.expiryTs;
-  const why =
-    !confirmed ? "finish connecting: the vault is open on chain but not confirmed with tome yet"
-    : m.agent !== a.agent_address || m.revoked ? "tome's trading key is revoked on this vault; resume it to trade"
-    : m.limits.paused ? "the vault is paused"
-    : expired ? "the vault's trading permission has expired"
-    : agentLamports < minAgent ? "tome's trading key is out of SOL for network fees"
-    : m.equity === 0n ? "the vault holds no SOL"
-    : null;
-  return {
-    network, connected: confirmed, pending: !confirmed, ready: why === null, why, ...view(m, su),
-    solUsd: su, solUsdSource: su === null ? null : `Hyperliquid SOL mark (${market.network})`,
-    agentLamports, agentCanPayFees: agentLamports >= minAgent, tokens,
-  };
-}
-
-/** Step 1: a fresh trading key and the unsigned transaction that opens the vault with the user's limits. */
-export async function solConnectStart(userId: string, input: z.infer<typeof ConnectInput>) {
-  await assertDevnet();
-  const c = solClient();
-  const existing = await row(userId, input.owner);
-  if (existing?.mandate_opened_at && existing.mandate) {
-    const m = await c.mandate(new PublicKey(existing.mandate));
-    if (m) throw new Error("this wallet already has a tome vault; change its limits, deposit or resume it instead of opening another");
-  }
-  const [minDeposit, agentFee, perf, interval, feeTo, defRoyalty, maxRoyalty, onchain] = await Promise.all([
-    config<number>("sol.min_deposit_lamports"), config<number>("sol.agent_fee_lamports"), config<number>("sol.perf_fee_bps"),
-    config<number>("sol.settle_interval_secs"), config<string>("sol.fee_to"), config<number>("royalty.default_bps"), config<number>("royalty.max_bps"), c.config(),
-  ]);
-  if (input.depositLamports < BigInt(minDeposit)) throw new Error(`the first deposit must be at least ${minDeposit / 1e9} SOL`);
-  const royaltyCap = Math.min(maxRoyalty, onchain.maxRoyaltyBps);
-  const royaltyBps = input.royaltyBps ?? Math.min(defRoyalty, royaltyCap);
-  if (royaltyBps > royaltyCap) throw new Error(`the idea royalty can be at most ${royaltyCap / 100}%`);
-  const limits = await toLimits(input.limits);
-  const terms: Terms = { perfFeeBps: perf, royaltyBps, settleIntervalSecs: interval };
-  const owner = new PublicKey(input.owner);
-  const agent = newSolAgent();
-  const mandateId = BigInt(Date.now());
-  const mandate = mandatePda(owner, mandateId);
-  await q(
-    `insert into accounts (user_id, venue, network, address, agent_address, agent_key_enc, mandate, mandate_id, mandate_opened_at)
-     values ($1,'solana','devnet',$2,$3,$4,$5,$6,null)
-     on conflict (user_id, venue, network, address) do update set agent_address = excluded.agent_address, agent_key_enc = excluded.agent_key_enc,
-       mandate = excluded.mandate, mandate_id = excluded.mandate_id, mandate_opened_at = null`,
-    [userId, input.owner, agent.address, seal(agent.secretKey), mandate.toBase58(), mandateId.toString()],
-  );
-  const ixs = [
-    // SOL for the trading key's network fees; it is the only money that key ever holds
-    SystemProgram.transfer({ fromPubkey: owner, toPubkey: new PublicKey(agent.address), lamports: agentFee }),
-    await c.openIx({ user: owner, mandateId, agent: new PublicKey(agent.address), feeTo: new PublicKey(feeTo), limits, terms, deposit: input.depositLamports }),
-  ];
-  const built = await c.unsignedTx(owner, ixs);
-  return {
-    network: "devnet", ...built, mandate: mandate.toBase58(), vault: vaultPda(mandate).toBase58(), mandateId: mandateId.toString(),
-    agent: agent.address, agentFeeLamports: agentFee, depositLamports: str(input.depositLamports), feeTo, terms, limits: limitsOut(limits),
-    summary: [
-      `Opens your vault with ${Number(input.depositLamports) / 1e9} SOL. Only you can withdraw from it, at any time.`,
-      `Lets tome's trading key swap up to ${Number(limits.maxInPerTrade) / 1e9} SOL per trade and ${Number(limits.windowCap) / 1e9} SOL per ${limits.windowSecs} seconds, in ${limits.anyMint ? "any token" : `${limits.mints.length} allowed token(s)`}. It cannot withdraw or send funds.`,
-      `Sends ${agentFee / 1e9} SOL to that key for network fees.`,
-      `On profit above your previous high: ${perf / 100}% performance fee, and up to ${royaltyBps / 100}% to authors of ideas your trades used.`,
-    ],
-  };
-}
-
-/** Step 2: after the user's wallet sent the open transaction, check the vault on chain and record it. */
-export async function solConnectFinish(userId: string, owner: string) {
-  await assertDevnet();
-  const a = await row(userId, owner);
-  if (!a?.mandate) throw new Error("start connecting first");
-  const m = await solClient().mandate(new PublicKey(a.mandate));
-  if (!m) throw new Error("the vault is not on chain yet; send the signed open transaction, then try again");
-  if (m.user !== a.address) throw new Error("this vault belongs to another wallet");
-  if (m.revoked || m.agent !== a.agent_address) throw new Error("the vault does not name tome's trading key for this account");
-  await q("update accounts set mandate_opened_at = coalesce(mandate_opened_at, now()) where id = $1", [a.id]);
-  return solStatus(userId);
+  try { m = await solClient().mandate(new PublicKey(a.mandate)); } catch { return { network, connected: false, ready: false, why, mandate: a.mandate, owner: a.address }; }
+  if (!m) return { network, connected: false, ready: false, why: noKeyMessage("solana") };
+  const su = await solUsd().catch(() => null);
+  return { network, connected: false, ready: false, why, legacyVault: true, ...view(m, su), solUsd: su, solUsdSource: su === null ? null : `Hyperliquid SOL mark (${market.network})` };
 }
 
 async function opened(userId: string) {
@@ -187,7 +102,6 @@ export const TxInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("limits"), limits: LimitsInput }),
   z.object({ kind: z.literal("pause"), paused: z.boolean() }),
   z.object({ kind: z.literal("revoke") }),
-  z.object({ kind: z.literal("resume") }),
   z.object({ kind: z.literal("add-mint"), mint: Address }),
 ]);
 
@@ -230,11 +144,7 @@ export async function solBuildTx(userId: string, input: z.infer<typeof TxInput>)
       break;
     case "revoke":
       ix = await c.revokeIx(owner, mandate);
-      summary = "Removes tome's trading key from your vault. Nothing can trade it until you add a key again. You can still withdraw.";
-      break;
-    case "resume":
-      ix = await c.setAgentIx(owner, mandate, new PublicKey(a.agent_address));
-      summary = "Lets tome's trading key trade your vault again, within your limits. It still cannot withdraw.";
+      summary = "Removes the old trading key from your vault. You can still withdraw.";
       break;
     case "add-mint":
       ix = await c.addMintIx(owner, mandate, new PublicKey(input.mint));

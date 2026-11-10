@@ -3,8 +3,11 @@
 import { test, expect, beforeAll } from "vitest";
 import { execSync } from "node:child_process";
 import { q, one, config } from "@tome/db";
-import { approveTrade, rejectTrade, killAll } from "@tome/executor";
-import { tickStrategy, watchPositions, killStrategy } from "../src/engine.ts";
+import { approveTrade as approveAny, rejectTrade, killAll, getTrade, type TradeView } from "@tome/executor";
+import { tickStrategy, watchPositions, killStrategy, reconcilePositions } from "../src/engine.ts";
+
+// practice requests never ask for a signature, so approve answers with the request itself
+const approveTrade = async (...a: Parameters<typeof approveAny>) => (await approveAny(...a)) as TradeView;
 
 const events: any[] = [];
 const notify = (_u: string, e: any) => events.push(e);
@@ -162,4 +165,84 @@ test("kill closes what the strategy holds and stops it", async () => {
   expect(note).toMatch(/closed ETH/);
   expect((await one<any>("select status from strategies where id = $1", [s.id])).status).toBe("stopped");
   expect(await one("select 1 from positions where strategy_id = $1 and closed_at is null", [s.id])).toBeNull();
+}, 30_000);
+
+// ---- docs/VAULT.md V2: the server holds no key, so the engine cannot close a live position itself
+
+/** A registered signer (public data only) with one live Hyperliquid position on its account. */
+async function livePosition(over: { exitsOnVenue: boolean; stop: number | null; target: number | null; entry?: number; strategyId?: string }) {
+  const address = "0x" + [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const key = await one<{ id: string }>("insert into trade_keys (user_id, kind, label, network, address, location, enabled, proven_at) values ($1,'evm_pk','Engine test key','hyperliquid:testnet',$2,'extension',true,now()) returning id", [userId, address]);
+  const acct = await one<{ id: string }>("insert into accounts (user_id, venue, network, address, agent_address, trade_key_id) values ($1,'hyperliquid','testnet',$2,$2,$3) returning id", [userId, address, key!.id]);
+  const pos = await one<any>(
+    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd, opened_at, exits_on_venue)
+     values ($1,$2,'live','hyperliquid','ETH','long',$3,0.01,$4,$5,25, now() - interval '1 minute', $6) returning *`,
+    [over.strategyId ?? null, acct!.id, over.entry ?? 2500, over.stop, over.target, over.exitsOnVenue],
+  );
+  return { address, keyId: key!.id, accountId: acct!.id, pos };
+}
+const closeRequests = (positionId: string) => q<any>(`select * from trade_requests where kind = 'close' and "order"->'position_ids' ? $1 order by created_at`, [positionId]);
+
+test("a live Hyperliquid position with its exits on the exchange is never closed by the watcher; the reconciler records the exchange's fill", async () => {
+  // a strategy that has used its only run and holds just this position
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status, runs) values ($1,$2,'live','running',1) returning *", [userId, JSON.stringify(draft())]);
+  // the stop sits far above any ETH price, so a watcher that looked at it would fire
+  const { address, pos } = await livePosition({ exitsOnVenue: true, stop: 1e9, target: 2e9, strategyId: s.id });
+  const before = events.length;
+  await watchPositions(notify);
+  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).toBeNull();
+  expect((await closeRequests(pos.id)).length).toBe(0);
+  expect(events.slice(before).some((e) => e.positionId === pos.id)).toBe(false);
+
+  // the exchange's stop (at 2445) filled a little under its trigger: the engine reads the fill (public data, no key) and records it
+  await q("update positions set stop_px = 2445, target_px = 2600 where id = $1", [pos.id]);
+  const fill = { coin: "ETH", px: "2440.5", sz: "0.01", side: "A", time: Date.now(), startPosition: "0.01", dir: "Close Long", closedPnl: "-0.595", hash: "0x0", oid: 555, crossed: true, fee: "0.01", tid: Date.now() };
+  const fills = async (_n: unknown, a: string) => (a === address ? [fill] : []) as any;
+  expect(await reconcilePositions(notify, { fills }, true)).toBe(1);
+  const closed = await one<any>("select * from positions where id = $1", [pos.id]);
+  expect(closed.closed_at).not.toBeNull();
+  expect(Number(closed.exit_px)).toBe(2440.5);
+  expect(Number(closed.pnl_usd)).toBeCloseTo((2440.5 - 2500) * 0.01, 6);
+  expect(events.slice(before).find((e) => e.type === "exit" && e.positionId === pos.id)).toMatchObject({ strategyId: s.id, reason: "stop" });
+  expect((await fresh(s.id)).status).toBe("done"); // its run is used and nothing is open any more
+  // the same fill is not counted twice
+  expect(await reconcilePositions(notify, { fills }, true)).toBe(0);
+}, 30_000);
+
+test("a live position whose exits are not on the exchange: a hit stop raises one urgent close request, because only a device can sign it", async () => {
+  const { pos, keyId } = await livePosition({ exitsOnVenue: false, stop: 1e9, target: null });
+  const before = events.length;
+  await watchPositions(notify);
+  await watchPositions(notify); // the next tick does not ask again
+  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).toBeNull();
+  const reqs = await closeRequests(pos.id);
+  expect(reqs.length).toBe(1);
+  expect(reqs[0]).toMatchObject({ status: "pending", urgent: true, source: "system", kind: "close" });
+  expect(reqs[0].order.reason).toBe("stop");
+  expect(reqs[0].plan).toMatch(/Only a device that holds its key can sign the close/);
+  const asked = events.slice(before).filter((e) => e.type === "trade_request" && e.requestId === reqs[0].id);
+  expect(asked.length).toBe(1);
+  expect(asked[0]).toMatchObject({ urgent: true, kind: "close", mode: "live" });
+  // turned down: the engine does not ask again at once (trade.reask_cooldown_secs)
+  await rejectTrade(reqs[0].id, userId, { notify });
+  await watchPositions(notify);
+  expect((await closeRequests(pos.id)).length).toBe(1);
+  // with the key switched off no device may be asked: the watcher reports it instead of asking
+  await q("update trade_requests set decided_at = now() - interval '1 day' where id = $1", [reqs[0].id]);
+  await q("update trade_keys set enabled = false where id = $1", [keyId]);
+  await watchPositions(notify);
+  expect((await closeRequests(pos.id)).length).toBe(1);
+  await q("update positions set closed_at = now() where id = $1", [pos.id]);
+}, 30_000);
+
+test("stopping a strategy that holds a live position stops it at once and asks a device to sign the close", async () => {
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'live','running') returning *", [userId, JSON.stringify(draft())]);
+  const { pos } = await livePosition({ exitsOnVenue: true, stop: 2400, target: 2600, strategyId: s.id });
+  const note = await killStrategy(s.id, userId, notify);
+  expect(note).toMatch(/1 live position needs a signature from a device that holds the key/);
+  expect((await fresh(s.id)).status).toBe("stopped");
+  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).toBeNull();
+  const [req] = await closeRequests(pos.id);
+  expect((await getTrade(req.id, userId))!).toMatchObject({ kind: "close", urgent: true, status: "pending" });
+  await q("update positions set closed_at = now() where id = $1", [pos.id]);
 }, 30_000);

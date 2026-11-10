@@ -1,5 +1,5 @@
 // Live cards the assistant answers with. Every number here comes from a tool result or the API.
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd, webLink } from "./api";
 
 export type Card = { kind: string; data: any };
@@ -288,14 +288,46 @@ const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); retu
 const bps = (n: number) => `${(n / 100).toFixed(2)}%`;
 
 /**
+ * What signs a live trade (docs/VAULT.md V2). tome's server holds no key: approving a live request returns
+ * the exact payload to sign, a key in the vault on this device signs it, and the signed payload goes back.
+ * The host app (the extension panel, the web app) provides this object through SignerContext or the card's
+ * `signer` prop. Without one, a live request cannot be approved from this device and the card says so.
+ */
+export interface TradeSigner {
+  /** a vault holding a key is unlocked on this device */
+  ready: boolean;
+  /** why not, in plain words, when `ready` is false (for example "Unlock your key vault to approve") */
+  lockedReason?: string;
+  /** whether this device's vault holds the key at this address; when absent the card assumes it does */
+  holds?: (keyAddress: string) => boolean;
+  /**
+   * Sign the payload approve returned (`sign`; `summary` says in plain words what it is) and return the body
+   * for POST /api/trades/:id/submit: Hyperliquid { signature: {r,s,v}, pre?: [{r,s,v}], post?: [{r,s,v}] },
+   * Solana { signedTxBase64 }. Reject the promise when the user declines or the vault is locked.
+   */
+  sign: (sign: any, summary: string[]) => Promise<Record<string, unknown>>;
+}
+/** Default: no signer. Practice requests work everywhere; live ones need a host that provides one. */
+export const SignerContext = createContext<TradeSigner | null>(null);
+
+const keyShort = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}..${a.slice(-2)}` : a);
+
+/**
  * tome asks before every trade. This card is the ask: the resolved order, the price when it was asked,
  * the stop and target that approving pre-approves, the plan, and a countdown. Approve and Reject call the
  * API directly (no chat turn, no model). It keeps reading the request, so one answered somewhere else
  * (another tab, the extension) or expired updates here too. Every figure comes from the stored request.
+ *
+ * Practice: Approve fills at once. Live: Approve asks the API for the payload, the signer signs it on this
+ * device ("Signing"), the card posts it back ("Sending"), then shows the fill. With no signer, or one that
+ * is not ready, the card says why and never calls approve for a live request.
  */
-export function TradeRequest({ id, initial, onSettled }: { id: string; initial?: any; onSettled?: (status: string) => void }) {
+export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null }) {
+  const ctxSigner = useContext(SignerContext);
+  const signer = signerProp === undefined ? ctxSigner : signerProp;
   const [t, setT] = useState<any>(initial ?? null);
-  const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
+  const [busy, setBusy] = useState<"approve" | "signing" | "sending" | "reject" | null>(null);
+  const [signing, setSigning] = useState<string[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   // the countdown runs on the server's clock: this is how far this device's clock is from it
@@ -320,15 +352,37 @@ export function TradeRequest({ id, initial, onSettled }: { id: string; initial?:
   const name = sol ? shortAddr(String(o.market)) : String(o.market);
   const left = new Date(t.expiresAt).getTime() - (now + skew.current);
   const total = new Date(t.expiresAt).getTime() - new Date(t.createdAt).getTime();
-  const sending = busy === "approve" || status === "approved";
+  const live = o.mode === "live";
+  // approved and prepared, but no device has signed it yet (this one failed to, or another one approved)
+  const unsigned = status === "approved" && t.awaitingSignature === true && busy === null;
+  const sending = busy === "approve" || busy === "signing" || busy === "sending" || (status === "approved" && !unsigned);
+  const keyAddress: string | null = t.keyAddress ?? o.key_address ?? null;
+  // why this device cannot sign a live request, or null when it can
+  const cannotSign = !live ? null
+    : !signer || (keyAddress && signer.holds && !signer.holds(keyAddress)) ? `This device does not hold the key${keyAddress ? ` for ${keyShort(keyAddress)}` : ""}`
+    : !signer.ready ? signer.lockedReason ?? "Unlock your key vault to approve"
+    : null;
   const act = async (what: "approve" | "reject") => {
+    if (what === "approve" && cannotSign) return; // a live request is never approved from a device that cannot sign it
     setBusy(what); setErr(null);
-    try { take(await api(`/api/trades/${id}/${what}`, { body: {} })); } catch (e) { setErr((e as Error).message); await load(); } finally { setBusy(null); }
+    try {
+      const r: any = await api(`/api/trades/${id}/${what}`, { body: {} });
+      if (r?.status !== "sign") { take(r); return; }
+      // live: the server prepared the payload; the key on this device signs it, then it goes back
+      if (r.trade) take(r.trade);
+      setSigning(Array.isArray(r.summary) ? r.summary : []);
+      setBusy("signing");
+      const body = await signer!.sign(r.sign, Array.isArray(r.summary) ? r.summary : []);
+      setBusy("sending");
+      take(await api(`/api/trades/${id}/submit`, { body }));
+    } catch (e) { setErr((e as Error).message); await load(); } finally { setBusy(null); setSigning(null); }
   };
+  const exitsWord = ex.stop_pct != null && ex.target_pct != null ? "stop and target" : ex.stop_pct != null ? "stop" : "target";
   const title = isClose ? `Close ${name}${o.side ? ` ${o.side}` : ""}` : sol ? `Buy ${name}` : `${o.side === "short" ? "Short" : "Long"} ${name}${o.leverage ? ` ${o.leverage}x` : ""}`;
   const from = t.source === "strategy" ? `Strategy${t.name ? `: ${t.name}` : ""}` : t.source === "agent" ? `Agent${t.name ? `: ${t.name}` : ""}` : "From this chat";
-  const chip = status === "pending" ? (left > 0 ? <span className="chip warn">Waiting for you</span> : <span className="chip">Expired</span>)
-    : status === "approved" ? <span className="chip info">Sending</span>
+  const chip = status === "pending" ? (left > 0 ? <span className="chip warn">{t.urgent ? "Needs your signature" : "Waiting for you"}</span> : <span className="chip">Expired</span>)
+    : unsigned ? <span className="chip warn">Needs a signature</span>
+    : status === "approved" ? <span className="chip info">{busy === "signing" ? "Signing" : "Sending"}</span>
     : status === "executed" ? <span className="chip good">{isClose ? "Closed" : res.status === "practice" ? "Practice fill" : "Filled"}</span>
     : status === "failed" ? <span className="chip bad">Not placed</span>
     : status === "rejected" ? <span className="chip">Rejected</span> : <span className="chip">Expired</span>;
@@ -366,12 +420,23 @@ export function TradeRequest({ id, initial, onSettled }: { id: string; initial?:
       </dl>
       <div className="trade-plan" title={t.plan}>{t.plan}</div>
       {!isClose && (ex.stop_pct != null || ex.target_pct != null) && status === "pending" && left > 0 && (
-        <div className="trade-note faint small">Approving also approves the {ex.stop_pct != null && ex.target_pct != null ? "stop and target" : ex.stop_pct != null ? "stop" : "target"} above. They act without asking again.</div>
+        <div className="trade-note faint small">
+          {!live ? `Approving also approves the ${exitsWord} above. They act without asking again.`
+            : sol ? "Stops and targets on Solana only fire while a device holding this key is open."
+            : ex.on_venue ? `Approving also places the ${exitsWord} above on Hyperliquid, so ${exitsWord === "stop and target" ? "they fire" : "it fires"} with this device off.`
+            : `The ${exitsWord} above ${exitsWord === "stop and target" ? "are" : "is"} not placed on Hyperliquid: ${exitsWord === "stop and target" ? "they only fire" : "it only fires"} while a device holding this key is open.`}
+        </div>
       )}
+      {signing && signing.length > 0 && (
+        <div className="trade-note small" role="status">{signing.map((line, i) => <div key={i}>{line}</div>)}</div>
+      )}
+      {cannotSign && (status === "pending" && left > 0 || unsigned) && <div className="trade-note small" role="status">{cannotSign}</div>}
       <div className="actions-row">
-        {status === "pending" && left > 0 || sending ? (
+        {status === "pending" && left > 0 || sending || unsigned ? (
           <>
-            <button className="btn primary" disabled={busy !== null || sending} onClick={() => act("approve")}>{sending ? "Sending" : "Approve"}</button>
+            <button className="btn primary" disabled={busy !== null || sending || cannotSign !== null} onClick={() => act("approve")}>
+              {busy === "signing" ? "Signing" : sending ? "Sending" : unsigned ? "Sign and send" : "Approve"}
+            </button>
             {!sending && <button className="btn" disabled={busy !== null} onClick={() => act("reject")}>Reject</button>}
             <span className="grow" />
             {!sending && (

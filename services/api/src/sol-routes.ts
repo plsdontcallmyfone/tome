@@ -1,8 +1,9 @@
-// Solana vault routes (docs/BACKEND.md B1). The server builds unsigned transactions; the user's wallet
-// signs them. See sol.ts.
+// Solana routes: status, a pool quote, and the owner's own transactions for a vault opened before
+// docs/VAULT.md V2 (the server builds them unsigned; the owner's wallet signs). Opening a vault is gone:
+// it sealed a trading key on the server. See sol.ts.
 import http from "node:http";
 import { z } from "zod";
-import { ConnectInput, TxInput, solBuildTx, solConnectFinish, solConnectStart, solQuote, solStatus, solSubmit } from "./sol.ts";
+import { TxInput, solBuildTx, solQuote, solStatus, solSubmit } from "./sol.ts";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 
@@ -17,12 +18,7 @@ export function solRoutes(json: Json, body: (req: http.IncomingMessage) => Promi
   };
   const r: [string, RegExp, H][] = [
     ["GET", /^\/api\/sol\/status$/, guard(async (_q, res, c) => { json(res, 200, await solStatus(c.userId)); })],
-    ["POST", /^\/api\/sol\/connect$/, guard(async (req, res, c) => { json(res, 200, await solConnectStart(c.userId, ConnectInput.parse(await body(req)))); })],
-    ["POST", /^\/api\/sol\/connect\/finish$/, guard(async (req, res, c) => {
-      const b = z.object({ owner: z.string().min(32).max(44) }).parse(await body(req));
-      json(res, 200, await solConnectFinish(c.userId, b.owner));
-    })],
-    // body: { kind: deposit | withdraw | withdraw-token | limits | pause | revoke | resume | add-mint, ... }
+    // body: { kind: deposit | withdraw | withdraw-token | limits | pause | revoke | add-mint, ... }
     ["POST", /^\/api\/sol\/tx$/, guard(async (req, res, c) => { json(res, 200, await solBuildTx(c.userId, TxInput.parse(await body(req)))); })],
     ["POST", /^\/api\/sol\/submit$/, guard(async (req, res) => {
       const b = z.object({ signedTx: z.string().min(100).max(4000) }).parse(await body(req));

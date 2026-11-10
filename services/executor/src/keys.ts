@@ -1,50 +1,36 @@
-// Keys at rest: AES-256-GCM under the key in TOME_KEY_ENC_FILE (default ~/.config/tome/key-enc).
-// What is stored: the keys a user imported on the Keys page (docs/KEYS.md N4: Hyperliquid API keys, EVM and
-// Solana private keys), and the agent keys tome made for older connections. The rule that replaced "a
-// user's main key never reaches the server": the server holds imported keys sealed, only the fixed trade
-// code paths in this package unseal them, there is no transfer or withdraw code path, and the model never
-// sees a key or builds a transaction. Never log, print or return what seal() takes or unseal() gives.
-import crypto from "node:crypto";
-import fs from "node:fs";
-import os from "node:os";
-import { secp256k1 } from "@noble/curves/secp256k1";
-import { Keypair } from "@solana/web3.js";
-import { privateKeyToAddress } from "@tome/hl";
+// There are no keys here (docs/VAULT.md V2).
+//
+// tome's server never receives, stores or uses a user's private key. Keys live in a password-locked vault
+// on the user's device (packages/vault). The server prepares an order, the device signs it when the user
+// approves, and the server relays the signed order after checking that the registered key signed exactly
+// what was prepared (sign.ts). The sealing code that used to live in this file (AES-256-GCM under
+// ~/.config/tome/key-enc) is gone, together with the Hyperliquid agent keys and Solana vault trading keys
+// tome used to make; migration 0018 wiped what was stored and dropped the columns. tome's own keys (the
+// attestor, the receipts signer) are files under ~/.config/tome and never came through here.
+//
+// What remains is the guard every route that takes a body about keys runs: nothing that looks like a
+// private key is accepted, whatever field it arrives in. Never log or echo what this function inspects.
 
-function encKey(): Buffer {
-  const f = process.env.TOME_KEY_ENC_FILE ?? `${os.homedir()}/.config/tome/key-enc`;
-  const k = Buffer.from(fs.readFileSync(f, "utf8").trim(), "base64");
-  if (k.length !== 32) throw new Error("key-enc must be 32 bytes base64");
-  return k;
+export const NO_KEYS = "tome never accepts private keys. Keep the key in your device vault.";
+
+const SECRET_FIELD = /^(secret|secretkey|secret_key|privatekey|private_key|key|mnemonic|seed|seedphrase|seed_phrase)$/i;
+const HEX_KEY = /^(?:0x)?[0-9a-fA-F]{64}$/;
+const B58_KEY = /^[1-9A-HJ-NP-Za-km-z]{87,88}$/;
+
+/**
+ * True when a request body carries something that is, or is named like, a private key: a field called
+ * secret / privateKey / key (and their spellings), a 64 hex character string (an EVM key), an 87 or 88
+ * character base58 string (a Solana secret key), or a list of 64 bytes (a Solana key file). Looks at every
+ * value, however deep.
+ */
+export function hasKeyMaterial(v: unknown, depth = 0): boolean {
+  if (depth > 8) return true; // nothing tome accepts is nested this deep
+  if (typeof v === "string") { const s = v.trim(); return HEX_KEY.test(s) || B58_KEY.test(s) || (s.startsWith("[") && byteList(s)); }
+  if (Array.isArray(v)) return (v.length === 64 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) || v.some((x) => hasKeyMaterial(x, depth + 1));
+  if (v && typeof v === "object") return Object.entries(v as Record<string, unknown>).some(([k, x]) => SECRET_FIELD.test(k) || hasKeyMaterial(x, depth + 1));
+  return false;
 }
 
-export function seal(plain: string): Buffer {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv("aes-256-gcm", encKey(), iv);
-  const ct = Buffer.concat([c.update(plain, "utf8"), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), ct]);
-}
-
-export function unseal(sealed: Buffer): string {
-  const iv = sealed.subarray(0, 12), tag = sealed.subarray(12, 28), ct = sealed.subarray(28);
-  const d = crypto.createDecipheriv("aes-256-gcm", encKey(), iv);
-  d.setAuthTag(tag);
-  return Buffer.concat([d.update(ct), d.final()]).toString("utf8");
-}
-
-/** A fresh Hyperliquid agent (API wallet) key. Never reuse an agent address (HL replay rule). */
-export function newEvmAgent(): { address: string; privateKey: string } {
-  const sk = secp256k1.utils.randomPrivateKey();
-  const privateKey = "0x" + Buffer.from(sk).toString("hex");
-  return { address: privateKeyToAddress(privateKey).toLowerCase(), privateKey };
-}
-
-/** A fresh Solana trading key for one user's mandate. The secret is the 64-byte key, base64, sealed at rest. */
-export function newSolAgent(): { address: string; secretKey: string } {
-  const kp = Keypair.generate();
-  return { address: kp.publicKey.toBase58(), secretKey: Buffer.from(kp.secretKey).toString("base64") };
-}
-
-export function solAgentFromSealed(sealed: Buffer): Keypair {
-  return Keypair.fromSecretKey(Uint8Array.from(Buffer.from(unseal(sealed), "base64")));
+function byteList(s: string): boolean {
+  try { const a: unknown = JSON.parse(s); return Array.isArray(a) && a.length === 64 && a.every((n) => Number.isInteger(n) && n >= 0 && n <= 255); } catch { return false; }
 }

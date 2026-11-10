@@ -1,5 +1,7 @@
 # tome: no wallet, connect-browser sign-in, imported keys, ask-then-execute
 
+**Superseded in part, 2026-11-10 (docs/VAULT.md).** The owner decided the same day that tome's server must never hold a key. What N4 built (keys imported over the API and stored sealed on the server) and the server-side signing in N5 are replaced: keys live in a password-locked vault on the user's device, the server keeps a public signer registry, prepares each order, and relays it once the device has signed. Status V2 (server side): done, migration 0018 wiped every stored key. Read docs/VAULT.md and CLAUDE.md ("Trading keys", "Trade requests") for how it works now; the N4 and N5 text below is kept as the record of what was built first.
+
 ## Context
 
 The owner changed direction on 2026-11-10:
@@ -11,7 +13,7 @@ The owner changed direction on 2026-11-10:
 - **On-chain orders take the best route** for fees and slippage.
 - **Opening screen:** a blocky pixel field that spreads open, blue on white, with a neutral clearing for the name or logo and Connect. Same on the extension and the web.
 
-This reverses two written rules ("a user's main key never reaches the server", "agent keys can trade, never withdraw"). They are replaced by: the server holds imported keys encrypted, only fixed trade code paths can use them, there is no transfer or withdraw code path, and the model never sees a key or builds a transaction.
+This reverses two written rules ("a user's main key never reaches the server", "agent keys can trade, never withdraw"). They are replaced by: the server holds imported keys encrypted, only fixed trade code paths can use them, there is no transfer or withdraw code path, and the model never sees a key or builds a transaction. (Replaced again by docs/VAULT.md: the server never receives a private key.)
 
 ## Phases (each ends with tests passing and a commit)
 

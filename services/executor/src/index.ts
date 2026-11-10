@@ -5,3 +5,5 @@ export * from "./sol.ts";
 export * from "./guard.ts";
 export * from "./request.ts";
 export * from "./live-account.ts";
+export * from "./sign.ts";
+export * from "./reconcile.ts";

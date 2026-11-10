@@ -374,6 +374,23 @@ export class MandateClient {
     }
   }
 
+  /**
+   * Send a transaction a device signed, only if it is exactly the one tome prepared and `signer` signed it
+   * (checkSignedTx). Waits for confirmation and returns the signature.
+   */
+  async submitExact(signedBase64: string, preparedBase64: string, signer: string): Promise<string> {
+    const tx = checkSignedTx(signedBase64, preparedBase64, signer);
+    try {
+      const sig = await this.conn.sendRawTransaction(tx.serialize(), { skipPreflight: false });
+      const latest = await this.conn.getLatestBlockhash("confirmed");
+      const res = await this.conn.confirmTransaction({ signature: sig, blockhash: tx.recentBlockhash ?? latest.blockhash, lastValidBlockHeight: tx.lastValidBlockHeight ?? latest.lastValidBlockHeight }, "confirmed");
+      if (res.value.err) throw new Error(`the transaction failed: ${JSON.stringify(res.value.err)}`);
+      return sig;
+    } catch (e) {
+      throw new Error(programError(e));
+    }
+  }
+
   /** Relay a transaction the user signed, after checking it only calls programs tome's own builders use. */
   async submitSigned(base64: string): Promise<string> {
     const tx = Transaction.from(Buffer.from(base64, "base64"));
@@ -391,6 +408,25 @@ export class MandateClient {
       throw new Error(programError(e));
     }
   }
+}
+
+/**
+ * A transaction a device signed, checked against the one tome prepared (docs/VAULT.md V2). The message
+ * must be the prepared message byte for byte, the fee payer and only signer must be `signer`, and its
+ * signature must verify. Returns the transaction ready to send. Pure: no network.
+ */
+export function checkSignedTx(signedBase64: string, preparedBase64: string, signer: string): Transaction {
+  let signed: Transaction, prepared: Transaction;
+  try { signed = Transaction.from(Buffer.from(signedBase64, "base64")); } catch { throw new Error("that is not a Solana transaction"); }
+  try { prepared = Transaction.from(Buffer.from(preparedBase64, "base64")); } catch { throw new Error("the prepared transaction could not be read"); }
+  if (!Buffer.from(signed.serializeMessage()).equals(Buffer.from(prepared.serializeMessage()))) {
+    throw new Error("the signed transaction is not the one tome prepared");
+  }
+  if (signed.feePayer?.toBase58() !== signer || signed.signatures.length !== 1 || signed.signatures[0]!.publicKey.toBase58() !== signer) {
+    throw new Error("the transaction must be signed by the registered key and nobody else");
+  }
+  if (!signed.signatures[0]!.signature || !signed.verifySignatures(true)) throw new Error("the transaction's signature does not verify for the registered key");
+  return signed;
 }
 
 const RELAY_PROGRAMS = new Set([

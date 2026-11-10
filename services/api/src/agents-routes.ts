@@ -19,7 +19,7 @@ export function agentDeps(): TickDeps {
     ready: async (userId, venue) => {
       if (venue === "solana") { const s: any = await solStatus(userId); return { ready: Boolean(s.ready), why: s.why }; }
       const s = await hlStatus(userId);
-      return { ready: Boolean(s.ready), why: s.ready ? undefined : ((s as any).why ?? "Import a Hyperliquid key in Keys and switch it on first.") };
+      return { ready: Boolean(s.ready), why: s.ready ? undefined : ((s as any).why ?? "Add a Hyperliquid key to your device vault and switch it on first.") };
     },
     recordUsage: (userId, model, purpose, usage) => recordUsage(userId, model, purpose, usage),
     usageToday,
@@ -52,7 +52,7 @@ export function agentRoutes(json: Json, body: (req: http.IncomingMessage) => Pro
     ["POST", new RegExp(`^/api/agents/${ID}/start$`), guard(async (_q, res, c, m) => { json(res, 200, { status: (await startAgent(c.userId, m[1]!, deps)).status }); })],
     ["POST", new RegExp(`^/api/agents/${ID}/stop$`), guard(async (req, res, c, m) => {
       const b = z.object({ close: z.boolean().optional() }).parse(await body(req));
-      const out = await stopAgent(c.userId, m[1]!, { close: b.close ?? false, reason: "stopped by you" });
+      const out = await stopAgent(c.userId, m[1]!, { close: b.close ?? false, reason: "stopped by you", notify });
       json(res, 200, { status: out.agent.status, closed: out.closed });
     })],
     ["POST", new RegExp(`^/api/agents/${ID}/tick$`), guard(async (_q, res, c, m) => { json(res, 200, await tickNow(c.userId, m[1]!, notify, deps)); })],

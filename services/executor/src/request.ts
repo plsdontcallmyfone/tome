@@ -1,10 +1,16 @@
-// The one gate every trade goes through (docs/KEYS.md N5): tome always asks first.
+// The one gate every trade goes through (docs/KEYS.md N5, docs/VAULT.md V2): tome always asks first.
 //
 // requestTrade / requestClose do everything slow at once (limits, the account, market metadata, size, a
-// quote) and store a row the user answers. approveTrade flips it atomically, takes one fresh price,
-// refuses when the price moved too far from the quote, and calls the executor directly. There is no model
-// call anywhere on the approve path. Stops, targets and stop-everything never come through here: they
-// were on the card the user approved and fire by themselves.
+// quote) and store a row the user answers. approveTrade flips it atomically, takes one fresh price and
+// refuses when the price moved too far from the quote. Then:
+//   - practice: the executor simulates the fill at once, as before.
+//   - live: the server holds no key, so approve only PREPARES the exact payload (sign.ts) and returns it
+//     with status "sign". The user's device signs it and posts it to submitTrade, which checks that the
+//     registered key signed exactly what was prepared, relays it and records the fill.
+// There is no model call anywhere on the approve or submit path. Closing a live position needs the same
+// signature: a stop or target tome has to act on itself, and stop-everything, raise urgent close requests
+// (closeOrAsk) instead of closing.
+import crypto from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { PublicKey } from "@solana/web3.js";
 import type { Action, Limits } from "@tome/core";
@@ -12,14 +18,16 @@ import { one, q, config } from "@tome/db";
 import { InfoClient, loadPerpMarket, type Network } from "@tome/hl";
 import { market } from "@tome/signals";
 import { cpOut } from "@tome/sol";
-import { execute, closePosition, hlBuilder, hlLiveAccount, practiceAccount, practiceSlipBps, maxSlipBps, type ExecResult } from "./execute.ts";
+import { execute, closePosition, hlLiveAccount, practiceAccount, practiceSlipBps, maxSlipBps, type ExecResult } from "./execute.ts";
 import { guardOpenOrKill, LimitError, type KillResult } from "./guard.ts";
 import { exitPrices, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill, usdOf } from "./sizing.ts";
 import { assertDevnet, markFor, poolFor, solLiveAccount, solPracticeAccount, solUsd } from "./sol.ts";
-import { keyState } from "./live-account.ts";
+import { KeyError, signRefusal } from "./live-account.ts";
+import { hlVenue, prepareClose, prepareOpen, submitClose, submitOpen, verifySubmission, SubmitError, type HlVenue, type Prepared, type SignPayload, type SubmitBody } from "./sign.ts";
 
 export type TradeNotify = (userId: string, event: Record<string, unknown>) => void;
-export type TradeSource = "chat" | "strategy" | "agent";
+/** "system": a close tome raises itself because only a device can sign it (a stop or target hit, stop everything) */
+export type TradeSource = "chat" | "strategy" | "agent" | "system";
 export type TradeStatus = "pending" | "approved" | "rejected" | "expired" | "executed" | "failed";
 
 export interface RequestInput {
@@ -48,12 +56,25 @@ export interface CloseInput {
   plan: string;
   actionId?: string;
   meta?: Record<string, unknown>;
+  /** a close that cannot wait for a thought: a stop or target hit, or stop everything. Lives for trade.urgent_ttl_secs. */
+  urgent?: boolean;
+  /** do not ask again while the last request for these positions was turned down less than trade.reask_cooldown_secs ago */
+  cooldown?: boolean;
 }
 export interface TradeDeps {
   notify?: TradeNotify;
   /** the price approve compares with the quote; tests replace it */
   price?: (order: Record<string, any>) => Promise<number>;
+  /** Hyperliquid's info reads and the relay of a signed action; tests replace it */
+  venue?: HlVenue;
 }
+
+/** What approve returns for a live request: the payload the device must sign, and what it says in plain words. */
+export interface SignRequest { status: "sign"; sign: SignPayload; summary: string[]; trade: TradeView }
+export const needsSignature = (r: TradeView | SignRequest): r is SignRequest => r.status === "sign";
+
+/** What is kept in trade_requests.prepared. `payload` is a string so the key order of a Hyperliquid action survives jsonb. */
+interface Stored { v: 1; token: string; kind: "open" | "close"; payload: string; summary: string[]; expiresAt: string; prepareMs: number; fresh?: number; drift?: number }
 
 const short = (s: string) => (s.length > 12 ? `${s.slice(0, 6)}...${s.slice(-4)}` : s);
 const money = (n: unknown) => (n !== null && Number.isFinite(Number(n)) ? `$${Number(Number(n).toFixed(2))}` : "an unset amount");
@@ -75,16 +96,23 @@ export function tradeView(r: any) {
     name: (r.meta?.name as string | undefined) ?? null, order, plan: r.plan as string, quote: r.quote, exits: r.exits, status: r.status as TradeStatus,
     expiresAt: r.expires_at, decidedAt: r.decided_at, executedAt: r.executed_at, result: r.result, latencyMs: r.latency_ms as number | null, createdAt: r.created_at,
     summary: summarize(r.kind, r.order ?? {}), serverNow: new Date().toISOString(),
+    /** a close only a device can sign, raised by a stop, a target or stop everything */
+    urgent: Boolean(r.urgent),
+    /** live requests: the registered key that must sign (null in practice) */
+    keyAddress: (r.order?.key_address as string | undefined) ?? null,
+    /** approved, the payload is prepared, and no device has signed it yet */
+    awaitingSignature: r.status === "approved" && Boolean(r.prepared) && !r.submitted_at,
+    signExpiresAt: r.status === "approved" && r.prepared && !r.submitted_at ? ((r.prepared as Stored).expiresAt ?? null) : null,
   };
 }
 export type TradeView = ReturnType<typeof tradeView>;
 
-async function insert(x: { userId: string; source: TradeSource; strategyId?: string; agentId?: string; chatId?: string; meta?: Record<string, unknown> }, kind: "open" | "close", order: unknown, plan: string, quote: unknown, exits: unknown): Promise<any> {
-  const ttl = Number(await config<number>("trade.approval_ttl_secs"));
+async function insert(x: { userId: string; source: TradeSource; strategyId?: string; agentId?: string; chatId?: string; meta?: Record<string, unknown>; urgent?: boolean }, kind: "open" | "close", order: unknown, plan: string, quote: unknown, exits: unknown): Promise<any> {
+  const ttl = Number(await config<number>(x.urgent ? "trade.urgent_ttl_secs" : "trade.approval_ttl_secs"));
   return one<any>(
-    `insert into trade_requests (user_id, source, strategy_id, agent_id, chat_id, kind, "order", plan, quote, exits, meta, expires_at)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, now() + make_interval(secs => $12)) returning *`,
-    [x.userId, x.source, x.strategyId ?? null, x.agentId ?? null, x.chatId ?? null, kind, JSON.stringify(order), planText(plan), JSON.stringify(quote), JSON.stringify(exits), JSON.stringify(x.meta ?? {}), ttl],
+    `insert into trade_requests (user_id, source, strategy_id, agent_id, chat_id, kind, "order", plan, quote, exits, meta, expires_at, urgent)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, now() + make_interval(secs => $12), $13) returning *`,
+    [x.userId, x.source, x.strategyId ?? null, x.agentId ?? null, x.chatId ?? null, kind, JSON.stringify(order), planText(plan), JSON.stringify(quote), JSON.stringify(exits), JSON.stringify(x.meta ?? {}), ttl, x.urgent === true],
   );
 }
 
@@ -92,7 +120,10 @@ function announce(row: any, notify?: TradeNotify) {
   const v = tradeView(row);
   notify?.(row.user_id, {
     type: "trade_request", requestId: row.id, source: row.source, kind: row.kind, mode: row.order.mode, strategyId: row.strategy_id, agentId: row.agent_id, name: v.name,
-    summary: v.summary, plan: row.plan, expiresAt: row.expires_at, detail: `${v.summary}. ${row.plan} Nothing trades until you approve; the request expires at ${new Date(row.expires_at).toISOString().slice(11, 19)} UTC.`,
+    urgent: Boolean(row.urgent), summary: v.summary, plan: row.plan, expiresAt: row.expires_at,
+    detail: row.urgent
+      ? `${v.summary}. ${row.plan} Open tome on a device that holds this key and approve the close; until then the position stays open.`
+      : `${v.summary}. ${row.plan} Nothing trades until you approve; the request expires at ${new Date(row.expires_at).toISOString().slice(11, 19)} UTC.`,
   });
 }
 
@@ -115,7 +146,7 @@ async function recordRefusal(x: RequestInput, why: string): Promise<void> {
 export async function requestTrade(x: RequestInput, deps: TradeDeps = {}): Promise<TradeView> {
   let row: any;
   try {
-    const built = x.action.venue === "solana" ? await resolveSol(x) : await resolveHl(x);
+    const built = x.action.venue === "solana" ? await resolveSol(x) : await resolveHl(x, deps);
     row = await insert(x, "open", built.order, x.plan, built.quote, built.exits);
   } catch (e) {
     // a second request for the same strategy action while one is still waiting is not an error worth keeping
@@ -127,7 +158,7 @@ export async function requestTrade(x: RequestInput, deps: TradeDeps = {}): Promi
   return tradeView(row);
 }
 
-async function resolveHl(x: RequestInput) {
+async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
   const a = x.action;
   if (a.venue !== "hyperliquid") throw new Error(`${a.venue} is not a venue tome trades on`);
   if (a.kind !== "open" || !a.side) throw new Error("a Hyperliquid trade request needs a side (long or short)");
@@ -136,7 +167,7 @@ async function resolveHl(x: RequestInput) {
   const ctx = await market.perp(a.market);
   if (lev > ctx.maxLeverage) throw new Error(`${a.market} allows at most ${ctx.maxLeverage}x`);
   await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: lev });
-  let accountId: string, label: string, network: string, px: number, source: string, szDecimals = ctx.szDecimals, assetIndex: number | undefined;
+  let accountId: string, label: string, network: string, px: number, source: string, szDecimals = ctx.szDecimals, assetIndex: number | undefined, keyAddress: string | null = null;
   let slip: number, estSlip: number | null = null, feeUsd: number | null = null, feeNote: string | null = null;
   if (x.mode === "practice") {
     accountId = await practiceAccount(x.userId);
@@ -148,11 +179,11 @@ async function resolveHl(x: RequestInput) {
     estSlip = slip; // a practice fill applies exactly this
   } else {
     const { net, acct } = await hlLiveAccount(x.userId);
-    await hlBuilder(acct); // an older connection must have approved the builder fee
     accountId = acct.id;
+    keyAddress = String(acct.key_address).toLowerCase();
     label = acct.key_label ? `${acct.key_label} (Hyperliquid ${short(String(acct.address))})` : `Hyperliquid ${short(String(acct.address))}`;
     network = net;
-    const info = InfoClient.forNetwork(net);
+    const info = (deps.venue ?? hlVenue).info(net);
     const m = await loadPerpMarket(info, a.market);
     assetIndex = m.assetIndex; szDecimals = m.szDecimals;
     px = Number((await info.allMids())[a.market]);
@@ -170,9 +201,10 @@ async function resolveHl(x: RequestInput) {
   const size = perpOrderSize(usd, lev, px, szDecimals);
   const ex = exitPrices(px, a.side, lev, a.stopPct, a.targetPct);
   return {
-    order: { venue: "hyperliquid", network, mode: x.mode, market: a.market, resolved_market: ctx.coin, side: a.side, size_usd: usd, leverage: lev, notional_usd: usd * lev, size, account_id: accountId, account_label: label, max_slippage_bps: slip, asset_index: assetIndex ?? null, sz_decimals: szDecimals, action: a, limits: x.limits },
+    order: { venue: "hyperliquid", network, mode: x.mode, market: a.market, resolved_market: ctx.coin, side: a.side, size_usd: usd, leverage: lev, notional_usd: usd * lev, size, account_id: accountId, account_label: label, key_address: keyAddress, max_slippage_bps: slip, asset_index: assetIndex ?? null, sz_decimals: szDecimals, action: a, limits: x.limits },
     quote: { px, at: new Date().toISOString(), source, est_fee_usd: feeUsd, fee_note: feeNote, est_slippage_bps: estSlip, route: null },
-    exits: { stop_pct: a.stopPct ?? null, target_pct: a.targetPct ?? null, stop_px: ex.stop, target_px: ex.target },
+    // on_venue: the stop and target will rest on the exchange with the entry, so they fire with every device off
+    exits: { stop_pct: a.stopPct ?? null, target_pct: a.targetPct ?? null, stop_px: ex.stop, target_px: ex.target, on_venue: x.mode === "live" && (ex.stop !== null || ex.target !== null) && (await config<boolean>("hl.tpsl_on_exchange")) === true },
   };
 }
 
@@ -197,7 +229,7 @@ async function resolveSol(x: RequestInput) {
   const usd = usdOf(a, x.limits);
   await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1 });
   const qd = await solBuyQuote(a.market, usd);
-  let accountId: string, label: string, slip: number;
+  let accountId: string, label: string, slip: number, keyAddress: string | null = null;
   if (x.mode === "practice") {
     accountId = await solPracticeAccount(x.userId);
     label = "Practice account";
@@ -205,39 +237,62 @@ async function resolveSol(x: RequestInput) {
   } else {
     const acct = await solLiveAccount(x.userId);
     accountId = acct.id;
-    label = keyState(acct) === "on" ? `${acct.key_label} (Solana ${short(String(acct.address))})` : `Solana vault ${short(String(acct.mandate))}`;
+    keyAddress = String(acct.key_address);
+    label = `${acct.key_label} (Solana ${short(String(acct.address))})`;
     slip = Number(await config<number>("sol.max_slippage_bps"));
   }
   const ex = exitPrices(qd.px, "long", 1, a.stopPct, a.targetPct);
   return {
-    order: { venue: "solana", network: "devnet", mode: x.mode, market: a.market, side: "long", size_usd: usd, leverage: 1, notional_usd: usd, size: qd.tokens, account_id: accountId, account_label: label, max_slippage_bps: slip, action: a, limits: x.limits },
+    order: { venue: "solana", network: "devnet", mode: x.mode, market: a.market, side: "long", size_usd: usd, leverage: 1, notional_usd: usd, size: qd.tokens, account_id: accountId, account_label: label, key_address: keyAddress, max_slippage_bps: slip, action: a, limits: x.limits },
     // the pool's own fee is inside the quoted price, so the price impact below already includes it
     quote: { px: qd.px, at: new Date().toISOString(), source: "devnet pool quote", est_fee_usd: null, fee_note: null, est_slippage_bps: qd.impactBps, route: "testamm pool on Solana devnet (the only venue there)" },
-    exits: { stop_pct: a.stopPct ?? null, target_pct: a.targetPct ?? null, stop_px: ex.stop, target_px: ex.target },
+    exits: { stop_pct: a.stopPct ?? null, target_pct: a.targetPct ?? null, stop_px: ex.stop, target_px: ex.target, on_venue: false },
   };
 }
 
-/** Ask the user to approve closing positions early (an agent's or a strategy's decision, not a stop or target). */
+/**
+ * Ask the user to approve closing positions. An early close (an agent's or a strategy's decision) asks
+ * like any trade. With `urgent`, it is a close tome would have made itself if it could sign: a stop or
+ * target that hit, or stop everything. Null when nothing is open or a request for these positions is
+ * already waiting. Throws KeyError when the positions are live and their key is off or gone.
+ */
 export async function requestClose(x: CloseInput, deps: TradeDeps = {}): Promise<TradeView | null> {
   const open = await q<any>(
-    `select p.*, a.address, a.mandate from positions p join accounts a on a.id = p.account_id
+    `select p.*, a.address, a.trade_key_id, k.label as key_label, k.address as key_address, k.enabled as key_enabled, k.removed_at as key_removed_at
+       from positions p join accounts a on a.id = p.account_id left join trade_keys k on k.id = a.trade_key_id
       where p.id = any($1::uuid[]) and a.user_id = $2 and p.closed_at is null order by p.opened_at`,
     [x.positionIds, x.userId],
   );
   if (open.length === 0) return null;
   const p0 = open[0];
+  const live = p0.mode === "live";
+  if (live) {
+    const no = signRefusal(p0);
+    if (no) throw new KeyError(no);
+  }
+  const ids = open.map((p) => p.id as string);
+  // one request per position at a time, whoever asks
+  if (await one(`select 1 from trade_requests where user_id = $1 and kind = 'close' and ((status = 'pending' and expires_at > now()) or status = 'approved') and "order"->'position_ids' ?| $2::text[]`, [x.userId, ids])) return null;
+  if (x.cooldown) {
+    const cool = Number(await config<number>("trade.reask_cooldown_secs"));
+    if (await one(
+      `select 1 from trade_requests where user_id = $1 and kind = 'close' and status in ('rejected','failed') and "order"->'position_ids' ?| $2::text[]
+          and coalesce(decided_at, created_at) > now() - make_interval(secs => $3)`, [x.userId, ids, cool])) return null;
+  }
   let mark: number | null = null, pnl: number | null = null;
   try {
     mark = await markFor(p0);
     pnl = 0;
     for (const p of open) pnl += pnlUsd(p.side, Number(p.entry_px), p.market === p0.market ? mark : await markFor(p), Number(p.size));
   } catch { mark = null; pnl = null; }
-  const label = p0.address === "practice" ? "Practice account" : p0.venue === "solana" ? `Solana vault ${short(String(p0.mandate ?? p0.address))}` : `Hyperliquid ${short(String(p0.address))}`;
+  const venueName = p0.venue === "solana" ? "Solana" : "Hyperliquid";
+  const label = !live ? "Practice account" : `${p0.key_label} (${venueName} ${short(String(p0.address))})`;
   const order = {
     venue: p0.venue, network: p0.venue === "solana" ? "devnet" : p0.mode === "practice" ? market.network : await config<Network>("hl.network"), mode: p0.mode, market: p0.market, side: p0.side,
     size_usd: open.reduce((s, p) => s + Number(p.margin_usd ?? Number(p.entry_px) * Number(p.size)), 0), leverage: null, size: open.reduce((s, p) => s + Number(p.size), 0),
-    account_id: p0.account_id, account_label: label, max_slippage_bps: p0.venue === "solana" ? Number(await config<number>(p0.mode === "practice" ? "sol.practice_slippage_bps" : "sol.max_slippage_bps")) : p0.mode === "practice" ? await practiceSlipBps() : await maxSlipBps(),
-    position_ids: open.map((p) => p.id), reason: x.reason, action: { id: x.actionId ?? `close-${p0.market}` },
+    account_id: p0.account_id, account_label: label, key_address: live ? (p0.venue === "solana" ? String(p0.key_address) : String(p0.key_address).toLowerCase()) : null,
+    max_slippage_bps: p0.venue === "solana" ? Number(await config<number>(p0.mode === "practice" ? "sol.practice_slippage_bps" : "sol.max_slippage_bps")) : p0.mode === "practice" ? await practiceSlipBps() : await maxSlipBps(),
+    position_ids: ids, reason: x.reason, action: { id: x.actionId ?? `close-${p0.market}` },
   };
   const quote = { px: mark, at: new Date().toISOString(), source: p0.venue === "solana" ? "devnet pool quote" : `Hyperliquid ${market.network}`, est_fee_usd: null, fee_note: null, est_slippage_bps: null, route: null, entry_px: Number(p0.entry_px), est_pnl_usd: pnl };
   let row: any;
@@ -249,6 +304,48 @@ export async function requestClose(x: CloseInput, deps: TradeDeps = {}): Promise
   }
   announce(row, deps.notify);
   return tradeView(row);
+}
+
+/**
+ * Close positions, or ask for the signature that closes them. Practice positions close here and now. A
+ * live position can only be closed by its key, which is on the user's device: each account and market
+ * becomes one urgent close request. `asked` are the requests waiting for a device, new or already there.
+ */
+export async function closeOrAsk(
+  positions: any[], reason: string,
+  o: { notify?: TradeNotify; plan?: string; agentId?: string; meta?: Record<string, unknown>; cooldown?: boolean } = {},
+): Promise<{ closed: string[]; failed: string[]; asked: TradeView[] }> {
+  const closed: string[] = [], failed: string[] = [], asked: TradeView[] = [];
+  const groups = new Map<string, any[]>();
+  for (const p of positions) {
+    if (p.mode === "live") { const k = `${p.account_id}:${p.market}:${p.side}`; groups.set(k, [...(groups.get(k) ?? []), p]); continue; }
+    try {
+      const note = await closePosition(p, reason);
+      (/rejected|not possible/.test(note) ? failed : closed).push(note);
+    } catch (e) {
+      failed.push(`close ${p.market}: ${(e as Error).message}`);
+    }
+  }
+  for (const g of groups.values()) {
+    const p0 = g[0];
+    try {
+      const userId = p0.user_id ?? (await one<{ user_id: string }>("select user_id from accounts where id = $1", [p0.account_id]))!.user_id;
+      const t = await requestClose({
+        userId, source: "system", strategyId: p0.strategy_id ?? undefined, agentId: o.agentId, positionIds: g.map((p) => p.id), reason, urgent: true, cooldown: o.cooldown,
+        plan: o.plan ?? `This position has to be closed (${reason}). Only a device that holds its key can sign the close.`, actionId: `exit-${p0.id}`, meta: o.meta,
+      }, { notify: o.notify });
+      if (t) { asked.push(t); continue; }
+      // already asked: the request that is still waiting counts, so the caller knows a device is needed
+      const waiting = await one<any>(
+        `select * from trade_requests where user_id = $1 and kind = 'close' and ((status = 'pending' and expires_at > now()) or status = 'approved') and "order"->'position_ids' ?| $2::text[] order by created_at desc limit 1`,
+        [userId, g.map((p) => p.id)],
+      );
+      if (waiting) asked.push(tradeView(waiting));
+    } catch (e) {
+      failed.push(`close ${p0.market} not possible: ${(e as Error).message}`);
+    }
+  }
+  return { closed, failed, asked };
 }
 
 /** The price an approve is checked against: the live feed when it is on, a fresh read otherwise. */
@@ -281,14 +378,28 @@ const fail = async (row: any, why: string, notify?: TradeNotify, extra: Record<s
   return done;
 };
 
+/** Keep the payload the device must sign and hand it back. Null when the request was cancelled meanwhile. */
+async function awaitSignature(row: any, kind: "open" | "close", p: Prepared, expiresAt: string, t0: number, extra: { fresh?: number; drift?: number }, notify?: TradeNotify): Promise<SignRequest | null> {
+  const stored: Stored = { v: 1, token: crypto.randomUUID(), kind, payload: JSON.stringify({ sign: p.sign, ctx: p.ctx }), summary: p.summary, expiresAt, prepareMs: Math.round(performance.now() - t0), ...extra };
+  const saved = await one<any>("update trade_requests set prepared = $2, prepared_at = now() where id = $1 and status = 'approved' and submitted_at is null returning *", [row.id, JSON.stringify(stored)]);
+  if (!saved) return null;
+  notify?.(row.user_id, { type: "trade_update", requestId: row.id, status: "sign" });
+  return { status: "sign", sign: p.sign, summary: p.summary, trade: tradeView(saved) };
+}
+
+const signExpiry = async () => new Date(Date.now() + Number(await config<number>("trade.sign_ttl_secs")) * 1000).toISOString();
+
 /**
- * The user said yes. Atomic (a second approve changes nothing), no model call, nothing slow: one price,
- * the drift check, then the executor. Returns the request as it stands afterwards.
+ * The user said yes. Atomic (a second approve changes nothing), no model call, nothing slow: one price
+ * and the drift check. Practice then fills at once and the request comes back as it stands afterwards.
+ * Live comes back as { status: "sign", sign, summary, trade }: the payload a device must sign and post to
+ * submitTrade within trade.sign_ttl_secs. Approving again while no device has signed prepares a fresh one.
  */
-export async function approveTrade(id: string, userId: string, deps: TradeDeps = {}): Promise<TradeView> {
+export async function approveTrade(id: string, userId: string, deps: TradeDeps = {}): Promise<TradeView | SignRequest> {
   const t0 = performance.now();
   const row = await one<any>(
-    "update trade_requests set status = 'approved', decided_at = now() where id = $1 and user_id = $2 and status = 'pending' and expires_at > now() returning *",
+    `update trade_requests set status = 'approved', decided_at = now(), prepared = null, prepared_at = null
+      where id = $1 and user_id = $2 and expires_at > now() and (status = 'pending' or (status = 'approved' and prepared is not null and submitted_at is null)) returning *`,
     [id, userId],
   );
   if (!row) {
@@ -298,15 +409,34 @@ export async function approveTrade(id: string, userId: string, deps: TradeDeps =
     return tradeView(cur); // already answered: approving twice is safe
   }
   const o = row.order as Record<string, any>;
+  const live = o.mode === "live";
+  const current = async () => tradeView(await one<any>("select * from trade_requests where id = $1", [id]));
   try {
-    if (row.kind === "close") return tradeView(await runClose(row, t0, deps.notify));
-    // one fresh price; the limits are checked again inside the executor (guardOpenOrKill), on current numbers
+    if (row.kind === "close") {
+      if (!live) return tradeView(await runClose(row, t0, deps.notify));
+      const expiresAt = await signExpiry();
+      const p = await prepareClose(row, expiresAt, deps.venue);
+      if ("done" in p) {
+        // nothing left to sign: the position is gone, or its tokens are
+        if (p.done.length === 0) return tradeView(await fail(row, "the position is already closed", deps.notify));
+        return tradeView(await finishClose(row, p.done, Math.round(performance.now() - t0), null, deps.notify));
+      }
+      return (await awaitSignature(row, "close", p, expiresAt, t0, {}, deps.notify)) ?? (await current());
+    }
+    // one fresh price; the limits are checked again on current numbers
     const fresh = await (deps.price ?? livePrice)(o);
     const quoted = Number(row.quote?.px);
     const drift = (Math.abs(fresh - quoted) / quoted) * 10_000;
     const maxDrift = Number(await config<number>("trade.max_drift_bps"));
     if (!(drift <= maxDrift)) {
       return tradeView(await fail(row, `The price moved ${(drift / 100).toFixed(2)}% since you were asked (from ${+quoted.toPrecision(7)} to ${+fresh.toPrecision(7)}), more than the ${(maxDrift / 100).toFixed(2)}% allowed. Nothing was traded.`, deps.notify, { drift_bps: Math.round(drift), quoted_px: quoted, fresh_px: fresh }));
+    }
+    if (live) {
+      // strategy budget, daily loss and expiry, then the account limits, on current numbers (the executor does this for practice)
+      await guardOpenOrKill({ strategyId: row.strategy_id ?? undefined, userId, mode: "live", limits: o.limits as Limits, usd: Number(o.size_usd), leverage: Number(o.leverage ?? 1), notify: deps.notify });
+      const expiresAt = await signExpiry();
+      const p = await prepareOpen(row, fresh, expiresAt, deps.venue);
+      return (await awaitSignature(row, "open", p, expiresAt, t0, { fresh, drift: Math.round(drift) }, deps.notify)) ?? (await current());
     }
     let sentAt: number | null = null;
     const r = await execute({
@@ -315,27 +445,75 @@ export async function approveTrade(id: string, userId: string, deps: TradeDeps =
       onSend: () => { sentAt ??= performance.now(); },
     });
     const total = Math.round(performance.now() - t0);
-    const latency = sentAt === null ? null : Math.max(0, Math.round(sentAt - t0));
-    if (!r.ok || !r.positionId) return tradeView(await fail(row, r.detail, deps.notify, { orderId: r.orderId ?? null, total_ms: total }));
-    const pos = await one<any>("select entry_px, size, stop_px, target_px from positions where id = $1", [r.positionId]);
-    const done = await finish(row, "executed", {
-      ok: true, status: r.status, detail: r.detail, orderId: r.orderId, positionId: r.positionId, fill_px: Number(pos.entry_px), fill_sz: Number(pos.size),
-      stop_px: pos.stop_px === null ? null : Number(pos.stop_px), target_px: pos.target_px === null ? null : Number(pos.target_px), fresh_px: fresh, drift_bps: Math.round(drift), total_ms: total,
-    }, latency, deps.notify);
-    console.log(`[trade] ${row.id} ${o.mode} ${o.market}: approve to order sent ${latency} ms, done in ${total} ms`);
-    await afterOpen(done, r);
-    deps.notify?.(userId, { type: "action", requestId: row.id, strategyId: row.strategy_id, actionId: o.action?.id, latencyMs: latency, ...r });
-    if (row.source === "agent") deps.notify?.(userId, { type: "agent", agentId: row.agent_id, name: row.meta?.name, mode: o.mode, outcome: "opened", detail: r.detail, positionId: r.positionId, requestId: row.id });
-    return tradeView(done);
+    return tradeView(await finishOpen(row, r, { fresh, drift: Math.round(drift), total, latency: sentAt === null ? null : Math.max(0, Math.round(sentAt - t0)) }, deps.notify));
   } catch (e) {
-    const why = (e as Error).message;
-    const done = await fail(row, why, deps.notify);
-    if (e instanceof LimitError) {
-      deps.notify?.(userId, { type: "limit", scope: e.scope, breach: e.breach, strategyId: row.strategy_id, name: row.meta?.name, actionId: o.action?.id, detail: why });
-      const killed = (e as LimitError & { killed?: KillResult }).killed;
-      if (killed) deps.notify?.(userId, { type: "kill", reason: "account daily loss limit", mode: o.mode, detail: `Everything in ${o.mode} was stopped and closed: ${why}.`, ...killed });
+    return tradeView(await failWith(row, e, deps.notify));
+  }
+}
+
+/** A refusal while approving or sending: the request fails, and a limit that is broken is acted on. */
+async function failWith(row: any, e: unknown, notify?: TradeNotify): Promise<any> {
+  const why = (e as Error).message, o = row.order as Record<string, any>;
+  const done = await fail(row, why, notify);
+  if (e instanceof LimitError) {
+    notify?.(row.user_id, { type: "limit", scope: e.scope, breach: e.breach, strategyId: row.strategy_id, name: row.meta?.name, actionId: o.action?.id, detail: why });
+    const killed = (e as LimitError & { killed?: KillResult }).killed;
+    if (killed) notify?.(row.user_id, { type: "kill", reason: "account daily loss limit", mode: o.mode, detail: `Everything in ${o.mode} was stopped: ${why}.`, ...killed });
+  }
+  return done;
+}
+
+/** Record how an open ended (practice fill, or a live order a device signed) and tell everyone who listens. */
+async function finishOpen(row: any, r: ExecResult, m: { fresh?: number; drift?: number; total: number; latency: number | null }, notify?: TradeNotify): Promise<any> {
+  const o = row.order as Record<string, any>;
+  if (!r.ok || !r.positionId) return fail(row, r.detail, notify, { orderId: r.orderId ?? null, total_ms: m.total });
+  const pos = await one<any>("select entry_px, size, stop_px, target_px, exits_on_venue from positions where id = $1", [r.positionId]);
+  const done = await finish(row, "executed", {
+    ok: true, status: r.status, detail: r.detail, orderId: r.orderId, positionId: r.positionId, fill_px: Number(pos.entry_px), fill_sz: Number(pos.size),
+    stop_px: pos.stop_px === null ? null : Number(pos.stop_px), target_px: pos.target_px === null ? null : Number(pos.target_px), exits_on_venue: Boolean(pos.exits_on_venue),
+    fresh_px: m.fresh ?? null, drift_bps: m.drift ?? null, total_ms: m.total,
+  }, m.latency, notify);
+  console.log(`[trade] ${row.id} ${o.mode} ${o.market}: approve to order sent ${m.latency} ms, done in ${m.total} ms`);
+  await afterOpen(done, r);
+  notify?.(row.user_id, { type: "action", requestId: row.id, strategyId: row.strategy_id, actionId: o.action?.id, latencyMs: m.latency, ...r });
+  if (row.source === "agent") notify?.(row.user_id, { type: "agent", agentId: row.agent_id, name: row.meta?.name, mode: o.mode, outcome: "opened", detail: r.detail, positionId: r.positionId, requestId: row.id });
+  return done;
+}
+
+/**
+ * The device signed. Checks, with no key, that the registered signer signed exactly what approve prepared;
+ * refuses (and changes nothing) when it did not or when the payload expired. Then relays it and records
+ * the fill. `latency_ms` = the prepare time plus submit received to order sent.
+ * Body: Hyperliquid { signature: {r,s,v}, pre?: [{r,s,v}], post?: [{r,s,v}] }, Solana { signedTxBase64 }.
+ */
+export async function submitTrade(id: string, userId: string, body: SubmitBody, deps: TradeDeps = {}): Promise<TradeView> {
+  const t1 = performance.now();
+  const row = await one<any>("select * from trade_requests where id = $1 and user_id = $2", [id, userId]);
+  if (!row) throw new Error("no such trade request");
+  if (row.status === "executed") return tradeView(row); // sending twice is safe
+  const st = row.prepared as Stored | null;
+  if (row.status !== "approved" || !st) throw new SubmitError("This request is not waiting for a signature.");
+  if (row.submitted_at) throw new SubmitError("This request was already sent.");
+  if (Date.now() >= Date.parse(st.expiresAt)) throw new SubmitError("This signature request expired. Approve again to get a fresh one.");
+  const p = { ...(JSON.parse(st.payload) as { sign: SignPayload; ctx: Record<string, any> }), summary: st.summary } as Prepared;
+  verifySubmission(p, body);
+  // from here on the request is spent: one payload, one send
+  const claimed = await one<any>("update trade_requests set submitted_at = now() where id = $1 and status = 'approved' and submitted_at is null and prepared->>'token' = $2 returning *", [id, st.token]);
+  if (!claimed) throw new SubmitError("This request is not waiting for a signature any more.");
+  let sentAt: number | null = null;
+  const onSend = () => { sentAt ??= performance.now(); };
+  const latency = () => (sentAt === null ? null : Math.max(0, Math.round(st.prepareMs + sentAt - t1)));
+  try {
+    if (claimed.kind === "close") {
+      const out = await submitClose(claimed, p, body, onSend, deps.venue);
+      const total = Math.round(st.prepareMs + performance.now() - t1);
+      if (!out.ok) return tradeView(await fail(claimed, out.notes.join("; "), deps.notify, { total_ms: total }));
+      return tradeView(await finishClose(claimed, out.notes, total, latency(), deps.notify));
     }
-    return tradeView(done);
+    const r = await submitOpen(claimed, p, body, onSend, deps.venue);
+    return tradeView(await finishOpen(claimed, r, { fresh: st.fresh, drift: st.drift, total: Math.round(st.prepareMs + performance.now() - t1), latency: latency() }, deps.notify));
+  } catch (e) {
+    return tradeView(await failWith(claimed, e, deps.notify));
   }
 }
 
@@ -350,6 +528,15 @@ async function afterOpen(row: any, r: ExecResult): Promise<void> {
   }
 }
 
+/** A strategy that has used its runs and holds nothing is finished. */
+async function finishStrategy(strategyId: string, exceptRequest: string): Promise<void> {
+  const s = await one<{ runs: number; draft: any }>("select runs, draft from strategies where id = $1 and status = 'running'", [strategyId]);
+  if (!s || s.runs < Number(s.draft?.limits?.maxRuns ?? 1)) return;
+  const open = await one("select 1 from positions where strategy_id = $1 and closed_at is null", [strategyId]);
+  const waiting = await one("select 1 from trade_requests where strategy_id = $1 and status in ('pending','approved') and id <> $2", [strategyId, exceptRequest]);
+  if (!open && !waiting) await q("update strategies set status = 'done', stopped_at = now() where id = $1 and status = 'running'", [strategyId]);
+}
+
 /** A run is counted when a request of that firing executes, once per firing however many actions it has. */
 async function countRun(row: any): Promise<void> {
   const fire = String(row.meta?.fire ?? row.id);
@@ -360,17 +547,14 @@ async function countRun(row: any): Promise<void> {
     [row.strategy_id, row.id, fire],
   );
   if (!s) return;
-  const max = Number(s.draft?.limits?.maxRuns ?? 1);
-  if (s.runs < max) return;
-  const open = await one("select 1 from positions where strategy_id = $1 and closed_at is null", [row.strategy_id]);
-  const waiting = await one("select 1 from trade_requests where strategy_id = $1 and status in ('pending','approved') and id <> $2", [row.strategy_id, row.id]);
-  if (!open && !waiting) await q("update strategies set status = 'done', stopped_at = now() where id = $1 and status = 'running'", [row.strategy_id]);
+  await finishStrategy(row.strategy_id, row.id);
 }
 
+/** A practice close: nothing to sign, it happens here. */
 async function runClose(row: any, t0: number, notify?: TradeNotify): Promise<any> {
   const o = row.order as Record<string, any>;
   const open = await q<any>(
-    "select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id where p.id = any($1::uuid[]) and a.user_id = $2 and p.closed_at is null",
+    "select p.* from positions p join accounts a on a.id = p.account_id where p.id = any($1::uuid[]) and a.user_id = $2 and p.closed_at is null",
     [o.position_ids, row.user_id],
   );
   if (open.length === 0) return fail(row, "the position is already closed", notify);
@@ -378,15 +562,22 @@ async function runClose(row: any, t0: number, notify?: TradeNotify): Promise<any
   const notes: string[] = [];
   for (const p of open) notes.push(await closePosition(p, o.reason ?? "closed early"));
   const total = Math.round(performance.now() - t0);
+  if (notes.every((n) => /rejected|not possible/.test(n))) return fail(row, notes.join("; "), notify, { total_ms: total });
+  return finishClose(row, notes, total, Math.max(0, Math.round(sentAt - t0)), notify);
+}
+
+/** Record a close that happened (practice, or a live one a device signed) and tell everyone who listens. */
+async function finishClose(row: any, notes: string[], total: number, latency: number | null, notify?: TradeNotify): Promise<any> {
+  const o = row.order as Record<string, any>;
   const detail = notes.join("; ");
-  if (notes.every((n) => /rejected|not possible/.test(n))) return fail(row, detail, notify, { total_ms: total });
   const closed = await q<any>("select id, exit_px, pnl_usd, size from positions where id = any($1::uuid[]) and closed_at is not null", [o.position_ids]);
   const done = await finish(row, "executed", {
     ok: true, status: o.mode === "practice" ? "practice" : "filled", detail, fill_px: closed[0]?.exit_px === undefined || closed[0]?.exit_px === null ? null : Number(closed[0].exit_px),
     fill_sz: closed.reduce((s, p) => s + Number(p.size), 0), pnl_usd: closed.reduce((s, p) => s + Number(p.pnl_usd ?? 0), 0), total_ms: total,
-  }, Math.max(0, Math.round(sentAt - t0)), notify);
+  }, latency, notify);
   if (row.source === "strategy" && row.strategy_id) await countRun(done);
-  for (const p of open) notify?.(row.user_id, { type: "exit", requestId: row.id, strategyId: row.strategy_id, positionId: p.id, reason: o.reason ?? "closed early", detail });
+  else if (row.strategy_id) await finishStrategy(row.strategy_id, row.id);
+  for (const p of closed) notify?.(row.user_id, { type: "exit", requestId: row.id, strategyId: row.strategy_id, positionId: p.id, reason: o.reason ?? "closed early", detail });
   if (row.source === "agent") {
     notify?.(row.user_id, { type: "agent", agentId: row.agent_id, name: row.meta?.name, mode: o.mode, outcome: "closed", detail, requestId: row.id });
     if (row.meta?.tickId) await q("update agent_ticks set outcome = 'closed', detail = $2 where id = $1", [row.meta.tickId, `${detail}. ${row.plan}`.slice(0, 2000)]);
@@ -397,7 +588,7 @@ async function runClose(row: any, t0: number, notify?: TradeNotify): Promise<any
 /** The user said no. Nothing trades. */
 export async function rejectTrade(id: string, userId: string, deps: TradeDeps = {}): Promise<TradeView> {
   const row = await one<any>(
-    "update trade_requests set status = 'rejected', decided_at = now(), result = $3 where id = $1 and user_id = $2 and status = 'pending' returning *",
+    "update trade_requests set status = 'rejected', decided_at = now(), result = $3 where id = $1 and user_id = $2 and (status = 'pending' or (status = 'approved' and prepared is not null and submitted_at is null)) returning *",
     [id, userId, JSON.stringify({ ok: false, reason: "rejected by you" })],
   );
   if (!row) {
@@ -430,9 +621,17 @@ export async function expireTrades(notify?: TradeNotify, userId?: string): Promi
     [userId ?? null, JSON.stringify({ ok: false, reason: "not answered in time" })],
   );
   for (const r of rows) announceExpiry(r, notify);
+  // approved, but no device signed the payload before both it and the request ran out
+  const unsigned = await q<any>(
+    `update trade_requests set status = 'expired', result = $2 where status = 'approved' and prepared is not null and submitted_at is null
+        and expires_at <= now() and (prepared->>'expiresAt')::timestamptz <= now() and ($1::uuid is null or user_id = $1) returning *`,
+    [userId ?? null, JSON.stringify({ ok: false, reason: "approved, but no device signed it in time" })],
+  );
+  for (const r of unsigned) announceExpiry(r, notify);
   const stuckSecs = Number(await config<number>("trade.stuck_after_secs"));
   const stuck = await q<any>(
-    `update trade_requests set status = 'failed', result = $2 where status = 'approved' and decided_at < now() - make_interval(secs => $3) and ($1::uuid is null or user_id = $1) returning *`,
+    `update trade_requests set status = 'failed', result = $2 where status = 'approved' and (prepared is null or submitted_at is not null)
+        and coalesce(submitted_at, decided_at) < now() - make_interval(secs => $3) and ($1::uuid is null or user_id = $1) returning *`,
     [userId ?? null, JSON.stringify({ ok: false, reason: "it was interrupted before it finished; check your positions before trying again" }), stuckSecs],
   );
   for (const r of stuck) notify?.(r.user_id, { type: "action", requestId: r.id, strategyId: r.strategy_id, ok: false, status: "rejected", detail: `${summarize(r.kind, r.order)} was interrupted before it finished. Check your positions before trying again.` });

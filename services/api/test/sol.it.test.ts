@@ -1,49 +1,67 @@
-// Solana vault end to end on REAL devnet (TOME_DATABASE_URL=postgres:///tome_test). A throwaway user,
-// funded with 0.25 SOL by the devnet deployer, opens a vault by signing the transaction the API builds,
-// deposits, the executor buys and sells the test token through the vault, a pause stops trading, and
-// the user withdraws. Leftover SOL goes back to the deployer. Spend per run: network fees and the
-// vault's rent, well under 0.02 SOL.
+// Solana on REAL devnet (TOME_DATABASE_URL=postgres:///tome_test), the way docs/VAULT.md V2 has it: the
+// server holds no key. A throwaway wallet made here is the "device": it is funded with 0.1 SOL by the
+// devnet deployer, registers only its address (with a signed challenge), and signs the swap transactions
+// the server prepares. The server checks each signed transaction is exactly the one it prepared, relays
+// it and records the fill. Leftover SOL goes back to the deployer at the end (signed by the throwaway).
+// The older vault flow, where tome held a trading key, is gone: opening a vault is no longer served.
+// Run: TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/api test
 import { test, expect, beforeAll, afterAll } from "vitest";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { q, one } from "@tome/db";
-import { execute, closeStrategyPositions, markFor, solClient } from "@tome/executor";
-import { DEVNET, VAULT_RENT } from "@tome/sol";
-import { solBuildTx, solConnectFinish, solConnectStart, solQuote, solStatus, solSubmit } from "../src/sol.ts";
+import { execute, closeStrategyPositions, markFor, solClient, requestTrade, requestClose, approveTrade, submitTrade, killAll, getTrade, needsSignature, KEY_OFF, SOL_EXITS_NOTICE, SubmitError, type SignRequest, type SolSign, type TradeView } from "@tome/executor";
+import { DEVNET } from "@tome/sol";
+import { tradeKeyRoutes } from "../src/trade-keys.ts";
+import { solRoutes } from "../src/sol-routes.ts";
+import { solQuote, solStatus, solSubmit } from "../src/sol.ts";
 
 const SOL = 1_000_000_000;
 const conn = new Connection(process.env.TOME_SOL_RPC ?? "https://api.devnet.solana.com", "confirmed");
 const deployer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(`${os.homedir()}/.config/tome/devnet-deployer.json`, "utf8"))));
-const user = Keypair.generate();
-let userId = "", strategyId = "", practiceId = "";
+const wallet = Keypair.generate();
+const me = wallet.publicKey.toBase58();
+const mint = new PublicKey(DEVNET.testMint);
 const limits = { maxPerTradeUsd: 50, maxLeverage: 1, budgetUsd: 100, maxRuns: 5 } as any;
-const buy = (usd: number) => ({ id: "a1", venue: "solana", kind: "buy", market: DEVNET.testMint, size: { usd }, label: "buy test token" }) as any;
+const buy = (usd: number) => ({ id: "a1", venue: "solana", kind: "buy", market: DEVNET.testMint, size: { usd }, stopPct: 50, targetPct: 100, label: "buy test token" }) as any;
+const json = (res: any, code: number, body: unknown) => { res.code = code; res.body = body; };
+const routes = [...tradeKeyRoutes(json, async (req: any) => req.payload ?? {}), ...solRoutes(json, async (req: any) => req.payload ?? {})];
+let userId = "", practiceId = "", keyId = "", positionId = "";
+const events: any[] = [];
+const notify = (_u: string, e: any) => events.push(e);
 
-/** What a wallet does: sign the unsigned transaction the API returned, then hand it back to be relayed. */
-async function signAndSubmit(base64: string): Promise<string> {
-  const tx = Transaction.from(Buffer.from(base64, "base64"));
-  tx.partialSign(user);
-  return (await solSubmit(tx.serialize().toString("base64"))).signature;
+async function call(method: string, path: string, payload?: unknown): Promise<{ code: number; body: any } | null> {
+  for (const [m, re, h] of routes) {
+    const match = path.match(re);
+    if (m !== method || !match) continue;
+    const res: any = { setHeader() {} };
+    await (h as any)({ url: path, method, payload, headers: {} }, res, { userId }, match);
+    return res;
+  }
+  return null;
 }
+/** What the device's vault does with a prepared Solana payload: sign the transaction, hand it back whole. */
+function deviceSign(s: SolSign): { signedTxBase64: string } {
+  const tx = Transaction.from(Buffer.from(s.txBase64, "base64"));
+  tx.partialSign(wallet);
+  return { signedTxBase64: tx.serialize().toString("base64") };
+}
+const sign = async (id: string) => { const r = await approveTrade(id, userId, { notify }); if (!needsSignature(r)) throw new Error(`expected a payload to sign: ${JSON.stringify((r as TradeView).result)}`); return r as SignRequest; };
 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("run with TOME_DATABASE_URL=postgres:///tome_test");
-  const u = await one<{ id: string }>("insert into users (username) values ($1) returning id", [`sol_${Date.now().toString(36)}`]);
-  userId = u!.id;
-  const draft = { name: "sol test", actions: [buy(2)], limits };
-  strategyId = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'live','running') returning id", [userId, JSON.stringify(draft)]))!.id;
-  practiceId = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning id", [userId, JSON.stringify(draft)]))!.id;
-  await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: deployer.publicKey, toPubkey: user.publicKey, lamports: 0.25 * SOL })), [deployer]);
+  userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`sol_${Date.now().toString(36)}`]))!.id;
+  practiceId = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning id", [userId, JSON.stringify({ name: "sol test", actions: [buy(2)], limits })]))!.id;
+  await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: deployer.publicKey, toPubkey: wallet.publicKey, lamports: 0.1 * SOL })), [deployer]);
 }, 120_000);
 
 afterAll(async () => {
-  // return what is left (user wallet and the trading key cannot be swept: tome never moves its balance) to the deployer
-  const bal = await conn.getBalance(user.publicKey);
-  if (bal > 10_000) await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: user.publicKey, toPubkey: deployer.publicKey, lamports: bal - 5_000 })), [user]).catch(() => {});
+  const bal = await conn.getBalance(wallet.publicKey);
+  if (bal > 10_000) await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: deployer.publicKey, lamports: bal - 5_000 })), [wallet]).catch(() => {});
 }, 120_000);
 
-test("practice: buy at the pool quote, mark, close", async () => {
+test("practice: buy at the pool quote, mark, close (no key involved)", async () => {
   const r = await execute({ strategyId: practiceId, userId, mode: "practice", action: buy(2), limits });
   expect(r.ok, r.detail).toBe(true);
   expect(r.status).toBe("practice");
@@ -60,101 +78,125 @@ test("practice: buy at the pool quote, mark, close", async () => {
   expect(Math.abs(Number(closed.pnl_usd))).toBeLessThan(0.2);
 }, 60_000);
 
-test("no vault: status says so and a live order is refused", async () => {
-  const s = await solStatus(userId);
-  expect(s.connected).toBe(false);
-  expect(s.ready).toBe(false);
-  await expect(execute({ strategyId, userId, mode: "live", action: buy(2), limits })).rejects.toThrow(/Import a Solana key/);
-});
+test("no signer: status says so, nothing live can be asked, and the server cannot sign by itself", async () => {
+  expect(await solStatus(userId)).toMatchObject({ connected: false, ready: false, why: "Add a Solana key to your device vault and switch it on before trading live." });
+  await expect(requestTrade({ userId, source: "chat", mode: "live", action: buy(2), limits, plan: "test" })).rejects.toThrow(/Add a Solana key to your device vault/);
+  expect(await execute({ userId, mode: "live", action: buy(2), limits })).toMatchObject({ ok: false, status: "rejected" });
+  // the old vault flow that sealed a trading key on the server is not served any more
+  expect(await call("POST", "/api/sol/connect", {})).toBeNull();
+  expect(await call("POST", "/api/sol/connect/finish", {})).toBeNull();
+  expect((await call("POST", "/api/sol/tx", { kind: "pause", paused: true }))!.body.error).toBe("open a Solana vault first");
+  expect((await solQuote(DEVNET.testMint, "buy", 10_000_000n)).out).toMatch(/^\d+$/);
+}, 60_000);
 
-test("connect: the user signs the open transaction, finish confirms it on chain", async () => {
-  const input = {
-    owner: user.publicKey.toBase58(), depositLamports: BigInt(0.1 * SOL),
-    limits: { mints: [DEVNET.testMint], anyMint: false, maxInPerTradeLamports: BigInt(0.05 * SOL), windowCapLamports: BigInt(0.2 * SOL), windowSecs: 3600, maxTradesPerWindow: 10, expiryTs: 0 },
-  };
-  await expect(solConnectStart(userId, { ...input, depositLamports: 1000n })).rejects.toThrow(/at least/);
-  const start = await solConnectStart(userId, input);
-  expect(start.summary.join(" ")).toMatch(/Only you can withdraw/);
-  // before the user signs, nothing is connected and finish refuses
-  expect((await solStatus(userId)).connected).toBe(false);
-  await expect(solConnectFinish(userId, input.owner)).rejects.toThrow(/not on chain yet/);
-  await signAndSubmit(start.tx);
-  const s: any = await solConnectFinish(userId, input.owner);
-  expect(s.connected).toBe(true);
-  expect(s.ready, s.why).toBe(true);
-  expect(s.owner).toBe(user.publicKey.toBase58());
-  expect(s.agent).toBe(start.agent);
-  expect(s.equityLamports).toBe(String(0.1 * SOL));
-  expect(s.agentLamports).toBe(start.agentFeeLamports);
-  expect(s.limits.mints).toEqual([DEVNET.testMint]);
-  await expect(solConnectStart(userId, input)).rejects.toThrow(/already has a tome vault/);
-}, 120_000);
-
-test("deposit through a built transaction", async () => {
-  const t = await solBuildTx(userId, { kind: "deposit", lamports: BigInt(0.05 * SOL) });
-  expect(t.summary).toMatch(/Deposits 0.05 SOL/);
-  await signAndSubmit(t.tx);
-  expect((await solStatus(userId) as any).equityLamports).toBe(String(0.15 * SOL));
-}, 120_000);
-
-test("the relay refuses a transaction that calls another program", async () => {
+test("the owner relay still refuses a transaction that calls another program", async () => {
   const memo = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
   const { blockhash } = await conn.getLatestBlockhash();
-  const tx = new Transaction({ feePayer: user.publicKey, recentBlockhash: blockhash }).add({ programId: memo, keys: [], data: Buffer.from("x") });
-  tx.sign(user);
+  const tx = new Transaction({ feePayer: wallet.publicKey, recentBlockhash: blockhash }).add({ programId: memo, keys: [], data: Buffer.from("x") });
+  tx.sign(wallet);
   await expect(solSubmit(tx.serialize().toString("base64"))).rejects.toThrow(/does not relay/);
-});
+}, 60_000);
 
-test("live: the executor buys through the vault, then sells; limits hold", async () => {
-  // above the vault's on-chain per-trade limit (0.05 SOL): refused before anything is sent
-  await expect(execute({ strategyId, userId, mode: "live", action: buy(40), limits })).rejects.toThrow(/per-trade limit/);
+test("register the wallet's address with a signed challenge; off refuses, on is ready", async () => {
+  const challenge = (await call("GET", "/api/keys/trading/challenge"))!.body.challenge as string;
+  const priv = crypto.createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(wallet.secretKey.slice(0, 32))]), format: "der", type: "pkcs8" });
+  const proof = crypto.sign(null, Buffer.from(challenge, "utf8"), priv).toString("base64");
+  const made = (await call("POST", "/api/keys/trading", { kind: "sol_pk", label: "Devnet wallet", network: "solana:devnet", address: me, location: "extension", proof }))!;
+  expect(made.code, JSON.stringify(made.body)).toBe(200);
+  keyId = made.body.key.id;
+  await expect(requestTrade({ userId, source: "chat", mode: "live", action: buy(2), limits, plan: "test" })).rejects.toThrow(KEY_OFF);
+  expect(await solStatus(userId)).toMatchObject({ connected: true, ready: false, why: KEY_OFF });
+  await call("POST", `/api/keys/trading/${keyId}/toggle`, { enabled: true });
+  expect(await solStatus(userId)).toMatchObject({ connected: true, ready: true, owner: me, key: { id: keyId, address: me, location: "extension" } });
+}, 60_000);
 
-  const quote = await solQuote(DEVNET.testMint, "buy", 10_000_000n);
-  expect(BigInt(quote.out)).toBeGreaterThan(0n);
-  const before: any = await solStatus(userId);
-  const r = await execute({ strategyId, userId, mode: "live", action: buy(2), limits });
-  expect(r.ok, r.detail).toBe(true);
-  expect(r.status).toBe("filled");
-  const p = await one<any>("select * from positions where id = $1", [r.positionId]);
-  const o = await one<any>("select * from orders where id = $1", [r.orderId]);
+test("live buy: the server prepares the swap, refuses a tampered or foreign signature, and relays the one the wallet signed", async () => {
+  const r = await requestTrade({ userId, source: "chat", mode: "live", action: buy(2), limits, plan: "Buy a little of the test token." }, { notify });
+  expect(r.order).toMatchObject({ venue: "solana", mode: "live", key_address: me });
+  expect(r.exits.on_venue).toBe(false);
+  const a = await sign(r.id);
+  const s = a.sign as SolSign;
+  expect(s).toMatchObject({ venue: "solana", network: "devnet", keyAddress: me });
+  expect(Object.keys(s).sort()).toEqual(["expiresAt", "keyAddress", "network", "txBase64", "venue"]);
+  // unsigned, paid by the wallet, and calling nothing but the swap's own programs
+  const tx = Transaction.from(Buffer.from(s.txBase64, "base64"));
+  expect(tx.feePayer!.toBase58()).toBe(me);
+  expect(tx.signatures.every((x) => x.signature === null)).toBe(true);
+  expect(tx.instructions.some((ix) => ix.programId.toBase58() === DEVNET.testamm)).toBe(true);
+  expect(a.summary).toContain(SOL_EXITS_NOTICE);
+  expect(a.summary.join("\n")).toMatch(/Solana devnet: buy about .* tokens of .* with 0\.\d+ SOL \(\$2\)/);
+  expect(a.summary.join("\n")).toMatch(/Worst price: at least .* tokens/);
+  expect(a.summary.join("\n")).toMatch(/Stop: sell if the price falls to about \$/);
+
+  const before = await conn.getBalance(wallet.publicKey);
+  // tampered: the same wallet signs a transaction that also sends SOL somewhere else
+  const evil = Transaction.from(Buffer.from(s.txBase64, "base64"));
+  evil.add(SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: deployer.publicKey, lamports: 1000 }));
+  await expect(submitTrade(r.id, userId, deviceSign({ ...s, txBase64: evil.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") }), { notify })).rejects.toThrow(/not the one tome prepared/);
+  // signed by a key that is not the registered one, and not signed at all
+  const forged = Transaction.from(Buffer.from(s.txBase64, "base64"));
+  const stranger = crypto.generateKeyPairSync("ed25519").privateKey;
+  forged.addSignature(wallet.publicKey, crypto.sign(null, forged.serializeMessage(), stranger));
+  await expect(submitTrade(r.id, userId, { signedTxBase64: forged.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64") }, { notify })).rejects.toBeInstanceOf(SubmitError);
+  await expect(submitTrade(r.id, userId, { signedTxBase64: s.txBase64 }, { notify })).rejects.toThrow(/does not verify/);
+  expect(await conn.getBalance(wallet.publicKey)).toBe(before);
+  expect((await getTrade(r.id, userId))!).toMatchObject({ status: "approved", awaitingSignature: true });
+
+  const done = await submitTrade(r.id, userId, deviceSign(s), { notify });
+  expect(done.status, JSON.stringify(done.result)).toBe("executed");
+  positionId = done.result.positionId;
+  const p = await one<any>("select * from positions where id = $1", [positionId]);
+  const o = await one<any>("select * from orders where id = $1", [done.result.orderId]);
+  expect(p).toMatchObject({ venue: "solana", mode: "live", side: "long", exits_on_venue: false });
+  expect(o.request.wallet).toBe(me);
   expect(o.response.signature).toMatch(/^[1-9A-HJ-NP-Za-km-z]{80,90}$/);
-  const mid: any = await solStatus(userId);
-  const spent = BigInt(before.equityLamports) - BigInt(mid.equityLamports);
-  expect(spent.toString()).toBe(o.response.spentLamports);
-  expect(spent).toBe(BigInt(o.request.lamportsIn));
-  // the vault now holds exactly the tokens the position records
-  const held = mid.tokens.find((t: any) => t.mint === DEVNET.testMint);
-  expect(held.amountRaw).toBe(o.response.gotRaw);
-  expect(Number(p.size)).toBeCloseTo(held.amount, 6);
+  // the tokens are in the wallet's own token account, and the position records exactly that amount
+  const held = await solClient().walletTokens(wallet.publicKey, mint);
+  expect(held).toBe(BigInt(o.response.gotRaw));
+  expect(held).toBeGreaterThan(0n);
+  expect(Number(p.size)).toBeCloseTo(Number(held) / 10 ** o.response.decimals, 6);
   expect(Number(p.entry_px) * Number(p.size)).toBeCloseTo(2, 1);
-  expect(mid.windowTrades).toBe(1);
-
-  const c = await closeStrategyPositions({ strategyId, userId }, "test");
-  expect(c.detail, c.detail).toMatch(/closed/);
-  const closed = await one<any>("select * from positions where id = $1", [r.positionId]);
-  expect(closed.closed_at).not.toBeNull();
-  expect(closed.exit_px).not.toBeNull();
-  const after: any = await solStatus(userId);
-  expect(after.tokens.find((t: any) => t.mint === DEVNET.testMint).amountRaw).toBe("0");
-  // SOL came back, less only what the pool's price impact took (no fee in the test pool)
-  const lost = BigInt(before.equityLamports) - BigInt(after.equityLamports);
-  expect(lost >= 0n && lost < spent / 100n, `lost ${lost}`).toBe(true);
-  expect(Number(closed.pnl_usd)).toBeLessThanOrEqual(0.01);
+  // the wallet paid the swap amount plus fees and its token account's rent, and nothing else left it
+  const spent = before - (await conn.getBalance(wallet.publicKey));
+  expect(spent).toBeGreaterThanOrEqual(Number(o.response.spentLamports));
+  expect(spent - Number(o.response.spentLamports)).toBeLessThan(0.005 * SOL);
+  expect(done.latencyMs).toBeGreaterThanOrEqual(0);
+  expect((await one<any>("select last_used_at from trade_keys where id = $1", [keyId])).last_used_at).not.toBeNull();
 }, 180_000);
 
-test("pause stops trading; the user withdraws everything", async () => {
-  await signAndSubmit((await solBuildTx(userId, { kind: "pause", paused: true })).tx);
-  const s: any = await solStatus(userId);
-  expect(s.paused).toBe(true);
-  expect(s.ready).toBe(false);
-  await expect(execute({ strategyId, userId, mode: "live", action: buy(2), limits })).rejects.toThrow(/paused/);
+test("stop everything cannot sell for the user: it asks, and the wallet's signature sells back to the same wallet", async () => {
+  // with the key off nobody may be asked to sign, so the close is reported as not possible
+  await call("POST", `/api/keys/trading/${keyId}/toggle`, { enabled: false });
+  const off = await killAll(userId, { notify });
+  expect(off.needsSignature).toBe(0);
+  expect(off.failed.join(" ")).toContain(KEY_OFF);
+  await expect(requestClose({ userId, source: "chat", positionIds: [positionId], reason: "test", plan: "test" })).rejects.toThrow(KEY_OFF);
+  await call("POST", `/api/keys/trading/${keyId}/toggle`, { enabled: true });
 
-  const w = await solBuildTx(userId, { kind: "withdraw", all: true });
-  await signAndSubmit(w.tx);
-  const end: any = await solStatus(userId);
-  expect(end.equityLamports).toBe("0");
-  expect(await conn.getBalance(new PublicKey(end.vault))).toBe(VAULT_RENT);
-  await expect(solBuildTx(userId, { kind: "withdraw", all: true })).rejects.toThrow(/nothing to withdraw/);
-  expect(solClient()).toBeTruthy();
-  await q("update strategies set status = 'stopped' where user_id = $1", [userId]);
+  const k = await killAll(userId, { notify });
+  expect(k).toMatchObject({ needsSignature: 1, closed: [], failed: [] });
+  expect((await one<any>("select closed_at from positions where id = $1", [positionId])).closed_at).toBeNull();
+  const req = (await getTrade(k.signRequests[0]!, userId))!;
+  expect(req).toMatchObject({ kind: "close", urgent: true, source: "system", keyAddress: me });
+
+  const before = await conn.getBalance(wallet.publicKey);
+  const a = await sign(req.id);
+  const s = a.sign as SolSign;
+  expect(a.summary.join("\n")).toMatch(/Solana devnet: sell .* tokens of .* for about 0\.\d+ SOL/);
+  const done = await submitTrade(req.id, userId, deviceSign(s), { notify });
+  expect(done.status, JSON.stringify(done.result)).toBe("executed");
+  const p = await one<any>("select * from positions where id = $1", [positionId]);
+  expect(p.closed_at).not.toBeNull();
+  expect(Math.abs(Number(p.pnl_usd))).toBeLessThan(0.2);
+  expect(await solClient().walletTokens(wallet.publicKey, mint)).toBe(0n);
+  const sell = await one<any>("select * from orders where account_id = $1 and side = 'sell'", [p.account_id]);
+  expect(sell.response.receivedSource).toBe("transaction");
+  // the SOL the pool paid out came back to this wallet (less the network fee)
+  const gained = (await conn.getBalance(wallet.publicKey)) - before;
+  expect(Number(sell.response.receivedLamports) - gained).toBeGreaterThanOrEqual(0);
+  expect(Number(sell.response.receivedLamports) - gained).toBeLessThan(0.0001 * SOL);
+  expect(events.some((e) => e.type === "exit" && e.positionId === positionId)).toBe(true);
+
+  await call("POST", `/api/keys/trading/${keyId}/remove`);
+  expect((await q("select 1 from trade_keys where id = $1 and removed_at is not null", [keyId])).length).toBe(1);
 }, 180_000);

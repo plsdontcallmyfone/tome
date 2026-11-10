@@ -1,4 +1,4 @@
-// tome API: chat (SSE), strategies, engine and coach events (SSE), training opt-in, imported trading keys,
+// tome API: chat (SSE), strategies, engine and coach events (SSE), training opt-in, the signer registry,
 // ideas (tome-1), coach (docs/COACH.md), connect-this-browser sign-in and access keys for the extension,
 // consent and data receipts with the public verify call (docs/DATA.md D1).
 // Binds to 127.0.0.1 by default (port 12201, see CLAUDE.md); the web app proxies to it.
@@ -10,7 +10,7 @@ import { startEngine, killStrategy, type Notify } from "@tome/engine";
 import { authenticate, PRIVY_APP_ID, type Caller } from "./auth.ts";
 import { accessRoutes, accessPublic } from "./access-routes.ts";
 import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
-import { hlConnectStart, hlConnectFinish, hlStatus } from "./hl.ts";
+import { hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
@@ -131,7 +131,7 @@ const routes: [string, RegExp, Handler][] = [
       // each venue the strategy trades on needs a key that is switched on (Keys page) before it can go live
       if (draft.actions.some((a) => a.venue === "hyperliquid")) {
         const st = await hlStatus(c.userId);
-        if (!st.ready) return json(res, 400, { error: st.why ?? "Import a Hyperliquid key in Keys and switch it on before going live." });
+        if (!st.ready) return json(res, 400, { error: st.why ?? "Add a Hyperliquid key to your device vault and switch it on before going live." });
       }
       if (draft.actions.some((a) => a.venue === "solana")) {
         const st = await solStatus(c.userId);
@@ -145,7 +145,7 @@ const routes: [string, RegExp, Handler][] = [
     json(res, 200, { ok: true, mode });
   }],
   ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/stop$/, async (_q, res, c, m) => {
-    json(res, 200, { detail: await killStrategy(m[1]!, c.userId) });
+    json(res, 200, { detail: await killStrategy(m[1]!, c.userId, notify) });
   }],
   ["GET", /^\/api\/events$/, async (req, res, c) => {
     sse(res)("hello", { userId: c.userId });
@@ -155,14 +155,8 @@ const routes: [string, RegExp, Handler][] = [
     const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
     req.on("close", () => { clearInterval(ping); set.delete(res); });
   }],
-  ["POST", /^\/api\/hl\/connect$/, async (req, res, c) => {
-    json(res, 200, await hlConnectStart(c.userId, z.object({ address: z.string().regex(/^0x[0-9a-fA-F]{40}$/) }).parse(await body(req)).address));
-  }],
-  ["POST", /^\/api\/hl\/connect\/finish$/, async (req, res, c) => {
-    json(res, 200, await hlConnectFinish(c.userId, await body(req)));
-  }],
   ...accessRoutes(json, body),
-  // imported trading keys: the import body carries a secret, so these handlers answer their own errors (trade-keys.ts)
+  // the signer registry: public data only; these handlers refuse anything that looks like a key and answer their own errors (trade-keys.ts)
   ...tradeKeyRoutes(json, body),
   ...ideaRoutes(json, body),
   ...solRoutes(json, body),

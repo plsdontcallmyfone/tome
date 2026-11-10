@@ -8,17 +8,22 @@
 // "Today" is the UTC day. Daily P&L = realised today + unrealised on what is open now.
 import type { Limits } from "@tome/core";
 import { one, q, config } from "@tome/db";
-import { closePosition } from "./execute.ts";
+import { closeOrAsk, type TradeNotify } from "./request.ts";
 import { pnlUsd } from "./sizing.ts";
 import { markFor } from "./sol.ts";
 
 export type Mode = "practice" | "live";
 
-/** Reject trade requests that are still waiting (stop everything, a stopped strategy or agent). Returns how many. */
+/**
+ * Reject trade requests that are still waiting: unanswered ones, and approved ones whose payload no device
+ * has signed yet (stop everything, a stopped strategy or agent). Returns how many. An urgent close is left
+ * alone: it is itself the consequence of a stop, and a device may be signing it right now.
+ */
 export async function cancelRequests(scope: { userId?: string; strategyId?: string; agentId?: string; mode?: Mode }, reason: string): Promise<number> {
   const rows = await q(
     `update trade_requests set status = 'rejected', decided_at = now(), result = $5
-      where status = 'pending' and ($1::uuid is null or user_id = $1) and ($2::uuid is null or strategy_id = $2)
+      where (status = 'pending' or (status = 'approved' and prepared is not null and submitted_at is null)) and not urgent
+        and ($1::uuid is null or user_id = $1) and ($2::uuid is null or strategy_id = $2)
         and ($3::uuid is null or agent_id = $3) and ($4::text is null or "order"->>'mode' = $4) returning id`,
     [scope.userId ?? null, scope.strategyId ?? null, scope.agentId ?? null, scope.mode ?? null, JSON.stringify({ ok: false, reason })],
   );
@@ -109,7 +114,7 @@ export async function budgetUsed(strategyId: string): Promise<number> {
   return Number(r?.s ?? 0);
 }
 
-export interface OpenCheck { strategyId?: string; userId: string; mode: Mode; limits: Limits; usd: number; leverage: number }
+export interface OpenCheck { strategyId?: string; userId: string; mode: Mode; limits: Limits; usd: number; leverage: number; notify?: TradeNotify }
 
 /** Throws a LimitError when opening `usd` of margin at `leverage` would break a strategy or account limit. */
 export async function guardOpen(x: OpenCheck): Promise<void> {
@@ -143,7 +148,7 @@ export async function guardOpenOrKill(x: OpenCheck): Promise<void> {
     await guardOpen(x);
   } catch (e) {
     if (e instanceof LimitError && e.breach === "account_daily_loss") {
-      (e as LimitError & { killed?: KillResult }).killed = await killAll(x.userId, { mode: x.mode, reason: "account daily loss limit" });
+      (e as LimitError & { killed?: KillResult }).killed = await killAll(x.userId, { mode: x.mode, reason: "account daily loss limit", notify: x.notify });
     }
     throw e;
   }
@@ -161,14 +166,21 @@ export async function startRefusal(userId: string): Promise<string | null> {
   return n >= limits.maxRunningStrategies ? `You already have ${n} strategies running, and your limit is ${limits.maxRunningStrategies}. Stop one first or raise the limit.` : null;
 }
 
-export interface KillResult { strategiesStopped: number; agentsHalted: number; requestsCancelled: number; closed: string[]; failed: string[]; solanaLive: boolean }
+export interface KillResult {
+  strategiesStopped: number; agentsHalted: number; requestsCancelled: number; closed: string[]; failed: string[];
+  /** close requests raised for live positions: each still needs a signature from a device that holds the key */
+  needsSignature: number;
+  /** the ids of those requests (POST /api/trades/:id/approve, sign, then /submit) */
+  signRequests: string[];
+}
 
 /**
- * Stop everything for a user: every running strategy (optionally only one mode), their agents, and every
- * open position on both venues. The Solana vault itself can only be paused by the user's own signature;
- * `solanaLive` tells the caller to offer that transaction.
+ * Stop everything for a user: every running strategy (optionally only one mode), their agents, every
+ * waiting request, and every open position. Strategies, agents and requests stop at once, on the server.
+ * Practice positions close at once. A live position can only be closed by a signature from the user's
+ * device, so each becomes an urgent close request; `needsSignature` says how many are waiting for one.
  */
-export async function killAll(userId: string, opts: { mode?: Mode; reason?: string } = {}): Promise<KillResult> {
+export async function killAll(userId: string, opts: { mode?: Mode; reason?: string; notify?: TradeNotify } = {}): Promise<KillResult> {
   const reason = opts.reason ?? "stopped by you";
   const stopped = await q<{ id: string }>(
     `update strategies set status = 'stopped', stopped_at = now() where user_id = $1 and status = 'running' and ($2::text is null or mode = $2) returning id`,
@@ -177,21 +189,12 @@ export async function killAll(userId: string, opts: { mode?: Mode; reason?: stri
   // agents have their own mode (practice or live): a stop limited to one mode halts the agents in that mode
   const halted = await q("update agents set status = 'halted', halted_reason = $3 where user_id = $1 and status = 'running' and ($2::text is null or mode = $2) returning id", [userId, opts.mode ?? null, opts.reason ?? "stopped by the account"]);
   const open = await q<any>(
-    `select p.*, a.agent_key_enc from positions p join accounts a on a.id = p.account_id
+    `select p.*, a.user_id from positions p join accounts a on a.id = p.account_id
       where a.user_id = $1 and p.closed_at is null and ($2::text is null or p.mode = $2)`,
     [userId, opts.mode ?? null],
   );
-  // a request still waiting for an answer dies with the stop: nothing may open after "stop everything"
+  // a request still waiting for an answer or a signature dies with the stop: nothing may open after "stop everything"
   const cancelled = await cancelRequests({ userId, mode: opts.mode }, "everything was stopped");
-  const closed: string[] = [], failed: string[] = [];
-  for (const p of open) {
-    try {
-      const note = await closePosition(p, reason);
-      (/rejected|not possible/.test(note) ? failed : closed).push(note);
-    } catch (e) {
-      failed.push(`close ${p.market}: ${(e as Error).message}`);
-    }
-  }
-  const sol = await one("select 1 from accounts where user_id = $1 and venue = 'solana' and mandate is not null and mandate_opened_at is not null", [userId]);
-  return { strategiesStopped: stopped.length, agentsHalted: halted.length, requestsCancelled: cancelled, closed, failed, solanaLive: Boolean(sol) && opts.mode !== "practice" };
+  const r = await closeOrAsk(open, reason, { notify: opts.notify, plan: `Everything was stopped (${reason}). This position is still open on the venue, and only a device that holds its key can sign the close.` });
+  return { strategiesStopped: stopped.length, agentsHalted: halted.length, requestsCancelled: cancelled, closed: r.closed, failed: r.failed, needsSignature: r.asked.length, signRequests: r.asked.map((t) => t.id) };
 }

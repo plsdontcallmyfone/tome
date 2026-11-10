@@ -4,9 +4,12 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { q, one, db } from "@tome/db";
 import { createIdea } from "@tome/ideas";
-import { approveTrade, getTrade } from "@tome/executor";
+import { approveTrade as approveAny, getTrade, type TradeView } from "@tome/executor";
 import type { Idea } from "@tome/core";
 import { createAgent, startAgent, stopAgent, getAgent, updateAgent, deleteAgent, tickNow, runDue, listAgents, type Decide, type ModelUsage } from "../src/index.ts";
+
+// agents here run in practice, which never asks for a signature: approve answers with the request itself
+const approveTrade = async (...a: Parameters<typeof approveAny>) => (await approveAny(...a)) as TradeView;
 
 let author = "", owner = "", attacker = "", ideaId = "", ownIdeaId = "", badIdeaId = "";
 const events: Record<string, unknown>[] = [];

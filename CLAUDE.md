@@ -3,8 +3,8 @@
 Chat for trade ideas, your own agents, and paid ideas. Plan: `docs/PLAN.md` (approved 2026-11-05).
 
 Sign in with Google on the web (Privy makes EVM + Solana wallets); the extension signs in by connecting the browser or with an access key. Chat about markets and
-turn an idea into a Signal -> Trigger -> Action strategy that trades with a key you imported on the Keys page
-(Hyperliquid perps, Solana spot), after you approve each trade. Or create your own agent, funded only by you. Opted-in
+turn an idea into a Signal -> Trigger -> Action strategy that trades with a key kept in a vault on your own device
+(Hyperliquid perps, Solana spot): tome prepares each order, you approve it, your device signs it. Or create your own agent, funded only by you. Opted-in
 chats become scored ideas; when another user's agent profits from your idea, you get a share of that profit.
 
 ## Who is working on what
@@ -27,15 +27,21 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Claude subagent of f86b265f (keys N5) | 2026-11-10 | docs/KEYS.md N5 DONE 2026-11-10: always-ask trade requests (requestTrade/approveTrade gate, trade routes, propose_trade chat tool, TradeRequest card, pending strip, migration 0016); see "Trade requests (always ask)" below | services/executor, services/engine, services/agents, services/notify (describe/KINDS), services/api/src/{trade-routes,tools,chat,server}.ts, packages/ui-chat/src/cards.tsx, packages/model/prompts/chat.md, apps/web/components (pending strip), migration 0016 |
 | Claude subagent of f86b265f (keys N4) | 2026-11-10 | docs/KEYS.md N4 DONE 2026-11-10: imported trading keys (trade_keys, import/toggle/remove routes, executor key selection, direct Solana swaps, Keys page section, settings cleanup, migration 0015); see "Trading keys" below | packages/db/migrations/0015, services/api/src/{trade-keys,server}.ts, services/executor/src/{execute,sol,guard,keys}.ts, apps/web/app/{keys,settings}, apps/web/components/trade-keys.tsx |
 | Claude subagent of f86b265f (data D1) | 2026-11-10 | docs/DATA.md D1 DONE 2026-11-10: consent versions, data receipts (trace-v1.0), Solana + Trace anchors, verify API, /verify and /data pages, migration 0017; see "Data receipts and consent" below | services/receipts, packages/db/migrations/0017, services/api/src/{receipts-routes,server,ops}.ts, hooks in services/{ideas,coach,settle}, apps/web/app/{verify,data,settings,coach}, apps/web/components/shell.tsx |
+| Claude subagent of f86b265f (vault V2) | 2026-11-10 | docs/VAULT.md V2 DONE 2026-11-10: the server never holds a key. Signer registry (public data + signed challenge), prepare/sign/submit for every live trade and close, stop and target resting on Hyperliquid, engine reconcile, stop-everything and Solana exits as urgent close requests, migration 0018; see "Trading keys" and "Trade requests" below | packages/db/migrations/0018, services/{executor,engine,agents}, services/api/src/{trade-keys,trade-routes,hl,sol,sol-routes,server,limits-routes}.ts, packages/hl + packages/sol (small additions), packages/ui-chat/src/cards.tsx (TradeRequest, SignerContext), apps/web keys notice, tests, docs. NOT packages/vault, NOT apps/extension |
+| Claude subagent of f86b265f (vault V1) | 2026-11-10 | docs/VAULT.md V1 DONE 2026-11-10: packages/vault, the password-locked key vault on the device (WebCrypto, storage adapters, idle lock, Hyperliquid and Solana signers, React hook; 64 tests; API in packages/vault/README.md) | packages/vault only (plus pnpm-lock.yaml entries for it) |
 
 ## Rules
 
 - Testnets only (Hyperliquid testnet, Solana devnet) until the owner says mainnet. Token launch only on the owner's go.
 - Every agent belongs to a user and trades only that user's money. No house agents.
-- The model never builds raw transactions. A deterministic executor checks limits and signs.
-- Keys (docs/KEYS.md): tome is not a wallet. The server holds the keys a user imported, encrypted; only the fixed
-  trade code paths in `services/executor` can use them; there is no transfer or withdraw code path, and none may
-  be added; the model never sees a key or builds a transaction. A key that is switched off is refused.
+- The model never builds raw transactions. A deterministic executor checks limits and prepares the order; the
+  user's device signs it.
+- Keys (docs/VAULT.md): tome is not a wallet, and THE SERVER NEVER RECEIVES A PRIVATE KEY. Keys live in a
+  password-locked vault on the user's device. The server knows public data only (the signer registry), prepares
+  the exact payload, checks that the registered key signed exactly that, and relays it. No route may accept a
+  secret, no column may hold one, and nothing may be added that signs on the server with a user's key. There is
+  no transfer or withdraw payload and none may be added; the model never sees a key or builds a transaction. A
+  key that is switched off is never asked to sign.
 - Every fee, split, royalty rate and limit is admin-editable (on chain where it lives on chain); never hardcoded.
 - No em dashes or en dashes anywhere (code, copy, commits). Geist sans in UI, no monospace, no tiny uppercase
   eyebrows, no hover-lift/fade-up motion.
@@ -124,34 +130,50 @@ gone: no `/api/auth/nonce`, no `/api/auth/wallet`, no `auth-wallet.ts`, no sessi
 - Config: `auth.connect_ttl_secs`, `auth.max_access_keys`, `auth.token_touch_secs`, `limits.connect_per_min`
   (start + claim, per IP).
 
-## Trading keys (docs/KEYS.md N4, built 2026-11-10)
+## Trading keys (docs/VAULT.md V2, built 2026-11-10; replaces KEYS.md N4)
 
-`services/api/src/trade-keys.ts`, `services/executor/src/{live-account,sol-direct}.ts`, migration 0015,
-web `apps/web/components/trade-keys.tsx` on `/keys`.
-- Kinds: `hl_api` (a Hyperliquid API wallet key plus the account it trades for), `evm_pk`, `sol_pk`. Networks come
-  from config `keys.allowed_networks` and are testnets only; mainnet is refused in code (`assertTestnet`) whatever
-  the config says. `keys.max_per_user` caps the count. EVM keys on Sepolia or Base Sepolia are stored and switched
-  only (on-chain EVM swaps are N6).
-- Routes (web sign-in only; a token caller gets 403): `GET /api/keys/trading` -> `{keys, max, networks}`,
-  `POST /api/keys/trading {kind,label,network,secret,mainAddress?}`, `POST /api/keys/trading/:id/toggle {enabled}`,
-  `POST /api/keys/trading/:id/remove`. The address is derived on the server. No route returns the key or its
-  ciphertext, and these handlers answer every error with a fixed sentence (never the request, never a parser
-  message). Keep it that way when touching them.
-- A key starts off. Import links an `accounts` row (`trade_key_id`); `liveAccount()` picks the newest key that is
-  on, else an older connection without a key, never the practice row, and throws "This key is switched off. Turn
-  it on in Keys." when every key is off. Closes read the key state fresh, so stops and targets do NOT fire on a key
-  that is off or removed (the Keys row says how many live positions that leaves).
-- Remove deletes the ciphertext (`trade_keys.key_enc` and `accounts.agent_key_enc`) and detaches the account.
-- Hyperliquid: an `hl_api` import asks `/info extraAgents` whether the API wallet is approved (`verified`,
-  `not_listed`, or `not_verified` when the check could not be made) and `maxBuilderFee` for the builder fee. An
-  imported key cannot approve the builder fee, so its orders carry the fee only if Hyperliquid already reports the
-  approval (`hlBuilder`); otherwise they go without it. OWNER DECISION PENDING: keep that, or require the approval.
-- Solana: an imported key swaps straight from its own wallet through the devnet pool (`directSwapTestammIxs` in
-  `packages/sol`: wrap, swap, unwrap, all to the same wallet), proven on devnet by `sol-direct.it.test.ts`. It
-  keeps `sol.direct_fee_reserve_lamports` back for fees and rent. The mandate vault still works for vaults that
-  exist; the web no longer offers to open one. Royalties for direct Solana trades are not built (KEYS.md follow-up).
-- The old wallet-signing Hyperliquid connect (`/api/hl/connect*`) is still served but no longer offered in the web.
-- Tests: `services/api/test/trade-keys.it.test.ts` (12), `sol-direct.it.test.ts` (2, real devnet).
+The server never receives a private key. `services/api/src/trade-keys.ts` (the signer registry),
+`services/executor/src/{keys,live-account,sign,reconcile}.ts`, migration 0018, web `apps/web/components/trade-keys.tsx`.
+- Where keys live: a password-locked vault on the user's device (`packages/vault`, V1; UI in the extension is V3,
+  in the web app V4). Migration 0018 wiped every stored key and dropped `trade_keys.key_enc` and
+  `accounts.agent_key_enc`; `seal`/`unseal`, the Hyperliquid agent keys tome made (`/api/hl/connect*`) and the
+  Solana vault trading keys (`/api/sol/connect*`) are gone. Signers registered before V2 were retired by the
+  migration: the user adds the key to a vault and registers it again.
+- Registry: `trade_keys` is public data (kind `hl_api` | `evm_pk` | `sol_pk`, label, network, address,
+  main_address for an API wallet, `location` extension | web, enabled, proven_at). Networks come from config
+  `keys.allowed_networks`, testnets only; mainnet is refused in code (`assertTestnet`). `keys.max_per_user` caps
+  the count. EVM keys on Sepolia or Base Sepolia are registered and switched only (on-chain EVM swaps are N6).
+- Routes (web sign-in OR an access token: nothing here is secret; per-user limit `limits.keys_per_min`):
+  `GET /api/keys/trading` -> `{keys, max, networks}`, `GET /api/keys/trading/challenge` -> `{challenge, expiresAt}`
+  (`keys.challenge_ttl_secs`), `POST /api/keys/trading {kind,label,network,address,mainAddress?,location,proof,challenge?}`,
+  `POST /api/keys/trading/:id/toggle {enabled}`, `POST /api/keys/trading/:id/remove`.
+- No secret gets in: any body with a field named secret / privateKey / key (and spellings) or a value that looks
+  like a key (64 hex characters, an 87 or 88 character base58 string, a list of 64 bytes) is answered 400 "tome
+  never accepts private keys. Keep the key in your device vault." (`hasKeyMaterial` in executor `keys.ts`). These
+  handlers answer every error with a fixed sentence (never the request, never a parser message). Keep it so.
+- Proof of control: `proof` is the key's signature over the challenge text. EVM and `hl_api`: personal_sign
+  (EIP-191), 0x + 130 hex, recovered and compared with `address`. Solana: ed25519 over the UTF-8 bytes, base64
+  (not base58: that would look like a key), verified against `address`. A challenge is single use.
+- A registered signer starts off. Registering links an `accounts` row (`trade_key_id`; `agent_address` = the
+  signer's address); `liveAccount()` picks the newest signer that is on, never the practice row, and throws "This
+  key is switched off. Turn it on in Keys." when every one is off. Remove retires the row and detaches the account.
+- Coach: a proven `evm_pk` marks its own linked address as proven; an `hl_api` key marks the account it trades for
+  once Hyperliquid lists the API wallet (`extraAgents`). Existing linked rows only (`markAddressProven(..., false)`
+  in `services/coach/src/proof.ts`); registering does not link an address. The wallet proof routes still exist.
+- Hyperliquid: an `hl_api` registration asks `/info extraAgents` (`verified`, `not_listed`, `not_verified`) and
+  `maxBuilderFee`. Orders carry tome's builder fee only if Hyperliquid already reports the approval (`hlBuilder`).
+  OWNER DECISION PENDING: keep that, or require the approval.
+- What no longer works without a device: every live open, every live close (early close, stop-everything, a
+  strategy or agent stop that closes, a Solana stop or target), and anything on a key that is off. Requests for
+  those wait for a device and expire. Practice mode needs no key and is unchanged.
+- The mandate vault (programs/mandate) is no longer reachable for trading from the API: tome holds no trading
+  key for it. The program and `packages/sol` are untouched (royalty settle still uses them); the owner of an
+  older vault can still build deposit, withdraw, limits, pause and revoke transactions (`/api/sol/tx`) and sign
+  them with their own wallet. `resume` is gone.
+- Tests: `services/api/test/signers.it.test.ts` (10), `trade-sign.it.test.ts` (3, exchange endpoint mocked at
+  fetch), `sol.it.test.ts` (6, real devnet: register, prepare, device signs, relay, close);
+  `services/executor/test/sign.it.test.ts` (11); `packages/hl` and `packages/sol` unit tests for the trigger wire,
+  signer recovery and the exact-transaction check.
 
 ## Coach (docs/COACH.md)
 
@@ -165,14 +187,16 @@ Routes `/api/coach/*`, chat tool `my_trading`. Thresholds: user rules, else `coa
 Everything runs inside the API process (`services/api/src/server.ts` wires routes and loops). Each loop has an
 off switch: `TOME_ENGINE`, `TOME_IDEAS`, `TOME_COACH`, `TOME_AGENTS`, `TOME_SETTLE`, `TOME_TELEGRAM`, `TOME_RECEIPTS` (`=0`).
 Use `TOME_SETTLE=0 TOME_AGENTS=0` for API instances started by tests (the settle loop settles on chain).
-- Solana: `packages/sol` (mandate client, devnet only) + executor Solana branch; routes `/api/sol/*` (user signs
-  open/deposit/withdraw/limits; tome's sealed key only swaps within the on-chain limits). One vault per owner wallet.
+- Solana: `packages/sol` (devnet only) + executor Solana branch (practice fills; live swaps are prepared and the
+  device signs, see "Trading keys"); routes `/api/sol/*` (status, quote, the owner's own transactions for an older vault).
 - Signals: reader registry in `services/signals` (`wiredSignals()` feeds the chat prompt). X posts cost money
   (Apify, capped by `signals.x_*` config). Live prices: `packages/hl/src/ws.ts`. Liquidations not wired.
 - Limits: strategy budget / daily loss / expiry and per-user account limits (`services/executor/src/guard.ts`),
-  `POST /api/kill`. Notifications: `services/notify` stores every event; Telegram needs
+  `POST /api/kill` (stops everything on the server at once; live positions come back as `needsSignature` and
+  `signRequests`, see "Trade requests"). Notifications: `services/notify` stores every event; Telegram needs
   `~/.config/tome/telegram.env` (TELEGRAM_BOT_TOKEN).
-- Agents: `services/agents`. Model decides, fixed checks gate, the owner approves the request, `execute()` trades. Never a house agent.
+- Agents: `services/agents`. Model decides, fixed checks gate, the owner approves the request (and, live, the
+  owner's device signs it). Never a house agent.
 - Royalties: `services/settle`. Solana: attestor-signed `settle` (program requires it when a vault has a royalty
   rate; devnet upgrade slot 520534492), epochs, claims. Hyperliquid: bills the user pays with a signed usdSend;
   author USDC payout from escrow is NOT built. Attestor key `~/.config/tome/devnet/attestor.json` needs devnet SOL.
@@ -182,31 +206,69 @@ Use `TOME_SETTLE=0 TOME_AGENTS=0` for API instances started by tests (the settle
 - Full test run: `TOME_DATABASE_URL=postgres:///tome_test TOME_SETTLE=0 TOME_AGENTS=0 pnpm -r --workspace-concurrency=1 test`
   (live Hyperliquid, devnet and model calls; run serially or Hyperliquid rate-limits).
 
-## Trade requests (always ask) (docs/KEYS.md N5, built 2026-11-10)
+## Trade requests (always ask) (docs/KEYS.md N5 + docs/VAULT.md V2, built 2026-11-10)
 
-tome asks before every trade, after it has a plan. `services/executor/src/request.ts` is the one gate:
+tome asks before every trade, after it has a plan, and a live trade is signed on the user's device.
+`services/executor/src/request.ts` is the one gate, `sign.ts` builds and checks what is signed:
 - `requestTrade` / `requestClose` run the limit checks, resolve the account, market metadata, size and a quote,
-  store a `trade_requests` row (migration 0016) and emit `trade_request` (bell, Telegram, events stream).
+  store a `trade_requests` row (migrations 0016, 0018) and emit `trade_request` (bell, Telegram, events stream).
   Call sites: engine `tickStrategy`, agents `tick.ts` (the thesis is the plan), chat tool `propose_trade`
   (one-off trades; `ExecInput.strategyId` is optional, positions then have no strategy).
-- `approveTrade` (`POST /api/trades/:id/approve`, `services/api/src/trade-routes.ts`): atomic pending to approved,
-  one fresh price (`market.midNow`: websocket mid, REST fallback), drift check against the quote, then `execute()`
-  directly. No model call on this path; never add one. `latency_ms` = approve received to order sent.
-- Never asks: stops and targets (`watchPositions`), stop-everything, limit and halt closes. Always asks: every
-  open, and any early close an agent or a strategy action decides on. Alerts mode never trades and never asks.
+- Approve (`POST /api/trades/:id/approve`, `services/api/src/trade-routes.ts`): atomic, one fresh price
+  (`market.midNow`: websocket mid, REST fallback), drift check against the quote. No model call on this path;
+  never add one.
+  - Practice: `execute()` fills at once and the request comes back, exactly as before.
+  - Live: limits are checked again, then the payload is PREPARED and returned as
+    `{ status: "sign", sign, summary: string[], trade }`; the row stays `approved` with `prepared` set
+    (`awaitingSignature` in the view) for `trade.sign_ttl_secs`. Approving again while unsigned prepares a fresh one.
+    - Hyperliquid `sign`: `{ venue, network: "testnet", keyAddress, action, nonce, vaultAddress: null, expiresAt,
+      pre?: [{action, nonce}], post?: [{action, nonce}] }`. `action` is the exact L1 action (hash it as
+      `signL1Action` does: vaultAddress null, expiresAfter null, testnet). With a stop and/or target and
+      `hl.tpsl_on_exchange`, it is ONE order action, grouping `normalTpsl`: the entry (IOC within
+      `hl.max_slippage_bps`) plus reduce-only market trigger orders (`triggerOrderWire` in `packages/hl`). `pre` is
+      a leverage update, only when the venue's leverage differs. `post` (closes only) cancels the stop and
+      target left resting, and is relayed only after the close filled completely.
+    - Solana `sign`: `{ venue, network: "devnet", keyAddress, txBase64, expiresAt }`: an unsigned legacy
+      transaction, recent blockhash, fee payer = keyAddress, built with `directSwapTestammIxs`.
+    - `prepared` keeps the payload as a STRING inside the json: jsonb reorders keys and the action's hash depends
+      on their order. Never store an action as jsonb and sign or relay what comes back.
+- Submit (`POST /api/trades/:id/submit`): Hyperliquid `{ signature: {r,s,v}, pre?: [{r,s,v}], post?: [{r,s,v}] }`,
+  Solana `{ signedTxBase64 }`. The server recovers the signer of each action (`recoverL1Signer`) or checks the
+  transaction's message equals the prepared one byte for byte and `keyAddress` signed it (`checkSignedTx`), then
+  relays the PREPARED payload (`ExchangeClient.relayL1`, `submitExact`) and records the fill. A wrong signer, a
+  tampered transaction (400), an expired payload (410) or a request not awaiting one (409) changes nothing.
+  `latency_ms` = prepare time + submit received to order sent.
+- Exits. Hyperliquid live: the stop and target rest on the exchange (`positions.exits_on_venue`), fire with the
+  computer off, and the engine only reconciles: it reads the account's fills (public info API, every
+  `hl.reconcile_every_secs`) and records the real fill (`reconcile.ts`, `venue_fills_seen`). Practice: simulated
+  stops as before (`watchPositions`). Live Solana, and a live Hyperliquid position whose exits the exchange did
+  not take: a hit stop or target raises an URGENT close request (`urgent`, source `system`,
+  `trade.urgent_ttl_secs`), because only a device can sign it. The card says so before the user approves.
+- Stop-everything (`killAll`), a strategy stop that closes, an agent halt: strategies, agents and waiting
+  requests stop at once on the server; practice positions close at once; each live position becomes an urgent
+  close request (`closeOrAsk`). `KillResult.needsSignature` is how many still need a device.
+- Always asks: every open, and any close of a live position. Never asks: practice stops and targets, practice
+  closes on a stop. Alerts mode never trades and never asks.
 - A strategy run is counted when a request of that firing executes. One unanswered request per strategy action;
   after a rejected, expired or failed request a strategy waits `trade.reask_cooldown_secs`. Stopping a
-  strategy or agent, or stop-everything, cancels its waiting requests. An agent does not think while one waits.
+  strategy or agent, or stop-everything, cancels its waiting requests, including approved ones nobody signed
+  yet; urgent closes are left alone (a device may be signing one). An agent does not think while one waits.
 - A propose_trade call ends the chat turn (`chat.ts`); the card (`TradeRequest` in `packages/ui-chat/src/cards.tsx`)
-  and the side bar strip (`apps/web/components/pending-trades.tsx`) call the API directly.
-- Config: `trade.approval_ttl_secs` 120, `trade.max_drift_bps` 50, `trade.reask_cooldown_secs` 300,
-  `trade.stuck_after_secs` 120, `hl.max_slippage_bps` 100, `hl.practice_slippage_bps` 5.
+  and the side bar strip (`apps/web/components/pending-trades.tsx`) call the API directly. The card takes a
+  signer from `SignerContext` (or its `signer` prop): `{ ready, lockedReason?, holds?(keyAddress), sign(sign,
+  summary) => submit body }`. With none, or one that is not ready, a live request shows the reason and Approve
+  stays off; with one it goes approve, "Signing", "Sending", then the fill. The host apps provide it (V3, V4).
+- Config: `trade.approval_ttl_secs` 120, `trade.sign_ttl_secs` 20, `trade.urgent_ttl_secs` 900,
+  `trade.max_drift_bps` 50, `trade.reask_cooldown_secs` 300, `trade.stuck_after_secs` 120, `hl.max_slippage_bps`
+  100, `hl.practice_slippage_bps` 5, `hl.tpsl_on_exchange` true, `hl.reconcile_every_secs` 15.
 - The live feed must be on for a fast approve: it starts with the engine, or with `TOME_LIVE=1` when the engine
   is off. Without it approve does one REST read (about 2 s).
 - Card states by hand: start an API on 12233 against tome_test, `npx tsx evals/trade-seed.ts` in services/api,
   then `node apps/web/e2e/trade-cards.mjs <chatId>` (headless).
-- Not built: a user-asked close of a one-off position from chat (stops, targets and stop-everything close it).
-  Live Hyperliquid approve is written (prepared asset index and price) but unproven without testnet USDC.
+- Not built or not proven: a user-asked close of a one-off position from chat; the web and extension signers
+  (V3, V4), so a live request cannot be approved from either app yet; a real Hyperliquid fill (needs testnet
+  USDC: the signed payload is checked for format and signer against a mocked exchange, and the trigger wire
+  against the vendor's own signing vector). Solana prepare, sign, submit is proven on devnet.
 
 ## Data receipts and consent (docs/DATA.md D1, built 2026-11-10)
 

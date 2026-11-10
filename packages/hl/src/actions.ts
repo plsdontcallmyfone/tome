@@ -20,7 +20,7 @@ export interface OrderWire {
   p: string;
   s: string;
   r: boolean;
-  t: { limit: { tif: Tif } };
+  t: { limit: { tif: Tif } } | { trigger: { isMarket: boolean; triggerPx: string; tpsl: "tp" | "sl" } };
   c?: string;
 }
 
@@ -57,6 +57,37 @@ export function limitOrderWire(args: {
     s: floatToWire(args.sz),
     r: args.reduceOnly ?? false,
     t: { limit: { tif: args.tif } },
+  };
+  if (args.cloid) w.c = args.cloid;
+  return w;
+}
+
+/**
+ * A trigger order (stop loss or take profit) that rests on the exchange until the mark price reaches
+ * `triggerPx`. Wire shape from Hyperliquid's exchange endpoint doc (read 2026-11-10):
+ * `t: { trigger: { isMarket: Boolean, triggerPx: String, tpsl: "tp" | "sl" } }`, the key order the vendor's
+ * `order_type_to_wire` emits. `px` is the limit price once triggered; with `isMarket` it is the worst
+ * price the order may take. Sent in one action with the entry under grouping "normalTpsl", the stop and
+ * target become children of the entry: they wait for it to fill and cancel each other.
+ */
+export function triggerOrderWire(args: {
+  asset: number;
+  isBuy: boolean;
+  px: number;
+  sz: number;
+  triggerPx: number;
+  tpsl: "tp" | "sl";
+  isMarket?: boolean;
+  reduceOnly?: boolean;
+  cloid?: string;
+}): OrderWire {
+  const w: OrderWire = {
+    a: args.asset,
+    b: args.isBuy,
+    p: floatToWire(args.px),
+    s: floatToWire(args.sz),
+    r: args.reduceOnly ?? true,
+    t: { trigger: { isMarket: args.isMarket ?? true, triggerPx: floatToWire(args.triggerPx), tpsl: args.tpsl } },
   };
   if (args.cloid) w.c = args.cloid;
   return w;

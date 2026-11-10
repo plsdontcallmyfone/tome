@@ -112,8 +112,7 @@ export function AccountLimits() {
             <div className="stack" style={{ gap: 6 }} role="status">
               <div>{killed.detail}</div>
               {killed.closed?.map((n: string, i: number) => <div key={i} className="muted small">{n}</div>)}
-              {killed.solana?.summary && <div className="muted small">tome has stopped trading from your Solana vault. To also pause the vault on chain, sign this in your wallet: {killed.solana.summary}</div>}
-              {killed.solana?.error && <div className="muted small">Your Solana vault could not be prepared for a pause: {killed.solana.error}</div>}
+              {killed.needsSignature > 0 && <div className="muted small">{killed.needsSignature === 1 ? "1 live position is" : `${killed.needsSignature} live positions are`} still open. Closing needs a signature from a device that holds the key: open tome there and approve.</div>}
             </div>
           )}
         </div>

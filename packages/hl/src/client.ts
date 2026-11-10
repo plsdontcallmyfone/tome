@@ -205,6 +205,34 @@ export class ExchangeClient {
     });
   }
 
+  /**
+   * Relay an L1 action (order, cancel, updateLeverage) that was signed somewhere else, on the user's
+   * device. No private key is involved here: the caller passes the action exactly as it was signed, its
+   * nonce and the signature. Check the signer with `recoverL1Signer` before calling this.
+   */
+  static async relayL1(
+    baseUrl: string,
+    action: Action,
+    nonce: number,
+    signature: Signature,
+    vaultAddress: string | null = null
+  ): Promise<ExchangeResult> {
+    if (baseUrl === MAINNET_API_URL && process.env.HL_ALLOW_MAINNET !== "1") {
+      throw new Error("refusing to relay a signed action to Hyperliquid MAINNET without HL_ALLOW_MAINNET=1");
+    }
+    const res = await fetch(`${baseUrl}/exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, nonce, signature, vaultAddress, expiresAfter: null }),
+    });
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(`POST ${baseUrl}/exchange: HTTP ${res.status} non-JSON: ${text.slice(0, 400)}`);
+    }
+  }
+
   /** Relay a user-signed action that the user's own wallet already signed (Privy or the tome
    *  extension). `action` must be the enriched action from `userSignedTypedData`. */
   static async relayUserSigned(

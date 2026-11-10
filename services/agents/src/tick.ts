@@ -83,7 +83,7 @@ export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}
     const riskRoom = { budgetUsd: budget, risk: a.risk, dayPnlUsd: pnl.dayUsd, equityUsd: pnl.equityUsd, peakEquityUsd: peak };
     const halt = haltReason(riskRoom);
     if (halt) {
-      const { closed } = await stopAgent(a.user_id, a.id, { close: true, status: "halted", reason: halt });
+      const { closed } = await stopAgent(a.user_id, a.id, { close: true, status: "halted", reason: halt, notify });
       return finish({ context: { pnl }, outcome: "halted", detail: `Halted: ${halt}. ${closed.join("; ")}`.trim() });
     }
     // 2. things that skip the tick without spending on the model

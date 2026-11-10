@@ -309,3 +309,33 @@ test("order builder fee is range-checked and lowercased", () => {
   expect(Object.keys(a)).toEqual(["type", "orders", "grouping", "builder"]);
   expect(() => buildOrderAction([], "na", { b: "0x1", f: 1001 })).toThrow();
 });
+
+// ---- docs/VAULT.md V2: trigger orders built here, and signatures made on another device checked here
+import { triggerOrderWire, limitOrderWire } from "../src/actions";
+import { recoverL1Signer } from "../src/signing";
+
+test("triggerOrderWire builds the wire of the vendor's tpsl vector, key order included", () => {
+  // the order in the python SDK's test_l1_action_signing_tpsl_order_matches: sell 100 of asset 1 at 100, stop at 103
+  const w = triggerOrderWire({ asset: 1, isBuy: true, px: 100, sz: 100, triggerPx: 103, tpsl: "sl", isMarket: true, reduceOnly: false });
+  expect(JSON.stringify(w)).toBe(JSON.stringify({ a: 1, b: true, p: "100", s: "100", r: false, t: { trigger: { isMarket: true, triggerPx: "103", tpsl: "sl" } } }));
+  // a stop is reduce-only unless told otherwise
+  expect(triggerOrderWire({ asset: 4, isBuy: false, px: 2400, sz: 0.01, triggerPx: 2450.5, tpsl: "sl" })).toMatchObject({ r: true, t: { trigger: { isMarket: true, triggerPx: "2450.5", tpsl: "sl" } } });
+});
+
+test("recoverL1Signer names the key that signed an action, and only for the exact action and nonce", () => {
+  const action = buildOrderAction([
+    limitOrderWire({ asset: 4, isBuy: true, px: 2500, sz: 0.01, tif: "Ioc" }),
+    triggerOrderWire({ asset: 4, isBuy: false, px: 2200, sz: 0.01, triggerPx: 2250, tpsl: "sl" }),
+    triggerOrderWire({ asset: 4, isBuy: false, px: 2900, sz: 0.01, triggerPx: 2950, tpsl: "tp" }),
+  ], "normalTpsl");
+  const nonce = 1731000000000;
+  const sig = signL1Action(TEST_KEY, action, null, nonce, null, false);
+  const me = privateKeyToAddress(TEST_KEY).toLowerCase();
+  expect(recoverL1Signer(action, null, nonce, null, false, sig)).toBe(me);
+  // a JSON round trip (how the action travels to the device and back) keeps the hash
+  expect(recoverL1Signer(JSON.parse(JSON.stringify(action)), null, nonce, null, false, sig)).toBe(me);
+  expect(recoverL1Signer(action, null, nonce + 1, null, false, sig)).not.toBe(me);
+  expect(recoverL1Signer(action, null, nonce, null, true, sig)).not.toBe(me);
+  expect(() => recoverL1Signer(action, null, nonce, null, false, { r: "zz", s: sig.s, v: 27 })).toThrow(/not a signature/);
+  expect(() => recoverL1Signer(action, null, nonce, null, false, { ...sig, v: 1 })).toThrow(/not a signature/);
+});

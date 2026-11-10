@@ -115,7 +115,7 @@ test("kill-all stops every running strategy, halts agents and closes every open 
   expect(r.agentsHalted).toBe(1);
   expect(r.closed.length).toBe(2);
   expect(r.failed).toEqual([]);
-  expect(r.solanaLive).toBe(false);
+  expect(r.needsSignature).toBe(0); // practice positions close at once; only live ones wait for a device
   expect((await dayPnl({ userId, mode: "practice" })).open).toBe(0);
   // realised P&L of the two closes is what the day now shows
   const sum = await one<{ s: string }>("select sum(p.pnl_usd) as s from positions p join strategies s on s.id = p.strategy_id where s.user_id = $1", [userId]);

@@ -2,7 +2,7 @@
 // always belongs to one user; every query here is scoped by that user's id.
 import { AgentRisk, AgentSpec, type StrategyDraft } from "@tome/core";
 import { q, one, config } from "@tome/db";
-import { closePosition, markFor, pnlUsd, cancelRequests } from "@tome/executor";
+import { closeOrAsk, markFor, pnlUsd, cancelRequests } from "@tome/executor";
 import { market } from "@tome/signals";
 
 export interface AgentRow {
@@ -136,7 +136,7 @@ export async function ensureStrategy(a: AgentRow): Promise<string> {
 
 export async function openPositions(a: Pick<AgentRow, "strategy_id">): Promise<any[]> {
   if (!a.strategy_id) return [];
-  return q<any>("select p.*, acc.agent_key_enc from positions p join accounts acc on acc.id = p.account_id where p.strategy_id = $1 and p.closed_at is null order by p.opened_at", [a.strategy_id]);
+  return q<any>("select p.*, acc.user_id from positions p join accounts acc on acc.id = p.account_id where p.strategy_id = $1 and p.closed_at is null order by p.opened_at", [a.strategy_id]);
 }
 
 export interface AgentPnl { realisedUsd: number; unrealisedUsd: number; totalUsd: number; dayUsd: number; equityUsd: number; open: number; closed: number; unpriced: number }
@@ -175,15 +175,18 @@ export async function startAgent(userId: string, id: string, deps: AgentDeps = {
 }
 
 /** Stop thinking. With `close`, also close what it holds; without, positions keep their stops and targets. */
-export async function stopAgent(userId: string, id: string, opts: { close?: boolean; status?: "stopped" | "halted"; reason?: string } = {}): Promise<{ agent: AgentRow; closed: string[] }> {
+export async function stopAgent(userId: string, id: string, opts: { close?: boolean; status?: "stopped" | "halted"; reason?: string; notify?: (userId: string, event: Record<string, unknown>) => void } = {}): Promise<{ agent: AgentRow; closed: string[] }> {
   const a = await mine(userId, id);
   if (!a) throw new Error("no such agent");
   const row = await one<AgentRow>("update agents set status = $2, halted_reason = $3, updated_at = now() where id = $1 returning *", [id, opts.status ?? "stopped", opts.reason ?? null]);
   // a request still waiting for an answer dies with the stop
   await cancelRequests({ agentId: id }, `the agent was ${opts.status ?? "stopped"}${opts.reason ? `: ${opts.reason}` : ""}`);
   const closed: string[] = [];
-  if (opts.close) for (const p of await openPositions(a)) {
-    try { closed.push(await closePosition(p, opts.reason ?? "agent stopped")); } catch (e) { closed.push(`could not close ${p.market}: ${(e as Error).message}`); }
+  if (opts.close) {
+    // practice positions close here; a live one needs a signature from the owner's device, so it becomes an urgent close request
+    const r = await closeOrAsk(await openPositions(a), opts.reason ?? "agent stopped", { notify: opts.notify, agentId: id, meta: { name: a.name } });
+    closed.push(...r.closed, ...r.failed.map((f) => `could not close: ${f}`));
+    if (r.asked.length) closed.push(`${r.asked.length} live ${r.asked.length === 1 ? "position needs" : "positions need"} your signature on a device that holds the key`);
   }
   return { agent: row!, closed };
 }

@@ -4,7 +4,10 @@
 import { test, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import { q, one, config } from "@tome/db";
 import type { Action, Limits } from "@tome/core";
-import { requestTrade, requestClose, approveTrade, rejectTrade, expireTrades, getTrade, listTrades, killAll, dayPnl, setAccountLimits, LimitError } from "../src/index.ts";
+import { requestTrade, requestClose, approveTrade as approveAny, rejectTrade, expireTrades, getTrade, listTrades, killAll, dayPnl, setAccountLimits, LimitError, type TradeView } from "../src/index.ts";
+
+// practice requests never ask for a signature, so approve always answers with the request itself (sign.it.test.ts covers live)
+const approveTrade = async (...a: Parameters<typeof approveAny>) => (await approveAny(...a)) as TradeView;
 
 let userId = "";
 let events: any[] = [];
