@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { api, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
+import { PixelField } from "@tome/ui-chat";
 
 const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
 
@@ -60,13 +61,17 @@ function DevGate({ children }: { children: (who: string, out: () => void) => Rea
   if (!ready) return null;
   if (!who) {
     return (
-      <div className="hello">
-        <h1>tome</h1>
-        <p className="muted">Google sign-in turns on once the Privy app is configured. For local testing, pick a name.</p>
-        <form className="row" style={{ marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); const n = name.trim().toLowerCase(); if (/^[a-z0-9_]{2,24}$/.test(n)) { setDevUser(n); setWho(n); } }}>
-          <input className="input" placeholder="name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Local user name" />
-          <button className="btn primary">Continue</button>
-        </form>
+      <div className="open open-page">
+        <PixelField />
+        <div className="open-box" data-pixel-clear>
+          <div className="open-mark">tome</div>
+          <div className="open-line" aria-hidden />
+          <p className="open-say">Local test mode. Pick a name to continue.</p>
+          <form className="open-field" onSubmit={(e) => { e.preventDefault(); const n = name.trim().toLowerCase(); if (/^[a-z0-9_]{2,24}$/.test(n)) { setDevUser(n); setWho(n); } }}>
+            <input placeholder="name" value={name} autoFocus onChange={(e) => setName(e.target.value)} aria-label="Local user name" />
+            <button disabled={!/^[a-z0-9_]{2,24}$/.test(name.trim().toLowerCase())}>Continue</button>
+          </form>
+        </div>
       </div>
     );
   }
@@ -85,10 +90,14 @@ function PrivyGate({ children }: { children: (who: string, out: () => void) => R
   if (!ready) return null;
   if (!authenticated) {
     return (
-      <div className="hello">
-        <h1>tome</h1>
-        <p className="muted">Say what you think will happen. tome turns it into a strategy that runs from your own wallet.</p>
-        <button className="btn primary" style={{ marginTop: 16 }} onClick={login}>Continue with Google</button>
+      <div className="open open-page">
+        <PixelField />
+        <div className="open-box" data-pixel-clear>
+          <div className="open-mark">tome</div>
+          <div className="open-line" aria-hidden />
+          <p className="open-say">&nbsp;</p>
+          <button className="open-go" onClick={login}>Continue with Google</button>
+        </div>
       </div>
     );
   }

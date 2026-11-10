@@ -2,7 +2,15 @@
 // the site), the wallet, and the list of sites tome may use.
 import { useCallback, useEffect, useState } from 'react';
 
-import { Composer, Thread, configure, setDevUser, setTokenGetter, useChat } from '@tome/ui-chat';
+import {
+  Composer,
+  PixelField,
+  Thread,
+  configure,
+  setDevUser,
+  setTokenGetter,
+  useChat,
+} from '@tome/ui-chat';
 
 import { call } from '@app/query/tome/api';
 
@@ -280,25 +288,19 @@ function SignIn({
   };
   return (
     <div className="open" data-phase={phase}>
-      <div className="open-mid">
+      <PixelField />
+      <div className="open-box" data-pixel-clear>
         <div className="open-mark">tome</div>
         <div className="open-line" aria-hidden />
         <p className="open-say" role={err ? 'alert' : undefined}>
-          {err ??
-            (phase === 'busy'
-              ? 'Waiting for your wallet'
-              : phase === 'ok'
-                ? 'Connected'
-                : '\u00a0')}
+          {err ?? (phase === 'busy' ? 'Connecting' : phase === 'ok' ? 'Connected' : '\u00a0')}
         </p>
-      </div>
-      <div className="open-foot">
         <button className="open-go" onClick={connect} disabled={phase === 'busy' || phase === 'ok'}>
           Connect
         </button>
         {testing && (
           <form
-            className="open-test"
+            className="open-field"
             onSubmit={e => {
               e.preventDefault();
               if (/^[a-z0-9_]{2,24}$/.test(name)) onDev(name);
