@@ -120,10 +120,12 @@ try {
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
 
   // sign in with the wallet: the approval window shows tome's sign-in text
-  await panel.getByText('Sign in with your wallet').waitFor({ timeout: 15000 });
+  await panel.setViewportSize({ width: 380, height: 760 });
+  await panel.getByRole('button', { name: 'Connect' }).waitFor({ timeout: 15000 });
+  await sleep(1500); // the opening has drawn
   await panel.screenshot({ path: `${SHOTS}/panel-signin.png` });
   const approval = answerNextApproval(ctx);
-  await panel.getByText('Sign in with your wallet').click();
+  await panel.getByRole('button', { name: 'Connect' }).click();
   const ap = await approval;
   check(
     'sign-in approval shows the tome message',

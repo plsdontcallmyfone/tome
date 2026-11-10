@@ -67,7 +67,8 @@ export function App() {
 
   return (
     <div className="panel">
-      <header className="panel-h">
+      {/* signed out, the opening screen has the whole panel */}
+      <header className="panel-h" hidden={ready && !signedIn && view === 'chat'}>
         <span className="brand">tome</span>
         <div className="seg" role="tablist" aria-label="Views">
           {(['chat', 'wallet', 'sites'] as View[]).map(v => (
@@ -97,7 +98,6 @@ export function App() {
                 setDevUser(n);
                 setDev(n);
               }}
-              goWallet={() => setView('wallet')}
             />
           ))}
         {view === 'wallet' && <iframe className="wallet-frame" title="Wallet" src="popup.html" />}
@@ -249,73 +249,75 @@ function SignIn({
   devAuth,
   onSession,
   onDev,
-  goWallet,
 }: {
   api: string;
   devAuth: boolean;
   onSession(s: Session): void;
   onDev(n: string): void;
-  goWallet(): void;
 }) {
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
-  const go = async () => {
-    setBusy(true);
+  const [testing, setTesting] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'busy' | 'ok' | 'err'>('idle');
+  const connect = async () => {
+    setPhase('busy');
     setErr(null);
+    if (devAuth) {
+      // local test API: Connect goes straight in as the test owner
+      setPhase('ok');
+      setTimeout(() => onDev('owner'), 650);
+      return;
+    }
     try {
-      onSession(await signIn(api));
+      const s = await signIn(api);
+      // the line turns green for a moment before the chat takes over
+      setPhase('ok');
+      setTimeout(() => onSession(s), 650);
     } catch (e) {
       setErr((e as Error).message);
-    } finally {
-      setBusy(false);
+      setPhase('err');
     }
   };
   return (
-    <div className="hello">
-      <h1>Sign in to tome</h1>
-      <p className="muted">
-        Your wallet signs a short message to prove it is you. It moves no funds and costs nothing.
-      </p>
-      <div className="row" style={{ marginTop: 16, flexWrap: 'wrap' }}>
-        <button className="btn primary" onClick={go} disabled={busy}>
-          {busy ? 'Waiting for the wallet' : 'Sign in with your wallet'}
-        </button>
-        <button className="btn" onClick={goWallet}>
-          Open wallet
-        </button>
-      </div>
-      {err && (
-        <p className="err" role="alert">
-          {err}
+    <div className="open" data-phase={phase}>
+      <div className="open-mid">
+        <div className="open-mark">tome</div>
+        <div className="open-line" aria-hidden />
+        <p className="open-say" role={err ? 'alert' : undefined}>
+          {err ??
+            (phase === 'busy'
+              ? 'Waiting for your wallet'
+              : phase === 'ok'
+                ? 'Connected'
+                : '\u00a0')}
         </p>
-      )}
-      {devAuth && (
-        <form
-          className="card card-b stack"
-          style={{ marginTop: 24, gap: 8 }}
-          onSubmit={e => {
-            e.preventDefault();
-            if (/^[a-z0-9_]{2,24}$/.test(name)) onDev(name);
-          }}
-        >
-          <span className="small muted">
-            This tome API runs in local test mode, so a test name also works.
-          </span>
-          <div className="row">
+      </div>
+      <div className="open-foot">
+        <button className="open-go" onClick={connect} disabled={phase === 'busy' || phase === 'ok'}>
+          Connect
+        </button>
+        {testing && (
+          <form
+            className="open-test"
+            onSubmit={e => {
+              e.preventDefault();
+              if (/^[a-z0-9_]{2,24}$/.test(name)) onDev(name);
+            }}
+          >
             <input
-              className="input grow"
               value={name}
+              autoFocus
               onChange={e => setName(e.target.value.toLowerCase())}
-              placeholder="test name, e.g. owner"
+              placeholder="test name"
               aria-label="Test name"
             />
-            <button className="btn" disabled={!/^[a-z0-9_]{2,24}$/.test(name)}>
-              Use
-            </button>
-          </div>
-        </form>
-      )}
+            <button disabled={!/^[a-z0-9_]{2,24}$/.test(name)}>Use</button>
+          </form>
+        )}
+        <div className="open-links">
+          {devAuth && !testing && <button onClick={() => setTesting(true)}>Test name</button>}
+        </div>
+      </div>
     </div>
   );
 }

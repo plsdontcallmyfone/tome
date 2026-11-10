@@ -44,7 +44,12 @@ export async function seedWallet(
   const panel = await ctx.newPage();
   watch?.(panel, 'onboarding');
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
-  await panel.getByRole('tab', { name: 'Wallet' }).click();
+  // signed out, the opening screen covers the tabs and offers its own Wallet link
+  await panel
+    .getByRole('tab', { name: 'Wallet' })
+    .or(panel.getByRole('button', { name: 'Wallet', exact: true }))
+    .first()
+    .click();
   await panel.locator('iframe[title=Wallet]').waitFor({ timeout: 15000 });
   const frame = () => panel.frames().find(f => f.url().includes('/popup.html'));
   for (let i = 0; i < 50 && !frame(); i++) await sleep(100);
