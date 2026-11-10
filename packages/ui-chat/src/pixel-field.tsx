@@ -72,8 +72,12 @@ export function cellTone(cx: number, cy: number, o: { cell: number; width: numbe
 }
 
 // Colours the field moves through; the change spreads cell by cell, never a blend.
-const BRAND = ["#00AAFF", "#FA5000", "#FFBE5B", "#74AAD8"];
-const COLOR_SECS = 14;
+// The logo colours plus the data colours of the main site, ordered so neighbours contrast.
+const BRAND = [
+  "#00AAFF", "#FA5000", "#A568F9", "#FFBE5B", "#00AE63", "#ED50A7", "#4181FF", "#EE7B00",
+  "#00AA92", "#F76046", "#8D82F8", "#9CA900", "#74AAD8", "#D39900",
+];
+const COLOR_SECS = 8;
 const COLOR_SPREAD = 0.4; // the last part of each period is the change-over
 
 function lighten(hex: string, bg: string): string {
@@ -96,6 +100,8 @@ export function PixelField({ colors = BRAND, background = "#FFFFFF", className }
     let inks: Inks[] = [];
     let raf = 0, last = 0, onScreen = true;
     const t0 = performance.now();
+    // each opening starts on a different colour
+    const start = calm ? 0 : Math.floor(Math.random() * colors.length);
 
     const tile = (a: string, b: string) => {
       const sq = Math.max(1, Math.round((cell / 10) * dpr));
@@ -128,7 +134,7 @@ export function PixelField({ colors = BRAND, background = "#FFFFFF", className }
       const p = calm ? 1 : Math.min(1, Math.ceil(Math.min(1, (now - t0) / OPEN_MS) * OPEN_STEPS) / OPEN_STEPS);
       const shift = (secs * Math.max(w, 640)) / 60;
       const morph = secs / 9; // a new field every 9 s, blended, so it never repeats or settles
-      const turn = Math.floor(secs / COLOR_SECS);
+      const turn = start + Math.floor(secs / COLOR_SECS);
       const change = Math.max(0, ((secs / COLOR_SECS) % 1) - (1 - COLOR_SPREAD)) / COLOR_SPREAD;
       const now_ = inks[turn % inks.length]!, next = inks[(turn + 1) % inks.length]!;
       const far = Math.max(Math.hypot(centre.x, centre.y), Math.hypot(w - centre.x, centre.y), Math.hypot(centre.x, h - centre.y), Math.hypot(w - centre.x, h - centre.y)) || 1;
