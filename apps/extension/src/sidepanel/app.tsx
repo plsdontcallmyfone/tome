@@ -143,6 +143,16 @@ export function App() {
             <span className="brand">
               <Logo />
             </span>
+            <a
+              className="icon-btn"
+              aria-label="Open the Tome web app"
+              title="Open the Tome web app"
+              href={webBaseFor(API_BASE)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <HomeIcon />
+            </a>
             <button className="icon-btn" aria-label="New chat" onClick={() => pickChat(null)}>
               <PenIcon />
             </button>
@@ -379,10 +389,11 @@ function SignIn({
     };
   }, [pending, api, enter, fail]);
 
-  const connect = async () => {
+  // `real` runs the web connect flow even on a local test API, where Connect otherwise goes straight in
+  const connect = async (real = false) => {
     setPhase('busy');
     setErr(null);
-    if (devAuth) {
+    if (devAuth && !real) {
       // local test API: Connect goes straight in as the test owner
       setPhase('ok');
       setTimeout(() => onDev('owner'), 650);
@@ -433,7 +444,7 @@ function SignIn({
                   ? 'Connected'
                   : ' ')}
         </p>
-        <button className="open-go" onClick={connect} disabled={working}>
+        <button className="open-go" onClick={() => void connect()} disabled={working}>
           Connect
         </button>
         {!pending && extra === 'key' && (
@@ -485,6 +496,9 @@ function SignIn({
             <>
               {extra !== 'key' && (
                 <button onClick={() => setExtra('key')}>Use an access key</button>
+              )}
+              {devAuth && (
+                <button onClick={() => void connect(true)}>Connect through the web app</button>
               )}
               {devAuth && extra !== 'test' && (
                 <button onClick={() => setExtra('test')}>Test name</button>
@@ -594,6 +608,14 @@ function GearIcon() {
     <svg {...ICON}>
       <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
       <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+function HomeIcon() {
+  return (
+    <svg {...ICON}>
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V20h5v-6h4v6h5V9.5" />
     </svg>
   );
 }
