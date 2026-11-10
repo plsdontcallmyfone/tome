@@ -60,7 +60,7 @@ function sse(res: http.ServerResponse) {
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse, c: Caller, m: RegExpMatchArray) => Promise<void>;
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/me$/, async (_q, res, c) => {
-    const u = await one("select id, username, evm_address, sol_address, training_opt_in from users where id = $1", [c.userId]);
+    const u = await one("select id, username, evm_address, sol_address, training_opt_in, is_admin from users where id = $1", [c.userId]);
     json(res, 200, { user: u, hyperliquid: await hlStatus(c.userId), solana: await solStatus(c.userId) });
   }],
   ["POST", /^\/api\/me\/training$/, async (req, res, c) => {
@@ -160,7 +160,7 @@ const routes: [string, RegExp, Handler][] = [
   ...coachExtraRoutes(json, body),
   ...opsRoutes(json, body, () => ({
     uptimeSecs: Math.round(process.uptime()),
-    loops: { engine: process.env.TOME_ENGINE !== "0", ideas: process.env.TOME_IDEAS !== "0", coach: process.env.TOME_COACH !== "0" },
+    loops: { engine: process.env.TOME_ENGINE !== "0", ideas: process.env.TOME_IDEAS !== "0", coach: process.env.TOME_COACH !== "0", agents: process.env.TOME_AGENTS !== "0", settle: process.env.TOME_SETTLE !== "0" },
     eventStreams: [...listeners.values()].reduce((n, s) => n + s.size, 0),
   })),
 ];

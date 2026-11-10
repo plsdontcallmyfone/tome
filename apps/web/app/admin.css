@@ -1,0 +1,10 @@
+/* admin page: one row per setting */
+.cfg-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 280px) auto; gap: 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line-soft); }
+.cfg-row:last-child { border-bottom: 0; }
+.cfg-key { min-width: 0; overflow-wrap: anywhere; }
+.cfg-val { min-width: 0; width: 100%; text-align: right; }
+.cfg-err { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .cfg-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .cfg-key { grid-column: 1 / -1; }
+}

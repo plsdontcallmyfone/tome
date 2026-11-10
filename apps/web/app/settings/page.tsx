@@ -99,9 +99,15 @@ export default function SettingsPage() {
           </div>
         </div>
         <div className="card">
-          <div className="card-h"><span className="card-t">Solana</span><span className="chip warn">Not live yet</span></div>
-          <div className="card-b muted small">Solana spot trading runs through the tome mandate, an account you own where the trading key can only swap and you can always withdraw. It turns on after the devnet deploy.</div>
+          <div className="card-h"><span className="card-t">Solana</span>{me?.solana?.connected ? <span className={`chip ${me.solana.ready ? "good" : "warn"}`}>{me.solana.ready ? "Vault ready" : "Vault not ready"}</span> : <span className="chip">No vault yet</span>}</div>
+          <div className="card-b muted small">Solana spot trading runs through a vault you own on devnet: tome's key can only swap inside the limits you set, and you can always withdraw. {me?.solana?.connected ? (me.solana.ready ? "" : me.solana.why) : "Opening a vault from this page is not built yet; the server side is ready."}</div>
         </div>
+        {me?.user?.is_admin && (
+          <div className="card">
+            <div className="card-h"><span className="card-t">Admin</span><span className="grow" /><a className="btn small" href="/admin">Open</a></div>
+            <div className="card-b muted small">Fees, limits and thresholds, model usage, and service health.</div>
+          </div>
+        )}
       </div>
     </div>
   );
