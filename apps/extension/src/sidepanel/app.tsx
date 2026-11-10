@@ -22,7 +22,7 @@ import {
   pendingConnect,
   startConnect,
 } from './connect';
-import { glowOffAll, glowWatch } from './glow';
+import { glowOffAll, glowRunEnded, glowWatch } from './glow';
 import {
   API_BASE,
   type Session,
@@ -201,6 +201,10 @@ function ChatView({ tab, onRunEnd }: { tab: SeenTab | null; onRunEnd(): void }) 
     },
     runTool: runBrowserTool,
   });
+  // each run gives the page one short green pulse when tome first touches it
+  useEffect(() => {
+    if (!chat.busy) glowRunEnded();
+  }, [chat.busy]);
   // a run that just ended may have failed on a revoked token: check it
   const ran = useRef(false);
   useEffect(() => {

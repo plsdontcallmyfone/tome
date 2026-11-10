@@ -29,12 +29,28 @@ async function run(tabId: number, mode: GlowMode) {
   }
 }
 
-/** Light a tab tome works on: a white blink then green the first time, plain green if already lit. */
+/** Mark a tab as watched: a white blink and two green pulses the first time, nothing if already watched. */
 export async function glowOn(tabId: number) {
   const first = !lit.has(tabId);
   lit.add(tabId);
   if (first) tell();
   await run(tabId, first ? 'on' : 'steady');
+}
+
+const acted = new Set<number>();
+/** tome reads or acts on this tab: one short green pulse, once per run and tab. */
+export async function glowAct(tabId: number) {
+  if (!lit.has(tabId)) {
+    acted.add(tabId);
+    return glowOn(tabId);
+  }
+  if (acted.has(tabId)) return run(tabId, 'steady');
+  acted.add(tabId);
+  await run(tabId, 'pulse');
+}
+/** The run ended: the next one pulses again. */
+export function glowRunEnded() {
+  acted.clear();
 }
 
 let moving: Promise<void> = Promise.resolve();

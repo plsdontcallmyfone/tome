@@ -3,11 +3,12 @@
 // The glow reads nothing from the page.
 //   on:     a white blink, two soft green pulses, then nothing: it says "tome is on" and gets out of the way
 //   steady: nothing to see (the page reloaded or navigated while watched); only marks the page as watched
+//   pulse:  one short green pulse (tome started reading or acting on the page in this run)
 //   off:    a white blink, then red, then gone (the panel closed or the user signed out)
 //   clear:  gone at once, quietly (the user moved to another tab)
 //   hide / show: taken off screen for a screenshot
 export const GLOW_PORT = 'tome:glow';
-export type GlowMode = 'on' | 'steady' | 'off' | 'clear' | 'hide' | 'show';
+export type GlowMode = 'on' | 'steady' | 'pulse' | 'off' | 'clear' | 'hide' | 'show';
 
 export function pageGlow(mode: GlowMode): void {
   const ID = 'tome-glow';
@@ -18,7 +19,7 @@ export function pageGlow(mode: GlowMode): void {
     RED = '239,68,68';
   let el = document.getElementById(ID);
   if (!el) {
-    if (mode !== 'on' && mode !== 'steady') return;
+    if (mode !== 'on' && mode !== 'steady' && mode !== 'pulse') return;
     el = document.createElement('div');
     el.id = ID;
     el.setAttribute('aria-hidden', 'true');
@@ -60,6 +61,17 @@ export function pageGlow(mode: GlowMode): void {
   }
   node.dataset.state = 'on';
   if (mode === 'steady') return;
+  if (mode === 'pulse') {
+    node.animate(
+      [
+        { boxShadow: glow(GREEN, 0), offset: 0 },
+        { boxShadow: glow(GREEN, 1), offset: 0.3 },
+        { boxShadow: glow(GREEN, 0), offset: 1 },
+      ],
+      { duration: 900, easing: 'ease-out' }
+    );
+    return;
+  }
   node.animate(
     [
       { boxShadow: glow(WHITE, 0), offset: 0 },

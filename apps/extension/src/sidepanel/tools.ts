@@ -2,7 +2,7 @@
 // checks the site is allowed (asking in the chat the first time), and runs a small script in the page.
 import type { RunnerUi, ToolCall, ToolContent } from '@tome/ui-chat';
 
-import { glowHide, glowOn, glowShow } from './glow';
+import { glowAct, glowHide, glowShow } from './glow';
 import { clickAt, pressKeys, readPage, scrollBy, typeInto, viewport } from './page-scripts';
 import { pageBlock } from './page-text';
 import { blockedReason, ensureAllowed } from './sites';
@@ -125,7 +125,7 @@ export async function runBrowserTool(
         const t = await chrome.tabs.create({ url: i.url, active: true });
         if (t.id !== undefined) {
           await waitLoad(t.id);
-          await glowOn(t.id);
+          await glowAct(t.id);
         }
         ui.note(host(i.url));
         return { content: json({ ok: true, tabId: t.id }) };
@@ -147,14 +147,14 @@ export async function runBrowserTool(
       else if (i.action === 'forward') await chrome.tabs.goForward(tab.id);
       else await chrome.tabs.reload(tab.id);
       await waitLoad(tab.id);
-      await glowOn(tab.id);
+      await glowAct(tab.id);
       const t = await chrome.tabs.get(tab.id);
       ui.note(host(t.url));
       return { content: json({ ok: true, url: t.url, title: t.title }) };
     }
 
     await ensureAllowed(tab.url, ui);
-    await glowOn(tab.id);
+    await glowAct(tab.id);
     ui.note(host(tab.url));
     switch (call.name) {
       case 'page_read': {

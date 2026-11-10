@@ -165,7 +165,21 @@ try {
   await panel.getByText(`Let tome use 127.0.0.1:${PAGE_PORT}?`).waitFor({ timeout: 90000 });
   check('asks before using the site', true);
   await panel.screenshot({ path: `${SHOTS}/panel-ask.png` });
+  const pulsed = site
+    .waitForFunction(
+      () => {
+        const el = document.getElementById('tome-glow');
+        return el ? /rgba?\(34, 197, 94, 0\.[1-9]/.test(getComputedStyle(el).boxShadow) : false;
+      },
+      undefined,
+      { timeout: 60000, polling: 50 }
+    )
+    .then(
+      () => true,
+      () => false
+    );
   await panel.getByRole('button', { name: 'Always on this site' }).click();
+  check('one green pulse when tome starts reading the page', await pulsed);
   await waitDone();
   await sleep(1500);
   check(
