@@ -2,10 +2,12 @@
 // https://developer.chrome.com/docs/extensions/mv3/architecture-overview/#background_script
 import { warnUsersAboutDevToolsDangers } from '@shared/utils/dev-tools-warning-log';
 
+import { initGlow } from './tome/glow';
 import { handleWalletMessage, initWalletBackground } from './tome/router';
 
 warnUsersAboutDevToolsDangers();
 initWalletBackground();
+initGlow();
 
 // tome lives in the side panel only: the toolbar icon (and its shortcut) opens the panel, which also
 // holds setup, the wallet and approvals (router.ts sets the panel behaviour). Nothing opens in a tab or a

@@ -149,8 +149,38 @@ try {
   await panel.getByText(`Let tome use 127.0.0.1:${PAGE_PORT}?`).waitFor({ timeout: 90000 });
   check('asks before using the site', true);
   await panel.screenshot({ path: `${SHOTS}/panel-ask.png` });
+  // the page glows while tome works on it: a white blink, then green; when the run ends, white, red, gone
+  const glowOn = site
+    .waitForSelector('#tome-glow[data-state="on"]', { state: 'attached', timeout: 60000 })
+    .then(
+      () => true,
+      () => false
+    );
+  const glowOff = site
+    .waitForSelector('#tome-glow[data-state="off"]', { state: 'attached', timeout: 180000 })
+    .then(
+      () => true,
+      () => false
+    );
+  const shadow = () =>
+    site.evaluate(() => {
+      const el = document.getElementById('tome-glow');
+      return el ? getComputedStyle(el).boxShadow : '';
+    });
   await panel.getByRole('button', { name: 'Always on this site' }).click();
+  check('page glows when tome starts on it', await glowOn);
+  await sleep(1000);
+  const green = await shadow();
+  check('glow settles on green', /rgba?\(34, 197, 94/.test(green), green.slice(0, 60));
+  await site.screenshot({ path: `${SHOTS}/glow-running.png` });
+  check('glow turns off when the run ends', await glowOff);
+  await sleep(800);
+  const red = await shadow();
+  check('glow goes red on the way out', /rgba?\(239, 68, 68/.test(red), red.slice(0, 60));
+  await site.screenshot({ path: `${SHOTS}/glow-ending.png` });
   await waitDone();
+  await sleep(1500);
+  check('glow is gone afterwards', (await site.locator('#tome-glow').count()) === 0);
   const a1 = await panel.locator('.msg-a').last().innerText();
   check('answer quotes the page price', /98,?765/.test(a1), a1.replace(/\s+/g, ' ').slice(0, 160));
   await panel.screenshot({ path: `${SHOTS}/panel-read.png` });

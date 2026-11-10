@@ -6,6 +6,7 @@ import { Composer, Thread, configure, setDevUser, setTokenGetter, useChat } from
 
 import { call } from '@app/query/tome/api';
 
+import { glowOffAll } from './glow';
 import {
   type Session,
   apiBase,
@@ -184,6 +185,10 @@ function ChatView() {
     },
     runTool: runBrowserTool,
   });
+  // the page glow lasts as long as the run: finished or stopped, it blinks out
+  useEffect(() => {
+    if (!chat.busy) void glowOffAll();
+  }, [chat.busy]);
   const fresh = () => {
     void chrome.storage.session.remove(CHAT_KEY);
     setChatId(null);

@@ -21,6 +21,9 @@ Cadre chain is stripped. Never edit ~/cadre-extension-rebuild (another project).
   hlState, hlConnect, permissions, revoke {origin}, plus the wallet's own calls (router.ts).
 - Storage: chrome.storage.local `tome:*` (public data, encrypted imported keys); `tome:session`
   {token} is the side panel's sign-in; `tome:dev-user` the local dev user (TOME_DEV_AUTH=1 API).
+- Page glow (src/shared/tome/page-glow.ts, src/sidepanel/glow.ts): a tab tome is working on blinks
+  white once then glows green; when the run ends, is stopped, or the panel closes (background port
+  `tome:glow`), it blinks white, turns red and fades. Hidden during screenshots.
 - Fonts: Geist only (public/assets/fonts/geist, OFL). The UI kit's Diatype/Marche/Fira Code names
   resolve to Geist in public/assets/base.css. No icons until the owner supplies one; never
   generate logos.
