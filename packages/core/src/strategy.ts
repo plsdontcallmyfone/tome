@@ -88,8 +88,12 @@ export const StrategyDraft = z
     thesis: z.string().min(1), // the user's own words
     signals: z.array(Signal).min(1).max(8),
     triggers: z.array(Trigger).min(1).max(8),
-    actions: z.array(Action).min(1).max(6),
+    actions: z.array(Action).max(6), // at least one, unless this is a watch (checked below)
     limits: Limits,
+    watch: z
+      .boolean()
+      .optional()
+      .describe("leave out. Set only by the watch tool: a watch has one signal, one trigger and no actions, runs in alerts mode only and never trades"),
     checkEverySecs: z.number().int().min(15).max(3600).default(30),
     citedIdeas: z.array(z.object({ ideaId: z.string(), w: z.number().min(0).max(1) })).default([]),
   })
@@ -105,6 +109,14 @@ export const StrategyDraft = z
       if (a.leverage && a.leverage > s.limits.maxLeverage) ctx.addIssue({ code: "custom", message: `action ${a.id} leverage ${a.leverage} above the limit ${s.limits.maxLeverage}` });
       if ("usd" in a.size && a.size.usd > s.limits.maxPerTradeUsd) ctx.addIssue({ code: "custom", message: `action ${a.id} size above maxPerTradeUsd` });
     }
+    // a watch only tells the user when its one trigger holds: it has no actions, so it can never trade
+    if (s.watch) {
+      if (s.actions.length > 0) ctx.addIssue({ code: "custom", path: ["actions"], message: "a watch has no actions: it only alerts" });
+      if (s.signals.length !== 1) ctx.addIssue({ code: "custom", path: ["signals"], message: "a watch has exactly one signal" });
+      if (s.triggers.length !== 1) ctx.addIssue({ code: "custom", path: ["triggers"], message: "a watch has exactly one trigger" });
+      return;
+    }
+    if (s.actions.length === 0) ctx.addIssue({ code: "custom", path: ["actions"], message: "a strategy needs at least one action" });
     // branches: an action may wait on some of the triggers only. Every id must be a trigger, and no trigger may be left without an action.
     const triggerIds = new Set(s.triggers.map((t) => t.id));
     const waitedOn = new Set<string>();

@@ -65,3 +65,30 @@ test("rejects a trigger that leads to no action", () => {
   expect(r.success).toBe(false);
   expect(r.error!.issues.map((i) => i.message).join(" ")).toMatch(/trigger t2 leads to no action/);
 });
+
+// ---- watch (docs/WIDGETS.md): one signal, one trigger, no actions; it only alerts
+
+const { actions: _noActions, ...noActions } = ok;
+
+test("actions are required unless the draft is a watch", () => {
+  const r = StrategyDraft.safeParse({ ...noActions, actions: [] });
+  expect(r.success).toBe(false);
+  expect(JSON.stringify(r.error?.issues)).toMatch(/needs at least one action/);
+  expect(StrategyDraft.safeParse(noActions).success).toBe(false);
+  expect(StrategyDraft.safeParse({ ...noActions, actions: [], watch: false }).success).toBe(false);
+});
+
+test("a watch parses with zero actions, and only with one signal, one trigger and no actions", () => {
+  const w = StrategyDraft.parse({ ...noActions, actions: [], watch: true });
+  expect(w.watch).toBe(true);
+  expect(w.actions).toEqual([]);
+  expect(StrategyDraft.safeParse({ ...ok, watch: true }).success).toBe(false);
+  expect(StrategyDraft.safeParse({ ...two, actions: [], watch: true }).success).toBe(false);
+  expect(StrategyDraft.safeParse({ ...noActions, actions: [], watch: true, triggers: [{ ...ok.triggers[0], signal: "nope" }] }).success).toBe(false);
+});
+
+test("a draft stored without watch parses exactly as before", () => {
+  const s = StrategyDraft.parse(ok);
+  expect("watch" in s).toBe(false);
+  expect(s.actions).toHaveLength(1);
+});

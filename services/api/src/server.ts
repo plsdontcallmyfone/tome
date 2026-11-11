@@ -18,7 +18,7 @@ import { limitsRoutes } from "./limits-routes.ts";
 import { tradeRoutes } from "./trade-routes.ts";
 import { strategyRoutes } from "./strategy-routes.ts";
 import { dataWidgetRoutes } from "./widget-data.ts";
-import { tradeWidgetRoutes } from "./widget-trade.ts";
+import { tradeWidgetRoutes, WATCH_ALERTS_ONLY } from "./widget-trade.ts";
 import { tradeKeyRoutes } from "./trade-keys.ts";
 import { setToolNotify } from "./tools.ts";
 import { agentRoutes, agentDeps } from "./agents-routes.ts";
@@ -122,7 +122,9 @@ const routes: [string, RegExp, Handler][] = [
     const R: Record<string, [string, number]> = { "1D": ["5m", 86400e3], "1W": ["1h", 7 * 86400e3], "1M": ["4h", 30 * 86400e3], "ALL": ["1d", 1500 * 86400e3] };
     if (!/^[A-Za-z0-9:_-]{1,32}$/.test(coin) || !R[range]) return json(res, 400, { error: "coin and range (1D, 1W, 1M, ALL) are required" });
     const rows = await market.candles(coin, R[range]![0], R[range]![1]);
-    json(res, 200, { coin, range, source: `hyperliquid ${market.network}`, points: rows.map((k) => [k.t, k.c]) });
+    // full=1: open, high, low, close per candle (the ticket's chart); without it, closes as before
+    const full = u.searchParams.get("full") === "1";
+    json(res, 200, { coin, range, source: `hyperliquid ${market.network}`, points: rows.map((k) => (full ? [k.t, k.o, k.h, k.l, k.c] : [k.t, k.c])) });
   }],
   ["GET", /^\/api\/strategies$/, async (_q, res, c) => {
     json(res, 200, await q("select id, draft, mode, status, runs, created_at, started_at, last_error from strategies where user_id = $1 and agent_id is null order by created_at desc limit 100", [c.userId]));
@@ -142,6 +144,8 @@ const routes: [string, RegExp, Handler][] = [
     const s = await one<any>("select * from strategies where id = $1 and user_id = $2", [m[1], c.userId]);
     if (!s) return json(res, 404, { error: "not found" });
     const draft = StrategyDraft.parse(s.draft);
+    // a watch only tells you when something happens; it has no actions and never trades (docs/WIDGETS.md)
+    if (draft.watch && mode !== "alerts") return json(res, 400, { error: WATCH_ALERTS_ONLY });
     if (mode === "live") {
       // each venue the strategy trades on needs a key that is switched on (Keys page) before it can go live
       if (draft.actions.some((a) => a.venue === "hyperliquid")) {
@@ -156,7 +160,8 @@ const routes: [string, RegExp, Handler][] = [
     // account limits (max running strategies, a loss limit already hit today) can refuse a start
     const no = await startRefusal(c.userId);
     if (no) return json(res, 400, { error: no });
-    await q("update strategies set mode = $2, status = 'running', started_at = now(), stopped_at = null, last_eval_at = null where id = $1", [m[1], mode]);
+    // a watch started again counts its alerts from zero (it holds nothing, so there is nothing to carry over)
+    await q("update strategies set mode = $2, status = 'running', started_at = now(), stopped_at = null, last_eval_at = null, runs = case when $3 then 0 else runs end where id = $1", [m[1], mode, draft.watch === true]);
     json(res, 200, { ok: true, mode });
   }],
   ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/stop$/, async (_q, res, c, m) => {

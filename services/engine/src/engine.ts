@@ -58,6 +58,8 @@ export async function tickStrategy(s: any, notify: Notify, read: typeof readSign
   await q("update strategies set last_eval_at = now(), last_error = null where id = $1", [s.id]);
   notify(s.user_id, { type: "evaluation", strategyId: s.id, values: e.values, met: e.met, missing: e.missing, fired: e.fired, detail });
   if (!e.fired) return;
+  // a watch has no actions and never trades, whatever its mode says: it only tells the user
+  if (draft.watch) return fireWatch(s, draft, e.values, notify);
   const alerts = s.mode === "alerts";
   if (hasBranches(draft)) return tickBranches(s, draft, e.due, alerts, notify);
   if (s.runs >= draft.limits.maxRuns) return;
@@ -128,6 +130,34 @@ async function tickBranches(s: any, draft: StrategyDraft, due: string[], alerts:
     await q("update strategies set runs = runs + 1 where id = $1", [s.id]);
     await finishIfDone(s.id);
   }
+}
+
+/**
+ * A watch (docs/WIDGETS.md): its one trigger holds, so tell the user. Nothing is asked and nothing trades.
+ * - a level (above, below, a change) alerts when it starts to hold, not on every tick it keeps holding; an
+ *   event trigger (a new post, a new headline) is new each time it holds, so it alerts each time.
+ * - the run is claimed first (the same atomic claim alerts mode uses), so two ticks can never both alert.
+ * - at limits.maxRuns the watch is finished: 1 for "once", config watch.every_time_max_runs for "every time".
+ */
+async function fireWatch(s: any, draft: StrategyDraft, values: Record<string, number>, notify: Notify): Promise<void> {
+  const max = draft.limits.maxRuns;
+  const t = draft.triggers[0]!;
+  if (s.runs < max && t.op !== "event") {
+    // the evaluation before this one, since the watch was last started: still holding means already told
+    const before = await one<{ met: Record<string, unknown> }>(
+      "select met from evaluations where strategy_id = $1 and ($2::timestamptz is null or at >= $2) order by at desc, id desc offset 1 limit 1",
+      [s.id, s.started_at ?? null],
+    );
+    if (before?.met?.[t.id] === true) return;
+  }
+  const claimed = s.runs < max ? await one<{ runs: number }>("update strategies set runs = runs + 1 where id = $1 and runs = $2 and status = 'running' returning runs", [s.id, s.runs]) : null;
+  if (claimed) {
+    const v = values[t.signal];
+    const now = typeof v === "number" && Number.isFinite(v) ? ` ${draft.signals[0]!.label} is ${+v.toPrecision(7)} now.` : "";
+    // the event shape notify's describe() stores as an "alert" (bell, Telegram, events stream)
+    notify(s.user_id, { type: "action", ok: true, status: "alert", watch: true, strategyId: s.id, triggerId: t.id, name: draft.name, run: claimed.runs, maxRuns: max, detail: `${draft.name}: ${t.label}.${now}` });
+  }
+  if ((claimed?.runs ?? s.runs) >= max) await q("update strategies set status = 'done', stopped_at = now() where id = $1 and status = 'running'", [s.id]);
 }
 
 /** Act on one action of a firing: send its alert, or ask the user to approve it. True when a limit stopped the firing and the remaining actions must not be tried. */

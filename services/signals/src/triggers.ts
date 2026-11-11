@@ -46,5 +46,7 @@ export function evaluate(draft: StrategyDraft, readings: Record<string, Reading>
   for (const t of draft.triggers) met[t.id] = triggerMet(t, values[t.signal], prev?.values[t.signal], history);
   // ids of the actions whose own triggers all hold; an id that is not a trigger never holds
   const due = draft.actions.filter((a) => (a.when?.length ? a.when : draft.triggers.map((t) => t.id)).every((id) => met[id] === true)).map((a) => a.id);
-  return { values, missing, met, due, fired: due.length > 0 };
+  // a watch has no actions, so nothing is ever due: it fires when its triggers hold, and the engine only alerts
+  const fired = draft.watch ? draft.triggers.length > 0 && draft.triggers.every((t) => met[t.id] === true) : due.length > 0;
+  return { values, missing, met, due, fired };
 }

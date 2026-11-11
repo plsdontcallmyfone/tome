@@ -26,8 +26,8 @@ import { KeyError, signRefusal } from "./live-account.ts";
 import { hlVenue, prepareClose, prepareOpen, submitClose, submitOpen, verifySubmission, SubmitError, type HlVenue, type Prepared, type SignPayload, type SubmitBody } from "./sign.ts";
 
 export type TradeNotify = (userId: string, event: Record<string, unknown>) => void;
-/** "system": a close tome raises itself because only a device can sign it (a stop or target hit, stop everything) */
-export type TradeSource = "chat" | "strategy" | "agent" | "system";
+/** "ticket": a one-off trade the user set up by hand on the ticket card (docs/WIDGETS.md). "system": a close tome raises itself because only a device can sign it (a stop or target hit, stop everything) */
+export type TradeSource = "chat" | "ticket" | "strategy" | "agent" | "system";
 export type TradeStatus = "pending" | "approved" | "rejected" | "expired" | "executed" | "failed";
 
 export interface RequestInput {
