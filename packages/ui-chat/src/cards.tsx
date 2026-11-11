@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd, webLink } from "./api";
 import { PriceChart } from "./price-chart";
+import { Workflow } from "./workflow";
 
 export type Card = { kind: string; data: any };
 
@@ -134,6 +135,14 @@ export function Strategy({ id, initial }: { id: string; initial?: any }) {
   const [busy, setBusy] = useState(false);
   const load = async () => { try { setS(await api(`/api/strategies/${id}`)); } catch (e) { setErr((e as Error).message); } };
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [id]);
+  // wide enough (the web chat): draw the graph; narrow (the panel, a phone): the chain
+  const box = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setWide(el.clientWidth >= 620));
+    ro.observe(el); return () => ro.disconnect();
+  }, [Boolean(s?.strategy?.draft ?? initial)]);
   const draft = s?.strategy?.draft ?? initial;
   if (!draft) return null;
   const status: string = s?.strategy?.status ?? "draft";
@@ -146,13 +155,14 @@ export function Strategy({ id, initial }: { id: string; initial?: any }) {
   };
   const stop = async () => { try { await api(`/api/strategies/${id}/stop`, { body: {} }); await load(); } catch (e) { setErr((e as Error).message); } };
   return (
-    <div className="card strategy-card">
+    <div className="card strategy-card" ref={box}>
       <div className="card-h">
         <span className="card-t grow">{draft.name}</span>
         <a className="btn small" {...webLink(`/strategies/${id}`)}>Open workflow</a>
         <StatusChip status={status} mode={s?.strategy?.mode} />
       </div>
-      <div className="chain">
+      {wide ? <div className="card-graph"><Workflow id={id} live={s} readOnly embedded /></div> : null}
+      <div className="chain" hidden={wide}>
         {draft.signals.map((sig: any) => (
           <div key={sig.id}>
             <div className="node">

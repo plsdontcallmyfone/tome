@@ -89,7 +89,8 @@ function Editable({ value, suffix = "", prefix = "", onSave, label }: { value: n
   return <input className="wf-input num" autoFocus inputMode="decimal" aria-label={label} value={text} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); if (e.key === "Escape") setOn(false); }} />;
 }
 
-export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: { id: string; live: StrategyLive | null; draft?: any; onEdit?: (e: WorkflowEdit) => void; readOnly?: boolean }) {
+/** embedded: inside a scrolling page (a chat card), so a plain wheel scrolls the page and only pinch zooms. */
+export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, embedded = false }: { id: string; live: StrategyLive | null; draft?: any; onEdit?: (e: WorkflowEdit) => void; readOnly?: boolean; embedded?: boolean }) {
   const draft = shown ?? live?.strategy?.draft;
   const old = Boolean(shown);                       // an older revision: structure only, no live state
   const ev = old ? null : live?.lastEval ?? null;
@@ -154,10 +155,11 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
   const touched = useRef(false);     // once the user pans or zooms, the view is theirs
   const fit = useCallback(() => {
     const el = view.current; if (!el || !lay) return;
-    const k = Math.min(1, (el.clientWidth - 40) / WORLD_W, (el.clientHeight - 96) / lay.height);
+    // embedded: fit the width and let the box take the height it needs; a page: fit both
+    const k = embedded ? Math.min(1, (el.clientWidth - 32) / WORLD_W) : Math.min(1, (el.clientWidth - 40) / WORLD_W, (el.clientHeight - 96) / lay.height);
     const kk = Math.max(0.35, k);
-    setTf({ k: kk, x: (el.clientWidth - WORLD_W * kk) / 2, y: Math.max(24, (el.clientHeight - lay.height * kk) / 2) });
-  }, [lay]);
+    setTf({ k: kk, x: (el.clientWidth - WORLD_W * kk) / 2, y: embedded ? 28 : Math.max(24, (el.clientHeight - lay.height * kk) / 2) });
+  }, [lay, embedded]);
   useEffect(() => { if (!touched.current && lay && Object.keys(hs).length) fit(); }, [lay, hs, fit]);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
   const down = (e: React.PointerEvent) => {
@@ -176,13 +178,14 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
   useEffect(() => {
     const el = view.current; if (!el) return;
     const wheel = (e: WheelEvent) => {
+      if (embedded && !(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) { const r = el.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top); }
       else { touched.current = true; setTf((t) => ({ ...t, x: t.x - e.deltaX, y: t.y - e.deltaY })); }
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  }, []);
+  }, [embedded, Boolean(draft && lay)]);   // the view only exists once there is a draft to lay out
 
   if (!draft || !lay) return <div className="wf-view"><div className="wf-empty faint">Loading the workflow.</div></div>;
   const met = (tid: string): boolean | null | undefined => ev?.met?.[tid];
@@ -215,7 +218,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
 
   return (
     <div className="wf-view" ref={view} onPointerDown={down} onPointerMove={moveP} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
-      style={{ backgroundPosition: `${tf.x}px ${tf.y}px`, backgroundSize: `${20 * tf.k}px ${20 * tf.k}px` }}>
+      style={{ backgroundPosition: `${tf.x}px ${tf.y}px`, backgroundSize: `${20 * tf.k}px ${20 * tf.k}px`, ...(embedded ? { height: Math.round(lay.height * tf.k + 84) } : null) }}>
       <div className="wf-world" style={{ transform: `translate(${tf.x}px, ${tf.y}px) scale(${tf.k})`, width: WORLD_W, height: lay.height }}>
         <svg className="wf-edges" width={WORLD_W} height={lay.height} aria-hidden>
           {edges.map((e) => <path key={e.key} d={e.d} pathLength={1} className={e.lit ? "lit" : undefined} />)}
@@ -232,8 +235,8 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
               <div className="wf-b">
                 {missing[sig.id] ? <div className="wf-note warn">No reading: {missing[sig.id]}</div>
                   : v !== undefined ? <div className="wf-val num">{fmtValue(v, UNIT[sig.kind])}{!running && ev?.at ? <span className="wf-asof">at the last check, {new Date(ev.at).toLocaleDateString([], { month: "short", day: "numeric" })}</span> : null}</div>
-                  : !coin ? <div className="wf-note faint">{running ? "Waiting for the first reading." : "Read when the strategy runs."}</div> : null}
-                {coin ? <PriceChart coin={coin} compact /> : <Spark rows={evals} id={sig.id} />}
+                  : !coin || embedded ? <div className="wf-note faint">{running ? "Waiting for the first reading." : "Read when the strategy runs."}</div> : null}
+                {embedded ? null : coin ? <PriceChart coin={coin} compact /> : <Spark rows={evals} id={sig.id} />}
               </div>
             </div>
           );
@@ -285,7 +288,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
                     <dt>Stop</dt><dd><Editable label="the stop" prefix="-" suffix="%" value={a.stopPct} onSave={edit ? (value) => edit({ actionId: a.id, field: "stopPct", value }) : undefined} /></dd>
                   </>}
                 </dl>
-                {a.venue === "hyperliquid" && <PriceChart coin={a.market} compact />}
+                {a.venue === "hyperliquid" && !embedded && <PriceChart coin={a.market} compact />}
                 {branched && maxRuns > 1 && <div className="wf-note faint">Ran {ran} of {maxRuns}</div>}
                 {(branched ? due : i === 0) && pending.length > 0 && !f && <div className="wf-note warn">tome is asking to place this trade. Approve or reject it in the column on the right.</div>}
               </div>
