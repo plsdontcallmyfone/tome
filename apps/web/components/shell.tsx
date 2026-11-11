@@ -1,25 +1,29 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { api, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
 import { PendingTrades } from "@/components/pending-trades";
-import { Logo, PixelField, SignerContext } from "@tome/ui-chat";
+import { Logo, PixelField, SignerContext, TomeFace } from "@tome/ui-chat";
 import { useVault } from "@tome/vault/react";
 import { signerFor, vault } from "@/lib/vault";
 
 const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
 
+// The sidebar shows the four places people work in. Everything else is one click away under the name at
+// the bottom (owner 2026-11-11: the sidebar had far too much going on).
 const NAV = [
   { href: "/", label: "New chat" },
   { href: "/strategies", label: "Strategies" },
   { href: "/agents", label: "Agents" },
   { href: "/ideas", label: "Ideas" },
-  { href: "/royalties", label: "Royalties" },
-  { href: "/coach", label: "Coach" },
+];
+const MORE = [
   { href: "/keys", label: "Keys" },
+  { href: "/coach", label: "Coach" },
+  { href: "/royalties", label: "Royalties" },
   { href: "/data", label: "Data" },
   { href: "/settings", label: "Settings" },
 ];
@@ -28,7 +32,7 @@ function Recent() {
   const [chats, setChats] = useState<{ id: string; title: string | null }[]>([]);
   const path = usePathname();
   const params = useSearchParams();
-  useEffect(() => { api<any[]>("/api/chats").then((c) => setChats(c.slice(0, 12))).catch(() => {}); }, [path, params]);
+  useEffect(() => { api<any[]>("/api/chats").then((c) => setChats(c.slice(0, 5))).catch(() => {}); }, [path, params]);
   if (chats.length === 0) return null;
   return (
     <div className="recent">
@@ -38,23 +42,52 @@ function Recent() {
   );
 }
 
+function Account({ who, onSignOut }: { who: string; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  const path = usePathname();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { setOpen(false); }, [path]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const here = MORE.find((m) => path.startsWith(m.href));
+  return (
+    <div className="side-foot" ref={box}>
+      {open && (
+        <div className="acct-menu" role="menu">
+          {MORE.map((m) => <Link key={m.href} href={m.href} role="menuitem" aria-current={path.startsWith(m.href) ? "page" : undefined}>{m.label}</Link>)}
+          <button role="menuitem" onClick={onSignOut}>Sign out</button>
+          <div className="acct-note">Testnet. Practice by default.</div>
+        </div>
+      )}
+      <button className="acct" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="acct-who">{who}</span>
+        {here && !open ? <span className="acct-here">{here.label}</span> : null}
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" /></svg>
+      </button>
+    </div>
+  );
+}
+
 function Side({ who, onSignOut }: { who: string; onSignOut: () => void }) {
   const path = usePathname();
   const params = useSearchParams();
+  const cur = (href: string) => ((href === "/" ? path === "/" && !params.get("c") : path.startsWith(href)) ? "page" : undefined);
   return (
     <aside className="side">
-      <div className="brand"><Logo /></div>
+      <div className="brand"><Logo live /><Notifications /></div>
       <nav className="nav">
-        {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={(n.href === "/" ? path === "/" && !params.get("c") : path.startsWith(n.href)) ? "page" : undefined}>{n.label}</Link>)}
+        {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={cur(n.href)}>{n.label}</Link>)}
+        {MORE.map((n) => <Link key={n.href} href={n.href} className="nav-more" aria-current={cur(n.href)}>{n.label}</Link>)}
       </nav>
-      <Notifications />
       <PendingTrades />
       <Suspense><Recent /></Suspense>
-      <div className="side-foot">
-        <span>{who}</span>
-        <button className="btn small" onClick={onSignOut}>Sign out</button>
-        <span>Testnet. Practice by default.</span>
-      </div>
+      <Account who={who} onSignOut={onSignOut} />
     </aside>
   );
 }
@@ -70,6 +103,7 @@ function DevGate({ children }: { children: (who: string, out: () => void) => Rea
       <div className="open open-page">
         <PixelField />
         <div className="open-box" data-pixel-clear>
+          <TomeFace size={132} />
           <div className="open-mark">tome</div>
           <div className="open-line" aria-hidden />
           <p className="open-say">Local test mode. Pick a name to continue.</p>
@@ -99,6 +133,7 @@ function PrivyGate({ children }: { children: (who: string, out: () => void) => R
       <div className="open open-page">
         <PixelField />
         <div className="open-box" data-pixel-clear>
+          <TomeFace size={132} />
           <div className="open-mark">tome</div>
           <div className="open-line" aria-hidden />
           <p className="open-say">&nbsp;</p>

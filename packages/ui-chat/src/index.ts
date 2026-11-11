@@ -4,3 +4,4 @@ export * from "./md";
 export * from "./chat";
 export * from "./pixel-field";
 export * from "./logo";
+export * from "./face";

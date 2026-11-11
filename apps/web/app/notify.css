@@ -1,10 +1,10 @@
 /* Notifications bell and panel, account limits rows, Telegram mute list. Tokens come from
    @tome/ui-chat/styles.css. Import after globals.css in app/layout.tsx. */
 
-.bell-wrap { padding: 2px 12px 0; }
-.bell { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 10px; border: 0; background: none; border-radius: 8px; font-size: 14px; color: var(--dim); cursor: pointer; text-align: left; }
+.bell-wrap { margin-left: auto; }
+.bell { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: none; border-radius: 8px; color: var(--dim); cursor: pointer; }
 .bell:hover, .bell[aria-expanded="true"] { color: var(--text); background: var(--hover); }
-.bell-n { margin-left: auto; min-width: 20px; padding: 0 6px; height: 20px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.bell-n { position: absolute; top: 3px; right: 1px; min-width: 16px; padding: 0 4px; height: 16px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 
 .notif-panel { position: fixed; z-index: 30; width: min(380px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - 140px)); display: flex; flex-direction: column; overflow: hidden; }
 .notif-list { overflow-y: auto; }

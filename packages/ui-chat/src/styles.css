@@ -64,6 +64,14 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--faint); }
 html { scrollbar-width: thin; scrollbar-color: var(--sunk) transparent; }
 .logo { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+/* the live face: a square box with the still logo in it; the canvas takes its place once the engine runs */
+.tome-face { position: relative; display: inline-block; flex: none; color: var(--text); line-height: 0; -webkit-user-select: none; user-select: none; }
+.tome-face > svg { display: block; }
+.tome-face.on > svg { visibility: hidden; }
+.tome-face canvas { cursor: default; }
+.logo .logo-face { margin: -7px -9px -7px -9px; }
+.msg-mark .msg-face { margin: -8px; }
+.open-box .tome-face { color: var(--o-text); margin: -18px 0 -10px; }
 
 /* surfaces */
 .card { background: var(--card); border: 0; border-radius: var(--radius); box-shadow: var(--ring); color: inherit; font: inherit; }
@@ -141,9 +149,9 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .chat.empty::after { content: ""; flex: 0.9; }
 .hello h1 { font-size: 32px; line-height: 1.25; letter-spacing: -0.02em; margin: 0; font-weight: 500; }
 .hello p { margin: 0; font-size: 15px; line-height: 1.625; font-weight: 400; color: var(--faint); max-width: 420px; }
-.examples { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
-.example { text-align: left; border: 0; background: color-mix(in srgb, var(--sunk) 60%, transparent); border-radius: 6px; padding: 8px 12px; cursor: pointer; color: var(--dim); font-size: 13px; line-height: 1.375; font-weight: 400; transition: background-color 0.3s ease-out, color 0.3s ease-out; }
-.example:hover { color: var(--text); background: var(--sunk); }
+.examples { display: flex; flex-direction: column; gap: 2px; margin-top: 20px; }
+.example { text-align: left; border: 0; background: none; border-radius: 6px; padding: 8px 12px; cursor: pointer; color: var(--faint); font: inherit; font-size: 14px; line-height: 1.4; transition: color 0.2s ease, background-color 0.2s ease; }
+.example:hover { color: var(--text); background: var(--hover); }
 @media (max-width: 767px) { .hello h1 { font-size: 26px; } .composer textarea { font-size: 13px; } }
 @media (max-width: 639px) { .examples { grid-template-columns: 1fr; } }
 
@@ -270,6 +278,10 @@ button.card:hover, a.card:hover { background: var(--inset); }
   .page > :nth-child(2) { animation-delay: 0.04s; } .page > :nth-child(3) { animation-delay: 0.08s; } .page > :nth-child(4) { animation-delay: 0.12s; } .page > :nth-child(n + 5) { animation-delay: 0.16s; }
   /* the composer travels from the middle of the empty chat to its dock when the first message is sent */
   .composer { view-transition-name: composer; }
+  /* one face: the greeting's big one and the header's small one share a name, so the first send moves it up */
+  .tome-face { view-transition-name: tome-face; }
+  ::view-transition-group(tome-face) { animation-duration: 0.6s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  ::view-transition-old(tome-face), ::view-transition-new(tome-face) { height: 100%; width: 100%; object-fit: contain; }
   ::view-transition-group(composer) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
 }
@@ -284,6 +296,7 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .panel .tbl th, .panel .tbl td { padding: 8px 12px; }
 .panel .hide-sm { display: none; }
 .sees { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--faint); padding: 0 4px 8px; min-width: 0; }
+.composer-below .sees { padding: 8px 4px 0; }
 .sees .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--good); flex: none; }
 .sees .what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sees b { font-weight: 500; color: var(--text); }

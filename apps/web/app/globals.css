@@ -5,18 +5,29 @@
 /* shell: the sidebar of the main web repo (272px, grey, one hairline) */
 .shell { display: grid; grid-template-columns: 272px 1fr; height: 100vh; }
 .side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; height: 100vh; overflow-y: auto; scrollbar-width: thin; }
-.brand { height: 56px; flex: none; display: flex; align-items: center; padding: 0 16px; }
+.brand { height: 56px; flex: none; display: flex; align-items: center; padding: 0 12px 0 16px; }
 .nav { display: flex; flex-direction: column; gap: 2px; padding: 0 12px; }
 .nav a, .recent a { display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 8px; text-decoration: none; color: var(--dim); font-size: 14px; line-height: 18px; font-weight: 450; transition: background-color 0.2s ease-out, color 0.2s ease-out; }
 .nav a:hover, .recent a:hover { background: var(--hover); color: var(--text); }
 .nav a[aria-current="page"], .recent a[aria-current="page"] { background: rgba(20, 20, 20, 0.06); color: var(--text); }
 .nav a:first-child { font-weight: 500; color: var(--text); }
-.side-foot { margin-top: auto; border-top: 1px solid var(--line); padding: 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); }
-.side-foot > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav .nav-more { display: none; }
+.side-foot { margin-top: auto; position: relative; padding: 8px 12px 12px; }
+.acct { display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 10px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 14px; color: var(--text); cursor: pointer; text-align: left; transition: background-color 0.2s ease; }
+.acct:hover, .acct[aria-expanded="true"] { background: var(--hover); }
+.acct svg { flex: none; color: var(--faint); }
+.acct-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.acct-here { font-size: 13px; color: var(--faint); }
+.acct-menu { position: absolute; left: 12px; right: 12px; bottom: calc(100% - 4px); z-index: 20; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.08); transform-origin: bottom center; animation: pop 0.18s var(--ease) both; }
+.acct-menu a, .acct-menu button { display: flex; align-items: center; height: 34px; padding: 0 10px; border: 0; background: none; border-radius: 6px; font: inherit; font-size: 14px; color: var(--dim); text-decoration: none; cursor: pointer; text-align: left; }
+.acct-menu a:hover, .acct-menu button:hover { background: var(--hover); color: var(--text); }
+.acct-menu a[aria-current="page"] { color: var(--text); background: rgba(20, 20, 20, 0.06); }
+.acct-menu button { margin-top: 4px; }
+.acct-note { padding: 8px 10px 4px; font-size: 12px; color: var(--faint); border-top: 1px solid var(--line-soft); margin-top: 4px; }
 .main { min-width: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sunk) transparent; }
-.recent { margin-top: 16px; padding: 0 12px 24px; display: flex; flex-direction: column; gap: 2px; }
-.recent-h { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--faint); padding: 0 10px 6px; }
-.recent a { display: block; line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent { margin: 20px 12px 0; padding: 14px 0 24px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }
+.recent-h { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--faint); padding: 0 10px 8px; }
+.recent a { display: block; height: 32px; line-height: 32px; font-size: 13px; font-weight: 400; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .strip { margin-top: 28px; text-align: left; }
 .strip-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .strip-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); text-decoration: none; }
@@ -35,6 +46,7 @@
   .side { height: auto; overflow-x: auto; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
   .nav { flex-direction: row; padding: 0 8px 0 0; }
   .nav a { white-space: nowrap; }
+  .nav .nav-more { display: flex; }
   .side-foot { display: none; }
   .examples { grid-template-columns: 1fr; }
   .page { padding-left: 16px; padding-right: 16px; }
@@ -111,4 +123,5 @@
   .side { min-width: 0; }
   .nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .nav a { white-space: nowrap; }
+  .nav .nav-more { display: flex; }
 }

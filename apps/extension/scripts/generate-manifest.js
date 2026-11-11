@@ -18,7 +18,8 @@ const APP_NAME = (() => {
   return m[1];
 })();
 
-// No icons yet: Chrome shows its default letter icon until the owner supplies one.
+// Icons: the owner's logo (TOME Face v1, white on black), resized only. Never redraw or generate them.
+const icons = { 16: 'assets/icons/16.png', 32: 'assets/icons/32.png', 48: 'assets/icons/48.png', 128: 'assets/icons/128.png' };
 
 // Extension pages run only their own scripts and may call out (the tome API); nothing may frame them.
 const csp =
@@ -69,7 +70,9 @@ const manifest = {
   action: {
     // no default_popup: clicking the icon opens the side panel (src/background/background.ts)
     default_title: APP_NAME,
+    default_icon: icons,
   },
+  icons,
 };
 
 export default function generateManifest(packageVersion) {

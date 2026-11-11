@@ -7,6 +7,7 @@ import {
   Hello,
   Logo,
   PixelField,
+  TomeFace,
   SignerContext,
   Thread,
   api,
@@ -148,7 +149,6 @@ export function App() {
               <PanelIcon />
             </button>
             <span className="brand">
-              <Logo />
             </span>
             <a
               className="icon-btn"
@@ -312,7 +312,7 @@ function ChatView({
       ) : (
         <Thread chat={chat} />
       )}
-      <Composer chat={chat} placeholder="Ask tome, or tell it what to do here" above={sees} />
+      <Composer chat={chat} placeholder="Ask tome, or tell it what to do here" below={sees} />
       {chat.turns.length === 0 && (
         <div className="examples">
           {EXAMPLES.map(e => (
@@ -436,7 +436,8 @@ function SignIn({
     <div className="open" data-phase={phase}>
       <PixelField />
       <div className="open-box" data-pixel-clear>
-        <div className="open-mark">tome</div>
+        <TomeFace size={132} />
+          <div className="open-mark">tome</div>
         <div className="open-line" aria-hidden />
         {pending && (
           <div className="open-code" aria-label="Connect code">

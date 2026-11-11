@@ -38,14 +38,20 @@ Never edit ~/cadre-extension-rebuild (another project).
   white, turns red and fades. It does not turn off when a chat run ends. Hidden during screenshots.
 - Private fields are never read or typed (page-scripts.ts). Page text reaches the model fenced in
   `<page>` tags (page-text.ts).
-- Fonts: Geist only (public/assets/fonts/geist, OFL). No icons until the owner supplies one; never
-  generate logos.
+- Fonts: BDO Grotesk. Logo: the owner's TOME face (logo pack "TOME Face v1"). The still mark is
+  packages/ui-chat/src/logo.tsx; the live, interactive one is TomeFace (face.tsx + face-engine.ts, the
+  owner's script with three.js bundled, since an extension page may not load remote code). One live face
+  at a time: the big one in the greeting, then the one beside tome's latest message (the first send moves
+  it up with a view transition). The header has no logo (owner 2026-11-11). Toolbar icons are the owner's
+  PNG resized (public/assets/icons). Never redraw or generate the logo.
+- The "Sees" line with Explore sits under the composer (owner 2026-11-11), not above it.
 
 ## Checks
 
 `pnpm build`, `pnpm typecheck`, `pnpm lint:eslint`, `pnpm test:unit` (vitest),
 `node scripts/open-check.mjs` (opening screen and sign-in against its own mock API on 12227),
-`node scripts/panel-check.mjs` (side panel e2e: live model, test page on 12224, its own API on
+`node scripts/face-panel-look.mjs` and `node scripts/face-look.mjs` (screenshots of the live face in the
+panel and on the web app), `node scripts/panel-check.mjs` (side panel e2e: live model, test page on 12224, its own API on
 12226 against tome_test). Both build their own copy of the extension, run headless Chromium with a
 throwaway profile (scripts/launch.mjs) and write screenshots/ (gitignored). Never the owner's
 Chrome. Ports: 12220-12229.

@@ -2,6 +2,7 @@
 // extension, runs the browser tools the server asks for (then posts the results so the turn continues),
 // plus the thread and composer views.
 import { LogoMark } from "./logo";
+import { TomeFace, tomeFace } from "./face";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, postStream } from "./api";
@@ -129,6 +130,7 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
   const send = useCallback(async (msg: string) => {
     if (!msg.trim() || busy) return;
     setBusy(true);
+    tomeFace.thinking();
     setTurns((t) => [...t, { role: "user", parts: [{ t: "text", text: msg }] }, { role: "assistant", parts: [] }]);
     const ac = new AbortController();
     abort.current = ac;
@@ -176,6 +178,7 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
       edit((parts) => parts.filter((x) => x.t !== "status" || !/\.\.\.$/.test(x.text)));
       abort.current = null;
       setBusy(false);
+      tomeFace.reply();
     }
   }, [busy, opts, push, patch, edit]);
 
@@ -205,7 +208,7 @@ export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinkin
         <div key={i} className="msg-u">{t.parts.map((p, j) => (p.t === "text" ? <span key={j}>{p.text}</span> : null))}</div>
       ) : (
         <div key={i} className="msg-a">
-          <span className="msg-mark"><LogoMark size={24} /></span>
+          <span className="msg-mark">{i === chat.turns.length - 1 ? <TomeFace size={44} zoom={3.3} gaze={0.55} className="msg-face" hero /> : <LogoMark size={28} />}</span>
           <div className="msg-body">
           {group(t.parts).map((g, j) => Array.isArray(g)
             ? <div key={j} className="acts">{g.map((a) => <ActLine key={a.id} a={a} />)}</div>
@@ -270,14 +273,14 @@ const StopIcon = () => (
 export function Hello({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="hello">
-      <LogoMark size={48} />
+      <TomeFace size={128} hero />
       <h1>{title}</h1>
       {children ? <p>{children}</p> : null}
     </div>
   );
 }
 
-export function Composer({ chat, placeholder = "Describe your trade idea", above, note }: { chat: UseChat; placeholder?: string; above?: React.ReactNode; note?: React.ReactNode }) {
+export function Composer({ chat, placeholder = "Describe your trade idea", above, below, note }: { chat: UseChat; placeholder?: string; above?: React.ReactNode; below?: React.ReactNode; note?: React.ReactNode }) {
   const [text, setText] = useState("");
   const go = () => {
     if (!text.trim() || chat.busy) return;
@@ -293,7 +296,7 @@ export function Composer({ chat, placeholder = "Describe your trade idea", above
       {above}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); go(); }}>
         <textarea rows={1} value={text} placeholder={placeholder} aria-label="Message"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setText(e.target.value); tomeFace.typing(); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }} />
         <div className="composer-row">
           {chat.busy
@@ -301,6 +304,7 @@ export function Composer({ chat, placeholder = "Describe your trade idea", above
             : <button className="sq primary" aria-label="Send" title="Send" disabled={!text.trim()}><SendIcon /></button>}
         </div>
       </form>
+      {below ? <div className="composer-below">{below}</div> : null}
       {note ? <div className="composer-note">{note}</div> : null}
     </div>
   );
