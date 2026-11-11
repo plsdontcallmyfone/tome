@@ -17,7 +17,15 @@ import { recordUsage, usageToday } from "./ops.ts";
 import { wiredSignalsText } from "@tome/signals";
 
 export type Emit = (event: "text" | "card" | "status" | "done" | "error" | "tool_request", data: unknown) => void;
-export interface TurnOpts { client: boolean; signal?: AbortSignal }
+/** strategyId: the chat was opened from that strategy's page, so the model is given its current draft to revise. */
+export interface TurnOpts { client: boolean; signal?: AbortSignal; strategyId?: string }
+
+/** One context line for a chat opened from a strategy's page; null when the strategy is not this user's. */
+export async function strategyContext(userId: string, strategyId: string): Promise<string | null> {
+  const s = await one<{ id: string; draft: unknown; status: string; revision: number }>("select id, draft, status, revision from strategies where id = $1 and user_id = $2 and agent_id is null", [strategyId, userId]);
+  if (!s) return null;
+  return `This chat was opened from the user's strategy ${s.id} (status ${s.status}, revision ${s.revision}). When they ask for a change, call revise_strategy with this id and the complete new draft. Its draft when this turn began: ${JSON.stringify(s.draft)}`;
+}
 
 type ToolResult = Anthropic.Beta.BetaToolResultBlockParam;
 interface Pending { uses: { id: string; name: string; input: unknown }[]; server: ToolResult[] }
@@ -115,6 +123,9 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
   // the list of signals comes from the reader registry, so the prompt cannot drift from what is wired
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: m.prompts.chat.replace("{{signals}}", wiredSignalsText()) }];
   if (browser) system.push({ type: "text", text: m.prompts.browser });
+  // read once per turn and placed last, so the blocks before it stay cached
+  const about = opts.strategyId ? await strategyContext(userId, opts.strategyId) : null;
+  if (about) system.push({ type: "text", text: about });
   const maxSteps = opts.client ? 30 : 8;
   let paused = false;
   for (let step = 0; step < maxSteps; step++) {

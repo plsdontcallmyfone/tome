@@ -11,6 +11,7 @@ import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
 import { myTrading, flagsFor, proposeRules, SetRulesInput, researchTicker } from "@tome/coach-service";
 import { requestTrade, LimitError } from "@tome/executor";
 import type { Action, Limits } from "@tome/core";
+import { checkDraft, saveRevision, StrategyEditError } from "./strategy-routes.ts";
 
 /** Where a trade request made from chat is announced (the server sets its notifier; tests may leave it unset). */
 let toolNotify: ((userId: string, event: Record<string, unknown>) => void) | undefined;
@@ -60,6 +61,13 @@ const TradeInput = z.object({
   targetPct: z.number().positive().optional().describe("gain on the position that closes it; pre-approved with the trade"),
   mode: z.enum(["practice", "live"]).describe("practice = pretend money at real prices (the default unless the user asked for live)"),
   plan: z.string().min(10).max(400).describe("your plan in at most two short sentences: why this trade, and what closes it"),
+});
+
+// the whole new draft, not a patch: the saved revision is exactly what the user then reads
+const ReviseInput = z.object({
+  strategyId: z.string().uuid().describe("the id of the existing strategy to change"),
+  draft: z.unknown().describe("the complete new strategy, same shape as draft_strategy takes"),
+  note: z.string().min(1).max(200).describe("what changed, in a few plain words, e.g. 'Stop moved to 5%'"),
 });
 
 function schema(z_: z.ZodTypeAny): Anthropic.Tool.InputSchema {
@@ -129,6 +137,13 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
     description:
       "Turn the user's idea into a strategy: signals to watch, triggers that must ALL be true, actions, and limits. It is validated and saved as a draft the user reads and starts themselves; nothing trades from chat. On a validation error, fix the draft and call again.",
     input_schema: schema(StrategyDraft),
+    eager_input_streaming: true,
+  },
+  {
+    name: "revise_strategy",
+    description:
+      "Change a strategy that already exists: the user names it, or the chat was opened from its page (its id and current draft are then given to you). Send the complete new draft, not only the changed part; it is validated like draft_strategy and saved as a new revision of the same strategy. A running strategy cannot be changed: ask the user to stop it first. Use draft_strategy for a new strategy.",
+    input_schema: schema(z.object({ strategyId: ReviseInput.shape.strategyId, draft: StrategyDraft, note: ReviseInput.shape.note })),
     eager_input_streaming: true,
   },
 ];
@@ -213,16 +228,31 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       }
     }
     case "draft_strategy": {
-      const p = StrategyDraft.safeParse(input);
-      if (!p.success) return { result: { error: "invalid strategy", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
-      for (const a of p.data.actions) {
-        if (a.venue !== "hyperliquid") continue;
-        const c = await market.perp(a.market).catch(() => null);
-        if (!c) return { result: { error: `${a.market} is not a Hyperliquid perp` }, isError: true };
-        if ((a.leverage ?? 1) > c.maxLeverage) return { result: { error: `${a.market} allows at most ${c.maxLeverage}x` }, isError: true };
+      const p = await checkDraft(input);
+      if (!p.ok) return { result: { error: p.error, issues: p.issues }, isError: true };
+      // the draft as created is revision 1 (docs/WORKFLOW.md); edits go through revise_strategy
+      const row = await one<{ id: string }>(
+        `with s as (insert into strategies (user_id, chat_id, draft, mode, status) values ($1,$2,$3,'practice','draft') returning id, draft)
+         insert into strategy_revisions (strategy_id, n, draft, source) select id, 1, draft, 'created' from s returning strategy_id as id`,
+        [ctx.userId, ctx.chatId, JSON.stringify(p.draft)],
+      );
+      return { result: { saved: true, strategyId: row!.id, note: "Saved as a draft. The user reviews it and chooses practice, alerts or live." }, card: { kind: "strategy", data: { id: row!.id, draft: p.draft } } };
+    }
+    case "revise_strategy": {
+      const p = ReviseInput.safeParse(input);
+      if (!p.success) return { result: { error: "invalid input", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
+      try {
+        const r = await saveRevision(ctx.userId, p.data.strategyId, p.data.draft, { note: p.data.note, source: "chat" });
+        return {
+          result: { saved: true, strategyId: p.data.strategyId, revision: r.revision, note: "Saved as a new revision of the same strategy. It is a draft: nothing runs until the user starts it." },
+          card: { kind: "strategy", data: { id: p.data.strategyId, draft: r.draft, revision: r.revision } },
+        };
+      } catch (e) {
+        if (!(e instanceof StrategyEditError)) throw e;
+        if (e.code === 409) return { result: { error: "This strategy is running, so nothing was changed. Ask the user to stop it first, then call revise_strategy again." }, isError: true };
+        if (e.code === 404) return { result: { error: "No strategy of this user has that id. Nothing was changed." }, isError: true };
+        return { result: { error: e.message, issues: e.issues, note: "Nothing was saved. Fix the draft and call again." }, isError: true };
       }
-      const row = await one<{ id: string }>("insert into strategies (user_id, chat_id, draft, mode, status) values ($1,$2,$3,'practice','draft') returning id", [ctx.userId, ctx.chatId, JSON.stringify(p.data)]);
-      return { result: { saved: true, strategyId: row!.id, note: "Saved as a draft. The user reviews it and chooses practice, alerts or live." }, card: { kind: "strategy", data: { id: row!.id, draft: p.data } } };
     }
   }
   return { result: { error: `unknown tool ${name}` }, isError: true };

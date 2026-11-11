@@ -16,6 +16,7 @@ import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
 import { limitsRoutes } from "./limits-routes.ts";
 import { tradeRoutes } from "./trade-routes.ts";
+import { strategyRoutes } from "./strategy-routes.ts";
 import { tradeKeyRoutes } from "./trade-keys.ts";
 import { setToolNotify } from "./tools.ts";
 import { agentRoutes, agentDeps } from "./agents-routes.ts";
@@ -93,12 +94,12 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ["POST", /^\/api\/chat$/, async (req, res, c) => {
     // clientTools: the extension's side panel, which can run the browser tools
-    const b = z.object({ chatId: z.string().uuid().optional(), message: z.string().min(1).max(8000), clientTools: z.boolean().optional() }).parse(await body(req));
+    const b = z.object({ chatId: z.string().uuid().optional(), message: z.string().min(1).max(8000), clientTools: z.boolean().optional(), strategyId: z.string().uuid().optional() }).parse(await body(req));
     const chatId = await ensureChat(c.userId, b.chatId);
     if (!b.chatId) await q("update chats set title = $2 where id = $1", [chatId, b.message.slice(0, 80)]);
     const emit = sse(res);
     emit("chat", { chatId });
-    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, signal: abortOnClose(res) }); }
+    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, signal: abortOnClose(res), strategyId: b.strategyId }); }
     catch (e) { emit("error", (e as Error).message); }
     res.end();
   }],
@@ -130,7 +131,9 @@ const routes: [string, RegExp, Handler][] = [
     const lastEval = await one("select at, values, met, fired from evaluations where strategy_id = $1 order by at desc limit 1", [m[1]]);
     const positions = await q("select * from positions where strategy_id = $1 order by opened_at desc", [m[1]]);
     const orders = await q("select id, mode, market, side, size_usd, leverage, status, fill_px, fill_sz, created_at from orders where strategy_id = $1 order by created_at desc", [m[1]]);
-    json(res, 200, { strategy: s, lastEval, positions, orders });
+    // trade requests of this strategy still waiting for an answer (the workflow page shows Approve on the node)
+    const pending = await q("select id from trade_requests where strategy_id = $1 and user_id = $2 and status = 'pending' order by created_at", [m[1], c.userId]);
+    json(res, 200, { strategy: s, lastEval, positions, orders, pending });
   }],
   ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/start$/, async (req, res, c, m) => {
     const { mode } = z.object({ mode: StrategyMode }).parse(await body(req));
@@ -172,6 +175,7 @@ const routes: [string, RegExp, Handler][] = [
   ...solRoutes(json, body),
   ...limitsRoutes(json, body, notify),
   ...tradeRoutes(json, body, notify),
+  ...strategyRoutes(json, body),
   ...agentRoutes(json, body, notify),
   ...royaltyRoutes(json, body),
   ...coachRoutes(json, body, notify),

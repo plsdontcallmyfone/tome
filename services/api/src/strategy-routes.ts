@@ -1,0 +1,180 @@
+// The workflow view's server side (docs/WORKFLOW.md W1): a strategy's draft can be edited, every edit is
+// a new revision, and the page reads the strategy's own readings, results and activity from here.
+// Editing never changes what is running: a running strategy must be stopped first, and a saved edit
+// leaves the strategy as a draft until the user presses Start again.
+import http from "node:http";
+import { StrategyDraft } from "@tome/core";
+import { db, q, one, config } from "@tome/db";
+import { market } from "@tome/signals";
+import { markFor, pnlUsd } from "@tome/executor";
+
+type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
+export type RevisionSource = "chat" | "edit" | "restore" | "created";
+
+/** A refused edit. `code` is the HTTP answer: 400 not valid, 404 not this user's, 409 running. */
+export class StrategyEditError extends Error {
+  code: 400 | 404 | 409;
+  issues?: string[];
+  constructor(code: 400 | 404 | 409, message: string, issues?: string[]) {
+    super(message);
+    this.code = code;
+    this.issues = issues;
+  }
+}
+
+/**
+ * The checks every draft passes before it is stored (draft_strategy, revise_strategy, the save route):
+ * the StrategyDraft shape, then each Hyperliquid action's market must exist and allow its leverage.
+ */
+export async function checkDraft(input: unknown): Promise<{ ok: true; draft: StrategyDraft } | { ok: false; error: string; issues?: string[] }> {
+  const p = StrategyDraft.safeParse(input);
+  if (!p.success) return { ok: false, error: "invalid strategy", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
+  for (const a of p.data.actions) {
+    if (a.venue !== "hyperliquid") continue;
+    const c = await market.perp(a.market).catch(() => null);
+    if (!c) return { ok: false, error: `${a.market} is not a Hyperliquid perp` };
+    if ((a.leverage ?? 1) > c.maxLeverage) return { ok: false, error: `${a.market} allows at most ${c.maxLeverage}x` };
+  }
+  return { ok: true, draft: p.data };
+}
+
+/** A strategy made before revisions existed, or by a path that does not write one, gets its draft as its current revision. */
+const ENSURE_FIRST = `insert into strategy_revisions (strategy_id, n, draft, source, created_at)
+  select id, revision, draft, 'created', created_at from strategies where id = $1
+  on conflict (strategy_id, n) do nothing`;
+
+/**
+ * Save a new draft as the next revision of the user's own strategy. Refused while it runs. A stopped,
+ * done or failed strategy becomes a draft again: the user starts it themselves.
+ */
+export async function saveRevision(userId: string, strategyId: string, draftInput: unknown, opts: { note?: string | null; source: RevisionSource }): Promise<{ revision: number; draft: StrategyDraft }> {
+  // an agent's strategy row belongs to the agent (its orders hang from it); it is not edited here
+  const own = await one<{ status: string }>("select status from strategies where id = $1 and user_id = $2 and agent_id is null", [strategyId, userId]);
+  if (!own) throw new StrategyEditError(404, "not found");
+  if (own.status === "running") throw new StrategyEditError(409, "This strategy is running. Stop it before editing.");
+  const checked = await checkDraft(draftInput);
+  if (!checked.ok) throw new StrategyEditError(400, checked.error, checked.issues);
+  const noteMax = Number(await config<number>("strategy.note_max_chars"));
+  const note = opts.note?.trim() ? opts.note.trim().slice(0, noteMax) : null;
+  const c = await db().connect();
+  try {
+    await c.query("begin");
+    // the row is locked, so a Start pressed at the same moment either wins (and this is refused) or waits
+    const s = (await c.query("select status, revision from strategies where id = $1 and user_id = $2 and agent_id is null for update", [strategyId, userId])).rows[0];
+    if (!s) throw new StrategyEditError(404, "not found");
+    if (s.status === "running") throw new StrategyEditError(409, "This strategy is running. Stop it before editing.");
+    await c.query(ENSURE_FIRST, [strategyId]);
+    const last = (await c.query("select coalesce(max(n), 0)::int as n from strategy_revisions where strategy_id = $1", [strategyId])).rows[0].n as number;
+    const n = Math.max(last, Number(s.revision)) + 1;
+    const json = JSON.stringify(checked.draft);
+    await c.query("insert into strategy_revisions (strategy_id, n, draft, note, source) values ($1,$2,$3,$4,$5)", [strategyId, n, json, note, opts.source]);
+    await c.query("update strategies set draft = $2, revision = $3, status = case when status in ('stopped', 'done', 'error') then 'draft' else status end where id = $1", [strategyId, json, n]);
+    await c.query("commit");
+    return { revision: n, draft: checked.draft };
+  } catch (e) {
+    await c.query("rollback");
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
+const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+/** `?limit=` within the configured bounds; anything unreadable falls back to the default. */
+async function limitOf(u: URL, defKey: string, maxKey: string): Promise<number> {
+  const [def, max] = [Number(await config<number>(defKey)), Number(await config<number>(maxKey))];
+  const asked = Number(u.searchParams.get("limit"));
+  return Math.min(max, Number.isInteger(asked) && asked > 0 ? asked : def);
+}
+
+export function strategyRoutes(json: Json, body: (req: http.IncomingMessage) => Promise<any>) {
+  type H = (req: http.IncomingMessage, res: http.ServerResponse, c: { userId: string }, m: RegExpMatchArray) => Promise<void>;
+  const mine = (id: string, userId: string) => one<{ id: string; mode: string; revision: number }>("select id, mode, revision from strategies where id = $1 and user_id = $2", [id, userId]);
+  const refuse = (res: http.ServerResponse, e: unknown) => {
+    if (!(e instanceof StrategyEditError)) throw e;
+    json(res, e.code, e.issues ? { error: e.message, issues: e.issues } : { error: e.message });
+  };
+  const r: [string, RegExp, H][] = [
+    ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/draft$/, async (req, res, c, m) => {
+      let b: any;
+      try { b = await body(req); } catch { return json(res, 400, { error: "The request could not be read." }); }
+      if (!b || typeof b !== "object" || b.draft === undefined) return json(res, 400, { error: "draft is required" });
+      if (b.note !== undefined && b.note !== null && typeof b.note !== "string") return json(res, 400, { error: "note must be text" });
+      try { json(res, 200, await saveRevision(c.userId, m[1]!, b.draft, { note: b.note, source: "edit" })); }
+      catch (e) { refuse(res, e); }
+    }],
+    ["GET", /^\/api\/strategies\/([0-9a-f-]{36})\/revisions$/, async (_q, res, c, m) => {
+      const s = await mine(m[1]!, c.userId);
+      if (!s) return json(res, 404, { error: "not found" });
+      await q(ENSURE_FIRST, [s.id]);
+      const max = Number(await config<number>("strategy.revisions_list_max"));
+      const revisions = await q("select n, note, source, created_at, draft from strategy_revisions where strategy_id = $1 order by n desc limit $2", [s.id, max]);
+      json(res, 200, { current: s.revision, revisions });
+    }],
+    ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/revisions\/(\d{1,9})\/restore$/, async (_q, res, c, m) => {
+      const s = await mine(m[1]!, c.userId);
+      if (!s) return json(res, 404, { error: "not found" });
+      await q(ENSURE_FIRST, [s.id]);
+      const old = await one<{ n: number; draft: unknown }>("select n, draft from strategy_revisions where strategy_id = $1 and n = $2", [s.id, Number(m[2])]);
+      if (!old) return json(res, 404, { error: "not found" });
+      try { json(res, 200, await saveRevision(c.userId, s.id, old.draft, { note: `Restored revision ${old.n}`, source: "restore" })); }
+      catch (e) { refuse(res, e); }
+    }],
+    ["GET", /^\/api\/strategies\/([0-9a-f-]{36})\/evaluations$/, async (req, res, c, m) => {
+      const s = await mine(m[1]!, c.userId);
+      if (!s) return json(res, 404, { error: "not found" });
+      const limit = await limitOf(new URL(req.url ?? "/", "http://x"), "strategy.evaluations_limit", "strategy.evaluations_max");
+      // the newest `limit` readings, returned oldest first (a line is drawn left to right)
+      const rows = await q(
+        `select at, "values", met, fired from (select id, at, "values", met, fired from evaluations where strategy_id = $1 order by at desc, id desc limit $2) e order by at, id`,
+        [s.id, limit],
+      );
+      json(res, 200, { rows });
+    }],
+    ["GET", /^\/api\/strategies\/([0-9a-f-]{36})\/pnl$/, async (req, res, c, m) => {
+      const s = await mine(m[1]!, c.userId);
+      if (!s) return json(res, 404, { error: "not found" });
+      // practice and live are never mixed: one mode per answer, the strategy's own when none is asked for
+      const mode = new URL(req.url ?? "/", "http://x").searchParams.get("mode") ?? (s.mode === "live" ? "live" : "practice");
+      if (mode !== "practice" && mode !== "live") return json(res, 400, { error: "mode must be practice or live" });
+      const closed = await q<{ ms: string; pnl_usd: string }>(
+        "select (extract(epoch from closed_at) * 1000)::bigint as ms, pnl_usd from positions where strategy_id = $1 and mode = $2 and closed_at is not null and pnl_usd is not null order by closed_at, id",
+        [s.id, mode],
+      );
+      let sum = 0;
+      const points = closed.map((p) => [Number(p.ms), (sum += Number(p.pnl_usd))] as [number, number]);
+      const open = await q<any>("select venue, market, side, entry_px, size from positions where strategy_id = $1 and mode = $2 and closed_at is null", [s.id, mode]);
+      // unrealised is priced now, from the venue; if any open position cannot be priced there is no figure
+      let unrealised: number | null = 0;
+      for (const p of open) {
+        try { unrealised = (unrealised as number) + pnlUsd(p.side, Number(p.entry_px), await markFor(p), Number(p.size)); }
+        catch { unrealised = null; break; }
+      }
+      json(res, 200, { mode, points, realisedUsd: sum, unrealisedUsd: unrealised, closed: closed.length, open: open.length });
+    }],
+    ["GET", /^\/api\/strategies\/([0-9a-f-]{36})\/activity$/, async (req, res, c, m) => {
+      const s = await mine(m[1]!, c.userId);
+      if (!s) return json(res, 404, { error: "not found" });
+      const limit = await limitOf(new URL(req.url ?? "/", "http://x"), "strategy.activity_limit", "strategy.activity_max");
+      const orders = await q<any>("select id, mode, market, side, size_usd, leverage, status, fill_px, fill_sz, created_at from orders where strategy_id = $1 order by created_at desc limit $2", [s.id, limit]);
+      const requests = await q<any>(
+        `select id, kind, status, created_at, "order"->>'market' as market, "order"->>'side' as side, "order"->>'size_usd' as size_usd,
+                "order"->>'leverage' as leverage, "order"->>'mode' as mode, result->>'reason' as reason
+           from trade_requests where strategy_id = $1 order by created_at desc limit $2`,
+        [s.id, limit],
+      );
+      const rows = [
+        ...orders.map((o) => ({ kind: "order" as const, id: o.id, market: o.market, side: o.side, size_usd: num(o.size_usd), leverage: num(o.leverage), status: o.status, fill_px: num(o.fill_px), fill_sz: num(o.fill_sz), mode: o.mode, at: o.created_at as Date })),
+        ...requests.map((t) => ({
+          kind: "request" as const, id: t.id, request_kind: t.kind, market: t.market, side: t.side, size_usd: num(t.size_usd), leverage: num(t.leverage), status: t.status, mode: t.mode,
+          // why it did not happen, for a refused, expired or failed request only
+          reason: ["failed", "rejected", "expired"].includes(t.status) ? (t.reason as string | null) : null,
+          at: t.created_at as Date,
+        })),
+      ].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
+      json(res, 200, { rows });
+    }],
+  ];
+  return r;
+}
