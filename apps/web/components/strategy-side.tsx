@@ -22,7 +22,8 @@ function ago(iso: string) {
 }
 
 /** Cumulative realised result, one step per closed position. */
-function PnlLine({ points }: { points: [number, number][] }) {
+/** `from`: where the line starts at zero (the range start or when the strategy was made); it runs on to now. */
+function PnlLine({ points, from }: { points: [number, number][]; from: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(300);
   const [at, setAt] = useState<number | null>(null);
@@ -33,7 +34,7 @@ function PnlLine({ points }: { points: [number, number][] }) {
   }, []);
   const H = 120, P = { l: 4, r: 52, t: 8, b: 8 };
   const g = useMemo(() => {
-    const t0 = points[0]![0], t1 = Math.max(points[points.length - 1]![0], t0 + 1);
+    const t1 = Math.max(Date.now(), points[points.length - 1]![0] + 1), t0 = Math.min(from, points[0]![0] - (t1 - points[0]![0]) * 0.15);
     let lo = 0, hi = 0;
     for (const [, v] of points) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     const span = hi - lo || 1; lo -= span * 0.1; hi += span * 0.1;
@@ -41,8 +42,9 @@ function PnlLine({ points }: { points: [number, number][] }) {
     const y = (v: number) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
     let d = `M${x(t0).toFixed(1)} ${y(0).toFixed(1)}`;
     for (const [t, v] of points) d += `H${x(t).toFixed(1)}V${y(v).toFixed(1)}`;
+    d += `H${x(t1).toFixed(1)}`;
     return { x, y, d, hi: Math.max(...points.map((p) => p[1]), 0), lo: Math.min(...points.map((p) => p[1]), 0) };
-  }, [points, w]);
+  }, [points, w, from]);
   const cur = at !== null ? points[at] : null;
   const move = (e: React.PointerEvent<SVGSVGElement>) => {
     const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
@@ -123,7 +125,7 @@ export function StrategySide({ id, live }: { id: string; live: StrategyLive | nu
                   <div className="seg ss-range" role="group" aria-label="Range">
                     {(Object.keys(RANGES) as Range[]).map((r) => <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)}>{r}</button>)}
                   </div>
-                  {points.length === 0 ? <div className="ss-none faint small">No trades closed in this range.</div> : <PnlLine points={points} />}
+                  {points.length === 0 ? <div className="ss-none faint small">No trades closed in this range.</div> : <PnlLine points={points} from={Math.max(Date.now() - RANGES[range], new Date(live?.strategy?.created_at ?? Date.now()).getTime())} />}
                 </>
               )}
             </>

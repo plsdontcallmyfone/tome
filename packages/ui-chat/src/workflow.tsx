@@ -190,6 +190,9 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
   const filled = (live?.orders ?? []).filter((o: any) => o.status === "filled" || o.status === "practice");
   const pending = old ? [] : live?.pending ?? [];
   const sigOf = new Map<string, any>(draft.signals.map((x: any) => [x.id, x]));
+  const branched = draft.actions.some((a: any) => Array.isArray(a.when) && a.when.length);
+  const runs: Record<string, number> = (!old && live?.strategy?.action_runs) || {};
+  const maxRuns = Number(draft.limits?.maxRuns ?? 1);
 
   const edges: { d: string; lit: boolean; key: string }[] = [];
   for (const t of lay.triggers) {
@@ -258,7 +261,10 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
         })}
 
         {draft.actions.map((a: any, i: number) => {
-          const f = filled[i];
+          // with branches the actions fire apart, so a fill is matched to its action by market and side
+          const due = (Array.isArray(a.when) && a.when.length ? a.when : draft.triggers.map((t: any) => t.id)).every((t: string) => met(t) === true);
+          const f = branched ? filled.find((o: any) => o.market === a.market && (!a.side || o.side === a.side)) : filled[i];
+          const ran = Number(runs[a.id] ?? 0);
           const verb = a.kind === "open" ? (a.side === "short" ? "Short" : "Long") : a.kind === "close" ? "Close" : a.kind === "buy" ? "Buy" : "Sell";
           const usdSize = "usd" in a.size ? a.size.usd : undefined;
           return (
@@ -266,7 +272,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
               <div className="wf-h">
                 <span className="wf-k grow">Action</span>
                 {f ? <span className={`chip ${f.status === "filled" ? "good" : "info"}`}>{f.status === "filled" ? "Filled" : "Practice fill"}</span>
-                  : pending.length > 0 ? <span className="chip warn">Asked</span>
+                  : pending.length > 0 && (!branched || due) ? <span className="chip warn">Asked</span>
                   : running ? <span className="chip">Waiting</span> : null}
               </div>
               <div className="wf-b">
@@ -280,7 +286,8 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
                   </>}
                 </dl>
                 {a.venue === "hyperliquid" && <PriceChart coin={a.market} compact />}
-                {i === 0 && pending.length > 0 && <div className="wf-note warn">tome is asking to place this trade. Approve or reject it in the column on the right.</div>}
+                {branched && maxRuns > 1 && <div className="wf-note faint">Ran {ran} of {maxRuns}</div>}
+                {(branched ? due : i === 0) && pending.length > 0 && !f && <div className="wf-note warn">tome is asking to place this trade. Approve or reject it in the column on the right.</div>}
               </div>
             </div>
           );
