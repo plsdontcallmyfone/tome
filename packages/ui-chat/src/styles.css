@@ -435,3 +435,4 @@ a.btn { text-decoration: none; }
 .wf-item { align-self: stretch; background: var(--inset); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 .wf-item b { font-weight: 500; color: var(--text); }
 .wf-item-t { font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.panel .ticket .card-h .faint { display: none; }

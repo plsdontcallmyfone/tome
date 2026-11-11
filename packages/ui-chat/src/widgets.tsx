@@ -69,7 +69,7 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
 
 type Perp = { coin: string; mark: number; mid: number | null; oracle: number | null; basisPct: number | null; fundingPctPerHour: number; openInterestUsd: number; volume24hUsd: number; change24hPct: number; maxLeverage: number; source?: string };
 
-/** Open interest, funding, mark and oracle, basis: the tiles under a single market. */
+/** Mark, oracle, basis and max leverage: what the table row above does not already say. */
 export function PerpTiles({ coin }: { coin: string }) {
   const [p, setP] = useState<Perp | null>(null);
   useEffect(() => {
@@ -81,10 +81,10 @@ export function PerpTiles({ coin }: { coin: string }) {
   if (!p) return null;
   return (
     <div className="tiles">
-      <div><span>Open interest</span><b className="num">{compactUsd(p.openInterestUsd)}</b></div>
-      <div><span>Funding / h</span><b className="num">{p.fundingPctPerHour.toFixed(5)}%</b></div>
-      <div><span>Mark / oracle</span><b className="num">{price(p.mark)}{p.oracle !== null ? <small> / {price(p.oracle)}</small> : null}</b></div>
-      <div><span>Basis</span><b className="num">{p.basisPct === null ? "n/a" : `${p.basisPct >= 0 ? "+" : ""}${p.basisPct.toFixed(3)}%`}</b></div>
+      <div><span>Mark</span><b className="num">{price(p.mark)}</b></div>
+      <div><span>Oracle</span><b className="num">{p.oracle === null ? "n/a" : price(p.oracle)}</b></div>
+      <div title="Mark minus oracle, as a share of the oracle price"><span>Basis</span><b className="num">{p.basisPct === null ? "n/a" : `${p.basisPct >= 0 ? "+" : ""}${p.basisPct.toFixed(3)}%`}</b></div>
+      <div><span>Max leverage</span><b className="num">{p.maxLeverage}x</b></div>
     </div>
   );
 }
@@ -139,7 +139,8 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
   const okSize = Number.isFinite(sizeN) && sizeN > 0;
   const liq = perp && okSize ? liqEstimate(perp.mark, side, lev, perp.maxLeverage) : null;
   const slip = info ? info.slippageBps[mode] / 100 : null;
-  const over = info?.maxPerTradeUsd != null && okSize && sizeN > info.maxPerTradeUsd;
+  // the account limit caps the position's value (margin times leverage), not the margin
+  const over = info?.maxPerTradeUsd != null && okSize && sizeN * lev > info.maxPerTradeUsd;
 
   if (asked) return (
     <div className="stack">
@@ -190,7 +191,7 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
           <div><span>Max slippage</span><b className="num">{slip === null ? "n/a" : `${slip}%`}</b></div>
           <div title="Estimated with Hyperliquid's formula for an isolated position; fees and funding move it."><span>Est. liquidation</span><b className="num">{liq === null ? "none at this leverage" : price(liq)}</b></div>
         </div>
-        {over && <div className="err">Above your per-trade limit of {usd(info!.maxPerTradeUsd!)}.</div>}
+        {over && <div className="err">This position would be {usd(sizeN * lev)}, above your limit of {usd(info!.maxPerTradeUsd!)}.</div>}
         {err && <div className="err">{err}</div>}
         <div className="ticket-go">
           <button type="button" className="btn primary" disabled={busy || !okSize || !perp || over} onClick={ask}>{side === "long" ? "Long" : "Short"} {market} {lev}x</button>
@@ -294,6 +295,7 @@ type TraderRow = { rank: number; name: string | null; address: string; pnlUsd: n
 const short = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
 export function Traders({ data }: { data: { venue: "polymarket" | "hyperliquid"; period: string; rows: TraderRow[]; source?: string } }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const [trades, setTrades] = useState<any[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const can = data.venue === "polymarket";
@@ -311,7 +313,7 @@ export function Traders({ data }: { data: { venue: "polymarket" | "hyperliquid";
         <table className="tbl">
           <thead><tr><th>#</th><th>Trader</th><th className="r">Profit</th><th className="r hide-sm">Volume</th></tr></thead>
           <tbody>
-            {data.rows.map((r) => (
+            {(all ? data.rows : data.rows.slice(0, 8)).map((r) => (
               <tr key={r.address} className={open === r.address ? "sel" : undefined} onClick={can ? () => setOpen(open === r.address ? null : r.address) : undefined} style={can ? { cursor: "pointer" } : undefined}>
                 <td className="faint">{r.rank}</td>
                 <td>{can ? <button type="button" className="linklike" aria-expanded={open === r.address}>{r.name || short(r.address)}</button> : r.name || short(r.address)}</td>
@@ -333,7 +335,7 @@ export function Traders({ data }: { data: { venue: "polymarket" | "hyperliquid";
           ))}
         </div>
       )}
-      {can && !open && <div className="card-b faint small">Pick a trader to see their recent trades.</div>}
+      <div className="card-b faint small row">{can && !open ? <span className="grow">Pick a trader to see their recent trades.</span> : <span className="grow" />}{data.rows.length > 8 && <button type="button" className="linkbtn" onClick={() => setAll((x) => !x)}>{all ? "Show fewer" : `Show all ${data.rows.length}`}</button>}</div>
     </div>
   );
 }
