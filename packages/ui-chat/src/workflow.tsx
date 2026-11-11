@@ -228,7 +228,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
               <div className="wf-h"><span className="grow">{sig.label}</span><span className="chip">{KIND[sig.kind] ?? sig.kind}</span></div>
               <div className="wf-b">
                 {missing[sig.id] ? <div className="wf-note warn">No reading: {missing[sig.id]}</div>
-                  : v !== undefined ? <div className="wf-val num">{fmtValue(v, UNIT[sig.kind])}{!running && ev?.at ? <span className="wf-asof"> at the last check, {new Date(ev.at).toLocaleDateString([], { month: "short", day: "numeric" })}</span> : null}</div>
+                  : v !== undefined ? <div className="wf-val num">{fmtValue(v, UNIT[sig.kind])}{!running && ev?.at ? <span className="wf-asof">at the last check, {new Date(ev.at).toLocaleDateString([], { month: "short", day: "numeric" })}</span> : null}</div>
                   : !coin ? <div className="wf-note faint">{running ? "Waiting for the first reading." : "Read when the strategy runs."}</div> : null}
                 {coin ? <PriceChart coin={coin} compact /> : <Spark rows={evals} id={sig.id} />}
               </div>

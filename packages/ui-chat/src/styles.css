@@ -349,7 +349,7 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .wf-say { line-height: 1.4; }
 .wf-say b { font-weight: 550; }
 .wf-val { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
-.wf-asof { font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--faint); }
+.wf-asof { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--faint); }
 .wf-note { font-size: 13px; }
 .wf-note.warn { color: var(--warn); }
 .wf-rule { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
