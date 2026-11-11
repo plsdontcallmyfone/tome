@@ -39,13 +39,15 @@ const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100); camera.posi
 let halfH = opts.zoom ?? 4.55;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x777777, 2.3));
 const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(3, 4, 6); scene.add(key);
-const material = new THREE.MeshBasicMaterial();
+// each part has its own material, so hovering one part can tint just that part (owner 2026-11-11)
+const materials = [];
 
 function stroke(curve, segs = 40) {
   const g = new THREE.Group(), cap = new THREE.SphereGeometry(R, 24, 16);
+  const material = new THREE.MeshBasicMaterial(); materials.push(material);
   const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, R, 20, false), material);
   const a = new THREE.Mesh(cap, material), b = new THREE.Mesh(cap, material);
-  g.add(tube, a, b); g.userData = { tube, a, b, segs }; restroke(g, curve); return g;
+  g.add(tube, a, b); g.userData = { tube, a, b, segs, material }; restroke(g, curve); return g;
 }
 function restroke(g, curve) {
   const { tube, a, b, segs } = g.userData;
@@ -89,7 +91,9 @@ const TINT = {   // [colour, strength]: the colour follows the EMOTION, never th
   love:['#FF4FA3', 1],                                                                            // held / petted = pink
   sad:['#0A84FF', 1],                                                                             // shoved aside = blue
   listening:['#30D158', 1], thinking:['#30D158', 1], talking:['#30D158', 1] };                   // you ask = green, wants to work                        // eye poke
-material.color.set(opts.ink ?? '#000000'); inkColor.set(opts.ink ?? '#000000');
+inkColor.set(opts.ink ?? '#000000'); for (const m of materials) m.color.copy(inkColor);
+// hover colour per part, from the face's own palette: eyes orange, nose yellow, smile pink
+const HOVER = { eyeL:'#FF9500', eyeR:'#FF9500', nose:'#FFB300', smile:'#FF4FA3' };
 
 // ---------- state ----------
 const S = {
@@ -297,7 +301,10 @@ function frame() {
   head.position.set(S.gx.v * .55 * gz + (mood === 'love' ? Math.sin(t * 3.2) * .14 : 0) + tremble, S.gy.v * .4 * gz, 0); head.rotation.set(0, 0, 0);
   const tint = TINT[mood];                                                       // tint in fast, fade back to ink slower
   if (tint) _c.copy(inkColor).lerp(_c2.set(tint[0]), tint[1]); else _c.copy(inkColor);
-  material.color.lerp(_c, 1 - Math.exp(-real * (tint ? 12 : 3)));
+  for (const [name, g] of PARTS) {                                               // a hovered part wears its own colour while the face is calm
+    const own = hover === name && calm && !tint;
+    g.userData.material.color.lerp(own ? _c2.set(HOVER[name]) : _c, 1 - Math.exp(-real * (tint || own ? 12 : 3)));
+  }
   spin.position.set(S.spinY.v * .9, -S.spinX.v * .9, 0);                                      // drag = rubber-band pull, springs back
   root.position.y = S.lift.v * .12;
   nose.scale.y = S.nsq.v; nose.rotation.z = S.nwig.v;
@@ -337,7 +344,7 @@ return {
     removeEventListener('pointermove', onMove); document.removeEventListener('pointerleave', onLeave); removeEventListener('blur', onLeave);
     removeEventListener('resize', resize); document.removeEventListener('visibilitychange', run);
     sizeWatch.disconnect(); seeWatch.disconnect();
-    scene.traverse(o => o.geometry?.dispose()); material.dispose();
+    scene.traverse(o => o.geometry?.dispose()); for (const m of materials) m.dispose();
     renderer.dispose(); renderer.forceContextLoss(); cvs.remove();
   },
 };
