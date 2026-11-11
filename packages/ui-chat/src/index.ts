@@ -7,3 +7,4 @@ export * from "./logo";
 export * from "./face";
 export * from "./price-chart";
 export * from "./workflow";
+export * from "./widgets";

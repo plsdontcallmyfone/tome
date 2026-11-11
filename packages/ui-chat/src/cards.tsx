@@ -2,7 +2,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd, webLink } from "./api";
 import { PriceChart } from "./price-chart";
-import { Workflow } from "./workflow";
+import { Detail, Workflow } from "./workflow";
+import { FearGreed, News, PerpTiles, Posts, Ticket, Traders, Watch } from "./widgets";
 
 export type Card = { kind: string; data: any };
 
@@ -16,6 +17,12 @@ export function CardView({ card }: { card: Card }) {
     case "idea": return <IdeaSaved data={card.data} />;
     case "rules": return <RulesProposal data={card.data} />;
     case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} />;
+    case "ticket": return <Ticket data={card.data ?? {}} />;
+    case "watch": return <Watch data={card.data} />;
+    case "fear_greed": return <FearGreed data={card.data} />;
+    case "news": return <News data={card.data} />;
+    case "posts": return <Posts data={card.data} />;
+    case "traders": return <Traders data={card.data} />;
     default: return null;
   }
 }
@@ -46,6 +53,7 @@ function Quotes({ rows }: { rows: any[] }) {
           </tbody>
         </table>
       </div>
+      {pick && !many && <PerpTiles coin={pick} />}
       {pick && <PriceChart key={pick} coin={pick} />}
     </div>
   );
@@ -110,9 +118,12 @@ function IdeaSaved({ data }: { data: any }) {
 function SignalReading({ data }: { data: any }) {
   const r = data.reading;
   return (
-    <div className="card card-b row">
-      <span className="grow">{data.signal.label}</span>
-      {r.ok ? <strong className="num">{fmtValue(r.value, r.unit)}</strong> : <span className="faint">{r.reason}</span>}
+    <div className="card card-b stack" style={{ gap: 8 }}>
+      <div className="row">
+        <span className="grow">{data.signal.label}</span>
+        {r.ok ? <strong className="num">{fmtValue(r.value, r.unit)}</strong> : <span className="faint">{r.reason}</span>}
+      </div>
+      {r.ok && r.detail ? <Detail d={r.detail} /> : null}
     </div>
   );
 }

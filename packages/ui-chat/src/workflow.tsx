@@ -6,7 +6,8 @@ import { api, getStream, usd } from "./api";
 import { fmtValue, UNIT } from "./cards";
 import { PriceChart } from "./price-chart";
 
-type Eval = { at?: string; values: Record<string, number>; met: Record<string, any>; fired?: boolean } | null;
+export type SignalDetail = { items?: { title: string; by?: string; url?: string; at: string }[]; question?: string; url?: string; label?: string };
+type Eval = { at?: string; values: Record<string, number>; met: Record<string, any>; fired?: boolean; detail?: Record<string, SignalDetail> | null } | null;
 export type StrategyLive = { strategy: any; lastEval: Eval; positions: any[]; orders: any[]; pending?: { id: string }[] };
 
 /** One strategy, kept current from the events stream (the engine says when it evaluated or acted). */
@@ -25,7 +26,7 @@ export function useStrategyLive(id: string) {
         try {
           await getStream("/api/events", (ev, d) => {
             if (ev !== "engine" || !d || d.strategyId !== id) return;
-            if (d.type === "evaluation") setS((cur) => cur ? { ...cur, lastEval: { at: new Date().toISOString(), values: d.values ?? {}, met: { ...(d.met ?? {}), _missing: d.missing ?? d.met?._missing ?? {} }, fired: d.fired } } : cur);
+            if (d.type === "evaluation") setS((cur) => cur ? { ...cur, lastEval: { at: new Date().toISOString(), values: d.values ?? {}, met: { ...(d.met ?? {}), _missing: d.missing ?? d.met?._missing ?? {} }, fired: d.fired, detail: d.detail ?? cur.lastEval?.detail ?? null } } : cur);
             else void load();
           }, ac.signal);
         } catch { /* dropped: retried below */ }
@@ -69,6 +70,26 @@ function Spark({ rows, id }: { rows: { at: string; values: Record<string, number
     <div className="wf-spark">
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`${pts.length} recorded readings`}><path d={d} /></svg>
       <span className="faint">{pts.length} readings recorded by this strategy</span>
+    </div>
+  );
+}
+
+/** What a reading was about: the newest post or headline, the market's question, or the index's word. */
+export function Detail({ d, match = false }: { d?: SignalDetail | null; match?: boolean }) {
+  if (!d) return null;
+  const it = d.items?.[0];
+  return (
+    <div className="wf-detail">
+      {d.label && <span className="chip">{d.label}</span>}
+      {d.question && <div className="wf-q">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.question}</a> : d.question}</div>}
+      {it && (
+        <div className="wf-item">
+          <div className="row small faint">{it.by && <b>{it.by}</b>}<span>{new Date(it.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span className="grow" />{match && <span className="chip good">Match</span>}</div>
+          <div className="wf-item-t">{it.title}</div>
+          {it.url && <a className="small" href={it.url} target="_blank" rel="noreferrer">Open</a>}
+          {(d.items?.length ?? 0) > 1 && <span className="faint small">and {d.items!.length - 1} more</span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -236,6 +257,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
                 {missing[sig.id] ? <div className="wf-note warn">No reading: {missing[sig.id]}</div>
                   : v !== undefined ? <div className="wf-val num">{fmtValue(v, UNIT[sig.kind])}{!running && ev?.at ? <span className="wf-asof">at the last check, {new Date(ev.at).toLocaleDateString([], { month: "short", day: "numeric" })}</span> : null}</div>
                   : !coin || embedded ? <div className="wf-note faint">{running ? "Waiting for the first reading." : "Read when the strategy runs."}</div> : null}
+                <Detail d={ev?.detail?.[sig.id]} match={draft.triggers.some((t: any) => t.signal === sig.id && met(t.id) === true)} />
                 {embedded ? null : coin ? <PriceChart coin={coin} compact /> : <Spark rows={evals} id={sig.id} />}
               </div>
             </div>

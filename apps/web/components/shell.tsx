@@ -21,6 +21,7 @@ const NAV = [
   { href: "/ideas", label: "Ideas" },
 ];
 const MORE = [
+  { href: "/portfolio", label: "Portfolio" },
   { href: "/keys", label: "Keys" },
   { href: "/coach", label: "Coach" },
   { href: "/royalties", label: "Royalties" },

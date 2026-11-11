@@ -11,9 +11,9 @@ type Pnl = { mode: Mode; points: [number, number][]; realisedUsd: number; unreal
 type Act = { kind: "order" | "request"; id: string; request_kind?: string; market: string; side: string | null; size_usd: number | null; leverage: number | null; status: string; fill_px?: number | null; mode: string; reason?: string | null; at: string };
 const RANGES = { "1D": 86400e3, "1W": 7 * 86400e3, "1M": 30 * 86400e3, ALL: Infinity } as const;
 type Range = keyof typeof RANGES;
-const signed = (n: number) => `${n >= 0 ? "+" : "-"}${usd(Math.abs(n))}`;
+export const signed = (n: number) => `${n >= 0 ? "+" : "-"}${usd(Math.abs(n))}`;
 
-function ago(iso: string) {
+export function ago(iso: string) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
   if (s < 60) return "just now";
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
@@ -23,7 +23,7 @@ function ago(iso: string) {
 
 /** Cumulative realised result, one step per closed position. */
 /** `from`: where the line starts at zero (the range start or when the strategy was made); it runs on to now. */
-function PnlLine({ points, from }: { points: [number, number][]; from: number }) {
+export function PnlLine({ points, from }: { points: [number, number][]; from: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(300);
   const [at, setAt] = useState<number | null>(null);
