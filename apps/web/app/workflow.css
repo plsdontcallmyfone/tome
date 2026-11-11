@@ -1,0 +1,17 @@
+/* strategy page: header, canvas, right column */
+.wfp { height: 100vh; display: flex; flex-direction: column; min-width: 0; }
+.wfp-h { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 20px; min-height: 56px; flex-wrap: wrap; }
+.wfp-back { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--dim); }
+.wfp-back:hover { background: var(--hover); color: var(--text); }
+.wfp-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.wfp-t h1 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wfp-run { display: flex; align-items: center; gap: 12px; }
+.wfp-err { padding: 0 20px 8px; }
+.wfp-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 0 20px 20px; }
+.wfp-canvas { min-width: 0; min-height: 0; box-shadow: var(--ring); border-radius: var(--radius); }
+.wfp-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 2.5px; scrollbar-width: thin; }
+@media (max-width: 1100px) {
+  .wfp { height: auto; }
+  .wfp-body { grid-template-columns: minmax(0, 1fr); }
+  .wfp-canvas { height: 70vh; }
+}

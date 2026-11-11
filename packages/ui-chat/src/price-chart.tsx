@@ -6,7 +6,7 @@ import { api, pct, price } from "./api";
 const RANGES = ["1D", "1W", "1M", "ALL"] as const;
 type Range = (typeof RANGES)[number];
 type Pt = [number, number];
-const H = 168, PAD = { l: 4, r: 62, t: 10, b: 22 };
+const PAD = { l: 4, r: 62, t: 10, b: 22 };
 /** axis labels: whole dollars once the price is in the thousands, so they fit the gutter */
 const axis = (n: number) => (Math.abs(n) >= 1000 ? "$" + Math.round(n).toLocaleString("en-US") : price(n));
 
@@ -17,7 +17,8 @@ function when(t: number, range: Range, full = false) {
   return d.toLocaleDateString([], range === "ALL" ? { month: "short", year: "numeric" } : { month: "short", day: "numeric" });
 }
 
-export function PriceChart({ coin, initial = "1D" }: { coin: string; initial?: Range }) {
+export function PriceChart({ coin, initial = "1D", compact = false }: { coin: string; initial?: Range; compact?: boolean }) {
+  const H = compact ? 104 : 168;
   const [range, setRange] = useState<Range>(initial);
   const [pts, setPts] = useState<Pt[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export function PriceChart({ coin, initial = "1D" }: { coin: string; initial?: R
     const ticks = [0.15, 0.5, 0.85].map((f) => lo + (hi - lo) * f);
     const xt = [0, 0.5, 1].map((f) => t0 + (t1 - t0) * f);
     return { x, y, line, area, ticks, xt, first: pts[0]![1], last: pts[pts.length - 1]![1] };
-  }, [pts, W]);
+  }, [pts, W, H]);
 
   const move = (e: React.PointerEvent) => {
     if (!pts || !g || !svg.current) return;
@@ -71,12 +72,12 @@ export function PriceChart({ coin, initial = "1D" }: { coin: string; initial?: R
   const change = g && shown !== undefined ? ((shown - g.first) / g.first) * 100 : null;
 
   return (
-    <div className="pchart">
+    <div className={compact ? "pchart compact" : "pchart"}>
       <div ref={box} className="pchart-w" />
       <div className="pchart-h">
         <span className="pchart-px num">{shown !== undefined ? price(shown) : "\u00a0"}</span>
         {change !== null && <span className={`chip ${change >= 0 ? "good" : "bad"}`}>{pct(+change.toFixed(2))}</span>}
-        <span className="faint small grow">{cur ? when(cur[0], range, true) : `${coin}, ${range === "ALL" ? "all history" : `past ${range === "1D" ? "day" : range === "1W" ? "week" : "month"}`}`}</span>
+        <span className="faint small grow">{cur ? when(cur[0], range, true) : compact ? "" : `${coin}, ${range === "ALL" ? "all history" : `past ${range === "1D" ? "day" : range === "1W" ? "week" : "month"}`}`}</span>
         <span className="seg" role="group" aria-label="Range">
           {RANGES.map((r) => <button key={r} type="button" aria-pressed={r === range} onClick={() => { setAt(null); setRange(r); }}>{r}</button>)}
         </span>

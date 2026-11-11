@@ -116,7 +116,7 @@ function SignalReading({ data }: { data: any }) {
   );
 }
 
-function fmtValue(v: number, unit?: string) {
+export function fmtValue(v: number, unit?: string) {
   if (v === undefined || v === null || !Number.isFinite(v)) return "n/a";
   if (unit === "usd") return v > 1e6 ? compactUsd(v) : price(v);
   if (unit === "pct_per_hour") return `${v.toFixed(5)}% / h`;
@@ -124,7 +124,7 @@ function fmtValue(v: number, unit?: string) {
   if (unit === "index") return v.toFixed(1);
   return String(+v.toFixed(4));
 }
-const UNIT: Record<string, string> = { price: "usd", funding: "pct_per_hour", open_interest: "usd", indicator: "index", fear_greed: "index", polymarket: "pct" };
+export const UNIT: Record<string, string> = { price: "usd", funding: "pct_per_hour", open_interest: "usd", indicator: "index", fear_greed: "index", polymarket: "pct" };
 
 /** The strategy chain: Signal -> Trigger -> Action, live from the engine once it runs. */
 export function Strategy({ id, initial }: { id: string; initial?: any }) {
