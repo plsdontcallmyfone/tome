@@ -264,3 +264,59 @@ describe("indicator math", () => {
     expect(atr([c(10, 11, 9, 10), c(10, 12, 10, 11), c(14, 15, 14, 15)], 2)).toBeCloseTo((2 + 4) / 2, 10); // second bar gapped up from 11 to 15
   });
 });
+
+describe("detail: what a reading was made of (docs/WIDGETS.md part D)", () => {
+  const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  test("fear and greed carries the recorded label", async () => {
+    const want = JSON.parse(fx("fear-greed.json")).data[0].value_classification;
+    const r = await readSignal(sig("fear_greed", {}), { deps: fakeDeps() });
+    expect(r.ok && r.detail).toEqual({ label: want });
+  });
+  test("forecast and polymarket name the question and link the market", async () => {
+    const r = await readSignal(sig("forecast", { question: "example question" }), { deps: fakeDeps() });
+    expect(r.ok && r.detail).toEqual({ question: "Example question three?", url: "https://polymarket.com/event/example-event-b" });
+    const d = fakeDeps();
+    d.route("markets?slug=", JSON.stringify([{ question: "Will it happen?", slug: "will-it-happen", outcomePrices: "[\"0.4\", \"0.6\"]" }]));
+    const p = await readSignal(sig("polymarket", { market: "will-it-happen" }), { deps: d });
+    expect(p).toMatchObject({ ok: true, value: 40, detail: { question: "Will it happen?", url: "https://polymarket.com/market/will-it-happen" } });
+  });
+  test("news: the counted headlines, newest first, capped by config, headline + feed + link only", async () => {
+    const d = fakeDeps();
+    const r = await readSignal(sig("news", { query: "bitcoin", windowMins: 1440 }), { deps: d });
+    if (!r.ok) throw new Error(r.reason);
+    const items = r.detail!.items!;
+    expect(items.length).toBe(Math.min(5, r.value));
+    expect(items.length).toBeGreaterThan(0);
+    for (const i of items) {
+      expect(Object.keys(i).sort()).toEqual(["at", "by", "title", "url"]);
+      expect(i.at).toMatch(ISO);
+      expect(i.url).toMatch(/^https?:\/\//);
+      expect(i.title.toLowerCase() + " ").toBeTruthy();
+      expect(["CoinDesk", "Cointelegraph", "Decrypt", "The Block", "CNBC Economy"]).toContain(i.by);
+    }
+    expect(items.map((i) => Date.parse(i.at))).toEqual(items.map((i) => Date.parse(i.at)).sort((a, b) => b - a));
+    clearCache();
+    d.cfgMap.detail_max_items = 2;
+    const two = await readSignal(sig("news", { query: "bitcoin", windowMins: 1440 }), { deps: d });
+    expect(two.ok && two.detail!.items).toHaveLength(2);
+  });
+  test("x_posts: text, @handle and the post's link", async () => {
+    const d = fakeDeps();
+    const r = await readSignal(sig("x_posts", { handle: "federalreserve", count: "window", windowMins: 7 * 24 * 60 }), { deps: d });
+    if (!r.ok) throw new Error(r.reason);
+    const items = r.detail!.items!;
+    expect(items.length).toBe(Math.min(5, r.value));
+    const rows = JSON.parse(fx("apify-x-posts.json")).map(toTweet).filter(Boolean);
+    for (const i of items) {
+      const t = rows.find((x: any) => x.text === i.title);
+      expect(t).toBeTruthy();
+      expect(i.by).toBe(`@${t.handle}`);
+      expect(i.url).toBe(`https://x.com/${t.handle}/status/${t.id}`);
+      expect(i.at).toBe(new Date(t.createdAt).toISOString());
+    }
+  });
+  test("a reading with nothing behind it has no detail key", async () => {
+    const r = await readSignal(sig("time", {}), { deps: fakeDeps() });
+    expect(r.ok && "detail" in r).toBe(false);
+  });
+});

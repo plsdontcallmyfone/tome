@@ -1,0 +1,72 @@
+{
+ "data": [
+  {
+   "proxy_wallet": "0xa2cced8bfae7d645f7f437fb76becf2fcbb70cbc",
+   "side": "BUY",
+   "token_id": "111544177939801442748648549137854039692797517855752435149131560479404460634807",
+   "condition_id": "0x091861b46e4e48204e60760011ca73f7a5585158a42408f326dc99a3d44032f9",
+   "size": 50933.78,
+   "price": 0.52,
+   "timestamp": 1794331473,
+   "title": "Panthers vs. Blue Jackets",
+   "slug": "nhl-fla-cbj-2026-11-10",
+   "event_slug": "nhl-fla-cbj-2026-11-10",
+   "outcome": "Panthers",
+   "outcome_index": 0,
+   "name": "justwins",
+   "pseudonym": "Arid-Revolver",
+   "transaction_hash": "0x5ba1a9c076d4a1681c05b6c3d717da6e078b5a1e5e7183f85c20ac4eb4214299"
+  },
+  {
+   "proxy_wallet": "0xa2cced8bfae7d645f7f437fb76becf2fcbb70cbc",
+   "side": "BUY",
+   "token_id": "5905305152952949812781855259902447221566068589371464374997075855637240832006",
+   "condition_id": "0x1f6313b219ea97e5452d2a3aadc4f06ca270b46b70783654c8556b6551ba5a56",
+   "size": 8020.41,
+   "price": 0.51,
+   "timestamp": 1794325875,
+   "title": "Bucks vs. Knicks: O/U 222.5",
+   "slug": "nba-mil-nyk-2026-11-10-total-222pt5",
+   "event_slug": "nba-mil-nyk-2026-11-10",
+   "outcome": "Under",
+   "outcome_index": 1,
+   "name": "justwins",
+   "pseudonym": "Arid-Revolver",
+   "transaction_hash": "0xe912c3ee8a1695550a4fd9fa9dd59a384e36baaa57605ca7162088347eac4a11"
+  },
+  {
+   "proxy_wallet": "0xa2cced8bfae7d645f7f437fb76becf2fcbb70cbc",
+   "side": "BUY",
+   "token_id": "112339634552898998527423546619307552131904126058821907738137942953888248105505",
+   "condition_id": "0xac811a04a0bb0614a4ba416d8c56e7f2307d5d9fe40636d3a62633efeebfca06",
+   "size": 8404.26,
+   "price": 0.51,
+   "timestamp": 1794270021,
+   "title": "Grizzlies vs. Raptors: O/U 225.5",
+   "slug": "nba-mem-tor-2026-11-09-total-225pt5",
+   "event_slug": "nba-mem-tor-2026-11-09",
+   "outcome": "Over",
+   "outcome_index": 0,
+   "name": "justwins",
+   "pseudonym": "Arid-Revolver",
+   "transaction_hash": "0x6eb3cad8204988196df0f56ffb8f1655b70146f4c3fb70f56e1a41fa10535fa3"
+  },
+  {
+   "proxy_wallet": "0xa2cced8bfae7d645f7f437fb76becf2fcbb70cbc",
+   "side": "BUY",
+   "token_id": "61171821976425416119295161040983890703979342146154069180325915850765779881403",
+   "condition_id": "0xae5acbf37a1310a3103ece6c14e0aa1e36487545bfd8b6fd0650f50ed2e509a8",
+   "size": 2137.5,
+   "price": 0.47,
+   "timestamp": 1794181992,
+   "title": "Buccaneers vs. Bears: O/U 46.5",
+   "slug": "nfl-tb-chi-2026-11-09-total-46pt5",
+   "event_slug": "nfl-tb-chi-2026-11-09",
+   "outcome": "Under",
+   "outcome_index": 1,
+   "name": "justwins",
+   "pseudonym": "Arid-Revolver",
+   "transaction_hash": "0x4c3f8073be2d387688a8003a4fffbcceb97bbbbe6b5583242cec4573b304425f"
+  }
+ ]
+}

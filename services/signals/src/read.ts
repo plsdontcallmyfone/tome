@@ -11,7 +11,7 @@ import type { Reader, Reading } from "./readers/types.ts";
 import { wallet } from "./readers/wallet.ts";
 import { xMentions, xPosts } from "./readers/x.ts";
 
-export type { Reading } from "./readers/types.ts";
+export type { Reading, Item, Detail } from "./readers/types.ts";
 export { market };
 
 /** One reader per signal kind. Adding a kind to SignalKind without a reader here is a type error. */

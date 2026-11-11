@@ -10,7 +10,7 @@ export const fx = (f: string) => fs.readFileSync(path.join(FIX, f), "utf8");
 
 export const CFG: Record<string, unknown> = {
   x_ttl_secs: 300, x_max_items: 20, x_run_cap_usd: 0.05, x_daily_budget_usd: 2, x_usd_per_tweet: 0.0004,
-  news_ttl_secs: 120, wallet_ttl_secs: 20, sol_price_ttl_secs: 5, fear_greed_ttl_secs: 300, polymarket_ttl_secs: 30, candles_ttl_secs: 20,
+  news_ttl_secs: 120, wallet_ttl_secs: 20, sol_price_ttl_secs: 5, fear_greed_ttl_secs: 300, polymarket_ttl_secs: 30, candles_ttl_secs: 20, detail_max_items: 5, http_timeout_ms: 8000,
   news_feeds: [
     { name: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss" },
     { name: "Cointelegraph", url: "https://cointelegraph.com/rss" },

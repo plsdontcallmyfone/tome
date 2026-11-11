@@ -11,7 +11,7 @@
 //   target hits, the engine raises an urgent close request, because only a device can sign the close.
 import { StrategyDraft, hasBranches, type Action } from "@tome/core";
 import { q, one } from "@tome/db";
-import { evaluate, readSignal, type History, type Reading } from "@tome/signals";
+import { evaluate, readSignal, type Detail, type History, type Reading } from "@tome/signals";
 import { execute, closePosition, closeOrAsk, exitHit, markFor, LimitError, dayPnl, getAccountLimits, killAll, requestTrade, requestClose, strategyHold, runsUsed, expireTrades, cancelRequests, reconcileHl, reconcileHlDue, type KillResult, type ReconcileDeps } from "@tome/executor";
 
 export type Notify = (userId: string, event: Record<string, unknown>) => void;
@@ -36,17 +36,27 @@ async function historyFor(strategyId: string): Promise<History> {
   };
 }
 
-export async function tickStrategy(s: any, notify: Notify): Promise<void> {
+/** What each reading was made of (headlines, posts, the market's question, the index label), by signal id; null when none had any. */
+export function detailOf(readings: Record<string, Reading>): Record<string, Detail> | null {
+  const out: Record<string, Detail> = {};
+  for (const [id, r] of Object.entries(readings)) if (r.ok && r.detail && Object.keys(r.detail).length > 0) out[id] = r.detail;
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** `read` is the signal reader; tests pass their own so a tick needs no network. */
+export async function tickStrategy(s: any, notify: Notify, read: typeof readSignal = readSignal): Promise<void> {
   const draft = StrategyDraft.parse(s.draft);
   const readings: Record<string, Reading> = {};
   // the strategy id lets event signals (news, posts, wallet activity) count what is new since this strategy last checked
-  await Promise.all(draft.signals.map(async (sig) => { readings[sig.id] = await readSignal(sig, { strategyId: s.id }); }));
+  await Promise.all(draft.signals.map(async (sig) => { readings[sig.id] = await read(sig, { strategyId: s.id }); }));
   const prevRow = await one<{ at: Date; values: Record<string, number> }>("select at, values from evaluations where strategy_id = $1 order by at desc limit 1", [s.id]);
   const prev = prevRow ? { values: prevRow.values, at: new Date(prevRow.at).getTime() } : null;
   const e = evaluate(draft, readings, prev, await historyFor(s.id));
-  await q("insert into evaluations (strategy_id, values, met, fired) values ($1,$2,$3,$4)", [s.id, JSON.stringify(e.values), JSON.stringify({ ...e.met, _missing: e.missing }), e.fired]);
+  // the readers already keep only the newest few items per signal (config signals.detail_max_items)
+  const detail = detailOf(readings);
+  await q("insert into evaluations (strategy_id, values, met, fired, detail) values ($1,$2,$3,$4,$5)", [s.id, JSON.stringify(e.values), JSON.stringify({ ...e.met, _missing: e.missing }), e.fired, detail ? JSON.stringify(detail) : null]);
   await q("update strategies set last_eval_at = now(), last_error = null where id = $1", [s.id]);
-  notify(s.user_id, { type: "evaluation", strategyId: s.id, values: e.values, met: e.met, missing: e.missing, fired: e.fired });
+  notify(s.user_id, { type: "evaluation", strategyId: s.id, values: e.values, met: e.met, missing: e.missing, fired: e.fired, detail });
   if (!e.fired) return;
   const alerts = s.mode === "alerts";
   if (hasBranches(draft)) return tickBranches(s, draft, e.due, alerts, notify);

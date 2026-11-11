@@ -130,7 +130,7 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/strategies\/([0-9a-f-]{36})$/, async (_q, res, c, m) => {
     const s = await one("select * from strategies where id = $1 and user_id = $2", [m[1], c.userId]);
     if (!s) return json(res, 404, { error: "not found" });
-    const lastEval = await one("select at, values, met, fired from evaluations where strategy_id = $1 order by at desc limit 1", [m[1]]);
+    const lastEval = await one("select at, values, met, fired, detail from evaluations where strategy_id = $1 order by at desc limit 1", [m[1]]);
     const positions = await q("select * from positions where strategy_id = $1 order by opened_at desc", [m[1]]);
     const orders = await q("select id, mode, market, side, size_usd, leverage, status, fill_px, fill_sz, created_at from orders where strategy_id = $1 order by created_at desc", [m[1]]);
     // trade requests of this strategy still waiting for an answer (the workflow page shows Approve on the node)

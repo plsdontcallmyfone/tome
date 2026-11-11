@@ -3,7 +3,7 @@
 // One fetch per query is shared by every strategy for signals.x_ttl_secs.
 import { cached, NotReady } from "../cache.ts";
 import { countNew, type ReadCtx } from "../deps.ts";
-import { no, ok, type Reader, type Reading } from "./types.ts";
+import { no, ok, type Item, type Reader, type Reading } from "./types.ts";
 
 export interface Tweet { id: string; handle: string; text: string; createdAt: number | null }
 const ACTOR = "https://api.apify.com/v2/acts/apidojo~tweet-scraper/run-sync-get-dataset-items";
@@ -16,6 +16,36 @@ export function toTweet(t: any): Tweet | null {
 }
 
 class OverBudget extends Error {}
+
+/** A post as an item: its text, who posted it and its link. Null when the source gave no time. */
+export function tweetItem(t: Tweet, fallbackHandle = ""): Item | null {
+  if (t.createdAt === null) return null;
+  const h = (t.handle || fallbackHandle).replace(/^@/, "");
+  return { title: t.text, ...(h ? { by: `@${h}`, url: `https://x.com/${h}/status/${t.id}` } : {}), at: new Date(t.createdAt).toISOString() };
+}
+
+/** The newest `max` of these posts as items, newest first. */
+export function newestPosts(tweets: Tweet[], max: number, fallbackHandle = ""): Item[] {
+  return tweets.filter((t) => t.createdAt !== null).sort((a, b) => b.createdAt! - a.createdAt!).slice(0, Math.max(0, max))
+    .map((t) => tweetItem(t, fallbackHandle)).filter((x): x is Item => x !== null);
+}
+
+export const X_HANDLE = /^[A-Za-z0-9_]{1,15}$/;
+const byHandle = (h: string) => `from:${h} -filter:replies`;
+
+/**
+ * The latest posts of one account (replies excluded), through the same paid, budgeted and cached fetch
+ * the x_posts signal uses. Throws a plain sentence when the token is missing or the day's budget is used up.
+ */
+export async function postsBy(ctx: ReadCtx, handle: string): Promise<Tweet[]> {
+  const h = handle.replace(/^@/, "");
+  if (!X_HANDLE.test(h)) throw new Error(`"${handle}" is not an X handle`);
+  try { return await search(ctx, byHandle(h)); }
+  catch (e) {
+    if (e instanceof NotReady) throw new Error("still fetching X posts; try again in a moment");
+    throw e;
+  }
+}
 
 async function search(ctx: ReadCtx, query: string): Promise<Tweet[]> {
   const { deps } = ctx;
@@ -42,7 +72,7 @@ async function search(ctx: ReadCtx, query: string): Promise<Tweet[]> {
   }, { maxWaitMs: ctx.maxWaitMs });
 }
 
-async function count(ctx: ReadCtx, query: string, mode: "new" | "window", windowMins: number, filter?: (t: Tweet) => boolean): Promise<Reading> {
+async function count(ctx: ReadCtx, query: string, mode: "new" | "window", windowMins: number, filter?: (t: Tweet) => boolean, handle = ""): Promise<Reading> {
   let tweets: Tweet[];
   try { tweets = await search(ctx, query); }
   catch (e) {
@@ -52,15 +82,16 @@ async function count(ctx: ReadCtx, query: string, mode: "new" | "window", window
   const hits = filter ? tweets.filter(filter) : tweets;
   const max = await ctx.deps.cfg<number>("x_max_items");
   const src = `x via apify (latest ${max} posts per check)`;
+  const keep = await ctx.deps.cfg<number>("detail_max_items");
   if (mode === "new") {
     const n = await countNew(ctx, hits.map((t) => t.id));
-    if (n !== null) return ok(ctx, n, "count", src);
+    if (n !== null) return ok(ctx, n, "count", src, { items: newestPosts(hits, keep, handle) });
   }
   const since = ctx.deps.now() - windowMins * 60_000;
-  return ok(ctx, hits.filter((t) => t.createdAt !== null && t.createdAt >= since).length, "count", src);
+  const inWindow = hits.filter((t) => t.createdAt !== null && t.createdAt >= since);
+  return ok(ctx, inWindow.length, "count", src, { items: newestPosts(inWindow, keep, handle) });
 }
 
-const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 const COST = "Paid: about $0.0004 per post fetched, capped per run and per day in config; refuses when the day's budget is used up. Counts are capped at the posts fetched per check.";
 
 export const xPosts: Reader<"x_posts"> = {
@@ -69,9 +100,9 @@ export const xPosts: Reader<"x_posts"> = {
   note: `Posts by one X account (replies excluded), optionally only those containing the "about" words. new: posts since this strategy's last check (0 on the first). ${COST}`,
   async read(p, ctx) {
     const h = p.handle.replace(/^@/, "");
-    if (!HANDLE.test(h)) return no(`"${p.handle}" is not an X handle`);
+    if (!X_HANDLE.test(h)) return no(`"${p.handle}" is not an X handle`);
     const words = (p.about ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-    return count(ctx, `from:${h} -filter:replies`, p.count, p.windowMins, words.length ? (t) => words.every((w) => t.text.toLowerCase().includes(w)) : undefined);
+    return count(ctx, byHandle(h), p.count, p.windowMins, words.length ? (t) => words.every((w) => t.text.toLowerCase().includes(w)) : undefined, h);
   },
 };
 
