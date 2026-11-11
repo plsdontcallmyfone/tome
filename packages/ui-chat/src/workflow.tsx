@@ -3,7 +3,7 @@
 // Layout is computed from the draft (three columns, measured node heights); nothing is dragged.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, getStream, usd } from "./api";
-import { fmtValue, UNIT, TradeRequest } from "./cards";
+import { fmtValue, UNIT } from "./cards";
 import { PriceChart } from "./price-chart";
 
 type Eval = { at?: string; values: Record<string, number>; met: Record<string, any>; fired?: boolean } | null;
@@ -280,7 +280,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false }: {
                   </>}
                 </dl>
                 {a.venue === "hyperliquid" && <PriceChart coin={a.market} compact />}
-                {i === 0 && pending.map((p) => <div key={p.id} className="wf-ask"><TradeRequest id={p.id} /></div>)}
+                {i === 0 && pending.length > 0 && <div className="wf-note warn">tome is asking to place this trade. Approve or reject it in the column on the right.</div>}
               </div>
             </div>
           );

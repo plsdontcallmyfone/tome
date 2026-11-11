@@ -146,9 +146,10 @@ export function Strategy({ id, initial }: { id: string; initial?: any }) {
   };
   const stop = async () => { try { await api(`/api/strategies/${id}/stop`, { body: {} }); await load(); } catch (e) { setErr((e as Error).message); } };
   return (
-    <div className="card">
+    <div className="card strategy-card">
       <div className="card-h">
         <span className="card-t grow">{draft.name}</span>
+        <a className="btn small" {...webLink(`/strategies/${id}`)}>Open workflow</a>
         <StatusChip status={status} mode={s?.strategy?.mode} />
       </div>
       <div className="chain">

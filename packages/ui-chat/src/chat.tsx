@@ -93,7 +93,8 @@ export interface UseChat {
   reset(): void;
 }
 
-export function useChat(opts: { chatId: string | null; onChatId?: (id: string) => void; runTool?: ToolRunner }): UseChat {
+/** strategyId: the chat is about that strategy (its workflow page), so tome can revise it. */
+export function useChat(opts: { chatId: string | null; onChatId?: (id: string) => void; runTool?: ToolRunner; strategyId?: string }): UseChat {
   const [chatId, setChatId] = useState<string | null>(opts.chatId);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -144,7 +145,7 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
       if (ev === "tool_request") calls = data.calls ?? [];
     };
     try {
-      await postStream("/api/chat", { chatId: idRef.current ?? undefined, message: msg, clientTools: Boolean(opts.runTool) }, on, ac.signal);
+      await postStream("/api/chat", { chatId: idRef.current ?? undefined, message: msg, clientTools: Boolean(opts.runTool), strategyId: opts.strategyId }, on, ac.signal);
       // the server paused on browser tools: run them here, post the results, and keep going until it is done
       while (calls.length > 0 && opts.runTool && !ac.signal.aborted) {
         const results: { tool_use_id: string; content: ToolContent; is_error?: boolean }[] = [];
