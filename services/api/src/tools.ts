@@ -135,14 +135,14 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   {
     name: "draft_strategy",
     description:
-      "Turn the user's idea into a strategy: signals to watch, triggers that must ALL be true, actions, and limits. It is validated and saved as a draft the user reads and starts themselves; nothing trades from chat. On a validation error, fix the draft and call again.",
+      "Turn the user's idea into a strategy: signals to watch, triggers that must ALL be true, actions, and limits. To branch (one trigger leads to one action, another trigger to a different action, e.g. good news long, bad news short) give each action `when`: the ids of the triggers it waits on; an action without `when` waits on all triggers. It is validated and saved as a draft the user reads and starts themselves; nothing trades from chat. On a validation error, fix the draft and call again.",
     input_schema: schema(StrategyDraft),
     eager_input_streaming: true,
   },
   {
     name: "revise_strategy",
     description:
-      "Change a strategy that already exists: the user names it, or the chat was opened from its page (its id and current draft are then given to you). Send the complete new draft, not only the changed part; it is validated like draft_strategy and saved as a new revision of the same strategy. A running strategy cannot be changed: ask the user to stop it first. Use draft_strategy for a new strategy.",
+      "Change a strategy that already exists: the user names it, or the chat was opened from its page (its id and current draft are then given to you). Send the complete new draft, not only the changed part; it is validated like draft_strategy and saved as a new revision of the same strategy. As there, an action may carry `when` (the ids of the triggers it waits on) to branch; without it the action waits on all triggers. A running strategy cannot be changed: ask the user to stop it first. Use draft_strategy for a new strategy.",
     input_schema: schema(z.object({ strategyId: ReviseInput.shape.strategyId, draft: StrategyDraft, note: ReviseInput.shape.note })),
     eager_input_streaming: true,
   },

@@ -29,3 +29,39 @@ test("rejects a perp open without a side", () => {
   const { side, ...noSide } = ok.actions[0]!;
   expect(StrategyDraft.safeParse({ ...ok, actions: [noSide] }).success).toBe(false);
 });
+
+// ---- branches (docs/WORKFLOW.md W6): an action may name the triggers it waits on
+
+const two = {
+  ...ok,
+  signals: [...ok.signals, { id: "s2", kind: "price", label: "ETH price", params: { market: "ETH" } }],
+  triggers: [...ok.triggers, { id: "t2", signal: "s2", op: "gt", value: 3000, label: "ETH above $3000" }],
+};
+const long = ok.actions[0]!;
+const short = { ...long, id: "a2", side: "short", label: "Short ETH 3x with $50" };
+
+test("a draft without when parses as before and carries no when", () => {
+  const s = StrategyDraft.parse(two);
+  expect(s.actions[0]!.when).toBeUndefined();
+  expect("when" in s.actions[0]!).toBe(false);
+});
+
+test("actions may branch on their own triggers", () => {
+  const s = StrategyDraft.parse({ ...two, actions: [{ ...long, when: ["t1"] }, { ...short, when: ["t2"] }] });
+  expect(s.actions.map((a) => a.when)).toEqual([["t1"], ["t2"]]);
+  // an action without when waits on all triggers, so it uses every one of them
+  expect(StrategyDraft.safeParse({ ...two, actions: [{ ...long, when: ["t1"] }, short] }).success).toBe(true);
+});
+
+test("rejects an action waiting on an unknown trigger, and an empty when", () => {
+  const r = StrategyDraft.safeParse({ ...two, actions: [{ ...long, when: ["t1", "nope"] }, { ...short, when: ["t2"] }] });
+  expect(r.success).toBe(false);
+  expect(r.error!.issues.map((i) => i.message).join(" ")).toMatch(/action a1 waits on unknown trigger nope/);
+  expect(StrategyDraft.safeParse({ ...two, actions: [{ ...long, when: [] }] }).success).toBe(false);
+});
+
+test("rejects a trigger that leads to no action", () => {
+  const r = StrategyDraft.safeParse({ ...two, actions: [{ ...long, when: ["t1"] }] });
+  expect(r.success).toBe(false);
+  expect(r.error!.issues.map((i) => i.message).join(" ")).toMatch(/trigger t2 leads to no action/);
+});

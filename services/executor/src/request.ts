@@ -13,7 +13,7 @@
 import crypto from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { PublicKey } from "@solana/web3.js";
-import type { Action, Limits } from "@tome/core";
+import { hasBranches, type Action, type Limits } from "@tome/core";
 import { one, q, config } from "@tome/db";
 import { InfoClient, loadPerpMarket, type Network } from "@tome/hl";
 import { market } from "@tome/signals";
@@ -528,10 +528,22 @@ async function afterOpen(row: any, r: ExecResult): Promise<void> {
   }
 }
 
+/**
+ * Has a strategy used its runs? Without branches it is its firings (strategies.runs) against limits.maxRuns,
+ * as always. With branches (an action names its triggers with `when`) the actions fire apart, so each
+ * action may run limits.maxRuns times and the strategy has used its runs when every action has.
+ */
+export function runsUsed(s: { runs: number; draft: any; action_runs?: Record<string, number> | null }): boolean {
+  const max = Number(s.draft?.limits?.maxRuns ?? 1);
+  const actions = (s.draft?.actions ?? []) as { id: string; when?: string[] }[];
+  if (!hasBranches({ actions })) return s.runs >= max;
+  return actions.every((a) => Number(s.action_runs?.[a.id] ?? 0) >= max);
+}
+
 /** A strategy that has used its runs and holds nothing is finished. */
 async function finishStrategy(strategyId: string, exceptRequest: string): Promise<void> {
-  const s = await one<{ runs: number; draft: any }>("select runs, draft from strategies where id = $1 and status = 'running'", [strategyId]);
-  if (!s || s.runs < Number(s.draft?.limits?.maxRuns ?? 1)) return;
+  const s = await one<{ runs: number; draft: any; action_runs: Record<string, number> | null }>("select runs, draft, action_runs from strategies where id = $1 and status = 'running'", [strategyId]);
+  if (!s || !runsUsed(s)) return;
   const open = await one("select 1 from positions where strategy_id = $1 and closed_at is null", [strategyId]);
   const waiting = await one("select 1 from trade_requests where strategy_id = $1 and status in ('pending','approved') and id <> $2", [strategyId, exceptRequest]);
   if (!open && !waiting) await q("update strategies set status = 'done', stopped_at = now() where id = $1 and status = 'running'", [strategyId]);
@@ -540,13 +552,23 @@ async function finishStrategy(strategyId: string, exceptRequest: string): Promis
 /** A run is counted when a request of that firing executes, once per firing however many actions it has. */
 async function countRun(row: any): Promise<void> {
   const fire = String(row.meta?.fire ?? row.id);
+  // per action too (strategies.action_runs): a request is one action's and executes once, so this is exact
+  const actionId = row.order?.action?.id;
+  if (typeof actionId === "string") {
+    await q("update strategies set action_runs = jsonb_set(action_runs, array[$2::text], to_jsonb(coalesce((action_runs->>($2::text))::int, 0) + 1)) where id = $1", [row.strategy_id, actionId]);
+  }
   const s = await one<{ runs: number; draft: any }>(
     `update strategies set runs = runs + 1 where id = $1 and not exists (
        select 1 from trade_requests t where t.strategy_id = $1 and t.id <> $2 and t.status = 'executed' and coalesce(t.meta->>'fire', t.id::text) = $3)
      returning runs, draft`,
     [row.strategy_id, row.id, fire],
   );
-  if (!s) return;
+  if (!s) {
+    // this firing was counted before. Without branches there is nothing more to do, as always; with
+    // branches this request may still be the last run of the last action
+    const cur = await one<{ draft: any }>("select draft from strategies where id = $1", [row.strategy_id]);
+    if (!cur || !hasBranches({ actions: cur.draft?.actions ?? [] })) return;
+  }
   await finishStrategy(row.strategy_id, row.id);
 }
 
@@ -657,9 +679,15 @@ export async function listTrades(userId: string, o: { status?: TradeStatus; limi
 /**
  * Why a strategy should not ask right now, or null when it may: a request is still waiting, or the last
  * one was rejected, expired or failed less than trade.reask_cooldown_secs ago.
+ * With `actionId` only that action's requests count: the actions of a strategy with branches fire apart,
+ * so one branch waiting for an answer (or just turned down) does not silence the other.
  */
-export async function strategyHold(strategyId: string): Promise<string | null> {
-  const last = await one<any>("select status, expires_at, coalesce(decided_at, expires_at) as at, expires_at <= now() as late from trade_requests where strategy_id = $1 order by created_at desc limit 1", [strategyId]);
+export async function strategyHold(strategyId: string, actionId?: string): Promise<string | null> {
+  const last = await one<any>(
+    `select status, expires_at, coalesce(decided_at, expires_at) as at, expires_at <= now() as late from trade_requests
+      where strategy_id = $1 and ($2::text is null or "order"->'action'->>'id' = $2) order by created_at desc limit 1`,
+    [strategyId, actionId ?? null],
+  );
   if (!last) return null;
   if (last.status === "approved" || (last.status === "pending" && !last.late)) return "waiting for your answer on a trade request";
   if (last.status === "executed") return null;

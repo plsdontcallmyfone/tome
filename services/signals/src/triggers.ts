@@ -1,5 +1,7 @@
 // Pure trigger evaluation: given the current readings and the previous tick's readings, decide which
-// triggers are met. A strategy fires only when EVERY trigger is met and no reading is missing.
+// triggers are met and which actions are due. An action is due when every trigger it waits on is met
+// and none of their readings is missing: all the triggers, unless the action names its own (`when`).
+// A strategy without branches therefore fires only when EVERY trigger is met.
 import type { StrategyDraft, Trigger } from "@tome/core";
 import type { Reading } from "./read.ts";
 
@@ -42,6 +44,7 @@ export function evaluate(draft: StrategyDraft, readings: Record<string, Reading>
   }
   const met: Record<string, boolean | null> = {};
   for (const t of draft.triggers) met[t.id] = triggerMet(t, values[t.signal], prev?.values[t.signal], history);
-  const fired = draft.triggers.every((t) => met[t.id] === true);
-  return { values, missing, met, fired };
+  // ids of the actions whose own triggers all hold; an id that is not a trigger never holds
+  const due = draft.actions.filter((a) => (a.when?.length ? a.when : draft.triggers.map((t) => t.id)).every((id) => met[id] === true)).map((a) => a.id);
+  return { values, missing, met, due, fired: due.length > 0 };
 }

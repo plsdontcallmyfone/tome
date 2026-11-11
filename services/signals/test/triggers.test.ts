@@ -33,3 +33,37 @@ test("change_pct uses history and is unknown without it", () => {
   expect(triggerMet(t, 96, undefined, { valueAt: () => 100 })).toBe(false);
   expect(triggerMet(t, 95, undefined, { valueAt: () => null })).toBe(null);
 });
+
+// ---- branches (docs/WORKFLOW.md W6)
+
+test("without when, every action is due exactly when the strategy fires", () => {
+  expect(evaluate(draft, { f: r(-0.001), p: r(2610) }, { values: { f: 0, p: 2590 }, at: 0 }).due).toEqual(["a"]);
+  expect(evaluate(draft, { f: r(0.001), p: r(2610) }, { values: { f: 0, p: 2590 }, at: 0 }).due).toEqual([]);
+});
+
+test("an action is due when the triggers it names hold, whatever the others say", () => {
+  const long = draft.actions[0]!;
+  const branched = StrategyDraft.parse({
+    ...draft,
+    actions: [{ ...long, id: "a1", when: ["t1"] }, { ...long, id: "a2", side: "short", when: ["t2"] }, { ...long, id: "a3", when: ["t1", "t2"] }, { ...long, id: "a4" }],
+  });
+  const prev = { values: { f: 0, p: 2590 }, at: 0 };
+  // only t1 holds
+  let e = evaluate(branched, { f: r(-0.001), p: r(2500) }, prev);
+  expect(e.met).toEqual({ t1: true, t2: false });
+  expect(e.due).toEqual(["a1"]);
+  expect(e.fired).toBe(true);
+  // only t2 holds
+  e = evaluate(branched, { f: r(0.001), p: r(2610) }, prev);
+  expect(e.due).toEqual(["a2"]);
+  // both hold: every action, the one without when included
+  expect(evaluate(branched, { f: r(-0.001), p: r(2610) }, prev).due).toEqual(["a1", "a2", "a3", "a4"]);
+  // neither
+  e = evaluate(branched, { f: r(0.001), p: r(2500) }, prev);
+  expect(e.due).toEqual([]);
+  expect(e.fired).toBe(false);
+  // a missing reading holds back only the actions that wait on it
+  e = evaluate(branched, { f: { ok: false, reason: "down" }, p: r(2610) }, prev);
+  expect(e.met.t1).toBe(null);
+  expect(e.due).toEqual(["a2"]);
+});

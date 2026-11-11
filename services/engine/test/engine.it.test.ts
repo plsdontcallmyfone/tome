@@ -246,3 +246,151 @@ test("stopping a strategy that holds a live position stops it at once and asks a
   expect((await getTrade(req.id, userId))!).toMatchObject({ kind: "close", urgent: true, status: "pending" });
   await q("update positions set closed_at = now() where id = $1", [pos.id]);
 }, 30_000);
+
+// ---- docs/WORKFLOW.md W6: branches. An action names the triggers it waits on (`when`), so one trigger
+// leads to one action and another trigger to a different action.
+
+/** Two triggers on the ETH price, one per action. `up` / `down` say which of them hold. */
+function branched(o: { up: boolean; down: boolean; maxRuns?: number }) {
+  const a = draft().actions[0];
+  return draft({
+    name: "branches", thesis: "long ETH on good news, short it on bad news",
+    triggers: [
+      { id: "up", signal: "p", op: o.up ? "gt" : "lt", value: o.up ? 0 : 1, label: "Good news for ETH" },
+      { id: "down", signal: "p", op: o.down ? "gt" : "lt", value: o.down ? 0 : 1, label: "Bad news for ETH" },
+    ],
+    actions: [
+      { ...a, id: "long", when: ["up"], size: { usd: 10 }, targetPct: undefined, label: "Long ETH 2x with $10" },
+      { ...a, id: "short", side: "short", when: ["down"], size: { usd: 10 }, targetPct: undefined, label: "Short ETH 2x with $10" },
+    ],
+    limits: { budgetUsd: 40, maxPerTradeUsd: 20, maxLeverage: 3, maxRuns: o.maxRuns ?? 1 },
+  });
+}
+const setDraft = (id: string, d: any) => q("update strategies set draft = $2 where id = $1", [id, JSON.stringify(d)]);
+const actionOf = (r: any) => r.order.action.id;
+
+test("branches: only the action whose trigger holds is asked for, its plan names that trigger, and an executed action is not asked again", async () => {
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(branched({ up: true, down: false }))]);
+  await tickStrategy(s, notify);
+  const ev = await one<any>("select * from evaluations where strategy_id = $1", [s.id]);
+  expect(ev.met).toMatchObject({ up: true, down: false });
+  expect(ev.fired).toBe(true);
+  let asked = await requests(s.id);
+  expect(asked.length).toBe(1);
+  expect(actionOf(asked[0])).toBe("long");
+  expect(asked[0]).toMatchObject({ source: "strategy", kind: "open", status: "pending" });
+  expect(asked[0].plan).toMatch(/Your strategy "branches" fired: Good news for ETH\. /);
+  expect(asked[0].plan).not.toMatch(/Bad news/);
+  // the trigger keeps holding while the request waits: nothing stacks
+  await tickStrategy(await fresh(s.id), notify);
+  expect((await requests(s.id)).length).toBe(1);
+  const [done] = await approve(s.id);
+  expect(done!.status, JSON.stringify(done!.result)).toBe("executed");
+  let cur = await fresh(s.id);
+  expect(cur.action_runs).toEqual({ long: 1 });
+  expect(cur.runs).toBe(1);
+  // the long has used its run (maxRuns 1) and its trigger still holds: it is not asked again
+  await tickStrategy(cur, notify);
+  await tickStrategy(await fresh(s.id), notify);
+  expect((await requests(s.id)).length).toBe(1);
+  // the other branch has not fired, so the strategy is not done even with nothing open
+  await q("update positions set closed_at = now(), exit_px = entry_px, pnl_usd = 0 where strategy_id = $1", [s.id]);
+  await watchPositions(notify);
+  expect((await fresh(s.id)).status).toBe("running");
+
+  // later the bad news comes: the short is asked for, with its own trigger in the plan, and the long still is not
+  await setDraft(s.id, branched({ up: true, down: true }));
+  await tickStrategy(await fresh(s.id), notify);
+  asked = await requests(s.id);
+  expect(asked.length).toBe(2);
+  expect(actionOf(asked[1])).toBe("short");
+  expect(asked[1].status).toBe("pending");
+  expect(asked[1].plan).toMatch(/fired: Bad news for ETH\. /);
+  expect(asked[1].plan).not.toMatch(/Good news/);
+  const [second] = await approve(s.id);
+  expect(second!.status, JSON.stringify(second!.result)).toBe("executed");
+  cur = await fresh(s.id);
+  expect(cur.action_runs).toEqual({ long: 1, short: 1 });
+  expect(cur.status).toBe("running"); // the short is still open
+  await tickStrategy(cur, notify);
+  expect((await requests(s.id)).length).toBe(2);
+  // every action has used its runs; once nothing is open the strategy is done
+  const pos = await one<any>("select * from positions where strategy_id = $1 and closed_at is null", [s.id]);
+  await q("update positions set stop_px = entry_px * 0.5 where id = $1", [pos.id]); // a short: the price is far above this stop
+  await watchPositions(notify);
+  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).not.toBeNull();
+  expect((await fresh(s.id)).status).toBe("done");
+}, 60_000);
+
+test("branches: the hold is per action, and each action has its own runs", async () => {
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(branched({ up: true, down: true, maxRuns: 2 }))]);
+  await tickStrategy(s, notify);
+  let asked = await requests(s.id);
+  expect(asked.map(actionOf).sort()).toEqual(["long", "short"]);
+  // both asked in one tick share a firing
+  expect(asked[0].meta.fire).toBe(asked[1].meta.fire);
+  // the long is turned down: it waits out the cool-off, the short is unaffected
+  await rejectTrade(asked.find((r) => actionOf(r) === "long").id, userId, { notify });
+  const [short1] = await approve(s.id);
+  expect(short1!.status, JSON.stringify(short1!.result)).toBe("executed");
+  expect((await fresh(s.id)).action_runs).toEqual({ short: 1 });
+  // next tick: the short asks for its second run, the long is still cooling off
+  await tickStrategy(await fresh(s.id), notify);
+  let pending = await requests(s.id, "pending");
+  expect(pending.map(actionOf)).toEqual(["short"]);
+  const [short2] = await approve(s.id);
+  expect(short2!.status, JSON.stringify(short2!.result)).toBe("executed");
+  // the short has used both runs; after the cool-off only the long asks
+  const cool = Number(await config("trade.reask_cooldown_secs"));
+  await q("update trade_requests set decided_at = now() - make_interval(secs => $2) where strategy_id = $1 and status = 'rejected'", [s.id, cool + 1]);
+  await tickStrategy(await fresh(s.id), notify);
+  pending = await requests(s.id, "pending");
+  expect(pending.map(actionOf)).toEqual(["long"]);
+  const cur = await fresh(s.id);
+  expect(cur.action_runs).toEqual({ short: 2 });
+  expect(cur.runs).toBe(2);
+  expect(cur.status).toBe("running");
+  await killStrategy(s.id, userId);
+}, 60_000);
+
+test("branches in alerts mode: each action alerts once per run, never asks, and the strategy ends when every action has", async () => {
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'alerts','running') returning *", [userId, JSON.stringify(branched({ up: true, down: false }))]);
+  let before = events.length;
+  await tickStrategy(s, notify);
+  await tickStrategy(await fresh(s.id), notify);
+  let alertsSent = events.slice(before).filter((e) => e.type === "action" && e.strategyId === s.id);
+  expect(alertsSent.map((e) => [e.actionId, e.status])).toEqual([["long", "alert"]]);
+  expect((await fresh(s.id)).status).toBe("running");
+  await setDraft(s.id, branched({ up: true, down: true }));
+  before = events.length;
+  await tickStrategy(await fresh(s.id), notify);
+  alertsSent = events.slice(before).filter((e) => e.type === "action" && e.strategyId === s.id);
+  expect(alertsSent.map((e) => e.actionId)).toEqual(["short"]);
+  const cur = await fresh(s.id);
+  expect(cur.action_runs).toEqual({ long: 1, short: 1 });
+  expect(cur.status).toBe("done");
+  expect((await requests(s.id)).length).toBe(0);
+}, 30_000);
+
+test("without when nothing changed: both actions are asked together when every trigger holds, and not at all when one does not", async () => {
+  const two = (down: boolean) => {
+    const d = branched({ up: true, down });
+    return { ...d, actions: d.actions.map(({ when, ...rest }: any) => rest) };
+  };
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(two(false))]);
+  await tickStrategy(s, notify);
+  expect((await one<any>("select fired from evaluations where strategy_id = $1", [s.id])).fired).toBe(false);
+  expect((await requests(s.id)).length).toBe(0);
+  await setDraft(s.id, two(true));
+  await tickStrategy(await fresh(s.id), notify);
+  const asked = await requests(s.id);
+  expect(asked.map(actionOf)).toEqual(["long", "short"]);
+  for (const r of asked) expect(r.plan).toMatch(/fired: Good news for ETH, Bad news for ETH\. /);
+  // one firing, one run, however many of its requests execute; then it never asks again
+  await approve(s.id);
+  const cur = await fresh(s.id);
+  expect(cur.runs).toBe(1);
+  await tickStrategy(cur, notify);
+  expect((await requests(s.id)).length).toBe(2);
+  await killStrategy(s.id, userId);
+}, 60_000);

@@ -1,6 +1,8 @@
 // A strategy is what one sentence becomes: signals to watch, triggers that must ALL be true, and
-// the actions to take when they are. The compiler produces this from the model's draft and it is
-// validated here before anything is shown to the user or run by the engine.
+// the actions to take when they are. An action may instead name the triggers it waits on (`when`), so
+// one strategy can branch: one trigger leads to one action, another trigger to a different action.
+// The compiler produces this from the model's draft and it is validated here before anything is shown
+// to the user or run by the engine.
 import { z } from "zod";
 
 export const Venue = z.enum(["hyperliquid", "solana"]);
@@ -61,6 +63,11 @@ export const Action = z.object({
   leverage: z.number().positive().max(1000).optional(),
   stopPct: z.number().positive().max(100).optional(), // loss on the position that closes it
   targetPct: z.number().positive().optional(),
+  when: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe("ids of the triggers this action waits on; leave out to wait on all triggers; use it to branch (one trigger leads to one action, another trigger to a different action)"),
   label: z.string().min(1),
 });
 export type Action = z.infer<typeof Action>;
@@ -71,7 +78,7 @@ export const Limits = z.object({
   maxLeverage: z.number().positive().max(1000),
   dailyLossUsd: z.number().positive().optional(),
   expiresAt: z.string().datetime().optional(),
-  maxRuns: z.number().int().positive().default(1), // how many times the action set may fire
+  maxRuns: z.number().int().positive().default(1), // how many times the action set may fire; with branches (`when`), how many times each action may
 });
 export type Limits = z.infer<typeof Limits>;
 
@@ -98,6 +105,18 @@ export const StrategyDraft = z
       if (a.leverage && a.leverage > s.limits.maxLeverage) ctx.addIssue({ code: "custom", message: `action ${a.id} leverage ${a.leverage} above the limit ${s.limits.maxLeverage}` });
       if ("usd" in a.size && a.size.usd > s.limits.maxPerTradeUsd) ctx.addIssue({ code: "custom", message: `action ${a.id} size above maxPerTradeUsd` });
     }
+    // branches: an action may wait on some of the triggers only. Every id must be a trigger, and no trigger may be left without an action.
+    const triggerIds = new Set(s.triggers.map((t) => t.id));
+    const waitedOn = new Set<string>();
+    for (const a of s.actions) {
+      for (const id of a.when ?? triggerIds) {
+        waitedOn.add(id);
+        if (!triggerIds.has(id)) ctx.addIssue({ code: "custom", message: `action ${a.id} waits on unknown trigger ${id}` });
+      }
+    }
+    for (const t of s.triggers) {
+      if (!waitedOn.has(t.id)) ctx.addIssue({ code: "custom", message: `trigger ${t.id} leads to no action: name it in an action's when, or remove it` });
+    }
     const w = s.citedIdeas.reduce((a, c) => a + c.w, 0);
     if (w > 1.000001) ctx.addIssue({ code: "custom", message: "cited idea weights sum above 1" });
   });
@@ -105,3 +124,8 @@ export type StrategyDraft = z.infer<typeof StrategyDraft>;
 
 export const StrategyMode = z.enum(["practice", "alerts", "live"]);
 export type StrategyMode = z.infer<typeof StrategyMode>;
+
+/** Does this draft branch, that is, does any action name the triggers it waits on? Without branches every action waits on every trigger. */
+export function hasBranches(draft: { actions: { when?: string[] }[] }): boolean {
+  return draft.actions.some((a) => Array.isArray(a.when) && a.when.length > 0);
+}
