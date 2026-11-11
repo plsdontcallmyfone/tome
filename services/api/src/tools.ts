@@ -76,6 +76,12 @@ function schema(z_: z.ZodTypeAny): Anthropic.Tool.InputSchema {
   return s;
 }
 
+import { dataToolDefs, runDataTool } from "./widget-data.ts";
+import { tradeToolDefs, runTradeTool } from "./widget-trade.ts";
+
+/** Every server tool: the ones defined here plus the widget files' own. */
+export const allToolDefs = (): Anthropic.Beta.BetaTool[] => [...TOOL_DEFS, ...dataToolDefs, ...tradeToolDefs];
+
 export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   {
     name: "market_quote",
@@ -255,6 +261,8 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       }
     }
   }
+  const widget = (await runDataTool(name, input, ctx)) ?? (await runTradeTool(name, input, ctx));
+  if (widget) return widget;
   return { result: { error: `unknown tool ${name}` }, isError: true };
 }
 

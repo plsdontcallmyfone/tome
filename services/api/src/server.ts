@@ -17,6 +17,8 @@ import { solStatus } from "./sol.ts";
 import { limitsRoutes } from "./limits-routes.ts";
 import { tradeRoutes } from "./trade-routes.ts";
 import { strategyRoutes } from "./strategy-routes.ts";
+import { dataWidgetRoutes } from "./widget-data.ts";
+import { tradeWidgetRoutes } from "./widget-trade.ts";
 import { tradeKeyRoutes } from "./trade-keys.ts";
 import { setToolNotify } from "./tools.ts";
 import { agentRoutes, agentDeps } from "./agents-routes.ts";
@@ -176,6 +178,8 @@ const routes: [string, RegExp, Handler][] = [
   ...limitsRoutes(json, body, notify),
   ...tradeRoutes(json, body, notify),
   ...strategyRoutes(json, body),
+  ...dataWidgetRoutes(json, body, notify),
+  ...tradeWidgetRoutes(json, body, notify),
   ...agentRoutes(json, body, notify),
   ...royaltyRoutes(json, body),
   ...coachRoutes(json, body, notify),
