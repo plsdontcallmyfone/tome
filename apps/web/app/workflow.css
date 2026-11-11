@@ -43,3 +43,7 @@
 .wfp-ask .thread { max-height: 300px; overflow-y: auto; padding: 12px 12px 0; }
 .wfp-ask .composer-wrap { padding: 12px; }
 .wfp-ask .strategy-card { display: none; }   /* the graph beside it is the card */
+
+/* the approval card in the narrow right column: two columns, like on a phone */
+.wfp-side .trade-kv { grid-template-columns: auto minmax(0, 1fr); }
+.wfp-side .card-h { flex-wrap: wrap; }
