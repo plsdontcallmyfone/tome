@@ -1,6 +1,7 @@
 // Live cards the assistant answers with. Every number here comes from a tool result or the API.
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd, webLink } from "./api";
+import { PriceChart } from "./price-chart";
 
 export type Card = { kind: string; data: any };
 
@@ -19,6 +20,9 @@ export function CardView({ card }: { card: Card }) {
 }
 
 function Quotes({ rows }: { rows: any[] }) {
+  const listed = rows.filter((r) => !r.error);
+  const [pick, setPick] = useState<string | null>(listed[0]?.market ?? null);
+  const many = listed.length > 1;
   return (
     <div className="card">
       <div className="card-h"><span className="card-t">Markets</span><span className="faint small grow">Hyperliquid, live</span></div>
@@ -29,8 +33,8 @@ function Quotes({ rows }: { rows: any[] }) {
             {rows.map((r) => r.error ? (
               <tr key={r.market}><td>{r.market}</td><td colSpan={5} className="faint">{r.error}</td></tr>
             ) : (
-              <tr key={r.market}>
-                <td>{r.market}</td>
+              <tr key={r.market} className={many && r.market === pick ? "sel" : undefined} onClick={many ? () => setPick(r.market) : undefined} style={many ? { cursor: "pointer" } : undefined}>
+                <td>{many ? <button type="button" className="linklike" aria-pressed={r.market === pick} aria-label={`Show the ${r.market} chart`}>{r.market}</button> : r.market}</td>
                 <td className="r">{price(r.price)}</td>
                 <td className={`r ${r.change24hPct >= 0 ? "pos" : "neg"}`}>{pct(r.change24hPct)}</td>
                 <td className="r">{r.fundingPctPerHour.toFixed(5)}%</td>
@@ -41,6 +45,7 @@ function Quotes({ rows }: { rows: any[] }) {
           </tbody>
         </table>
       </div>
+      {pick && <PriceChart key={pick} coin={pick} />}
     </div>
   );
 }

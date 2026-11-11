@@ -111,6 +111,16 @@ const routes: [string, RegExp, Handler][] = [
     catch (e) { emit("error", (e as Error).message); }
     res.end();
   }],
+  // price history for the chart on market cards: closes only, straight from Hyperliquid's candles
+  ["GET", /^\/api\/market\/candles$/, async (req, res) => {
+    const u = new URL(req.url ?? "/", "http://x");
+    const coin = (u.searchParams.get("coin") ?? "").slice(0, 32);
+    const range = u.searchParams.get("range") ?? "1D";
+    const R: Record<string, [string, number]> = { "1D": ["5m", 86400e3], "1W": ["1h", 7 * 86400e3], "1M": ["4h", 30 * 86400e3], "ALL": ["1d", 1500 * 86400e3] };
+    if (!/^[A-Za-z0-9:_-]{1,32}$/.test(coin) || !R[range]) return json(res, 400, { error: "coin and range (1D, 1W, 1M, ALL) are required" });
+    const rows = await market.candles(coin, R[range]![0], R[range]![1]);
+    json(res, 200, { coin, range, source: `hyperliquid ${market.network}`, points: rows.map((k) => [k.t, k.c]) });
+  }],
   ["GET", /^\/api\/strategies$/, async (_q, res, c) => {
     json(res, 200, await q("select id, draft, mode, status, runs, created_at, started_at, last_error from strategies where user_id = $1 and agent_id is null order by created_at desc limit 100", [c.userId]));
   }],
