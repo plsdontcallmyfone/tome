@@ -436,3 +436,38 @@ a.btn { text-decoration: none; }
 .wf-item b { font-weight: 500; color: var(--text); }
 .wf-item-t { font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .panel .ticket .card-h .faint { display: none; }
+
+/* Explore windows: one per cursor, in the cursor's colour (--xw), showing the page it reads and the text taken in */
+.xws { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 2px 0 4px 28px; }
+.xw { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-sm); background: var(--card); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--xw) 55%, var(--line)); overflow: hidden; transform-origin: 0 0; }
+.xw.open { grid-column: 1 / -1; }
+.xw-bar { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 6px; height: 24px; padding: 0 8px; background: color-mix(in srgb, var(--xw) 16%, var(--panel)); font-size: 11.5px; line-height: 1; color: var(--dim); }
+.xw-bar:focus-visible { outline: 2px solid var(--xw); outline-offset: -2px; }
+.xw-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--xw); }
+.xw-host { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.xw-state { color: var(--mute); white-space: nowrap; }
+.xw-state.busy { color: var(--dim); }
+.xw-head { padding: 7px 8px 0; min-width: 0; }
+.xw-title { font-size: 12.5px; font-weight: 550; line-height: 16px; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.xw-path { font-size: 11px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.xw-body { height: 66px; overflow: hidden; padding: 6px 8px 8px; font-size: 11.5px; line-height: 15px; color: var(--faint); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%); }
+.xw.open .xw-body { height: auto; max-height: 300px; overflow-y: auto; -webkit-mask-image: none; mask-image: none; }
+.xw-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.xw-caret { display: inline-block; width: 6px; height: 11px; margin-left: 1px; vertical-align: -1px; border-radius: 1px; background: var(--xw); }
+.xw-skip { color: var(--mute); }
+.xw-wait { display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+.xw-wait i { display: block; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--xw) 22%, var(--panel)); }
+.xw-wait i:nth-child(2) { width: 82%; } .xw-wait i:nth-child(3) { width: 58%; }
+.xw.skipped { box-shadow: 0 0 0 1.5px var(--line); }
+.xw.skipped .xw-bar { background: var(--panel); }
+.xw-foot { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 0 8px 8px; font-size: 11.5px; }
+.xw-foot a { color: var(--text); font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) {
+  .xw { animation: xw-open 0.42s var(--ease) both; }
+  .xw-wait i { animation: xw-breathe 1.1s ease-in-out infinite; }
+  .xw-wait i:nth-child(2) { animation-delay: 0.15s; } .xw-wait i:nth-child(3) { animation-delay: 0.3s; }
+  .xw-caret { animation: xw-blink 0.9s steps(2, start) infinite; }
+}
+@keyframes xw-open { from { opacity: 0; transform: scale(0.9); clip-path: inset(0 100% 100% 0 round 8px); } to { clip-path: inset(0 0 0 0 round 8px); } }
+@keyframes xw-breathe { 50% { opacity: 0.45; } }
+@keyframes xw-blink { to { visibility: hidden; } }

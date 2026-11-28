@@ -240,9 +240,42 @@ try {
     .waitFor({ timeout: 10000 })
     .catch(() => {});
   check('explore shows cursors on the links', await cursors);
-  await sleep(1900);
+  // each cursor opens its own window in the panel, in its colour, showing the text taken in
+  const opened = await panel
+    .waitForFunction(() => document.querySelectorAll('.xws .xw').length >= 3, undefined, {
+      timeout: 30000,
+      polling: 50,
+    })
+    .then(
+      () => true,
+      () => false
+    );
+  check('explore opens a window per cursor in the panel', opened);
+  await sleep(900);
   await site.screenshot({ path: `${SHOTS}/explore-cursors.png` });
+  await panel.screenshot({ path: `${SHOTS}/explore-windows-live.png` });
   await waitDone();
+  const winText = await panel
+    .locator('.xws')
+    .innerText()
+    .catch(() => '');
+  check(
+    'a window shows the text read from its page',
+    /ZEPHYR-42|slower|wait|minutes/i.test(winText),
+    winText.replace(/\s+/g, ' ').slice(0, 160)
+  );
+  const colours = await panel
+    .locator('.xw')
+    .evaluateAll(els => els.map(e => getComputedStyle(e).getPropertyValue('--xw').trim()));
+  check(
+    'windows take their cursor colours',
+    new Set(colours).size === colours.length && colours.length >= 3,
+    colours.join(' ')
+  );
+  await panel.locator('.xw-bar').first().click();
+  await sleep(500);
+  check('a window opens to the full text', (await panel.locator('.xw.open').count()) === 1);
+  await panel.screenshot({ path: `${SHOTS}/explore-windows-open.png` });
   const a3 = await panel.locator('.msg-a').last().innerText();
   check(
     'the summary uses what a linked page says',

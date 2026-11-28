@@ -1,9 +1,22 @@
 // The browser tools the model calls from the side panel. Each one finds the tab the user is looking at,
 // checks the site is allowed (asking in the chat the first time), and runs a small script in the page.
-import type { RunnerUi, ToolCall, ToolContent } from '@tome/ui-chat';
+import {
+  EXPLORE_COLORS,
+  type ExploreLive,
+  type ExploreWin,
+  type RunnerUi,
+  type ToolCall,
+  type ToolContent,
+} from '@tome/ui-chat';
 
-import { pooled, readUrl } from './explore';
-import { collectLinks, exploreEnd, exploreMark, exploreShow } from './explore-page';
+import { type ReadPage, pooled, readUrl } from './explore';
+import {
+  type ExploreLink,
+  collectLinks,
+  exploreEnd,
+  exploreMark,
+  exploreShow,
+} from './explore-page';
 import { glowAct, glowHide, glowShow } from './glow';
 import { clickAt, pressKeys, readPage, scrollBy, typeInto, viewport } from './page-scripts';
 import { fence, pageBlock } from './page-text';
@@ -206,21 +219,35 @@ export async function runBrowserTool(
           Number(i.max ?? 6),
         ]);
         if (links.length === 0) throw new Error('no links worth visiting on this page');
-        await inPage(tab.id, exploreShow, [links.map(l => ({ x: l.x, y: l.y }))]);
-        // a fast page must not beat its cursor: marks wait until the cursor has landed
+        await inPage(tab.id, exploreShow, [links.map(l => ({ x: l.x, y: l.y })), EXPLORE_COLORS]);
+        // one window per cursor in the panel: it opens when its cursor lands and shows the exact text read
+        const wins: ExploreWin[] = links.map(l => ({ url: l.url, link: l.text, state: 'flying' }));
+        const show = () => ui.live?.({ windows: wins.map(w => ({ ...w })) } satisfies ExploreLive);
+        show();
+        // a fast page must not beat its cursor: a result is shown once the cursor has landed
         const t0 = Date.now();
         const landed = (n: number) => sleep(Math.max(0, t0 + 1300 + n * 170 - Date.now()));
         const read = await pooled(links, 4, async (l, n) => {
+          let done = false;
+          void landed(n).then(() => {
+            if (done) return;
+            wins[n].state = 'reading';
+            show();
+          });
+          let r: { link: ExploreLink; page: ReadPage | null; error: string | null };
           try {
-            const p = await readUrl(l.url);
-            await landed(n);
-            void inPage(tab.id, exploreMark, [n, true]).catch(() => {});
-            return { link: l, page: p, error: null as string | null };
+            r = { link: l, page: await readUrl(l.url), error: null };
           } catch (e) {
-            await landed(n);
-            void inPage(tab.id, exploreMark, [n, false]).catch(() => {});
-            return { link: l, page: null, error: (e as Error).message };
+            r = { link: l, page: null, error: (e as Error).message };
           }
+          await landed(n);
+          done = true;
+          wins[n] = r.page
+            ? { ...wins[n], state: 'read', title: r.page.title, text: r.page.text }
+            : { ...wins[n], state: 'skipped', error: r.error ?? undefined };
+          show();
+          void inPage(tab.id, exploreMark, [n, Boolean(r.page)]).catch(() => {});
+          return r;
         });
         // leave the last marks on screen for a moment, then take the cursors away
         await sleep(1100);

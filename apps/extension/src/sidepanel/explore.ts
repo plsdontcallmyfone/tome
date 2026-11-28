@@ -21,6 +21,12 @@ export function readableText(html: string, limit = PAGE_CHARS): { title: string;
       'script, style, noscript, template, svg, iframe, nav, header, footer, aside, form'
     )
     .forEach(n => n.remove());
+  // blocks end their line, so a heading and its paragraph do not run together in textContent
+  doc
+    .querySelectorAll(
+      'p, h1, h2, h3, h4, h5, h6, li, div, section, article, br, tr, dt, dd, blockquote, pre'
+    )
+    .forEach(n => n.after(doc.createTextNode('\n')));
   const main = doc.querySelector('article, main, [role="main"]') ?? doc.body;
   const text = (main?.textContent ?? '')
     .replace(/[ \t\r\f\v]+/g, ' ')

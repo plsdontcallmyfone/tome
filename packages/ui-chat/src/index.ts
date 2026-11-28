@@ -8,3 +8,4 @@ export * from "./face";
 export * from "./price-chart";
 export * from "./workflow";
 export * from "./widgets";
+export * from "./explore-windows";

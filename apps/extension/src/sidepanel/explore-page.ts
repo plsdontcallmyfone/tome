@@ -81,20 +81,11 @@ export function collectLinks(focus: string | null, max: number): ExploreLink[] {
   return out.slice(0, Math.max(1, Math.min(8, max))).map(({ score: _s, ...l }) => l);
 }
 
-/** Show the cursors: each one leaves the user's pointer, lands on its link and clicks. */
-export function exploreShow(links: { x: number; y: number }[]): void {
+/** Show the cursors: each one leaves the user's pointer, lands on its link and clicks (only an animation:
+ *  nothing on the page is clicked). COLORS is EXPLORE_COLORS, so each cursor matches its window in the panel. */
+export function exploreShow(links: { x: number; y: number }[], COLORS: string[]): void {
   const ID = 'tome-explore';
   document.getElementById(ID)?.remove();
-  const COLORS = [
-    '#fa5000',
-    '#74aad8',
-    '#ffbe5b',
-    '#a568f9',
-    '#00ae63',
-    '#ed50a7',
-    '#4181ff',
-    '#00aa92',
-  ];
   const w = window as unknown as { __tomePointer?: { x: number; y: number } };
   const from = w.__tomePointer ?? { x: innerWidth / 2, y: innerHeight / 2 };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

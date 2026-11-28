@@ -51,7 +51,8 @@ Never edit ~/cadre-extension-rebuild (another project).
 `pnpm build`, `pnpm typecheck`, `pnpm lint:eslint`, `pnpm test:unit` (vitest),
 `node scripts/open-check.mjs` (opening screen and sign-in against its own mock API on 12227),
 `node scripts/face-panel-look.mjs` and `node scripts/face-look.mjs` (screenshots of the live face in the
-panel and on the web app), `node scripts/panel-check.mjs` (side panel e2e: live model, test page on 12224, its own API on
+panel and on the web app), `node scripts/explore-check.mjs` (Explore cursors and the panel windows, mock API on 12228 playing the model, test site on 12229; no model or credits needed),
+`node scripts/panel-check.mjs` (side panel e2e: live model, test page on 12224, its own API on
 12226 against tome_test). Both build their own copy of the extension, run headless Chromium with a
 throwaway profile (scripts/launch.mjs) and write screenshots/ (gitignored). Never the owner's
 Chrome. Ports: 12220-12229.

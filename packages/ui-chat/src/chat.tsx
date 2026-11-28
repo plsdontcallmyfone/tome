@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import { api, postStream } from "./api";
 import { CardView, type Card } from "./cards";
 import { Md } from "./md";
+import { ExploreWindows, type ExploreLive } from "./explore-windows";
 
 export const BROWSER_TOOLS = new Set(["page_read", "find", "screenshot", "click", "type", "key", "scroll", "navigate", "tabs", "explore"]);
 
@@ -17,14 +18,14 @@ export type Part =
   | { t: "text"; text: string }
   | { t: "card"; card: Card }
   | { t: "status"; text: string }
-  | { t: "act"; id: string; name: string; input: any; state: ActState; note?: string }
+  | { t: "act"; id: string; name: string; input: any; state: ActState; note?: string; live?: unknown }
   | { t: "ask"; id: string; title: string; body?: string; choices: Choice[]; answer?: string };
 export interface Turn { role: "user" | "assistant"; parts: Part[] }
 
 export interface ToolCall { id: string; name: string; input: any }
 export type ToolContent = string | ({ type: "text"; text: string } | { type: "image"; source: { type: "base64"; media_type: string; data: string } })[];
 /** What the extension gives the runner: update the action line, or ask the user (e.g. allow this site). */
-export interface RunnerUi { note(text: string): void; ask(q: { title: string; body?: string; choices: Choice[] }): Promise<string> }
+export interface RunnerUi { note(text: string): void; /** live view data for the action (explore windows) */ live?(data: unknown): void; ask(q: { title: string; body?: string; choices: Choice[] }): Promise<string> }
 export type ToolRunner = (call: ToolCall, ui: RunnerUi) => Promise<{ content: ToolContent; isError?: boolean }>;
 
 /** One line per browser step, in plain words. */
@@ -153,6 +154,7 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
           push({ t: "act", id: c.id, name: c.name, input: c.input, state: "running" });
           const ui: RunnerUi = {
             note: (text) => patch(c.id, (p) => ({ ...p, note: text }) as Part),
+            live: (data) => patch(c.id, (p) => ({ ...p, live: data }) as Part),
             ask: (q) => new Promise<string>((resolve) => {
               const askId = `${c.id}:ask`;
               asks.current.set(askId, resolve);
@@ -238,12 +240,14 @@ function group(parts: Part[]): (Part | ActPart[])[] {
 }
 
 function ActLine({ a }: { a: ActPart }) {
-  return (
+  const line = (
     <div className={`act ${a.state}`}>
       <span className="dot" aria-hidden />
       <span className="what">{actLabel(a.name, a.input)}{a.note ? <span className="faint">{"  "}{a.note}</span> : null}</span>
     </div>
   );
+  if (a.name !== "explore" || !a.live) return line;
+  return <>{line}<ExploreWindows live={a.live as ExploreLive} /></>;
 }
 
 function Ask({ a, onAnswer }: { a: Extract<Part, { t: "ask" }>; onAnswer: (choice: string) => void }) {
