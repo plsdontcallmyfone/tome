@@ -525,7 +525,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { i
           <span className="trade-done">
             {isClose
               ? <>Closed{res.fill_px != null ? <> at <strong className="num">{price(Number(res.fill_px))}</strong></> : null}{res.pnl_usd != null ? <>, <span className={Number(res.pnl_usd) >= 0 ? "pos" : "neg"}>{usd(Number(res.pnl_usd))}</span></> : null}.</>
-              : <>{res.status === "practice" ? "Practice fill" : "Filled"}: <strong className="num">{Number(res.fill_sz)} {sol ? "tokens" : name}</strong> at <strong className="num">{price(Number(res.fill_px))}</strong>.</>}
+              : <>{res.status === "practice" ? "Practice fill" : "Filled"}: <strong className="num">{Number(res.fill_sz)} {unit}</strong> at <strong className="num">{price(Number(res.fill_px))}</strong>.</>}
             {t.latencyMs != null && <span className="faint"> Order sent <span className="num">{t.latencyMs} ms</span> after you approved.</span>}
           </span>
         ) : status === "failed" ? (

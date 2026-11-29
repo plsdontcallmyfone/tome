@@ -31,6 +31,7 @@ const check = (name, ok, detail = '') => {
 };
 const user = `venues${Date.now().toString(36)}`;
 const secret = randomBytes(32).toString('hex');
+const secret2 = randomBytes(32).toString('hex');
 const PW = 'correct horse battery 9';
 
 const kids = [];
@@ -67,10 +68,28 @@ const fake = run(
   ['--import', 'tsx', '../../packages/hl/test/fake-hl.ts', String(FAKE_PORT)],
   { cwd: path.join(REPO, 'services/api') }
 );
+// a local fork of Sepolia: real Uniswap v3 pools, a funded throwaway key, nothing sent to the real testnet
+const FORK_PORT = 12241;
+const fork = run('anvil', [
+  '--fork-url',
+  process.env.SEPOLIA_UPSTREAM ?? 'https://ethereum-sepolia-rpc.publicnode.com',
+  '--port',
+  String(FORK_PORT),
+  '--host',
+  '127.0.0.1',
+  '--silent',
+]);
+const forkRpc = (method, params) =>
+  fetch(`http://127.0.0.1:${FORK_PORT}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  }).then(r => r.json());
 const api = run('node', ['--import', 'tsx', 'src/server.ts'], {
   cwd: path.join(REPO, 'services/api'),
   env: {
     ...process.env,
+    TOME_EVM_RPC_SEPOLIA: `http://127.0.0.1:${FORK_PORT}`,
     TOME_DATABASE_URL: DB,
     TOME_API_PORT: String(API_PORT),
     TOME_DEV_AUTH: '1',
@@ -149,6 +168,32 @@ try {
       method: 'POST',
       body: JSON.stringify({ enabled: true }),
     });
+  // a second key for Sepolia swaps, funded on the fork
+  await panel.getByRole('button', { name: 'Import a key' }).click();
+  await panel.getByLabel('Kind of key').selectOption('evm_pk');
+  await panel.getByLabel('Network').selectOption('evm:sepolia');
+  await panel.getByLabel('Key name').fill('Sepolia test key');
+  await panel.getByLabel('Private key').fill(secret2);
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  let k2 = null;
+  for (let i = 0; i < 40 && !k2; i++) {
+    k2 =
+      (await asUser('/api/keys/trading')).keys?.find(x => x.label === 'Sepolia test key') ?? null;
+    if (!k2) await sleep(500);
+  }
+  check('a Sepolia key is imported and registered', Boolean(k2), k2 ? `${k2.network}` : '');
+  const forkUp = await forkRpc('eth_chainId', []).then(
+    r => r.result === '0xaa36a7',
+    () => false
+  );
+  check('the Sepolia fork is up', forkUp, fork.log().slice(0, 200));
+  if (k2) {
+    await asUser(`/api/keys/trading/${k2.id}/toggle`, {
+      method: 'POST',
+      body: JSON.stringify({ enabled: true }),
+    });
+    await forkRpc('anvil_setBalance', [k2.address, '0x8ac7230489e80000']); // 10 ETH on the fork only
+  }
   await panel.getByRole('button', { name: 'Back to chat' }).click();
 
   /** Raise a live request with no model, then approve it in the panel's waiting list and wait for the fill. */
@@ -203,6 +248,13 @@ try {
   await approveSeeded('Hyperliquid perp', ['hyperliquid', 'ETH']);
   await approveSeeded('Hyperliquid stock', ['hyperliquid', 'xyz:NVDA']);
   await approveSeeded('Prediction market', ['hyperliquid', 'outcome:9001:yes', '', '12']);
+  if (forkUp && k2)
+    await approveSeeded('Sepolia swap', [
+      'evm',
+      '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238',
+      'sepolia',
+      '5',
+    ]);
   const submit = sent.find(s => /\/api\/trades\/[^/]+\/submit/.test(s)) ?? '';
   check(
     'the panel sent a signature back, not a key',
@@ -211,7 +263,7 @@ try {
   );
   check(
     'the key never left the browser',
-    !sent.some(s => s.includes(secret)),
+    !sent.some(s => s.includes(secret) || s.includes(secret2)),
     `${sent.length} requests checked`
   );
   check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
