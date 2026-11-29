@@ -70,7 +70,7 @@ test("finding markets on the fake: question text, both sides with prices, ended 
     ["yes", YES, "#90010", 100_090_010, 0.62],
     ["no", NO, "#90011", 100_090_011, 0.38],
   ]);
-  await expect(findOutcomes("btc", { network: "mainnet" })).rejects.toThrow(/testnet only/);
+  await expect(findOutcomes("btc", { network: "devnet" })).rejects.toThrow(/testnet or mainnet/);
   const d = await outcomeDetail(9002);
   expect(d).toMatchObject({ id: 9002, open: true, settled: null, question: "Will the test ceasefire hold through March?" });
   expect(d.books.yes.coin).toBe("#90020");
@@ -111,9 +111,9 @@ test("practice buy and sell: fills at the mid with practice slippage, whole shar
   fake.state.outcomes.find((o) => o.outcome === 9001)!.yes = 0.62;
 });
 
-test("refusals: no shorts, no mainnet, no leverage, ended markets, below the minimum", async () => {
+test("refusals: no shorts, no other network, no leverage, ended markets, below the minimum", async () => {
   await expect(ask("practice", buy(YES, 10, { side: "short" }))).rejects.toThrow(/no shorts/);
-  await expect(ask("practice", buy(YES, 10, { network: "mainnet" }))).rejects.toThrow(/testnet only/);
+  await expect(ask("practice", buy(YES, 10, { network: "devnet" }))).rejects.toThrow(/testnet or mainnet/);
   await expect(ask("practice", buy(YES, 10, { leverage: 3 }))).rejects.toThrow(/no leverage/);
   await expect(ask("practice", buy("outcome:9003:yes", 10))).rejects.toThrow(/has ended/);
   await expect(ask("practice", buy("outcome:424242:yes", 10))).rejects.toThrow(/no outcome market 424242/);
