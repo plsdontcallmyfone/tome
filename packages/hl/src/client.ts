@@ -22,8 +22,18 @@ import { Signature, TypedField, privateKeyToAddress } from "./eip712";
 
 export type Network = "mainnet" | "testnet";
 
+/**
+ * The API address for a network. TOME_HL_API_URL points the TESTNET at a local fake exchange (packages/hl/test/fake-hl.ts)
+ * for checks that run a whole server; it must be a loopback address and never applies to mainnet.
+ */
 export function baseUrlFor(network: Network): string {
-  return network === "mainnet" ? MAINNET_API_URL : TESTNET_API_URL;
+  if (network === "mainnet") return MAINNET_API_URL;
+  const fake = process.env?.TOME_HL_API_URL;
+  if (fake) {
+    if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(fake)) throw new Error("TOME_HL_API_URL must be http://127.0.0.1:<port> (a local fake exchange)");
+    return fake;
+  }
+  return TESTNET_API_URL;
 }
 
 /** History pulls run in the background, so they wait out a full rate-limit minute (about 95 s in all). */
