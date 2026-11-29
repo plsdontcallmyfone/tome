@@ -177,3 +177,12 @@ body {
     opacity: 0;
   }
 }
+
+/* trades waiting for the user (pending.tsx): every request, not only this chat's */
+.waiting { padding: 8px 12px 0; }
+.waiting-b { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 0; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.waiting-b.urgent { background: var(--bad-soft); }
+.waiting-b .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.waiting-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; }
+.waiting-b.urgent .waiting-dot { background: var(--bad); }
+.waiting-list { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 4px; max-height: 60vh; overflow-y: auto; }

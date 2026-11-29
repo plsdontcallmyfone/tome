@@ -72,8 +72,13 @@ export function LimitsSection() {
   const stopAll = async () => {
     setErr(null);
     try {
-      await api('/api/kill', { body: {} });
-      setNote('Everything is stopped.');
+      const r = await api<{ detail?: string; needsSignature?: number }>('/api/kill', { body: {} });
+      // live positions only close once this device (or another that holds the key) signs each close
+      setNote(
+        r.needsSignature
+          ? `Everything is stopped. ${r.needsSignature} live ${r.needsSignature === 1 ? 'position needs' : 'positions need'} your signature to close: approve ${r.needsSignature === 1 ? 'it' : 'them'} under Waiting at the top of the chat.`
+          : r.detail || 'Everything is stopped.'
+      );
     } catch (e) {
       setErr((e as Error).message);
     }

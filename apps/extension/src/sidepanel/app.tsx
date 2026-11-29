@@ -7,9 +7,9 @@ import {
   Hello,
   Logo,
   PixelField,
-  TomeFace,
   SignerContext,
   Thread,
+  TomeFace,
   api,
   configure,
   setDevUser,
@@ -30,6 +30,7 @@ import {
 } from './connect';
 import { glowOffAll, glowRunEnded, glowWatch } from './glow';
 import { LimitsSection } from './limits-ui';
+import { PendingTrades } from './pending';
 import {
   API_BASE,
   type Session,
@@ -133,84 +134,94 @@ export function App() {
   }, [ready, signedIn, tabId]);
 
   return (
-    <div className="panel">
-      {/* signed out, the opening screen has the whole panel */}
-      <header className="panel-h" hidden={ready && !signedIn}>
-        {view === 'settings' ? (
-          <>
-            <button className="icon-btn" aria-label="Back to chat" onClick={() => setView('chat')}>
-              <BackIcon />
-            </button>
-            <span className="panel-t">Settings</span>
-          </>
-        ) : (
-          <>
-            <button className="icon-btn" aria-label="Chats" onClick={() => setDrawer(true)}>
-              <PanelIcon />
-            </button>
-            <span className="brand">
-            </span>
-            <a
-              className="icon-btn"
-              aria-label="Open the Tome web app"
-              title="Open the Tome web app"
-              href={webBaseFor(API_BASE)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <HomeIcon />
-            </a>
-            <button className="icon-btn" aria-label="New chat" onClick={() => pickChat(null)}>
-              <PenIcon />
-            </button>
-            <button className="icon-btn" aria-label="Settings" onClick={() => setView('settings')}>
-              <GearIcon />
-            </button>
-          </>
-        )}
-      </header>
-      {drawer && signedIn && (
-        <Chats
-          current={chatId}
-          onPick={id => {
-            pickChat(id);
-            setDrawer(false);
-          }}
-          onClose={() => setDrawer(false)}
-        />
-      )}
-      <main className="panel-b">
-        {!ready ? null : !signedIn ? (
-          <SignIn
-            api={API_BASE}
-            devAuth={devAuth}
-            onSession={setSession}
-            onDev={async n => {
-              await setDevUserName(n);
-              setDevUser(n);
-              setDev(n);
+    <SignerContext.Provider value={signer}>
+      <div className="panel">
+        {/* signed out, the opening screen has the whole panel */}
+        <header className="panel-h" hidden={ready && !signedIn}>
+          {view === 'settings' ? (
+            <>
+              <button
+                className="icon-btn"
+                aria-label="Back to chat"
+                onClick={() => setView('chat')}
+              >
+                <BackIcon />
+              </button>
+              <span className="panel-t">Settings</span>
+            </>
+          ) : (
+            <>
+              <button className="icon-btn" aria-label="Chats" onClick={() => setDrawer(true)}>
+                <PanelIcon />
+              </button>
+              <span className="brand"></span>
+              <a
+                className="icon-btn"
+                aria-label="Open the Tome web app"
+                title="Open the Tome web app"
+                href={webBaseFor(API_BASE)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <HomeIcon />
+              </a>
+              <button className="icon-btn" aria-label="New chat" onClick={() => pickChat(null)}>
+                <PenIcon />
+              </button>
+              <button
+                className="icon-btn"
+                aria-label="Settings"
+                onClick={() => setView('settings')}
+              >
+                <GearIcon />
+              </button>
+            </>
+          )}
+        </header>
+        {drawer && signedIn && (
+          <Chats
+            current={chatId}
+            onPick={id => {
+              pickChat(id);
+              setDrawer(false);
             }}
+            onClose={() => setDrawer(false)}
           />
-        ) : view === 'chat' ? (
-          chatLoaded && (
-            <SignerContext.Provider value={signer}>
-              <ChatView
-                key={chatKey}
-                tab={tab}
-                chatId={chatId}
-                onChatId={id => {
-                  setChatId(id);
-                  void chrome.storage.session.set({ [CHAT_KEY]: id });
-                }}
-                onRunEnd={verify}
-              />
-            </SignerContext.Provider>
-          )
-        ) : (
-          <Settings who={session?.who || dev} onSignOut={out} />
         )}
-      </main>
-    </div>
+        <main className="panel-b">
+          {!ready ? null : !signedIn ? (
+            <SignIn
+              api={API_BASE}
+              devAuth={devAuth}
+              onSession={setSession}
+              onDev={async n => {
+                await setDevUserName(n);
+                setDevUser(n);
+                setDev(n);
+              }}
+            />
+          ) : view === 'chat' ? (
+            chatLoaded && (
+              <>
+                <PendingTrades />
+                <ChatView
+                  key={chatKey}
+                  tab={tab}
+                  chatId={chatId}
+                  onChatId={id => {
+                    setChatId(id);
+                    void chrome.storage.session.set({ [CHAT_KEY]: id });
+                  }}
+                  onRunEnd={verify}
+                />
+              </>
+            )
+          ) : (
+            <Settings who={session?.who || dev} onSignOut={out} />
+          )}
+        </main>
+      </div>
+    </SignerContext.Provider>
   );
 }
 
@@ -437,7 +448,7 @@ function SignIn({
       <PixelField />
       <div className="open-box" data-pixel-clear>
         <TomeFace size={132} />
-          <div className="open-mark">tome</div>
+        <div className="open-mark">tome</div>
         <div className="open-line" aria-hidden />
         {pending && (
           <div className="open-code" aria-label="Connect code">
