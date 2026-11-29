@@ -98,8 +98,8 @@ const client = (network: Net) => createPublicClient({ transport: http(`http://12
 
 describe.skipIf(!hasAnvil)("EVM through Uniswap v3 on anvil forks", () => {
   test("testnets only: a mainnet network or a config chain id that is not the testnet's is refused", async () => {
-    await expect(evmNet("mainnet")).rejects.toThrow(/test networks only/);
-    await expect(evmNet("ethereum")).rejects.toThrow(/test networks only/);
+    await expect(evmNet("mainnet")).rejects.toThrow(/Sepolia, Base Sepolia, and Arbitrum \(capped\) only/);
+    await expect(evmNet("ethereum")).rejects.toThrow(/Sepolia, Base Sepolia, and Arbitrum \(capped\) only/);
     const was = await config<number>("evm.sepolia.chain_id");
     await q("update config set value = '1' where key = 'evm.sepolia.chain_id'");
     try { await expect(evmNet("sepolia")).rejects.toThrow(/refusing/); } finally { await q("update config set value = $1 where key = 'evm.sepolia.chain_id'", [JSON.stringify(was)]); }

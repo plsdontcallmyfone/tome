@@ -61,6 +61,12 @@ const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
  * The Hyperliquid network of an order or a prepared payload: the testnet, or mainnet only while hl.mainnet_enabled is
  * on (owner 2026-11-29, capped). Anything else is refused. The relay to mainnet also needs HL_ALLOW_MAINNET=1.
  */
+/** The network for a CLOSE: testnet or mainnet whatever the switch says, so an open position can always be closed. */
+function hlCloseNet(network: unknown): Network {
+  if (network === "testnet" || network === "mainnet") return network;
+  throw new Error("tome trades on the Hyperliquid testnet only for now");
+}
+
 async function hlNet(network: unknown): Promise<Network> {
   const net = (network ?? (await config<Network>("hl.network"))) as Network;
   if (net === "testnet") return "testnet";
@@ -208,7 +214,7 @@ async function openRows(row: any): Promise<any[]> {
 
 async function prepareHlClose(row: any, open: any[], expiresAt: string, venue: HlVenue): Promise<Prepared> {
   const p0 = open[0];
-  const net = await hlNet(p0.network);
+  const net = hlCloseNet(p0.network);
   const acct = await signerFor(p0.account_id);
   const info = venue.info(net);
   const m = await loadPerpMarket(info, p0.market);
@@ -247,7 +253,7 @@ export interface CloseOutcome { ok: boolean; notes: string[] }
 
 async function submitHlClose(row: any, p: Prepared, body: SubmitBody, onSend: () => void, venue: HlVenue): Promise<CloseOutcome> {
   const s = p.sign as HlSign, c = p.ctx, reason = String(row.order.reason ?? "closed early");
-  const net = await hlNet(s.network);
+  const net = hlCloseNet(s.network);
   const acct = await signerFor(c.accountId);
   if (String(acct.key_address).toLowerCase() !== s.keyAddress) throw new Error("the key on this account changed since the close was prepared");
   onSend();

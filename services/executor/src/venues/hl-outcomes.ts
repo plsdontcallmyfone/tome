@@ -363,7 +363,7 @@ async function openRows(row: any): Promise<any[]> {
 
 async function prepareClose(row: any, open: any[], expiresAt: string): Promise<PluginPrepared | { done: string[] }> {
   const p0 = open[0], reason = String(row.order.reason ?? "closed early");
-  const net = await tradeNet(p0.network);
+  const net = outcomeNet(p0.network);  // a close always goes: the switch stops new risk, it never traps an open position
   if (open.some((p) => outcomeNet(p.network) !== net)) throw new Error("these positions are on different networks: close them one at a time");
   const acct = await signer(p0.account_id);
   const { outcome, side } = parse(p0.market);
@@ -428,7 +428,7 @@ async function applyClose(p: any, px: number, take: number, reason: string): Pro
 
 async function submitClose(row: any, p: PluginPrepared, body: PluginSubmit, onSend: () => void): Promise<{ ok: boolean; notes: string[] }> {
   const s = p.sign as unknown as OutcomeSign, c = p.ctx, reason = String(row.order.reason ?? "closed early");
-  const net = await tradeNet(s.network);
+  const net = outcomeNet(s.network);  // a close always goes: the switch stops new risk, it never traps an open position
   const acct = await signer(c.accountId);
   if (String(acct.key_address).toLowerCase() !== s.keyAddress) throw new Error("the key on this account changed since the close was prepared");
   onSend();
