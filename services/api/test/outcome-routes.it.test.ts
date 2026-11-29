@@ -39,3 +39,20 @@ test("search and detail", async () => {
   expect(missing.body.error).toMatch(/no outcome market/);
   await expect(call("/api/outcomes/search?limit=0")).rejects.toThrow(); // a bad query is a validation error (the server answers 400)
 });
+
+test("network: testnet by default, mainnet reads the REAL mainnet (read only), anything else is refused", async () => {
+  const t = await call("/api/outcomes/search?q=btc&limit=5&network=testnet");
+  expect(t.body.markets.map((m: any) => [m.id, m.network])).toEqual([[9001, "testnet"]]);
+  await expect(call("/api/outcomes/search?q=btc&network=devnet")).rejects.toThrow();
+  // TOME_HL_API_URL redirects only the testnet, so this is Hyperliquid mainnet's public info API
+  const m = await call("/api/outcomes/search?q=BTC&limit=5&network=mainnet");
+  expect(m.code).toBe(200);
+  expect(m.body.markets.length).toBeGreaterThan(0);
+  for (const x of m.body.markets) {
+    expect(x.network).toBe("mainnet");
+    expect(typeof x.sides[0].mid === "number" || typeof x.sides[1].mid === "number").toBe(true);
+  }
+  const d = await call(`/api/outcomes/${m.body.markets[0].id}?network=mainnet`);
+  expect(d.code).toBe(200);
+  expect(d.body).toMatchObject({ id: m.body.markets[0].id, network: "mainnet", open: true });
+}, 60_000);
