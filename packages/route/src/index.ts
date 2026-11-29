@@ -65,3 +65,6 @@ export async function quote(providers: RouteProvider[], order: RouteOrder): Prom
   }
   return { best: pickBest(routes), routes, errors };
 }
+
+// uniswap-v3 (EVM testnets, lane 2c)
+export * from "./uniswap.ts";
