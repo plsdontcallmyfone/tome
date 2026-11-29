@@ -394,3 +394,21 @@ test("without when nothing changed: both actions are asked together when every t
   expect((await requests(s.id)).length).toBe(2);
   await killStrategy(s.id, userId);
 }, 60_000);
+
+test("a strategy close asks once per market and side, never one order across markets", async () => {
+  // a strategy that holds three practice positions (ETH long, BTC long, BTC short) and fires a close
+  const close = { id: "c", venue: "hyperliquid", kind: "close", market: "SOL", size: { usd: 20 }, label: "Close everything" };
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft({ name: "closer", actions: [close] }))]);
+  const acct = await one<{ id: string }>(
+    "insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet','practice') on conflict (user_id, venue, network, address) do update set address = excluded.address returning id", [userId]);
+  for (const [market, side] of [["ETH", "long"], ["BTC", "long"], ["BTC", "short"]]) {
+    await q("insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, margin_usd) values ($1,$2,'practice','hyperliquid',$3,$4,100,0.1,10)", [s.id, acct!.id, market, side]);
+  }
+  await tickStrategy(s, notify);
+  const asked = (await requests(s.id)).filter((r) => r.kind === "close");
+  // the action's own market (SOL) is not held, so it closes everything held: three groups, three requests
+  expect(asked).toHaveLength(3);
+  const groups = asked.map((r) => `${r.order.market}:${r.order.side}`).sort();
+  expect(groups).toEqual(["BTC:long", "BTC:short", "ETH:long"]);
+  for (const r of asked) expect(r.order.position_ids).toHaveLength(1);
+});

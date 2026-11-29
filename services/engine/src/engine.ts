@@ -169,12 +169,19 @@ async function act(s: any, draft: StrategyDraft, action: Action, plan: string, f
     } else if (action.kind === "open" || action.kind === "buy") {
       await requestTrade({ userId: s.user_id, source: "strategy", strategyId: s.id, chatId: s.chat_id ?? undefined, mode: s.mode, action, limits: draft.limits, plan, meta: { name: draft.name, fire } }, { notify });
     } else {
-      // a close the strategy decides on is not a stop or a target, so it asks too
-      const held = await q<{ id: string }>(
-        "select id from positions where strategy_id = $1 and closed_at is null and venue = $2 and ($3::text is null or market = $3)",
-        [s.id, action.venue, action.venue === "solana" ? action.market : null],
+      // a close the strategy decides on is not a stop or a target, so it asks too. It closes the action's own
+      // market when the strategy holds it, otherwise everything the strategy holds on that venue; either way one
+      // request per market and side, because one reduce-only order can only close one market in one direction.
+      const held = await q<{ id: string; market: string; side: string }>(
+        "select id, market, side from positions where strategy_id = $1 and closed_at is null and venue = $2 order by opened_at",
+        [s.id, action.venue],
       );
-      await requestClose({ userId: s.user_id, source: "strategy", strategyId: s.id, positionIds: held.map((p) => p.id), reason: action.label, plan, actionId: action.id, meta: { name: draft.name, fire } }, { notify });
+      const own = held.filter((p) => p.market === action.market);
+      const groups = new Map<string, string[]>();
+      for (const p of own.length ? own : held) groups.set(`${p.market}:${p.side}`, [...(groups.get(`${p.market}:${p.side}`) ?? []), p.id]);
+      for (const [key, ids] of groups) {
+        await requestClose({ userId: s.user_id, source: "strategy", strategyId: s.id, positionIds: ids, reason: action.label, plan, actionId: groups.size > 1 ? `${action.id}:${key}` : action.id, meta: { name: draft.name, fire } }, { notify });
+      }
     }
   } catch (err) {
     const msg = (err as Error).message;
