@@ -32,7 +32,11 @@ export const NETWORKS: Record<KeyKind, { id: string; label: string }[]> = {
     { id: 'evm:sepolia', label: 'Sepolia' },
     { id: 'evm:base-sepolia', label: 'Base Sepolia' },
   ],
-  sol_pk: [{ id: 'solana:devnet', label: 'Solana devnet' }],
+  // mainnet is accepted by tome only while the owner's switch is on (small capped swaps); the server refuses otherwise
+  sol_pk: [
+    { id: 'solana:devnet', label: 'Solana devnet' },
+    { id: 'solana:mainnet', label: 'Solana mainnet (real money, small capped swaps)' },
+  ],
 };
 
 export const short = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
@@ -301,8 +305,12 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
         const k = find(String(sign.keyAddress));
         if (!k) throw new Error('This device does not hold the key for this trade.');
         if (sign.venue === 'solana') {
+          // the key of this trade's network: a devnet key with the same address never signs a mainnet swap
+          const net = String(sign.network ?? 'devnet');
+          const sk = keys.find(x => x.kind === 'sol_pk' && x.network === `solana:${net}` && same(x.address, String(sign.keyAddress)));
+          if (!sk) throw new Error(`This device does not hold a Solana ${net} key for this trade.`);
           return {
-            signedTxBase64: await vault.signSolanaTx({ keyId: k.id, txBase64: sign.txBase64 }),
+            signedTxBase64: await vault.signSolanaTx({ keyId: sk.id, txBase64: sign.txBase64, network: net }),
           };
         }
         if (sign.venue === 'evm') {

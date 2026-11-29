@@ -98,6 +98,8 @@ export interface SignHlActionInput {
 export interface SignSolanaTxInput {
   keyId: string;
   txBase64: string;
+  /** "devnet" or "mainnet": when given, it must be the network the key was imported for (solana:<network>) */
+  network?: string;
 }
 
 export interface SignEvmTxInput {
@@ -729,6 +731,10 @@ export function createVault(storage: VaultStorage, opts: VaultOptions = {}): Vau
         const s = unlocked();
         const { record, secret } = findRecord(s, input.keyId);
         if (record.kind !== "sol_pk") throw new VaultError("bad_input", "This key cannot sign for Solana.");
+        // a key signs only for the network it was imported for: a devnet key never signs a mainnet swap
+        if (input.network !== undefined && record.network !== `solana:${input.network}`) {
+          throw new VaultError("bad_input", `This key was added for ${record.network}, not solana:${input.network}, so it did not sign.`);
+        }
         let signed: Bytes | null;
         try {
           signed = signSolanaTxBytes(fromBase64(input.txBase64), secret);

@@ -171,3 +171,16 @@ describe("signSolanaTx refuses", () => {
     expect(await codeOf(vault.signSolanaTx({ keyId: "nope", txBase64: b64 }))).toBe("not_found");
   });
 });
+
+test("a Solana key signs only for the network it was imported for", async () => {
+  const { Keypair, SystemProgram, Transaction, PublicKey } = await import("@solana/web3.js");
+  const { vault } = await newVault();
+  const sol = newSolKey();
+  const key = await vault.importKey({ kind: "sol_pk", secret: sol.base58, label: "devnet key", network: "solana:devnet" });
+  const kp: InstanceType<typeof Keypair> = sol.keypair;
+  const tx = new Transaction({ feePayer: kp.publicKey, recentBlockhash: new PublicKey(new Uint8Array(32).fill(7)).toBase58() })
+    .add(SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: kp.publicKey, lamports: 1 }));
+  const b64 = Buffer.from(tx.serialize({ requireAllSignatures: false, verifySignatures: false })).toString("base64");
+  await expect(vault.signSolanaTx({ keyId: key.id, txBase64: b64, network: "mainnet" })).rejects.toThrow(/solana:devnet, not solana:mainnet/);
+  expect(await vault.signSolanaTx({ keyId: key.id, txBase64: b64, network: "devnet" })).toMatch(/^[A-Za-z0-9+/=]+$/);
+});

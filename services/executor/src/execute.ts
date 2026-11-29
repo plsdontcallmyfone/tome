@@ -78,6 +78,7 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
   if (plugin) {
     if (x.mode === "live") return { ok: false, status: "rejected", detail: `a live order is signed on your device: ${NEEDS_DEVICE}` };
     if (a.kind === "close" || a.kind === "sell") return closeStrategyPositions(x, a.label);
+    x.onSend?.(); // a practice fill has no network leg: the order "leaves" now, so approve latency is measured
     return plugin.executePractice({ userId: x.userId, strategyId: x.strategyId, action: a, limits: x.limits });
   }
   if (a.venue === "solana") return executeSol(x);
