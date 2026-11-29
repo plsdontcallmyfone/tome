@@ -124,15 +124,25 @@ export function parseBuild(j: any): JupBuild {
   return { ...j, cleanupInstruction: j.cleanupInstruction ?? null, tipInstruction: j.tipInstruction ?? null, priceImpactPct: String(j.priceImpactPct ?? "0") } as JupBuild;
 }
 
+/**
+ * Byte budgets asked of /build (`maxBytes`, which counts Jupiter's own swap only): tome adds a compute unit limit
+ * instruction (about 8 bytes) to what Jupiter sizes, so the first ask leaves a little room and the second more.
+ * A Solana transaction is at most 1232 bytes.
+ */
+export const BUILD_MAX_BYTES = [1200, 1100] as const;
+
 /** Ask Jupiter for a route and its instructions (ExactIn). Nothing is signed or sent. */
-export async function buildSwap(p: BuildParams): Promise<JupBuild> {
+export async function buildSwap(p: BuildParams & { maxBytes?: number }): Promise<JupBuild> {
   const fee = p.platformFeeBps && p.platformFeeBps > 0 && p.feeAccount ? { platformFeeBps: p.platformFeeBps, feeAccount: p.feeAccount } : {};
   const j = await jupGet("/swap/v2/build", {
     inputMint: p.inputMint, outputMint: p.outputMint, amount: String(p.amount), taker: p.taker, slippageBps: p.slippageBps,
-    transactionVersion: "0", ...fee,
+    transactionVersion: "0", maxBytes: p.maxBytes ?? BUILD_MAX_BYTES[0], ...fee,
   });
   return parseBuild(j);
 }
+
+/** True when compileSwap refused a route for its size; the caller asks again with a smaller byte budget. */
+export const isTooBig = (e: unknown) => /does not fit in one Solana transaction/.test((e as Error)?.message ?? "");
 
 /** A /build answer as a route (amounts in base units). Jupiter's outAmount is what the taker receives. */
 export function routeOf(b: JupBuild): Route {
@@ -267,7 +277,8 @@ export function compileSwap(b: JupBuild, feePayer: string, o: { cuLimit: number;
   const blockhash = blockhashOf(b);
   const msg = new TransactionMessage({ payerKey: new PublicKey(feePayer), recentBlockhash: blockhash, instructions: ixs }).compileToV0Message(lookupTables(b));
   const tx = new VersionedTransaction(msg);
-  const bytes = tx.serialize();
+  let bytes: Uint8Array;
+  try { bytes = tx.serialize(); } catch { throw new Error("Jupiter's route does not fit in one Solana transaction"); }
   if (bytes.length > 1232) throw new Error("Jupiter's route does not fit in one Solana transaction");
   return { message: msg.serialize(), txBase64: Buffer.from(bytes).toString("base64"), blockhash, lastValidBlockHeight: b.blockhashWithMetadata.lastValidBlockHeight, cuLimit, cuPrice };
 }

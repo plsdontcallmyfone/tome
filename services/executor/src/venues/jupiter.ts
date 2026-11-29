@@ -18,7 +18,7 @@ import { Connection, PublicKey, VersionedTransaction } from "@solana/web3.js";
 import { one, q, config } from "@tome/db";
 import type { Action, Limits } from "@tome/core";
 import {
-  MAX_CU_LIMIT, QUOTE_TAKER, SOL_MINT, USDC_MINT, buildSwap, checkSignedV0, compileSwap, isMint, prices, routeOf, rugChecks,
+  BUILD_MAX_BYTES, MAX_CU_LIMIT, QUOTE_TAKER, isTooBig, SOL_MINT, USDC_MINT, buildSwap, checkSignedV0, compileSwap, isMint, prices, routeOf, rugChecks,
   searchTokens as jupSearch, tokenByMint, type JupBuild, type Safety, type SafetyThresholds,
 } from "@tome/route/jupiter";
 import type { ExecResult } from "../execute.ts";
@@ -269,7 +269,7 @@ async function cuLimitFor(c: Connection, b: JupBuild, payer: string, maxCuPrice:
     if (sim.value.err || !used) return { cuLimit: fallback, simErr: sim.value.err ? JSON.stringify(sim.value.err) : "no units reported", simUnits: used };
     return { cuLimit: Math.min(MAX_CU_LIMIT, Math.ceil(used * 1.2)), simErr: null, simUnits: used };
   } catch (e) {
-    if (/refused Jupiter's route/.test((e as Error).message)) throw e;
+    if (/refused Jupiter's route/.test((e as Error).message) || isTooBig(e)) throw e;
     return { cuLimit: fallback, simErr: (e as Error).message.slice(0, 200), simUnits: null };
   }
 }
@@ -291,6 +291,15 @@ async function compileFor(c: Connection, b: JupBuild, payer: string) {
   const priorityLamports = (compiled.cuPrice * BigInt(compiled.cuLimit)) / 1_000_000n;
   const opensAccounts = b.setupInstructions.some((i) => i.programId === "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
   return { compiled, cu, priorityLamports, opensAccounts };
+}
+
+/** A fresh route for this wallet, compiled; asked again with a smaller byte budget when it does not fit one transaction. */
+async function routeFor(c: Connection, p: Parameters<typeof buildSwap>[0], payer: string) {
+  for (const maxBytes of BUILD_MAX_BYTES) {
+    const b = await freshBuild(c, { ...p, maxBytes });
+    try { return { b, ...(await compileFor(c, b, payer)) }; } catch (e) { if (!isTooBig(e)) throw e; }
+  }
+  throw new Error("Jupiter could not find a route for this swap that fits in one Solana transaction; try again shortly");
 }
 
 // ---------------------------------------------------------------------------------------------- plugin
@@ -407,8 +416,7 @@ async function prepareOpen(row: any, _fresh: number, expiresAt: string): Promise
   const haveSol = payMint === SOL_MINT ? held : lamports!;
   if (payMint !== SOL_MINT && held < amountIn) throw new Error(`this Solana key holds ${num(units(held, pp.decimals))} USDC; the trade needs ${num(units(amountIn, pp.decimals))} USDC`);
   if (haveSol < needSol) throw new Error(`this Solana key holds ${sol(haveSol)} SOL; the trade needs ${payMint === SOL_MINT ? `${sol(amountIn)} SOL plus ` : ""}${sol(BigInt(reserve))} SOL kept for fees and token accounts`);
-  const b = await freshBuild(c, { inputMint: payMint, outputMint: a.market, amount: amountIn, taker: wallet, slippageBps: slip, platformFeeBps: fee.bps, feeAccount: fee.account });
-  const { compiled, cu, priorityLamports, opensAccounts } = await compileFor(c, b, wallet);
+  const { b, compiled, cu, priorityLamports, opensAccounts } = await routeFor(c, { inputMint: payMint, outputMint: a.market, amount: amountIn, taker: wallet, slippageBps: slip, platformFeeBps: fee.bps, feeAccount: fee.account }, wallet);
   const tokens = units(b.outAmount, tp.decimals), least = units(b.otherAmountThreshold, tp.decimals);
   const routePx = usd / tokens;
   const ex = exitPrices(routePx, "long", 1, a.stopPct, a.targetPct);
@@ -453,8 +461,7 @@ async function prepareClose(row: any, open: any[], expiresAt: string): Promise<P
     await q("update positions set closed_at = now() where id = any($1::uuid[]) and closed_at is null", [open.map((p) => p.id)]);
     return { done: [`closed ${name} (${reason}): the tokens are no longer in the wallet, so no sale was made`] };
   }
-  const b = await freshBuild(c, { inputMint: mint, outputMint: SOL_MINT, amount: raw, taker: wallet, slippageBps: slip, platformFeeBps: fee.bps, feeAccount: fee.account });
-  const { compiled, cu, priorityLamports } = await compileFor(c, b, wallet);
+  const { b, compiled, cu, priorityLamports } = await routeFor(c, { inputMint: mint, outputMint: SOL_MINT, amount: raw, taker: wallet, slippageBps: slip, platformFeeBps: fee.bps, feeAccount: fee.account }, wallet);
   const sign = { venue: "solana", network: "mainnet", keyAddress: wallet, txBase64: compiled.txBase64, expiresAt, lastValidBlockHeight: compiled.lastValidBlockHeight };
   const summary = [
     `Solana MAINNET, real money: sell ${num(units(raw, tp.decimals))} of ${name} for about ${sol(BigInt(b.outAmount))} SOL ($${num(units(b.outAmount, 9) * sp.usdPrice)}).`,

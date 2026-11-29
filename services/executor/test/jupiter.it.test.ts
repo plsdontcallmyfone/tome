@@ -29,22 +29,23 @@ import {
 const TSLAX = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
 const FAKE_TSLAX = "VPaSTFs8qhdYM1vtYVQrmTtaMe4ZGMDuhzoxiKspump"; // "TSLAx Tesla xStock", unverified, flagged by Jupiter
 /**
- * A wallet that holds SOL and trades TSLAx: the fee payer of a recent successful TSLAx transaction with at least
- * 0.1 SOL and a plain system account. Address only; used to show a prepared swap would execute. (An exchange hot
- * wallet was tried first and failed in simulation: one of its token accounts on the route is frozen.)
+ * A wallet that holds SOL and TSLAx: among the owners of the largest TSLAx token accounts, the first plain system
+ * account with at least 0.1 SOL (three RPC reads). Address only; used to show a prepared swap would execute. (An
+ * exchange hot wallet was tried first and failed in simulation: one of its token accounts on the route is frozen.)
  */
 async function fundedWallet(): Promise<string> {
   const c = jupiterDeps.rpc();
-  const sigs = await c.getSignaturesForAddress(new PublicKey(TSLAX), { limit: 25 }, "confirmed");
-  for (const s of sigs) {
-    if (s.err) continue;
-    const tx = await c.getTransaction(s.signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => null);
-    const payer = tx?.transaction.message.staticAccountKeys[0];
-    if (!payer) continue;
-    const info = await c.getAccountInfo(payer, "confirmed");
-    if (info && info.owner.toBase58() === "11111111111111111111111111111111" && info.data.length === 0 && info.lamports >= 100_000_000) return payer.toBase58();
-  }
-  throw new Error("no funded TSLAx trader found in recent transactions");
+  const plain = (x: any) => x && x.owner.toBase58() === "11111111111111111111111111111111" && x.data.length === 0 && x.lamports >= 100_000_000;
+  // a TSLAx trader found this way on 2026-11-29; used while it still qualifies (one read), else look again
+  const known = new PublicKey("Hasda78TSaT9bjiPxDBvP4GpohFpP3TDTaJEcCYK5kyN");
+  if (plain(await c.getAccountInfo(known, "confirmed"))) return known.toBase58();
+  const largest = await c.getTokenLargestAccounts(new PublicKey(TSLAX), "confirmed");
+  const accts = await c.getMultipleParsedAccounts(largest.value.map((a) => a.address), { commitment: "confirmed" });
+  const owners = [...new Set(accts.value.map((a: any) => a?.data?.parsed?.info?.owner).filter(Boolean))].map((o) => new PublicKey(o as string));
+  const infos = await c.getMultipleAccountsInfo(owners, "confirmed");
+  const i = infos.findIndex((x) => x && x.owner.toBase58() === "11111111111111111111111111111111" && x.data.length === 0 && x.lamports >= 100_000_000);
+  if (i < 0) throw new Error("no funded TSLAx holder found among the largest accounts");
+  return owners[i]!.toBase58();
 }
 const limits: Limits = { budgetUsd: 20, maxPerTradeUsd: 10, maxLeverage: 1, maxRuns: 1 };
 const realBalance = jupiterDeps.balance;
