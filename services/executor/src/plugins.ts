@@ -4,7 +4,9 @@ import { registerVenue } from "./venues.ts";
 // 2a Hyperliquid outcome markets
 import { hlOutcomes } from "./venues/hl-outcomes.ts"; registerVenue(hlOutcomes);
 export { findOutcomes, outcomeDetail, settleOutcomePositions, startOutcomeSettleLoop, OUTCOME_EXITS_NOTICE, type OutcomeCard, type OutcomeDetail, type SettledPosition } from "./venues/hl-outcomes.ts";
-// 2b Solana mainnet through Jupiter: import { jupiter } from "./venues/jupiter.ts"; registerVenue(jupiter);
+// 2b Solana mainnet through Jupiter
+import { jupiter } from "./venues/jupiter.ts"; registerVenue(jupiter);
+export { searchTokens, tokenSafety, jupQuote, mainnetCaps, checkMainnetCaps, jupiterDeps, payOf, fillFromTx, type JupQuote, type JupiterDeps, type PayToken } from "./venues/jupiter.ts";
 // 2c EVM testnets through Uniswap
 import { uniswap } from "./venues/uniswap.ts"; registerVenue(uniswap);
 export { evmQuote, evmTokens, evmNet, evmBuyQuote, evmSellQuote, setEvmEthUsd, ALLOWED_CHAINS as EVM_ALLOWED_CHAINS, EVM_EXITS_NOTICE, type EvmSign, type EvmTx } from "./venues/uniswap.ts";

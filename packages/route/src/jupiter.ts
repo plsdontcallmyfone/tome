@@ -45,7 +45,11 @@ const apiKey = () => process.env.JUPITER_API_KEY || null;
 let chain: Promise<unknown> = Promise.resolve();
 let lastAt = 0;
 
-/** One GET to Jupiter, spaced out when there is no key (keyless is about 0.5 requests a second), retried once on 429. */
+/**
+ * One GET to Jupiter. Keyless calls are spaced out (keyless is 0.5 requests a second, 30 a minute in a sliding
+ * window, https://developers.jup.ag/docs/portal/rate-limits); a 429 waits until x-ratelimit-reset (at most 20 s)
+ * and tries again, twice at most.
+ */
 export async function jupGet<T = any>(path: string, params: Record<string, string | number | boolean | undefined | null>): Promise<T> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
@@ -58,7 +62,12 @@ export async function jupGet<T = any>(path: string, params: Record<string, strin
       lastAt = Date.now();
       const key = apiKey();
       const res = await fetch(url, { headers: key ? { "x-api-key": key } : {}, signal: AbortSignal.timeout(15_000) });
-      if (res.status === 429 && attempt === 0) { await new Promise((r) => setTimeout(r, 2500)); continue; }
+      if (res.status === 429 && attempt < 2) {
+        const reset = Number(res.headers.get("x-ratelimit-reset"));
+        const ms = Number.isFinite(reset) && reset > 0 ? reset * 1000 - Date.now() + 250 : 3000;
+        await new Promise((r) => setTimeout(r, Math.min(20_000, Math.max(1000, ms))));
+        continue;
+      }
       const text = await res.text();
       let body: any = null;
       try { body = JSON.parse(text); } catch { /* not json */ }
