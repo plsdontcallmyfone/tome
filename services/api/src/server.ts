@@ -7,6 +7,7 @@ import { z } from "zod";
 import { StrategyDraft, StrategyMode } from "@tome/core";
 import { q, one } from "@tome/db";
 import { startEngine, killStrategy, type Notify } from "@tome/engine";
+import { startOutcomeSettleLoop } from "@tome/executor";
 import { authenticate, PRIVY_APP_ID, type Caller } from "./auth.ts";
 import { accessRoutes, accessPublic } from "./access-routes.ts";
 import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
@@ -16,6 +17,7 @@ import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
 import { limitsRoutes } from "./limits-routes.ts";
 import { tradeRoutes } from "./trade-routes.ts";
+import { outcomeRoutes } from "./outcome-routes.ts";
 import { strategyRoutes } from "./strategy-routes.ts";
 import { dataWidgetRoutes } from "./widget-data.ts";
 import { tradeWidgetRoutes, WATCH_ALERTS_ONLY } from "./widget-trade.ts";
@@ -193,6 +195,7 @@ const routes: [string, RegExp, Handler][] = [
   ...solRoutes(json, body),
   ...limitsRoutes(json, body, notify),
   ...tradeRoutes(json, body, notify),
+  ...outcomeRoutes(json, body),
   ...strategyRoutes(json, body),
   ...dataWidgetRoutes(json, body, notify),
   ...tradeWidgetRoutes(json, body, notify),
@@ -265,6 +268,8 @@ void applyAdminEnv().catch((e) => console.error(`[admin] ${(e as Error).message}
 // the live price feed serves the engine and the approve path of trade requests (no REST wait on approve)
 if (process.env.TOME_ENGINE !== "0" || process.env.TOME_LIVE === "1") market.startLive();
 if (process.env.TOME_ENGINE !== "0") startEngine(notify);
+// prediction market positions close at their settlement price once Hyperliquid settles them (runs with the engine)
+if (process.env.TOME_ENGINE !== "0") startOutcomeSettleLoop({ notify });
 if (process.env.TOME_IDEAS !== "0") startIdeaLoops();
 if (process.env.TOME_COACH !== "0") startCoachLoops(notify);
 if (process.env.TOME_TELEGRAM !== "0") startTelegram();

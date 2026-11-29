@@ -14,6 +14,7 @@ export function CardView({ card }: { card: Card }) {
     case "signal": return <SignalReading data={card.data} />;
     case "strategy": return <Strategy id={card.data.id} initial={card.data.draft} />;
     case "ideas": return <IdeasFound data={card.data} />;
+    case "outcomes": return <Outcomes data={card.data} />;
     case "idea": return <IdeaSaved data={card.data} />;
     case "rules": return <RulesProposal data={card.data} />;
     case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} />;
@@ -101,6 +102,32 @@ function IdeasFound({ data }: { data: any }) {
           <span className="grow" style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 600 }}>{r.title ?? "Untitled"}</span><span className="faint small">{r.yours ? "You" : r.author}, {r.direction}{r.resolved ? ", resolved" : r.newIdea ? ", new" : ""}</span></span>
           <strong className="num">{r.score !== null ? Math.round(r.score) : ""}</strong>
         </a>
+      ))}
+    </div>
+  );
+}
+
+/** Hyperliquid prediction markets found for a query: each side's price is the market's own mid (0 to 1, shown in cents). */
+function Outcomes({ data }: { data: any }) {
+  const rows: any[] = data?.markets ?? [];
+  const cents = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? `${+(v * 100).toPrecision(3)}¢` : "no price");
+  const when = (iso: unknown) => (typeof iso === "string" ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null);
+  const vol = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? `$${Math.round(v).toLocaleString()} traded today` : null);
+  return (
+    <div className="card">
+      <div className="card-h"><span className="card-t grow">Prediction markets</span><span className="faint small">Hyperliquid {data?.network ?? "testnet"}, {rows.length} found</span></div>
+      {rows.length === 0 ? <div className="card-b faint small">No open prediction market matches this yet.</div> : rows.map((m) => (
+        <div key={m.id} className="strip-row" style={{ alignItems: "flex-start", gap: 10 }}>
+          <span className="grow" style={{ minWidth: 0 }}>
+            <span style={{ display: "block", fontWeight: 550 }}>{m.question}</span>
+            <span className="faint small">{[when(m.expiry) ? `ends ${when(m.expiry)}` : "no end date", vol(m.dayVolumeUsd)].filter(Boolean).join(", ")}</span>
+          </span>
+          <span className="row" style={{ gap: 6, flex: "none" }}>
+            {(m.sides ?? []).map((sd: any) => (
+              <span key={sd.market} className="chip" title={sd.market}>{sd.name} {cents(sd.mid ?? sd.mark)}</span>
+            ))}
+          </span>
+        </div>
       ))}
     </div>
   );

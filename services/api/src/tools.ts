@@ -9,7 +9,7 @@ import { market, readSignal } from "@tome/signals";
 import { manifest } from "@tome/model";
 import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
 import { myTrading, flagsFor, proposeRules, SetRulesInput, researchTicker } from "@tome/coach-service";
-import { requestTrade, requestClose, LimitError } from "@tome/executor";
+import { requestTrade, requestClose, LimitError, findOutcomes } from "@tome/executor";
 import type { Action, Limits } from "@tome/core";
 import { checkDraft, saveRevision, StrategyEditError } from "./strategy-routes.ts";
 import { closeOwnPosition } from "./trade-routes.ts";
@@ -64,6 +64,11 @@ const TradeInput = z.object({
   targetPct: z.number().positive().optional().describe("gain on the position that closes it; pre-approved with the trade"),
   mode: z.enum(["practice", "live"]).describe("practice = pretend money at real prices (the default unless the user asked for live)"),
   plan: z.string().min(10).max(400).describe("your plan in at most two short sentences: why this trade, and what closes it"),
+});
+
+const FindOutcomesInput = z.object({
+  query: z.string().min(1).max(120).describe("plain words for the question, e.g. 'BTC above', 'CPI', 'ceasefire', 'Chiefs'"),
+  limit: z.number().int().min(1).max(12).optional(),
 });
 
 const CloseInput = z.object({
@@ -146,6 +151,12 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
       "Ask the user to approve one trade now (not a strategy with triggers). Nothing is placed by this call: the user sees a card with the order, the price, the stop and target and your plan, and presses Approve or Reject. On approve tome places it at once with no further thinking. The request expires if unanswered. Call it once, after you have decided; your turn ends when it returns.",
     input_schema: schema(TradeInput),
     eager_input_streaming: true,
+  },
+  {
+    name: "find_outcomes",
+    description:
+      "Find Hyperliquid prediction markets (yes/no questions on prices, data releases, sports, events) that match a view. Returns open markets with each side's price (0 to 1 = the market's probability) and the market id to trade: outcome:<id>:yes or outcome:<id>:no with propose_trade (venue hyperliquid, side long). Use it when a view is about whether something happens by a date; compare it with perps or spot before recommending it. Testnet only for now.",
+    input_schema: schema(FindOutcomesInput),
   },
   {
     name: "close_position",
@@ -247,6 +258,19 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
         };
       } catch (e) {
         return { result: { error: (e as Error).message, limit: e instanceof LimitError ? e.scope : undefined, note: "No request was made and nothing traded. Tell the user why in one sentence." }, isError: true };
+      }
+    }
+    case "find_outcomes": {
+      const p = FindOutcomesInput.safeParse(input);
+      if (!p.success) return { result: { error: "invalid search" }, isError: true };
+      try {
+        const markets = await findOutcomes(p.data.query, { network: "testnet", limit: p.data.limit ?? 6 });
+        return {
+          result: { markets: markets.map((m) => ({ id: m.id, question: m.question, expiry: m.expiry, sides: m.sides.map((s) => ({ market: s.market, name: s.name, price: s.mid ?? s.mark })), dayVolumeUsd: m.dayVolumeUsd })) },
+          card: { kind: "outcomes", data: { network: "testnet", markets } },
+        };
+      } catch (e) {
+        return { result: { error: (e as Error).message }, isError: true };
       }
     }
     case "close_position": {
