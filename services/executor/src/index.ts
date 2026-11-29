@@ -8,3 +8,4 @@ export * from "./live-account.ts";
 export * from "./sign.ts";
 export * from "./reconcile.ts";
 export * from "./venues.ts";
+export * from "./plugins.ts";

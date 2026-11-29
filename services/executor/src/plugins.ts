@@ -1,0 +1,7 @@
+// Where venue plugins register (venues.ts). One line per plugin; each lane owns only its own line.
+// Importing @tome/executor runs this, so every plugin is in place before any request is made.
+import { registerVenue } from "./venues.ts";
+// 2a Hyperliquid outcome markets:   import { hlOutcomes } from "./venues/hl-outcomes.ts"; registerVenue(hlOutcomes);
+// 2b Solana mainnet through Jupiter: import { jupiter } from "./venues/jupiter.ts"; registerVenue(jupiter);
+// 2c EVM testnets through Uniswap:  import { uniswap } from "./venues/uniswap.ts"; registerVenue(uniswap);
+export { registerVenue };

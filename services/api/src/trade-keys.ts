@@ -27,30 +27,53 @@ export type KeyKind = "hl_api" | "evm_pk" | "sol_pk";
 export type KeyLocation = "extension" | "web";
 export const KIND_NAME: Record<KeyKind, string> = { hl_api: "Hyperliquid API key", evm_pk: "EVM private key", sol_pk: "Solana private key" };
 
-/** Every network a signer can be registered for today. All are testnets; config keys.allowed_networks can only narrow this. */
-const TESTNETS: Record<string, { kinds: KeyKind[]; name: string; account: { venue: "hyperliquid" | "solana"; network: "testnet" | "devnet" } | null }> = {
+/**
+ * Every network a signer can be registered for. All are testnets except Solana mainnet, which the owner allowed
+ * on 2026-11-29 for small capped swaps through Jupiter, and only while config sol.mainnet_enabled is true (the
+ * per-trade and daily caps are sol.mainnet_max_trade_usd and sol.mainnet_max_daily_usd, enforced by the executor).
+ * Config keys.allowed_networks can only narrow this list.
+ */
+const NETWORKS: Record<string, { kinds: KeyKind[]; name: string; account: { venue: "hyperliquid" | "solana" | "evm"; network: string } | null; mainnet?: true }> = {
   "hyperliquid:testnet": { kinds: ["hl_api", "evm_pk"], name: "Hyperliquid testnet", account: { venue: "hyperliquid", network: "testnet" } },
   "solana:devnet": { kinds: ["sol_pk"], name: "Solana devnet", account: { venue: "solana", network: "devnet" } },
-  // registered and switched only: on-chain EVM swaps are docs/KEYS.md N6
-  "evm:sepolia": { kinds: ["evm_pk"], name: "Sepolia", account: null },
-  "evm:base-sepolia": { kinds: ["evm_pk"], name: "Base Sepolia", account: null },
+  "solana:mainnet": { kinds: ["sol_pk"], name: "Solana mainnet (small capped swaps)", account: { venue: "solana", network: "mainnet" }, mainnet: true },
+  "evm:sepolia": { kinds: ["evm_pk"], name: "Sepolia", account: { venue: "evm", network: "sepolia" } },
+  "evm:base-sepolia": { kinds: ["evm_pk"], name: "Base Sepolia", account: { venue: "evm", network: "base-sepolia" } },
 };
+const TESTNETS = NETWORKS;
+
+/** Solana mainnet is open only while the owner's switch is on. */
+export async function solMainnetEnabled(): Promise<boolean> {
+  return (await config<boolean>("sol.mainnet_enabled").catch(() => false)) === true;
+}
 
 export class KeyRouteError extends Error {
   constructor(public code: number, message: string) { super(message); }
 }
 
-/** Testnets only, in code: a mainnet (or any network this file does not know) is refused even if config lists it. */
+/**
+ * Testnets only, in code: a mainnet (or any network this file does not know) is refused even if config lists it.
+ * The one exception is "solana:mainnet", which passes here and is then refused unless sol.mainnet_enabled is on
+ * (assertNetworkOpen).
+ */
 export function assertTestnet(network: string): void {
+  if (network === "solana:mainnet") return;
   if (/main/i.test(network) || /^(evm:(ethereum|base|arbitrum|optimism|polygon|bsc)|solana:mainnet-beta|hyperliquid:mainnet)$/i.test(network)) {
     throw new KeyRouteError(400, "Mainnet keys are not accepted. tome trades on testnets only for now.");
   }
   if (!TESTNETS[network]) throw new KeyRouteError(400, "That network is not one tome accepts keys for.");
 }
 
+/** A mainnet network passes only while its switch is on. */
+export async function assertNetworkOpen(network: string): Promise<void> {
+  assertTestnet(network);
+  if (NETWORKS[network]?.mainnet && !(await solMainnetEnabled())) throw new KeyRouteError(400, "Solana mainnet is switched off. tome trades on testnets only for now.");
+}
+
 async function allowedNetworks(): Promise<string[]> {
   const v = await config<unknown>("keys.allowed_networks");
-  return (Array.isArray(v) ? v.map(String) : []).filter((n) => TESTNETS[n] && !/main/i.test(n));
+  const open = await solMainnetEnabled();
+  return (Array.isArray(v) ? v.map(String) : []).filter((n) => NETWORKS[n] && (NETWORKS[n]!.mainnet ? open : !/main/i.test(n)));
 }
 
 /** The networks each kind of key may be registered for right now (what the vault's import form offers). */
@@ -213,7 +236,7 @@ export async function registerTradeKey(userId: string, raw: unknown, checks: HlC
   if (!parsed.success) throw new KeyRouteError(400, FIELD_ERR[String(parsed.error.issues[0]?.path[0])] ?? "The request could not be read.");
   const input = parsed.data;
 
-  assertTestnet(input.network);
+  await assertNetworkOpen(input.network);
   const net = TESTNETS[input.network]!;
   if (!(await allowedNetworks()).includes(input.network)) throw new KeyRouteError(400, `${net.name} is switched off for new keys right now.`);
   if (!net.kinds.includes(input.kind)) throw new KeyRouteError(400, `A ${KIND_NAME[input.kind]} cannot be used on ${net.name}.`);

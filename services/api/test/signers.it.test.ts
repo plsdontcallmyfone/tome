@@ -282,10 +282,10 @@ test("testnets only, a kind must fit its network, and the location must be named
   expect((await register(u, k, { location: undefined })).body.error).toBe("Say where the key is kept: extension or web.");
   expect((await register(u, k, { address: "0x1234" })).code).toBe(400);
   expect(await keysOf(u)).toBe(0);
-  // a network with no trade path yet: registered and switched, no account row
+  // an EVM testnet key trades through the evm venue (Uniswap v3): it gets its own account row
   const r = await register(u, k, { network: "evm:sepolia" });
-  expect(r.body.key).toMatchObject({ network: "evm:sepolia", trades: false });
-  expect(await acctOf(r.body.key.id)).toBeNull();
+  expect(r.body.key).toMatchObject({ network: "evm:sepolia", trades: true });
+  expect(await acctOf(r.body.key.id)).toMatchObject({ venue: "evm", network: "sepolia" });
 });
 
 test("a connected browser or an access key may list, register, switch and remove: nothing here is secret", async () => {
