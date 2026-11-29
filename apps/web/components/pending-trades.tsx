@@ -16,7 +16,7 @@ export function PendingTrades() {
   const panel = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
-    try { const r = await api<{ trades: Row[] }>("/api/trades?status=pending"); setRows(r.trades); } catch { /* signed out or the API is down: nothing to show */ }
+    try { const r = await api<{ trades: Row[] }>("/api/trades?status=waiting"); setRows(r.trades); } catch { /* signed out or the API is down: nothing to show */ }
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
   useEffect(() => { if (open) setShown((s) => [...new Set([...s, ...rows.map((r) => r.id)])]); }, [open, rows]);

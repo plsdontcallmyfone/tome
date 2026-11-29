@@ -676,11 +676,18 @@ export async function getTrade(id: string, userId: string): Promise<TradeView | 
   return tradeView(cur);
 }
 
-export async function listTrades(userId: string, o: { status?: TradeStatus; limit?: number } = {}): Promise<TradeView[]> {
+/**
+ * A user's requests, newest first. status "waiting" = everything that still needs the user: pending ones, and
+ * approved ones whose payload a device has not signed yet (an approve on another device, or a closed panel).
+ */
+export async function listTrades(userId: string, o: { status?: TradeStatus | "waiting"; limit?: number } = {}): Promise<TradeView[]> {
+  const waiting = o.status === "waiting";
   const rows = await q<any>(
-    `select * from trade_requests where user_id = $1 and ($2::text is null or status = $2) and (status <> 'pending' or expires_at > now())
+    `select * from trade_requests where user_id = $1
+        and (${waiting ? "(status = 'pending' or (status = 'approved' and prepared is not null and submitted_at is null))" : "($2::text is null or status = $2)"})
+        and (status <> 'pending' or expires_at > now())
       order by created_at desc limit $3`,
-    [userId, o.status ?? null, Math.min(Math.max(o.limit ?? 30, 1), 100)],
+    [userId, waiting ? null : o.status ?? null, Math.min(Math.max(o.limit ?? 30, 1), 100)],
   );
   return rows.map(tradeView);
 }

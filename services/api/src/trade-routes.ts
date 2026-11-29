@@ -10,7 +10,7 @@ import { approveTrade, rejectTrade, submitTrade, getTrade, listTrades, expireTra
 import { one } from "@tome/db";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
-const STATUSES = new Set(["pending", "approved", "rejected", "expired", "executed", "failed"]);
+const STATUSES = new Set(["pending", "approved", "rejected", "expired", "executed", "failed", "waiting"]);
 
 export function tradeRoutes(json: Json, body: (req: http.IncomingMessage) => Promise<any>, notify: Notify) {
   type H = (req: http.IncomingMessage, res: http.ServerResponse, c: { userId: string }, m: RegExpMatchArray) => Promise<void>;
