@@ -16,6 +16,8 @@ import { VaultError } from "./errors";
 export const EVM_NETWORKS = {
   sepolia: { chainId: 11155111, router: "0x3bfa4769fb09eefc5a80d6e87c3b9c650f7ae48e", name: "Sepolia" },
   "base-sepolia": { chainId: 84532, router: "0x94cc0aac535ccdb3c01d6787d6413c739ae12bc4", name: "Base Sepolia" },
+  // Arbitrum One: the owner's capped real-money test (2026-11-29). Uniswap SwapRouter02, verified on chain; keep in sync with migration 0029.
+  arbitrum: { chainId: 42161, router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45", name: "Arbitrum" },
 } as const;
 export type EvmNetwork = keyof typeof EVM_NETWORKS;
 /** The only chain ids the vault signs for. Mainnets are never in this list. */
@@ -104,7 +106,7 @@ export function checkEvmTx(tx: EvmTxFields, network: string, keyAddress: string)
   if (!tx || typeof tx !== "object") refuse("This transaction could not be read, so it was not signed.");
   if (tx.type !== undefined && tx.type !== "eip1559") refuse("tome only signs EIP-1559 transactions. This one is another kind, so it was refused.");
   if (tx.accessList !== undefined && !(Array.isArray(tx.accessList) && tx.accessList.length === 0)) refuse("This transaction carries an access list, so it was refused.");
-  if (!Number.isSafeInteger(tx.chainId) || !EVM_CHAIN_IDS.includes(tx.chainId)) refuse("This transaction is not for a test network tome signs on (Sepolia or Base Sepolia), so it was refused.");
+  if (!Number.isSafeInteger(tx.chainId) || !EVM_CHAIN_IDS.includes(tx.chainId)) refuse("This transaction is not for a network tome signs on (Sepolia, Base Sepolia or Arbitrum), so it was refused.");
   if (tx.chainId !== net!.chainId) refuse(`This transaction is for chain ${tx.chainId}, not ${net!.name}, so it was refused.`);
   if (!Number.isSafeInteger(tx.nonce) || tx.nonce < 0) refuse("The transaction number (nonce) is not valid, so it was not signed.");
   if (!isAddr(tx.to)) refuse("This transaction has no valid target, so it was not signed.");

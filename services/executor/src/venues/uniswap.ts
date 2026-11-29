@@ -15,6 +15,7 @@
 // USD values: ETH is priced at the Hyperliquid ETH mark and everything else through the pool against ETH, so a
 // testnet token gets the testnet pool's price. Stops and targets are watched here (tome raises an urgent close
 // request a device must sign), not on chain.
+import { checkMainnetGate, isMainnet } from "../mainnet.ts";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { createPublicClient, encodeFunctionData, http, keccak256, parseAbi, parseTransaction, serializeTransaction, type Hex, type PublicClient, type TransactionSerializableEIP1559 } from "viem";
 import { one, q, config } from "@tome/db";
@@ -31,9 +32,11 @@ import type { PluginPrepared, PluginSubmit, ResolveInput, Resolved, VenuePlugin 
 export const EVM_EXITS_NOTICE = "Stops and targets on EVM test networks only fire while a device holding this key is open.";
 
 /** The only chains tome sends EVM transactions on. Mainnets are never added here. */
-export const ALLOWED_CHAINS: Readonly<Record<string, number>> = { sepolia: 11155111, "base-sepolia": 84532 };
+// Arbitrum One is the owner's capped real-money test (2026-11-29): open only while evm.mainnet_enabled is on, with the
+// caps in mainnet.ts, checked at request and at prepare. Every other mainnet chain stays refused here, in code.
+export const ALLOWED_CHAINS: Readonly<Record<string, number>> = { sepolia: 11155111, "base-sepolia": 84532, arbitrum: 42161 };
 const ALLOWED_IDS = new Set(Object.values(ALLOWED_CHAINS));
-const RPC_ENV: Record<string, string> = { sepolia: "TOME_EVM_RPC_SEPOLIA", "base-sepolia": "TOME_EVM_RPC_BASE_SEPOLIA" };
+const RPC_ENV: Record<string, string> = { sepolia: "TOME_EVM_RPC_SEPOLIA", "base-sepolia": "TOME_EVM_RPC_BASE_SEPOLIA", arbitrum: "TOME_EVM_RPC_ARBITRUM" };
 
 export interface EvmNet {
   network: string; name: string; chainId: number; rpc: string;
@@ -69,7 +72,7 @@ const rawOf = (amount: number, dec: number) => BigInt(Math.floor(amount * 10 ** 
 export async function evmNet(network: string | null | undefined): Promise<EvmNet> {
   const n = String(network ?? (await config<string>("evm.default_network")));
   const expected = ALLOWED_CHAINS[n];
-  if (!expected) throw new Error("tome trades on EVM test networks only: Sepolia and Base Sepolia");
+  if (!expected) throw new Error("tome trades on Sepolia, Base Sepolia, and Arbitrum (capped) only");
   const on = await config<string[]>("evm.networks");
   if (!Array.isArray(on) || !on.includes(n)) throw new Error(`${n} trading is switched off`);
   const k = <T>(s: string) => config<T>(`evm.${n}.${s}`);
@@ -417,6 +420,7 @@ export const uniswap: VenuePlugin = {
     const net = await evmNet(a.network);
     const usd = usdOf(a, x.limits);
     await checkCap(usd);
+    if (x.mode === "live" && (await isMainnet("evm", net.network))) await checkMainnetGate("evm", x.userId, usd);
     await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1 });
     const slip = await slipBps(x.mode);
     const qd = await evmBuyQuote(net.network, a.market, usd, slip);
@@ -503,6 +507,8 @@ export const uniswap: VenuePlugin = {
   async prepareOpen(row: any, _fresh: number, expiresAt: string): Promise<PluginPrepared> {
     const o = row.order as Record<string, any>, a = o.action;
     const net = await evmNet(o.network);
+    // a mainnet open meets its switch and caps again here, so a switch turned off since the request wins
+    if (await isMainnet("evm", net.network)) await checkMainnetGate("evm", row.user_id, Number(o.size_usd));
     const acct = await signerOf(o.account_id, net);
     const key = lower(String(acct.key_address));
     if (o.key_address && !same(o.key_address, key)) throw new Error("the key on this account changed since the request was made");
