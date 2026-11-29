@@ -120,6 +120,9 @@ importers:
 
   packages/route:
     dependencies:
+      '@noble/curves':
+        specifier: ^1.9.7
+        version: 1.9.7
       '@solana/web3.js':
         specifier: ^1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)
@@ -384,6 +387,9 @@ importers:
       '@tome/hl':
         specifier: workspace:*
         version: link:../../packages/hl
+      '@tome/route':
+        specifier: workspace:*
+        version: link:../../packages/route
       '@tome/signals':
         specifier: workspace:*
         version: link:../signals

@@ -16,6 +16,7 @@
     "@tome/core": "workspace:*",
     "@tome/db": "workspace:*",
     "@tome/hl": "workspace:*",
+    "@tome/route": "workspace:*",
     "@tome/signals": "workspace:*",
     "@tome/sol": "workspace:*",
     "viem": "2.56.0"
