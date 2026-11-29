@@ -6,7 +6,8 @@
 //            the registered key signed exactly what approve prepared, relays it and returns the request.
 import http from "node:http";
 import type { Notify } from "@tome/engine";
-import { approveTrade, rejectTrade, submitTrade, getTrade, listTrades, expireTrades, SubmitError } from "@tome/executor";
+import { approveTrade, rejectTrade, submitTrade, getTrade, listTrades, expireTrades, SubmitError, requestClose, closePosition } from "@tome/executor";
+import { one } from "@tome/db";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 const STATUSES = new Set(["pending", "approved", "rejected", "expired", "executed", "failed"]);
@@ -45,6 +46,27 @@ export function tradeRoutes(json: Json, body: (req: http.IncomingMessage) => Pro
       try { json(res, 200, await rejectTrade(m[1]!, c.userId, { notify })); }
       catch (e) { json(res, /no such/.test((e as Error).message) ? 404 : 400, { error: (e as Error).message }); }
     }],
+    // the user closes one position themselves: practice closes at once; live becomes a close request the device signs
+    ["POST", /^\/api\/positions\/([0-9a-f-]{36})\/close$/, async (_q, res, c, m) => {
+      try { json(res, 200, await closeOwnPosition(m[1]!, c.userId, notify)); }
+      catch (e) { json(res, /no such|not open/.test((e as Error).message) ? 404 : 400, { error: (e as Error).message }); }
+    }],
   ];
   return r;
+}
+
+/**
+ * Close one of the user's own positions because they asked to. Practice: closed now at the current price.
+ * Live: a close request (source chat) comes back; approving it prepares the payload for the device to sign.
+ */
+export async function closeOwnPosition(positionId: string, userId: string, notify?: Notify): Promise<{ closed?: string; trade?: unknown }> {
+  const p = await one<any>(
+    `select p.*, coalesce(p.network, a.network) as network from positions p join accounts a on a.id = p.account_id
+      where p.id = $1 and a.user_id = $2`, [positionId, userId]);
+  if (!p) throw new Error("no such position");
+  if (p.closed_at) throw new Error("that position is not open any more");
+  if (p.mode !== "live") return { closed: await closePosition(p, "closed by you") };
+  const trade = await requestClose({ userId, source: "chat", strategyId: p.strategy_id ?? undefined, positionIds: [p.id], reason: "closed by you", plan: "You asked to close this position.", actionId: `close-${p.id}` }, { notify });
+  if (!trade) throw new Error("that position is not open any more");
+  return { trade };
 }

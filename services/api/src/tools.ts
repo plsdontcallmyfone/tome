@@ -9,9 +9,11 @@ import { market, readSignal } from "@tome/signals";
 import { manifest } from "@tome/model";
 import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
 import { myTrading, flagsFor, proposeRules, SetRulesInput, researchTicker } from "@tome/coach-service";
-import { requestTrade, LimitError } from "@tome/executor";
+import { requestTrade, requestClose, LimitError } from "@tome/executor";
 import type { Action, Limits } from "@tome/core";
 import { checkDraft, saveRevision, StrategyEditError } from "./strategy-routes.ts";
+import { closeOwnPosition } from "./trade-routes.ts";
+import { q } from "@tome/db";
 
 /** Where a trade request made from chat is announced (the server sets its notifier; tests may leave it unset). */
 let toolNotify: ((userId: string, event: Record<string, unknown>) => void) | undefined;
@@ -61,6 +63,12 @@ const TradeInput = z.object({
   targetPct: z.number().positive().optional().describe("gain on the position that closes it; pre-approved with the trade"),
   mode: z.enum(["practice", "live"]).describe("practice = pretend money at real prices (the default unless the user asked for live)"),
   plan: z.string().min(10).max(400).describe("your plan in at most two short sentences: why this trade, and what closes it"),
+});
+
+const CloseInput = z.object({
+  market: z.string().min(1).max(80).describe("the market of the open position to close, as the user's positions show it (ETH, xyz:NVDA, a token mint, outcome:<id>:yes)"),
+  side: z.enum(["long", "short"]).optional().describe("only when the user holds both sides of the same market"),
+  mode: z.enum(["practice", "live"]).optional().describe("only when the user holds the market in both modes"),
 });
 
 // the whole new draft, not a patch: the saved revision is exactly what the user then reads
@@ -137,6 +145,12 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
       "Ask the user to approve one trade now (not a strategy with triggers). Nothing is placed by this call: the user sees a card with the order, the price, the stop and target and your plan, and presses Approve or Reject. On approve tome places it at once with no further thinking. The request expires if unanswered. Call it once, after you have decided; your turn ends when it returns.",
     input_schema: schema(TradeInput),
     eager_input_streaming: true,
+  },
+  {
+    name: "close_position",
+    description:
+      "Close a position the user holds, because the user asked to. Practice positions close at once at the current price. A live position becomes a close request: the user sees a card, presses Approve, and their device signs the close. Name the market; add side or mode only when the user holds more than one matching position.",
+    input_schema: schema(CloseInput),
   },
   {
     name: "draft_strategy",
@@ -232,6 +246,35 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       } catch (e) {
         return { result: { error: (e as Error).message, limit: e instanceof LimitError ? e.scope : undefined, note: "No request was made and nothing traded. Tell the user why in one sentence." }, isError: true };
       }
+    }
+    case "close_position": {
+      const p = CloseInput.safeParse(input);
+      if (!p.success) return { result: { error: "invalid close", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
+      const held = await q<any>(
+        `select p.id, p.market, p.side, p.mode from positions p join accounts a on a.id = p.account_id
+          where a.user_id = $1 and p.closed_at is null and lower(p.market) = lower($2) and ($3::text is null or p.side = $3) and ($4::text is null or p.mode = $4)
+          order by p.opened_at`, [ctx.userId, p.data.market, p.data.side ?? null, p.data.mode ?? null]);
+      if (held.length === 0) return { result: { error: `You hold no open position in ${p.data.market}.` }, isError: true };
+      const kinds = new Set(held.map((h) => `${h.side}:${h.mode}`));
+      if (kinds.size > 1) return { result: { error: "More than one position matches; ask which side or mode.", held: held.map((h) => ({ side: h.side, mode: h.mode })) }, isError: true };
+      const out: any[] = [];
+      let card: any;
+      if (held[0].mode === "live" && held.length > 1) {
+        // several live positions in the same market and side close with one request, one signature
+        const req = await requestClose({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, positionIds: held.map((h) => h.id), reason: "closed by you", plan: "You asked to close this position.", actionId: `close-${held[0].id}` }, { notify: toolNotify }).catch((e) => { out.push((e as Error).message); return null; });
+        if (req) return { result: { requested: true, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card: { kind: "trade", data: { id: req.id, request: req } } };
+        return { result: { error: out[0] ?? "the close could not be asked" }, isError: true };
+      }
+      for (const h of held) {
+        try {
+          const r = await closeOwnPosition(h.id, ctx.userId, toolNotify);
+          if (r.trade) card = { kind: "trade", data: { id: (r.trade as any).id, request: r.trade } };
+          out.push(r.closed ?? "a close request is waiting for the user's approval");
+        } catch (e) { out.push((e as Error).message); }
+      }
+      return card
+        ? { result: { requested: true, notes: out, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card }
+        : { result: { closed: out } };
     }
     case "draft_strategy": {
       const p = await checkDraft(input);
