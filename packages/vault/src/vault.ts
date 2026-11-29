@@ -44,6 +44,7 @@ import {
   signDigestBytes,
 } from "./hl-sign";
 import { SolSecretFormat, formatSolanaSecret, parseSolanaSecret, signSolanaTxBytes, solanaAddress } from "./solana";
+import { checkEvmTx, evmNetworkOfKey, evmTxDigest, serializeSignedEvmTx, type EvmTxFields } from "./evm";
 
 export const STORAGE_KEY = "tome.vault.v1";
 export const DEFAULT_IDLE_MINUTES = 15;
@@ -99,6 +100,14 @@ export interface SignSolanaTxInput {
   txBase64: string;
 }
 
+export interface SignEvmTxInput {
+  keyId: string;
+  /** "sepolia" or "base-sepolia"; must be the network the key was imported for (evm:<network>) */
+  network: string;
+  /** unsigned EIP-1559 transactions, in the order they are sent (an approve first, then the swap) */
+  txs: EvmTxFields[];
+}
+
 export interface VaultOptions {
   /** Auto-lock time for a vault created here, 1 to 240. Default 15. */
   idleMinutes?: number;
@@ -132,6 +141,10 @@ export interface Vault {
   exportSecret(id: string, password: string): Promise<string>;
   signHlAction(input: SignHlActionInput): Promise<HlSignature>;
   signSolanaTx(input: SignSolanaTxInput): Promise<string>;
+  /** Sign EVM testnet transactions: Uniswap swaps through the router and approvals of it only (evm.ts).
+   *  Every transaction is checked before any is signed; one refusal signs nothing. Returns the signed raw
+   *  transactions, 0x hex, in the same order. */
+  signEvmTx(input: SignEvmTxInput): Promise<string[]>;
   /**
    * Sign tome's "register this key as a signer" challenge, to show the server this device holds the key.
    * It signs nothing else: any text that is not that challenge is refused. EVM and Hyperliquid keys give a
@@ -725,6 +738,24 @@ export function createVault(storage: VaultStorage, opts: VaultOptions = {}): Vau
         if (!signed) throw new VaultError("bad_input", "This transaction does not ask for a signature from this key.");
         s.lastActivity = now();
         return toBase64(signed);
+      }),
+
+    signEvmTx: (input) =>
+      run(async () => {
+        const s = unlocked();
+        const { record, secret } = findRecord(s, input.keyId);
+        if (record.kind !== "evm_pk") throw new VaultError("bad_input", "This key cannot sign EVM transactions.");
+        const keyNet = evmNetworkOfKey(record.network);
+        if (!keyNet) throw new VaultError("bad_input", "This key was not imported for an EVM test network, so it cannot sign this.");
+        if (input.network !== keyNet) throw new VaultError("bad_input", "This key was imported for a different network than this transaction is for.");
+        if (!Array.isArray(input.txs) || input.txs.length === 0 || input.txs.length > 4) throw new VaultError("bad_input", "This request has no transactions to sign, or too many.");
+        // every one is checked before any is signed
+        const checked = input.txs.map((tx) => checkEvmTx(tx, keyNet, record.address));
+        const nonces = checked.map((t) => t.nonce!);
+        if (nonces.some((n, i) => i > 0 && n !== nonces[i - 1]! + 1)) throw new VaultError("bad_input", "These transactions are not in order, so they were not signed.");
+        const out = checked.map((tx) => serializeSignedEvmTx(tx, signDigestBytes(evmTxDigest(tx), secret)));
+        s.lastActivity = now();
+        return out;
       }),
 
     signChallenge: (input) =>

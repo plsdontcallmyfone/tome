@@ -305,6 +305,12 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
             signedTxBase64: await vault.signSolanaTx({ keyId: k.id, txBase64: sign.txBase64 }),
           };
         }
+        if (sign.venue === 'evm') {
+          // the same address may sit in the vault for several networks: take the EVM key of this trade's network
+          const ek = keys.find(x => x.kind === 'evm_pk' && x.network === `evm:${String(sign.network)}` && same(x.address, String(sign.keyAddress)));
+          if (!ek) throw new Error('This device does not hold the key for this trade.');
+          return { signedTxs: await vault.signEvmTx({ keyId: ek.id, network: String(sign.network), txs: sign.txs }) };
+        }
         // every venue says which signer it needs; one this device does not know is refused, never signed as another
         if (sign.venue !== 'hyperliquid') throw new Error(`This version cannot sign ${String(sign.venue)} trades yet. Update tome.`);
         const one = (x: { action: any; nonce: number }) =>

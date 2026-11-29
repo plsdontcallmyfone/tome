@@ -14,3 +14,4 @@ export {
   type HlSignature,
 } from "./hl-sign";
 export { parseSolanaTx, solanaAddress, type ParsedSolanaTx } from "./solana";
+export { EVM_NETWORKS, EVM_CHAIN_IDS, checkEvmTx, evmNetworkOfKey, type EvmTxFields, type EvmNetwork } from "./evm";
