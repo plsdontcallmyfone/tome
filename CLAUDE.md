@@ -16,7 +16,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 | Claude subagent of 2a44a394 (lane 2a HL outcomes) | 2026-11-29 | Lane 2a DONE 2026-11-29 (7757d55, 9e9d8c9): Hyperliquid prediction markets (HIP-4 outcomes) as venue plugin hl-outcomes, testnet only, proven against the fake exchange with the real vault signer: outcomes reader (packages/hl outcomes.ts), buy shares with USD, sell = close of held shares, local stops (urgent close), settleOutcomePositions + startOutcomeSettleLoop, findOutcomes/outcomeDetail, outcome-routes.ts, migration 0025 (applied to tome and tome_test). Tests: hl 17 (outcomes 6), executor 44 (hl-outcomes 8, real testnet read 1), api outcome-routes 1. Share size decimals UNVERIFIED (hl.outcome_sz_decimals 0) until a real fill. Lead wires: routes, chat tools, settle loop, cards | packages/hl/src/outcomes.ts (+ one export line in index.ts), packages/hl/test/fake-hl.ts (additive only), services/executor/src/venues/hl-outcomes.ts, services/executor/src/plugins.ts (its line), services/api/src/outcome-routes.ts, packages/db/migrations/0025_hl_outcomes.sql, tests for these |
 | Claude subagent of 2a44a394 (lane 2b Jupiter) | 2026-11-29 | Lane 2b DONE 2026-11-29 (6573510, 8bcc167, 3bf4218, 7f9faeb, 9c7285c, 92a70e2): Solana MAINNET spot through Jupiter Swap API v2 /build as venue plugin `jupiter` (caps + switch at request and prepare, rug checks in the quote, server-compiled v0 with an instruction allowlist, byte-exact signed tx check, relay through TOME_SOL_MAINNET_RPC, fill from balance changes, blockhash expiry refusal, practice on Jupiter quotes); packages/route (interface + jupiter); api jupiter-routes.ts (not yet spread into server.ts); migration 0026 applied to tome and tome_test. packages/vault/src/solana.ts already signed v0, unchanged. Tests: route 10 jupiter units, executor jupiter.it 5 (real mainnet build, vault signature, simulation; nothing sent) + fill 3, full executor 69 pass, api jupiter-routes.it 4, vault 85, sol 7. No mainnet tx sent, no real key used | packages/route (not src/uniswap.ts), services/executor/src/venues/jupiter.ts, services/executor/src/plugins.ts (jupiter line only), services/api/src/jupiter-routes.ts, packages/db/migrations/0026_jupiter.sql, tests + fixtures for these |
 | Claude subagent of 2a44a394 (lane 2c EVM) | 2026-11-29 | Lane 2c DONE 2026-11-29 (e2e6155, 8870b61, ec0ed93, d19cbbd, 410f5c9, 2ad754f): EVM testnet spot swaps (Sepolia, Base Sepolia) through Uniswap v3. Route provider uniswap-v3 (QuoterV2 per tier, dust tiers dropped against the deepest pool, best net of gas), executor plugin uniswap (ETH in via msg.value, USDC in for WETH, approve pre-tx, unwrapWETH9 on sells, verify fields + signer, relay prepared fields, fill from Transfer logs, chain allowlist in code), vault signEvmTx (router multicall swaps paying the key, approve of the router, nothing else), migration 0027 (applied to tome and tome_test), services/api/src/evm-routes.ts (not wired). Tests: route uniswap 8, vault 85 (evm 18), executor uniswap unit 10 + anvil fork e2e 7 (real signed swaps both chains, ports 12241/12242; a fork upstream can stall, rerun) | packages/route/src/uniswap.ts (+ one export line in index.ts), services/executor/src/venues/uniswap.ts + plugins.ts (its line), packages/vault/src/{evm,vault,ui}.ts(x) (evm parts), services/api/src/evm-routes.ts, packages/db/migrations/0027_evm.sql, tests, viem in executor/api/vault package.json |
-| Claude Code session 2a44a394 | 2026-11-29 | Trading on everything (plan ~/.claude/plans/goofy-tumbling-sloth-of-2a44a394-fa33-485a-ad0a-bc190c33bf62.md): Step 1 foundations (venue dispatch registry, fake Hyperliquid server + TOME_HL_API_URL, strategy close per market/side, user close of a position, pending list + whole-panel signer in the extension, web pending strip incl. awaiting signature, web CSP); then lanes 2a HL outcomes, 2b Jupiter (Solana mainnet, capped), 2c EVM Uniswap v3; then UI, docs. docs/ARTICLE.md draft saved | services/executor, packages/{hl,vault,core,ui-chat}, services/api, apps/web, apps/extension, docs |
+| Claude Code session 2a44a394 | 2026-11-29 | Trading on everything DONE 2026-11-29 (see "Venues" below): venue plugin registry, fake Hyperliquid, strategy close per market and side, close your own position, waiting lists (web, extension), web CSP, HIP-3 live price fix, lanes 2a/2b/2c wired (routes, tools, cards, settlement loop), vault network check. Checks: extension venues-check 24/24, web venues-sign 15/15. docs/ARTICLE.md draft saved (owner to send the AI-advisor link) | services/executor, packages/{hl,vault,core,ui-chat,route}, services/api, apps/web, apps/extension, docs |
 | Claude Code session 2a44a394 | 2026-11-28 | Explore windows DONE 2026-11-28: each explore cursor opens a matching coloured window in the panel showing the page it is reading and the exact text tome takes in (no real clicks on the user's page). Check: apps/extension/scripts/explore-check.mjs (12, mock API, no model). panel-check could not run: OpenRouter answered 402 (out of credits) | apps/extension/src/sidepanel/{explore-page,tools}.ts, packages/ui-chat/src/{chat.tsx,explore-windows.tsx,styles.css}, apps/extension/scripts/panel-check.mjs |
 | Claude subagent of f86b265f (widgets data) | 2026-11-11 | docs/WIDGETS.md data side DONE 2026-11-11 (7b2da44): signal detail (`Reading.detail` from the news, X, forecast, polymarket and fear_greed readers; `evaluations.detail`; `lastEval.detail`; the `evaluation` event; `read_signal` passes it through unchanged), tools `fear_greed`, `news`, `posts`, `top_traders`, routes `GET /api/market/fear-greed` and `GET /api/traders/trades`, migration 0021 (applied to tome and tome_test; config `signals.detail_max_items`, `signals.http_timeout_ms`, `widgets.*`). Tests: signals 42 pass (1 skipped), engine 25, api 91. The dev API must be restarted to serve the new tools and routes | services/api/src/widget-data.ts, services/signals/src/readers/* + tests + fixtures, services/engine/src/engine.ts (evaluation insert and event only), services/api/src/server.ts (lastEval select only), services/api/test/widget-data.test.ts, services/engine/test/detail.it.test.ts, packages/db/migrations/0021 |
 | Claude Code session f86b265f | 2026-11-11 | docs/WORKFLOW.md and docs/WIDGETS.md DONE through the widgets pass: workflow page (graph, edit, revisions, change chat, results), branches, graph in the chat card, face hover colours, chat widgets (ticket, watch, tiles, candles, fear and greed, news, posts, top traders), portfolio page. Checks: apps/extension/scripts/workflow-check (13), workflow-trade-check (10), workflow-branch-check (8), widgets-look (14), widgets-panel-look. Open: web trade-card signing check, signal detail not yet looked at on a news or X strategy, the two coach tests that read a live mainnet account still fail on and off | packages/ui-chat (workflow.tsx, widgets.tsx, face*.ts*, price-chart.tsx, styles.css), apps/web/app/{strategies,portfolio}, apps/web/components/{shell,strategy-side}.tsx, apps/extension panel and scripts |
@@ -42,7 +42,10 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 ## Rules
 
-- Testnets only (Hyperliquid testnet, Solana devnet) until the owner says mainnet. Token launch only on the owner's go.
+- Testnets only (Hyperliquid testnet, Solana devnet, Sepolia, Base Sepolia) until the owner says mainnet. ONE
+  exception, owner 2026-11-29: Solana mainnet spot through Jupiter, small capped swaps, only while config
+  `sol.mainnet_enabled` is true (`sol.mainnet_max_trade_usd` 5, `sol.mainnet_max_daily_usd` 20, enforced at request
+  and again at prepare). Every other mainnet stays refused in code. Token launch only on the owner's go.
 - Every agent belongs to a user and trades only that user's money. No house agents.
 - The model never builds raw transactions. A deterministic executor checks limits and prepares the order; the
   user's device signs it.
@@ -64,10 +67,12 @@ Add your row before you write a file. Update it when you start, not when you fin
 ## Ports
 
 12200-12249 (checked free 2026-11-05). 12200 web, 12201 api, 12202 engine/signals ws, 12210-12219 local validator.
+Checks: 12240 fake Hyperliquid, 12241 anvil fork of Sepolia, 12242 anvil fork of Base Sepolia, 12243 the outcome
+lane's fake, 12244 Jupiter lane, 12245 EVM lane, 12246 web dev for checks, 12247 API for checks.
 
 ## Layout
 
-apps/web (Next 16), apps/extension (MV3 side panel, no wallet), packages/{core,db,hl,sol,model,coach,ui-chat},
+apps/web (Next 16), apps/extension (MV3 side panel with the device vault), packages/{core,db,hl,sol,model,coach,ui-chat,vault,route},
 services/{api,signals,engine,executor,ideas,coach,notify,agents,settle,receipts}, programs/{mandate,testamm} (Anchor).
 
 ## Programs (programs/, Anchor 0.31.1)
@@ -186,6 +191,38 @@ The server never receives a private key. `services/api/src/trade-keys.ts` (the s
   fetch), `sol.it.test.ts` (6, real devnet: register, prepare, device signs, relay, close);
   `services/executor/test/sign.it.test.ts` (11); `packages/hl` and `packages/sol` unit tests for the trigger wire,
   signer recovery and the exact-transaction check.
+
+## Venues (built 2026-11-29; plan ~/.claude/plans/goofy-tumbling-sloth-of-2a44a394-fa33-485a-ad0a-bc190c33bf62.md)
+
+Matched to Weft's market list plus EVM. Every venue keeps the same rules: tome asks, the server prepares the exact
+payload, the device vault signs, the server checks the signed bytes without a key and relays what it prepared.
+
+| Market | Venue / network | How | Proven |
+| --- | --- | --- | --- |
+| Crypto perps | hyperliquid / testnet | built-in path (sign.ts) | fake exchange; signer vs vendor vectors; no real fill (no testnet USDC) |
+| Stock perps (HIP-3, e.g. xyz:NVDA) | hyperliquid / testnet | built-in path; live price reads the market's own dex | fake exchange |
+| Prediction markets (HIP-4) | hyperliquid / testnet, market `outcome:<id>:yes\|no` | plugin `hl-outcomes`, settlement loop | fake exchange; real testnet reads; share size decimals UNVERIFIED (`hl.outcome_sz_decimals` 0) |
+| Solana test token | solana / devnet | built-in path, testamm pool | real devnet swaps, also signed in the extension |
+| Solana tokens and stocks | solana / mainnet | plugin `jupiter` (Swap API v2 /build, server-compiled v0, rug checks) | real mainnet transactions built, vault-signed, simulated; NEVER SENT (needs the owner's key and word) |
+| EVM tokens | evm / sepolia, base-sepolia | plugin `uniswap` (QuoterV2 across tiers, SwapRouter02) | real signed swaps on anvil forks; not on the real testnets (no testnet ETH used) |
+
+- Plugins: `services/executor/src/venues.ts` (interface, `registerVenue`, `pluginFor`), registered in `plugins.ts`,
+  code in `venues/{hl-outcomes,jupiter,uniswap}.ts`. Hyperliquid perps and Solana devnet stay the built-in cases.
+  Positions carry `network` (migration 0023). Routing providers: `packages/route` (`jupiter`, `uniswap-v3`).
+- Config: 0024 (Solana mainnet switch and caps), 0025 (`hl.outcome_*`), 0026 (`sol.jup_*`, `fees.jup_*`), 0027 (`evm.*`).
+- Routes: `/api/outcomes/search`, `/api/outcomes/<id>`, `/api/jupiter/{tokens,safety,quote,caps}`, `/api/evm/{tokens,quote}`,
+  `POST /api/positions/:id/close`, `GET /api/trades?status=waiting`. Chat tools: `propose_trade` (every venue, `network`,
+  `pay`), `find_outcomes`, `close_position`.
+- Device signer (`packages/vault/src/ui.tsx` signerFor) routes on `sign.venue`, refuses venues it does not know, and
+  picks the key of the trade's network (a devnet Solana key never signs mainnet; `signEvmTx` allows only the testnet
+  chain ids and the configured router or an approve to it).
+- Fake Hyperliquid for whole-server checks: `TOME_HL_API_URL=http://127.0.0.1:12240` (loopback only, never mainnet),
+  `packages/hl/test/fake-hl.ts`.
+- Browser checks (no model): `node apps/extension/scripts/venues-check.mjs` (24: perps, stock perp, prediction
+  market, Solana devnet swap, Sepolia fork swap, all signed in the panel) and `node apps/web/e2e/venues-sign.mjs`
+  (15, signed in the browser vault, under the CSP). They raise requests with `services/api/evals/venue-seed.ts`.
+- Jupiter keyless is 30 requests a minute; an approve then takes about 5 s. `JUPITER_API_KEY` removes the wait.
+- Web app: Content Security Policy with a per-request nonce (`apps/web/proxy.ts`); the root layout renders per request.
 
 ## Coach (docs/COACH.md)
 

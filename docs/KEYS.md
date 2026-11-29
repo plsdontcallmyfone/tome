@@ -96,6 +96,8 @@ Status 2026-11-10: built and tested in practice mode (strategy, agent and chat s
 - **Hyperliquid:** no routing; orders are immediate-or-cancel within the slippage cap.
 - The chosen route and its numbers are what the approval card shows.
 
+Status 2026-11-29: DONE as venue plugins (CLAUDE.md "Venues"). `packages/route` has the `jupiter` provider (Solana MAINNET, owner-approved small capped swaps; Swap API v2 /build, the server compiles the v0 message, rug checks) and `uniswap-v3` (Sepolia, Base Sepolia; QuoterV2 across fee tiers, outliers dropped, SwapRouter02). The Solana devnet test pool stays on the built-in path (no `testamm` provider in `packages/route`; the devnet pool is the only venue there, so there is nothing to route between). Hyperliquid is not routed. The card shows route, estimated fee, slippage and, for Jupiter, every safety check.
+
 ## Order
 
 N1 and N2 first (the owner is testing the extension now), then N3, N4, N5, N6. N1 and N2 touch the same files, so they run in one pass; N3 to N6 are server and web.
