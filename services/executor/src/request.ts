@@ -162,6 +162,9 @@ export async function requestTrade(x: RequestInput, deps: TradeDeps = {}): Promi
   return tradeView(row);
 }
 
+/** The dex a Hyperliquid market lives on: "" for the main dex, the prefix for a HIP-3 market ("xyz:NVDA" -> "xyz"). allMids only lists one dex at a time. */
+const dexOf = (market: string) => (market.includes(":") ? market.split(":")[0]! : "");
+
 async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
   const a = x.action;
   if (a.venue !== "hyperliquid") throw new Error(`${a.venue} is not a venue tome trades on`);
@@ -190,7 +193,7 @@ async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
     const info = (deps.venue ?? hlVenue).info(net);
     const m = await loadPerpMarket(info, a.market);
     assetIndex = m.assetIndex; szDecimals = m.szDecimals;
-    px = Number((await info.allMids())[a.market]);
+    px = Number((await info.allMids(dexOf(a.market)))[a.market]);
     if (!Number.isFinite(px)) throw new Error(`no ${net} mid for ${a.market}`);
     source = `Hyperliquid ${net}`;
     slip = await maxSlipBps();
@@ -367,7 +370,7 @@ async function livePrice(o: Record<string, any>): Promise<number> {
     const c = await market.perp(o.market);
     return c.mid ?? c.mark;
   }
-  const px = Number((await InfoClient.forNetwork(o.network as Network).allMids())[o.market]);
+  const px = Number((await InfoClient.forNetwork(o.network as Network).allMids(dexOf(String(o.market))))[o.market]);
   if (!Number.isFinite(px)) throw new Error(`no ${o.network} mid for ${o.market}`);
   return px;
 }

@@ -151,49 +151,58 @@ try {
     });
   await panel.getByRole('button', { name: 'Back to chat' }).click();
 
-  // ---- Hyperliquid perps: a seeded live request, approved and signed from the waiting list
-  const seed = JSON.parse(
-    execFileSync('npx', ['tsx', 'evals/venue-seed.ts', user, 'hyperliquid', 'ETH'], {
-      cwd: path.join(REPO, 'services/api'),
-      env: {
-        ...process.env,
-        TOME_DATABASE_URL: DB,
-        TOME_HL_API_URL: `http://127.0.0.1:${FAKE_PORT}`,
-        TOME_TELEGRAM_ENV: '/nonexistent/telegram.env',
-      },
-    })
-      .toString()
-      .trim()
-      .split('\n')
-      .pop()
-  );
-  check('a live Hyperliquid request is raised (no model)', Boolean(seed.id), seed.error ?? '');
-  const strip = panel.locator('.waiting-b');
-  const shown = await strip.waitFor({ timeout: 15000 }).then(
-    () => true,
-    () => false
-  );
-  check('the panel lists the waiting trade above the chat', shown);
-  await strip.click();
-  const approve = panel.locator('.waiting-list').getByRole('button', { name: 'Approve' });
-  await approve.waitFor({ timeout: 10000 });
-  await panel.screenshot({ path: `${SHOTS}/venues-hl-ask.png` });
-  await approve.click();
-  let status = '';
-  for (let i = 0; i < 60; i++) {
+  /** Raise a live request with no model, then approve it in the panel's waiting list and wait for the fill. */
+  const approveSeeded = async (name, args) => {
+    const seed = JSON.parse(
+      execFileSync('npx', ['tsx', 'evals/venue-seed.ts', user, ...args], {
+        cwd: path.join(REPO, 'services/api'),
+        env: {
+          ...process.env,
+          TOME_DATABASE_URL: DB,
+          TOME_HL_API_URL: `http://127.0.0.1:${FAKE_PORT}`,
+          TOME_TELEGRAM_ENV: '/nonexistent/telegram.env',
+        },
+      })
+        .toString()
+        .trim()
+        .split('\n')
+        .pop()
+    );
+    check(`${name}: a live request is raised (no model)`, Boolean(seed.id), seed.error ?? '');
+    if (!seed.id) return;
+    const strip = panel.locator('.waiting-b');
+    const shown = await strip.waitFor({ timeout: 15000 }).then(
+      () => true,
+      () => false
+    );
+    check(`${name}: the panel lists the waiting trade above the chat`, shown);
+    if ((await strip.getAttribute('aria-expanded')) !== 'true') await strip.click();
+    const approve = panel.locator('.waiting-list').getByRole('button', { name: 'Approve' });
+    await approve.waitFor({ timeout: 10000 });
+    const slug = name.toLowerCase().replace(/[^a-z]+/g, '-');
+    await panel.screenshot({ path: `${SHOTS}/venues-${slug}-ask.png` });
+    await approve.click();
+    let status = '';
+    for (let i = 0; i < 60; i++) {
+      status = (await asUser(`/api/trades/${seed.id}`)).status;
+      if (status === 'executed' || status === 'failed') break;
+      await sleep(500);
+    }
+    await sleep(800);
+    await panel.screenshot({ path: `${SHOTS}/venues-${slug}-done.png` });
     const t = await asUser(`/api/trades/${seed.id}`);
-    status = t.status;
-    if (status === 'executed' || status === 'failed') break;
-    await sleep(500);
-  }
-  await sleep(800);
-  await panel.screenshot({ path: `${SHOTS}/venues-hl-done.png` });
-  const t = await asUser(`/api/trades/${seed.id}`);
-  check(
-    'approved in the panel, signed on this device, relayed, filled',
-    status === 'executed',
-    `${status} ${JSON.stringify(t.result ?? t.error ?? '').slice(0, 200)}`
-  );
+    check(
+      `${name}: approved in the panel, signed on this device, relayed, filled`,
+      status === 'executed',
+      `${status} ${JSON.stringify(t.result ?? t.error ?? '').slice(0, 200)}`
+    );
+    // close the list so the next request starts from a clean list
+    await strip.click();
+  };
+
+  await approveSeeded('Hyperliquid perp', ['hyperliquid', 'ETH']);
+  await approveSeeded('Hyperliquid stock', ['hyperliquid', 'xyz:NVDA']);
+  await approveSeeded('Prediction market', ['hyperliquid', 'outcome:9001:yes', '', '12']);
   const submit = sent.find(s => /\/api\/trades\/[^/]+\/submit/.test(s)) ?? '';
   check(
     'the panel sent a signature back, not a key',
@@ -212,8 +221,8 @@ try {
   await ctx?.close().catch(() => {});
   for (const k of kids) {
     try {
-      k.p.kill('SIGKILL');
-      process.kill(-k.p.pid, 'SIGKILL');
+      k.kill('SIGKILL');
+      process.kill(-k.pid, 'SIGKILL');
     } catch {
       /* already gone */
     }
