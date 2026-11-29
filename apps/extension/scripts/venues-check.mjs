@@ -106,6 +106,7 @@ const api = run('node', ['--import', 'tsx', 'src/server.ts'], {
 });
 const work = mkdtempSync(path.join(os.tmpdir(), 'tome-venues-'));
 let ctx;
+let solWallet = null;
 try {
   check(
     'fake exchange is up',
@@ -194,6 +195,40 @@ try {
     });
     await forkRpc('anvil_setBalance', [k2.address, '0x8ac7230489e80000']); // 10 ETH on the fork only
   }
+  // a Solana devnet key, funded from tome's devnet deployer (swept back at the end)
+  try {
+    solWallet = JSON.parse(
+      execFileSync('npx', ['tsx', 'evals/devnet-wallet.ts', 'make', '0.05'], {
+        cwd: path.join(REPO, 'services/api'),
+      })
+        .toString()
+        .trim()
+        .split('\n')
+        .pop()
+    );
+  } catch (e) {
+    check('a devnet wallet is funded', false, String(e.message).slice(0, 160));
+  }
+  let k3 = null;
+  if (solWallet) {
+    await panel.getByRole('button', { name: 'Import a key' }).click();
+    await panel.getByLabel('Kind of key').selectOption('sol_pk');
+    await panel.getByLabel('Network').selectOption('solana:devnet');
+    await panel.getByLabel('Key name').fill('Devnet test key');
+    await panel.getByLabel('Private key').fill(solWallet.secret);
+    await panel.getByRole('button', { name: 'Import', exact: true }).click();
+    for (let i = 0; i < 40 && !k3; i++) {
+      k3 =
+        (await asUser('/api/keys/trading')).keys?.find(x => x.label === 'Devnet test key') ?? null;
+      if (!k3) await sleep(500);
+    }
+    check('a Solana devnet key is imported and registered', Boolean(k3), k3 ? k3.network : '');
+    if (k3)
+      await asUser(`/api/keys/trading/${k3.id}/toggle`, {
+        method: 'POST',
+        body: JSON.stringify({ enabled: true }),
+      });
+  }
   await panel.getByRole('button', { name: 'Back to chat' }).click();
 
   /** Raise a live request with no model, then approve it in the panel's waiting list and wait for the fill. */
@@ -248,6 +283,13 @@ try {
   await approveSeeded('Hyperliquid perp', ['hyperliquid', 'ETH']);
   await approveSeeded('Hyperliquid stock', ['hyperliquid', 'xyz:NVDA']);
   await approveSeeded('Prediction market', ['hyperliquid', 'outcome:9001:yes', '', '12']);
+  if (solWallet)
+    await approveSeeded('Solana devnet swap', [
+      'solana',
+      '6A7QCBjhurACYXLw1wmxjTpJz7gpH8S3Dn4rTSxqLjHP',
+      'devnet',
+      '2',
+    ]);
   if (forkUp && k2)
     await approveSeeded('Sepolia swap', [
       'evm',
@@ -263,7 +305,9 @@ try {
   );
   check(
     'the key never left the browser',
-    !sent.some(s => s.includes(secret) || s.includes(secret2)),
+    !sent.some(
+      s => s.includes(secret) || s.includes(secret2) || (solWallet && s.includes(solWallet.secret))
+    ),
     `${sent.length} requests checked`
   );
   check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
@@ -271,6 +315,14 @@ try {
   check('run finished', false, e.message.slice(0, 300));
 } finally {
   await ctx?.close().catch(() => {});
+  if (solWallet)
+    try {
+      execFileSync('npx', ['tsx', 'evals/devnet-wallet.ts', 'sweep', solWallet.secret], {
+        cwd: path.join(REPO, 'services/api'),
+      });
+    } catch {
+      console.log('note: the devnet test wallet could not be swept back');
+    }
   for (const k of kids) {
     try {
       k.kill('SIGKILL');
