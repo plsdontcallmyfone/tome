@@ -6,6 +6,7 @@
 // request.ts (approve, then submit). Closing a live position is the same: closePosition() below only
 // closes practice positions and says so for a live one; callers that must close live positions raise a
 // close request the device signs (request.ts closeOrAsk).
+import { pluginFor } from "./venues.ts";
 import type { Action, Limits, StrategyMode } from "@tome/core";
 import { one, q, config, db } from "@tome/db";
 import type { BuilderFee, Network } from "@tome/hl";
@@ -73,6 +74,12 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
   const a = x.action;
   if (x.mode === "alerts") return { ok: true, status: "alert", detail: `alert: ${a.label}` };
   // Solana spot practice fills live in sol.ts; everything below is Hyperliquid perps
+  const plugin = pluginFor({ venue: a.venue, network: a.network ?? null, market: a.market });
+  if (plugin) {
+    if (x.mode === "live") return { ok: false, status: "rejected", detail: `a live order is signed on your device: ${NEEDS_DEVICE}` };
+    if (a.kind === "close" || a.kind === "sell") return closeStrategyPositions(x, a.label);
+    return plugin.executePractice({ userId: x.userId, strategyId: x.strategyId, action: a, limits: x.limits });
+  }
   if (a.venue === "solana") return executeSol(x);
   if (a.venue !== "hyperliquid") return { ok: false, status: "rejected", detail: `${a.venue} is not a venue tome trades on` };
   if (a.kind !== "open") return closeStrategyPositions(x, a.label);
@@ -131,6 +138,8 @@ export async function closeStrategyPositions(x: { strategyId?: string; userId: s
 }
 
 export async function closePosition(p: any, reason: string): Promise<string> {
+  const plugin = pluginFor({ venue: p.venue, network: p.network ?? null, market: p.market });
+  if (plugin) return plugin.closePosition(p, reason);
   if (p.venue === "solana") return closeSolPosition(p, reason);
   const isLong = p.side === "long";
   if (p.mode === "practice") {

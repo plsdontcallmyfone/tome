@@ -22,6 +22,7 @@ import { applyHlClose, hlBuilder, maxSlipBps, type ExecResult } from "./execute.
 import { accountWithKey, markKeyUsed, signRefusal } from "./live-account.ts";
 import { exitPrices, iocPrice, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill } from "./sizing.ts";
 import { assertDevnet, poolFor, rawOf, solAmount, solClient, solUsd } from "./sol.ts";
+import { pluginFor, pluginNamed, type PluginPrepared, type PluginSign, type VenuePlugin } from "./venues.ts";
 
 export const SOL_EXITS_NOTICE = "Stops and targets on Solana only fire while a device holding this key is open.";
 
@@ -42,10 +43,11 @@ export interface SolSign {
   /** unsigned legacy transaction, recent blockhash, fee payer = keyAddress; sign it and send it back whole */
   txBase64: string; expiresAt: string;
 }
-export type SignPayload = HlSign | SolSign;
+/** HlSign and SolSign are the built-in venues; PluginSign is any venue plugin's payload (venues.ts). */
+export type SignPayload = HlSign | SolSign | PluginSign;
 export interface Prepared { sign: SignPayload; summary: string[]; ctx: Record<string, any> }
 /** What the device posts back. Hyperliquid: one {r,s,v} per action. Solana: the signed transaction. */
-export interface SubmitBody { signature?: Signature; pre?: Signature[]; post?: Signature[]; signedTxBase64?: string }
+export interface SubmitBody { signature?: Signature; pre?: Signature[]; post?: Signature[]; signedTxBase64?: string; /** EVM: the signed transactions, pre ones first */ signedTxs?: string[] }
 
 /** A submission that is refused without changing the request: the right device can still sign it. */
 export class SubmitError extends Error {}
@@ -193,7 +195,7 @@ const near = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 1e-9;
 
 async function openRows(row: any): Promise<any[]> {
   return q<any>(
-    "select p.* from positions p join accounts a on a.id = p.account_id where p.id = any($1::uuid[]) and a.user_id = $2 and p.closed_at is null order by p.opened_at",
+    "select p.*, coalesce(p.network, a.network) as network from positions p join accounts a on a.id = p.account_id where p.id = any($1::uuid[]) and a.user_id = $2 and p.closed_at is null order by p.opened_at",
     [row.order.position_ids, row.user_id],
   );
 }
@@ -412,10 +414,21 @@ async function submitSolClose(row: any, p: Prepared, body: SubmitBody, onSend: (
   return { ok: true, notes };
 }
 
+// ------------------------------------------------------------------------------- venue plugins
+
+/** The plugin for a request's order, or null for the built-in venues. */
+const pluginOfOrder = (o: Record<string, any>): VenuePlugin | null =>
+  pluginNamed(o.plugin) ?? pluginFor({ venue: o.venue, network: o.network, market: o.action?.market ?? o.market });
+/** A prepared payload remembers the plugin that made it, so verify and submit go back to the same one. */
+const named = (p: PluginPrepared, plugin: VenuePlugin): Prepared => ({ ...p, ctx: { ...p.ctx, plugin: plugin.name } }) as Prepared;
+const pluginOfPrepared = (p: Prepared): VenuePlugin | null => pluginNamed(p.ctx?.plugin);
+
 // -------------------------------------------------------------------------------- the three steps
 
 /** Step 1 for an open: the payload the device must sign. `fresh` is the price approve just read. */
 export async function prepareOpen(row: any, fresh: number, expiresAt: string, venue: HlVenue = hlVenue): Promise<Prepared> {
+  const plugin = pluginOfOrder(row.order);
+  if (plugin) return named(await plugin.prepareOpen(row, fresh, expiresAt), plugin);
   return row.order.venue === "solana" ? prepareSolOpen(row, expiresAt) : prepareHlOpen(row, fresh, expiresAt, venue);
 }
 
@@ -423,6 +436,11 @@ export async function prepareOpen(row: any, fresh: number, expiresAt: string, ve
 export async function prepareClose(row: any, expiresAt: string, venue: HlVenue = hlVenue): Promise<Prepared | { done: string[] }> {
   const open = await openRows(row);
   if (open.length === 0) return { done: [] };
+  const plugin = pluginFor({ venue: open[0].venue, network: open[0].network, market: open[0].market });
+  if (plugin) {
+    const r = await plugin.prepareClose(row, open, expiresAt);
+    return "done" in r ? r : named(r, plugin);
+  }
   return open[0].venue === "solana" ? prepareSolClose(row, open, expiresAt) : prepareHlClose(row, open, expiresAt, venue);
 }
 
@@ -431,7 +449,9 @@ export async function prepareClose(row: any, expiresAt: string, venue: HlVenue =
  * Throws SubmitError otherwise; nothing has been sent and the request is unchanged.
  */
 export function verifySubmission(p: Prepared, body: SubmitBody): void {
-  const s = p.sign;
+  const plugin = pluginOfPrepared(p);
+  if (plugin) return plugin.verify(p as PluginPrepared, body);
+  const s = p.sign as HlSign | SolSign;
   if (s.venue === "solana") {
     if (typeof body?.signedTxBase64 !== "string" || body.signedTxBase64.length < 100 || body.signedTxBase64.length > 8000) throw new SubmitError("Send the signed transaction as signedTxBase64.");
     try { checkSignedTx(body.signedTxBase64, s.txBase64, s.keyAddress); } catch (e) { throw new SubmitError(`Refused: ${(e as Error).message}.`); }
@@ -456,10 +476,14 @@ export function verifySubmission(p: Prepared, body: SubmitBody): void {
 
 /** Step 3 for an open: relay what was prepared with the device's signature and record the fill. */
 export async function submitOpen(row: any, p: Prepared, body: SubmitBody, onSend: () => void, venue: HlVenue = hlVenue): Promise<ExecResult> {
+  const plugin = pluginOfPrepared(p);
+  if (plugin) return plugin.submitOpen(row, p as PluginPrepared, body, onSend);
   return p.sign.venue === "solana" ? submitSolOpen(row, p, body, onSend) : submitHlOpen(row, p, body, onSend, venue);
 }
 
 /** Step 3 for a close. */
 export async function submitClose(row: any, p: Prepared, body: SubmitBody, onSend: () => void, venue: HlVenue = hlVenue): Promise<CloseOutcome> {
+  const plugin = pluginOfPrepared(p);
+  if (plugin) return plugin.submitClose(row, p as PluginPrepared, body, onSend);
   return p.sign.venue === "solana" ? submitSolClose(row, p, body, onSend) : submitHlClose(row, p, body, onSend, venue);
 }

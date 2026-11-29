@@ -5,7 +5,7 @@
 // to the user or run by the engine.
 import { z } from "zod";
 
-export const Venue = z.enum(["hyperliquid", "solana"]);
+export const Venue = z.enum(["hyperliquid", "solana", "evm"]);
 export type Venue = z.infer<typeof Venue>;
 
 export const SignalKind = z.enum([
@@ -57,7 +57,8 @@ export const Action = z.object({
   id: z.string().min(1),
   venue: Venue,
   kind: z.enum(["open", "close", "buy", "sell"]),
-  market: z.string().min(1), // HL coin (e.g. "ETH", "xyz:NVDA") or Solana mint
+  market: z.string().min(1), // HL coin (e.g. "ETH", "xyz:NVDA"), HL outcome ("outcome:<id>:yes|no"), Solana mint, or EVM token address
+  network: z.string().min(1).optional(), // which network of the venue: Solana "devnet" | "mainnet", EVM "sepolia" | "base-sepolia"; left out = the venue's default
   side: z.enum(["long", "short"]).optional(), // perps only
   size: Size,
   leverage: z.number().positive().max(1000).optional(),

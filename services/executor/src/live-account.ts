@@ -10,7 +10,7 @@ import { one, q } from "@tome/db";
 
 export const KEY_OFF = "This key is switched off. Turn it on in Keys.";
 export const KEY_GONE = "The key for this account was removed. Add it to your device vault again in Keys.";
-export const noKeyMessage = (venue: "hyperliquid" | "solana") =>
+export const noKeyMessage = (venue: string) =>
   venue === "hyperliquid" ? "Add a Hyperliquid key to your device vault and switch it on before trading live." : "Add a Solana key to your device vault and switch it on before trading live.";
 export const NEEDS_DEVICE = "it needs a signature from a device that holds the key";
 
@@ -31,7 +31,7 @@ export function keyState(a: any): "on" | "off" | "none" {
  * The account live trades use for a venue: the newest registered signer that is switched on. Throws
  * KeyError when signers exist but every one is off. Null when the user has nothing to trade with.
  */
-export async function liveAccount(userId: string, venue: "hyperliquid" | "solana", network: string): Promise<any | null> {
+export async function liveAccount(userId: string, venue: string, network: string): Promise<any | null> {
   const rows = await q<any>(`${SELECT} where a.user_id = $1 and a.venue = $2 and a.network = $3 and a.address <> 'practice' order by a.created_at desc`, [userId, venue, network]);
   const on = rows.filter((a) => keyState(a) === "on").sort((x, y) => new Date(y.key_created_at).getTime() - new Date(x.key_created_at).getTime());
   if (on[0]) return on[0];

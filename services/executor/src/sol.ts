@@ -9,6 +9,7 @@
 // Prices: a position's entry and exit are stored in USD per token, like every other position, so P&L
 // adds up across venues. They are computed from the SOL actually moved on chain times the SOL price
 // (Hyperliquid's SOL mark); the SOL amounts and that SOL price are kept on the order row.
+import { pluginFor } from "./venues.ts";
 import { PublicKey } from "@solana/web3.js";
 import { one, q, config } from "@tome/db";
 import { market } from "@tome/signals";
@@ -157,7 +158,9 @@ export async function closeSolPosition(p: any, reason: string): Promise<string> 
 }
 
 /** The current price for any open position, by venue (the engine's stop and target watcher uses it). */
-export async function markFor(p: { venue: string; market: string; size: string | number }): Promise<number> {
+export async function markFor(p: { venue: string; market: string; size: string | number; network?: string | null }): Promise<number> {
+  const plugin = pluginFor({ venue: p.venue, network: p.network ?? null, market: p.market });
+  if (plugin) return plugin.mark(p);
   if (p.venue === "solana") return solMark(p);
   return (await market.perp(p.market)).mark;
 }

@@ -23,6 +23,7 @@ import { guardOpenOrKill, LimitError, type KillResult } from "./guard.ts";
 import { exitPrices, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill, usdOf } from "./sizing.ts";
 import { assertDevnet, markFor, poolFor, solLiveAccount, solPracticeAccount, solUsd } from "./sol.ts";
 import { KeyError, signRefusal } from "./live-account.ts";
+import { pluginFor, pluginNamed } from "./venues.ts";
 import { hlVenue, prepareClose, prepareOpen, submitClose, submitOpen, verifySubmission, SubmitError, type HlVenue, type Prepared, type SignPayload, type SubmitBody } from "./sign.ts";
 
 export type TradeNotify = (userId: string, event: Record<string, unknown>) => void;
@@ -146,7 +147,10 @@ async function recordRefusal(x: RequestInput, why: string): Promise<void> {
 export async function requestTrade(x: RequestInput, deps: TradeDeps = {}): Promise<TradeView> {
   let row: any;
   try {
-    const built = x.action.venue === "solana" ? await resolveSol(x) : await resolveHl(x, deps);
+    const plugin = pluginFor({ venue: x.action.venue, network: x.action.network ?? null, market: x.action.market });
+    const built = plugin
+      ? await plugin.resolveOpen(x).then((r) => ({ ...r, order: { ...r.order, plugin: plugin.name } }))
+      : x.action.venue === "solana" ? await resolveSol(x) : await resolveHl(x, deps);
     row = await insert(x, "open", built.order, x.plan, built.quote, built.exits);
   } catch (e) {
     // a second request for the same strategy action while one is still waiting is not an error worth keeping
@@ -258,7 +262,7 @@ async function resolveSol(x: RequestInput) {
  */
 export async function requestClose(x: CloseInput, deps: TradeDeps = {}): Promise<TradeView | null> {
   const open = await q<any>(
-    `select p.*, a.address, a.trade_key_id, k.label as key_label, k.address as key_address, k.enabled as key_enabled, k.removed_at as key_removed_at
+    `select p.*, coalesce(p.network, a.network) as network, a.address, a.trade_key_id, k.label as key_label, k.address as key_address, k.enabled as key_enabled, k.removed_at as key_removed_at
        from positions p join accounts a on a.id = p.account_id left join trade_keys k on k.id = a.trade_key_id
       where p.id = any($1::uuid[]) and a.user_id = $2 and p.closed_at is null order by p.opened_at`,
     [x.positionIds, x.userId],
@@ -285,16 +289,19 @@ export async function requestClose(x: CloseInput, deps: TradeDeps = {}): Promise
     pnl = 0;
     for (const p of open) pnl += pnlUsd(p.side, Number(p.entry_px), p.market === p0.market ? mark : await markFor(p), Number(p.size));
   } catch { mark = null; pnl = null; }
-  const venueName = p0.venue === "solana" ? "Solana" : "Hyperliquid";
+  const plugin = pluginFor({ venue: p0.venue, network: p0.network, market: p0.market });
+  const meta = plugin ? await plugin.closeMeta(p0) : null;
+  const venueName = meta?.venueName ?? (p0.venue === "solana" ? "Solana" : "Hyperliquid");
   const label = !live ? "Practice account" : `${p0.key_label} (${venueName} ${short(String(p0.address))})`;
   const order = {
-    venue: p0.venue, network: p0.venue === "solana" ? "devnet" : p0.mode === "practice" ? market.network : await config<Network>("hl.network"), mode: p0.mode, market: p0.market, side: p0.side,
+    ...(plugin ? { plugin: plugin.name } : {}),
+    venue: p0.venue, network: meta?.network ?? (p0.venue === "solana" ? "devnet" : p0.mode === "practice" ? market.network : await config<Network>("hl.network")), mode: p0.mode, market: p0.market, side: p0.side,
     size_usd: open.reduce((s, p) => s + Number(p.margin_usd ?? Number(p.entry_px) * Number(p.size)), 0), leverage: null, size: open.reduce((s, p) => s + Number(p.size), 0),
     account_id: p0.account_id, account_label: label, key_address: live ? (p0.venue === "solana" ? String(p0.key_address) : String(p0.key_address).toLowerCase()) : null,
-    max_slippage_bps: p0.venue === "solana" ? Number(await config<number>(p0.mode === "practice" ? "sol.practice_slippage_bps" : "sol.max_slippage_bps")) : p0.mode === "practice" ? await practiceSlipBps() : await maxSlipBps(),
+    max_slippage_bps: meta ? meta.maxSlippageBps : p0.venue === "solana" ? Number(await config<number>(p0.mode === "practice" ? "sol.practice_slippage_bps" : "sol.max_slippage_bps")) : p0.mode === "practice" ? await practiceSlipBps() : await maxSlipBps(),
     position_ids: ids, reason: x.reason, action: { id: x.actionId ?? `close-${p0.market}` },
   };
-  const quote = { px: mark, at: new Date().toISOString(), source: p0.venue === "solana" ? "devnet pool quote" : `Hyperliquid ${market.network}`, est_fee_usd: null, fee_note: null, est_slippage_bps: null, route: null, entry_px: Number(p0.entry_px), est_pnl_usd: pnl };
+  const quote = { px: mark, at: new Date().toISOString(), source: meta?.quoteSource ?? (p0.venue === "solana" ? "devnet pool quote" : `Hyperliquid ${market.network}`), est_fee_usd: null, fee_note: null, est_slippage_bps: null, route: null, entry_px: Number(p0.entry_px), est_pnl_usd: pnl };
   let row: any;
   try {
     row = await insert(x, "close", order, x.plan, quote, null);
@@ -350,6 +357,8 @@ export async function closeOrAsk(
 
 /** The price an approve is checked against: the live feed when it is on, a fresh read otherwise. */
 async function livePrice(o: Record<string, any>): Promise<number> {
+  const plugin = pluginNamed(o.plugin);
+  if (plugin) return plugin.livePrice(o);
   if (o.venue === "solana") return (await solBuyQuote(o.market, Number(o.size_usd))).px;
   if (o.mode === "practice" || o.network === market.network) {
     // the websocket mid when the feed is on (no network wait); a fresh REST read otherwise
