@@ -12,11 +12,12 @@
   },
   "dependencies": {
     "@noble/curves": "^1.9.7",
+    "@solana/web3.js": "^1.99.0",
     "@tome/core": "workspace:*",
     "@tome/db": "workspace:*",
     "@tome/hl": "workspace:*",
     "@tome/signals": "workspace:*",
     "@tome/sol": "workspace:*",
-    "@solana/web3.js": "^1.99.0"
+    "viem": "2.56.0"
   }
 }
