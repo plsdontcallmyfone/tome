@@ -54,9 +54,10 @@ const SaveInput = z.object({
 });
 
 const TradeInput = z.object({
-  venue: z.enum(["hyperliquid", "solana"]),
-  market: z.string().min(1).max(64).describe("Hyperliquid perp (ETH, SOL, xyz:NVDA) or a Solana token mint address"),
-  side: z.enum(["long", "short"]).describe("Solana is buy only: use long"),
+  venue: z.enum(["hyperliquid", "solana", "evm"]),
+  market: z.string().min(1).max(80).describe("Hyperliquid perp (ETH, SOL, xyz:NVDA) or prediction market side (outcome:<id>:yes or outcome:<id>:no, from find_outcomes); a Solana token mint address; an EVM token address"),
+  network: z.string().optional().describe("Solana: mainnet (real money, small capped swaps through Jupiter) or devnet (the test pool); EVM: sepolia or base-sepolia. Leave out for Hyperliquid"),
+  side: z.enum(["long", "short"]).describe("perps only; spot buys and prediction market buys use long"),
   sizeUsd: z.number().positive().describe("margin in USD; the position is this times leverage"),
   leverage: z.number().positive().max(1000).optional().describe("Hyperliquid only, default 1"),
   stopPct: z.number().positive().max(100).optional().describe("loss on the position (margin) that closes it; pre-approved with the trade"),
@@ -228,12 +229,13 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       const p = TradeInput.safeParse(input);
       if (!p.success) return { result: { error: "invalid trade", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
       const t = p.data;
-      const sol = t.venue === "solana";
-      if (sol && t.side === "short") return { result: { error: "Solana is spot only: buy and sell, no shorts" }, isError: true };
-      const lev = sol ? 1 : t.leverage ?? 1;
+      // spot (Solana, EVM) and prediction market sides are bought, never shorted, and carry no leverage
+      const spot = t.venue === "solana" || t.venue === "evm" || t.market.startsWith("outcome:");
+      if (spot && t.side === "short") return { result: { error: "This market is bought and sold, not shorted: use long to buy" }, isError: true };
+      const lev = spot ? 1 : t.leverage ?? 1;
       const action: Action = {
-        id: `chat-${Date.now()}`, venue: t.venue, kind: sol ? "buy" : "open", market: t.market, side: sol ? undefined : t.side, size: { usd: t.sizeUsd },
-        leverage: sol ? undefined : lev, stopPct: t.stopPct, targetPct: t.targetPct, label: sol ? `Buy ${t.market} with $${t.sizeUsd}` : `${t.side === "long" ? "Long" : "Short"} ${t.market} ${lev}x with $${t.sizeUsd}`,
+        id: `chat-${Date.now()}`, venue: t.venue, kind: spot ? "buy" : "open", market: t.market, network: t.network, side: spot ? undefined : t.side, size: { usd: t.sizeUsd },
+        leverage: spot ? undefined : lev, stopPct: t.stopPct, targetPct: t.targetPct, label: spot ? `Buy ${t.market} with $${t.sizeUsd}` : `${t.side === "long" ? "Long" : "Short"} ${t.market} ${lev}x with $${t.sizeUsd}`,
       };
       // a one-off trade is its own budget; the user's account limits still apply (guard.ts)
       const limits: Limits = { budgetUsd: t.sizeUsd, maxPerTradeUsd: t.sizeUsd, maxLeverage: lev, maxRuns: 1 };
