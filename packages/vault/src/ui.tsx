@@ -305,6 +305,8 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
             signedTxBase64: await vault.signSolanaTx({ keyId: k.id, txBase64: sign.txBase64 }),
           };
         }
+        // every venue says which signer it needs; one this device does not know is refused, never signed as another
+        if (sign.venue !== 'hyperliquid') throw new Error(`This version cannot sign ${String(sign.venue)} trades yet. Update tome.`);
         const one = (x: { action: any; nonce: number }) =>
           vault.signHlAction({
             keyId: k.id,
