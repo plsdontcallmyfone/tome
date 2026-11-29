@@ -14,7 +14,7 @@
 //      account: the prepared transaction would execute as built.
 //   3. The caps (per trade, per day) and the rug checks refuse at request time; practice fills from Jupiter quotes.
 // Run: TOME_DATABASE_URL=postgres:///tome_test npx vitest run test/jupiter.it.test.ts
-import { test, expect, beforeAll, beforeEach, afterEach } from "vitest";
+import { test, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { Keypair, PublicKey, VersionedTransaction } from "@solana/web3.js";
 import { ed25519 } from "@noble/curves/ed25519";
 import { q, one } from "@tome/db";
@@ -222,3 +222,11 @@ test("live close: a held position becomes a sell to SOL the device signs; verify
   const p = await stored(r!.id);
   expect(() => verifySubmission(p, { signedTxBase64: signed })).not.toThrow();
 }, 120_000);
+
+// leave nothing open in tome_test: the engine's watcher prices every open position, and these need a network each
+afterAll(async () => {
+  await q(
+    `update positions p set closed_at = now(), exit_px = entry_px, pnl_usd = 0 from accounts a join users u on u.id = a.user_id
+      where a.id = p.account_id and p.closed_at is null and u.username like 'jp%'`,
+  );
+});

@@ -238,3 +238,11 @@ describe.skipIf(!hasAnvil)("EVM through Uniswap v3 on anvil forks", () => {
     expect(() => verifySubmission(p, {})).toThrow(SubmitError);
   }, 90_000);
 });
+
+// leave nothing open in tome_test: the engine's watcher prices every open position, and these need a network each
+afterAll(async () => {
+  await q(
+    `update positions p set closed_at = now(), exit_px = entry_px, pnl_usd = 0 from accounts a join users u on u.id = a.user_id
+      where a.id = p.account_id and p.closed_at is null and u.username like 'ev%'`,
+  );
+});

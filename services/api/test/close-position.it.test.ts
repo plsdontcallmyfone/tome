@@ -18,7 +18,7 @@ beforeAll(async () => {
 const pos = async (acct: string, mode: string) => (await one<{ id: string }>(
   "insert into positions (account_id, mode, venue, market, side, entry_px, size, margin_usd) values ($1,$2,'hyperliquid','ETH','long',3000,0.01,30) returning id", [acct, mode]))!.id;
 
-test("practice: closes at once at the current price with its P&L", async () => {
+test("practice: closes at once at the current price with its P&L", { timeout: 60000 }, async () => {
   const id = await pos(practiceAcct, "practice");
   const r = await closeOwnPosition(id, userId);
   expect(r.closed).toMatch(/closed ETH \(closed by you\)/);
@@ -27,14 +27,14 @@ test("practice: closes at once at the current price with its P&L", async () => {
   expect(Number(row.exit_px)).toBeGreaterThan(0);
 });
 
-test("live: a pending close request, nothing closed until a device signs", async () => {
+test("live: a pending close request, nothing closed until a device signs", { timeout: 60000 }, async () => {
   const id = await pos(liveAcct, "live");
   const r = await closeOwnPosition(id, userId);
   expect(r.trade).toMatchObject({ kind: "close", status: "pending" });
   expect((await one<any>("select closed_at from positions where id = $1", [id])).closed_at).toBeNull();
 });
 
-test("another user's position, or one already closed, is refused", async () => {
+test("another user's position, or one already closed, is refused", { timeout: 60000 }, async () => {
   const id = await pos(practiceAcct, "practice");
   await expect(closeOwnPosition(id, otherId)).rejects.toThrow(/no such position/);
   await closeOwnPosition(id, userId);

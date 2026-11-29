@@ -132,6 +132,8 @@ try {
   check("run finished", false, e.message.slice(0, 300));
 } finally {
   await browser?.close().catch(() => {});
+  // leave nothing open in tome_test: the engine's watcher prices every open position
+  try { execFileSync("psql", ["-d", "tome_test", "-c", `update positions p set closed_at = now(), exit_px = entry_px, pnl_usd = 0 from accounts a join users u on u.id = a.user_id where a.id = p.account_id and p.closed_at is null and u.username = '${user}'`], { stdio: "ignore" }); } catch { /* nothing to clean */ }
   for (const p of kids) { try { process.kill(-p.pid, "SIGKILL"); } catch { try { p.kill("SIGKILL"); } catch { /* gone */ } } }
 }
 const bad = results.filter((r) => !r.ok).length;
