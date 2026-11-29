@@ -20,5 +20,8 @@
     "@tome/signals": "workspace:*",
     "@tome/sol": "workspace:*",
     "viem": "2.56.0"
+  },
+  "devDependencies": {
+    "@tome/vault": "workspace:*"
   }
 }
