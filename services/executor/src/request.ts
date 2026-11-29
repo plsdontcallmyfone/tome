@@ -684,7 +684,7 @@ export async function listTrades(userId: string, o: { status?: TradeStatus | "wa
   const waiting = o.status === "waiting";
   const rows = await q<any>(
     `select * from trade_requests where user_id = $1
-        and (${waiting ? "(status = 'pending' or (status = 'approved' and prepared is not null and submitted_at is null))" : "($2::text is null or status = $2)"})
+        and (${waiting ? "$2::text is null and (status = 'pending' or (status = 'approved' and prepared is not null and submitted_at is null))" : "($2::text is null or status = $2)"})
         and (status <> 'pending' or expires_at > now())
       order by created_at desc limit $3`,
     [userId, waiting ? null : o.status ?? null, Math.min(Math.max(o.limit ?? 30, 1), 100)],

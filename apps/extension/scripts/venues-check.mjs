@@ -1,0 +1,225 @@
+// Live trades approved and signed in the extension, end to end, with no model call and no real exchange:
+//   fake Hyperliquid testnet (packages/hl/test/fake-hl.ts, 12240) <- tome API (12247, tome_test, loops off,
+//   TOME_HL_API_URL) <- this extension built against it (headless Chromium, throwaway profile).
+// The panel creates a vault and imports a throwaway key (registered with tome by signed challenge); a seeded live
+// request (services/api/evals/venue-seed.ts) shows up in the panel's waiting list; Approve -> the vault signs on
+// this device -> the server checks the signature and relays to the fake -> the request is executed with a fill.
+// Every request the extension makes is recorded and searched for the key.
+//
+//   node scripts/venues-check.mjs      (screenshots in screenshots/venues-*.png)
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { launchExtension } from './launch.mjs';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const REPO = path.resolve(ROOT, '../..');
+const SHOTS = path.join(ROOT, 'screenshots');
+const FAKE_PORT = 12240,
+  API_PORT = 12247;
+const API = `http://127.0.0.1:${API_PORT}`;
+const DB = 'postgres:///tome_test';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok });
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `  (${detail})` : ''}`);
+};
+const user = `venues${Date.now().toString(36)}`;
+const secret = randomBytes(32).toString('hex');
+const PW = 'correct horse battery 9';
+
+const kids = [];
+const run = (cmd, args, opts) => {
+  // own process group, so stopping it also stops what npx started under it
+  const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true, ...opts });
+  let out = '';
+  p.stdout.on('data', d => (out += d));
+  p.stderr.on('data', d => (out += d));
+  kids.push(p);
+  return { p, log: () => out };
+};
+const waitFor = async (url, ms = 60000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      const r = await fetch(url);
+      if (r.status < 500) return true;
+    } catch {
+      /* not up yet */
+    }
+    await sleep(300);
+  }
+  return false;
+};
+const asUser = (p, init = {}) =>
+  fetch(API + p, {
+    ...init,
+    headers: { 'content-type': 'application/json', 'x-tome-user': user, ...(init.headers ?? {}) },
+  }).then(r => r.json());
+
+const fake = run(
+  'node',
+  ['--import', 'tsx', '../../packages/hl/test/fake-hl.ts', String(FAKE_PORT)],
+  { cwd: path.join(REPO, 'services/api') }
+);
+const api = run('node', ['--import', 'tsx', 'src/server.ts'], {
+  cwd: path.join(REPO, 'services/api'),
+  env: {
+    ...process.env,
+    TOME_DATABASE_URL: DB,
+    TOME_API_PORT: String(API_PORT),
+    TOME_DEV_AUTH: '1',
+    TOME_HL_API_URL: `http://127.0.0.1:${FAKE_PORT}`,
+    TOME_ENGINE: '0',
+    TOME_IDEAS: '0',
+    TOME_COACH: '0',
+    TOME_AGENTS: '0',
+    TOME_SETTLE: '0',
+    TOME_RECEIPTS: '0',
+    TOME_TELEGRAM: '0',
+    TOME_TELEGRAM_ENV: '/nonexistent/telegram.env',
+  },
+});
+const work = mkdtempSync(path.join(os.tmpdir(), 'tome-venues-'));
+let ctx;
+try {
+  check(
+    'fake exchange is up',
+    await waitFor(`http://127.0.0.1:${FAKE_PORT}/info`),
+    fake.log().slice(0, 200)
+  );
+  check(
+    'tome API is up against the fake',
+    await waitFor(`${API}/api/health`),
+    api.log().slice(-300)
+  );
+
+  const dist = path.join(work, 'dist');
+  execFileSync('npx', ['webpack', '--config', 'webpack/webpack.config.prod.js'], {
+    cwd: ROOT,
+    env: { ...process.env, TOME_API: API, TOME_DIST: dist },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  mkdirSync(SHOTS, { recursive: true });
+  const launched = await launchExtension({
+    dist,
+    profileDir: path.join(work, 'profile'),
+    viewport: { width: 380, height: 900 },
+  });
+  ctx = launched.ctx;
+  const sent = [];
+  ctx.on('request', r => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
+  const panel = await ctx.newPage();
+  const errors = [];
+  panel.on('pageerror', e => errors.push(e.message));
+  await panel.goto(`chrome-extension://${launched.extensionId}/sidepanel.html`);
+  // dev auth: sign in under this run's own test name
+  await panel.getByRole('button', { name: 'Test name' }).click();
+  await panel.getByLabel('Test name').fill(user);
+  await panel.getByLabel('Test name').press('Enter');
+  await panel.getByRole('button', { name: 'Settings' }).waitFor({ timeout: 20000 });
+  await panel.getByRole('button', { name: 'Settings' }).click();
+  await panel.getByLabel('Vault password', { exact: true }).fill(PW);
+  await panel.getByLabel('Vault password again').fill(PW);
+  await panel.getByRole('button', { name: 'Create the vault' }).click();
+  await panel.getByRole('button', { name: 'Import a key' }).click();
+  await panel.getByLabel('Kind of key').selectOption('evm_pk');
+  await panel.getByLabel('Key name').fill('Venues test key');
+  await panel.getByLabel('Private key').fill(secret);
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  const connected = await panel
+    .locator('.set-row', { hasText: 'Venues test key' })
+    .getByText('Connected')
+    .waitFor({ timeout: 20000 })
+    .then(
+      () => true,
+      () => false
+    );
+  check('key imported into the vault and registered with tome', connected);
+  // a registered signer starts off: switch it on the way the Keys page does
+  const keys = await asUser('/api/keys/trading');
+  const k = keys.keys?.find(x => x.label === 'Venues test key');
+  if (k)
+    await asUser(`/api/keys/trading/${k.id}/toggle`, {
+      method: 'POST',
+      body: JSON.stringify({ enabled: true }),
+    });
+  await panel.getByRole('button', { name: 'Back to chat' }).click();
+
+  // ---- Hyperliquid perps: a seeded live request, approved and signed from the waiting list
+  const seed = JSON.parse(
+    execFileSync('npx', ['tsx', 'evals/venue-seed.ts', user, 'hyperliquid', 'ETH'], {
+      cwd: path.join(REPO, 'services/api'),
+      env: {
+        ...process.env,
+        TOME_DATABASE_URL: DB,
+        TOME_HL_API_URL: `http://127.0.0.1:${FAKE_PORT}`,
+        TOME_TELEGRAM_ENV: '/nonexistent/telegram.env',
+      },
+    })
+      .toString()
+      .trim()
+      .split('\n')
+      .pop()
+  );
+  check('a live Hyperliquid request is raised (no model)', Boolean(seed.id), seed.error ?? '');
+  const strip = panel.locator('.waiting-b');
+  const shown = await strip.waitFor({ timeout: 15000 }).then(
+    () => true,
+    () => false
+  );
+  check('the panel lists the waiting trade above the chat', shown);
+  await strip.click();
+  const approve = panel.locator('.waiting-list').getByRole('button', { name: 'Approve' });
+  await approve.waitFor({ timeout: 10000 });
+  await panel.screenshot({ path: `${SHOTS}/venues-hl-ask.png` });
+  await approve.click();
+  let status = '';
+  for (let i = 0; i < 60; i++) {
+    const t = await asUser(`/api/trades/${seed.id}`);
+    status = t.status;
+    if (status === 'executed' || status === 'failed') break;
+    await sleep(500);
+  }
+  await sleep(800);
+  await panel.screenshot({ path: `${SHOTS}/venues-hl-done.png` });
+  const t = await asUser(`/api/trades/${seed.id}`);
+  check(
+    'approved in the panel, signed on this device, relayed, filled',
+    status === 'executed',
+    `${status} ${JSON.stringify(t.result ?? t.error ?? '').slice(0, 200)}`
+  );
+  const submit = sent.find(s => /\/api\/trades\/[^/]+\/submit/.test(s)) ?? '';
+  check(
+    'the panel sent a signature back, not a key',
+    /"signature":\{"r":"0x/.test(submit),
+    submit.slice(0, 120)
+  );
+  check(
+    'the key never left the browser',
+    !sent.some(s => s.includes(secret)),
+    `${sent.length} requests checked`
+  );
+  check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
+} catch (e) {
+  check('run finished', false, e.message.slice(0, 300));
+} finally {
+  await ctx?.close().catch(() => {});
+  for (const k of kids) {
+    try {
+      k.p.kill('SIGKILL');
+      process.kill(-k.p.pid, 'SIGKILL');
+    } catch {
+      /* already gone */
+    }
+  }
+  rmSync(work, { recursive: true, force: true });
+}
+const bad = results.filter(r => !r.ok).length;
+console.log(`\n${results.length - bad}/${results.length} passed`);
+process.exit(bad ? 1 : 0);
