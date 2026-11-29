@@ -18,9 +18,10 @@ import {
   type SignRequest, type TradeView, type EvmSign, type Prepared,
 } from "../src/index.ts";
 
+// several public upstreams per network: a fork that does not come up on one is retried on the next
 const FORKS = {
-  sepolia: { port: 12241, upstream: "https://ethereum-sepolia-rpc.publicnode.com", env: "TOME_EVM_RPC_SEPOLIA" },
-  "base-sepolia": { port: 12242, upstream: "https://sepolia.base.org", env: "TOME_EVM_RPC_BASE_SEPOLIA" },
+  sepolia: { port: 12241, upstreams: ["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.gateway.tenderly.co", "https://1rpc.io/sepolia"], env: "TOME_EVM_RPC_SEPOLIA" },
+  "base-sepolia": { port: 12242, upstreams: ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com"], env: "TOME_EVM_RPC_BASE_SEPOLIA" },
 } as const;
 type Net = keyof typeof FORKS;
 const ERC20 = parseAbi(["function balanceOf(address) view returns (uint256)"]);
@@ -44,20 +45,25 @@ async function rpc(port: number, method: string, params: unknown[]) {
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   if (!hasAnvil) return;
-  for (const [, f] of Object.entries(FORKS)) {
+  for (const [name, f] of Object.entries(FORKS)) {
     // ports are owned: never take one something else is listening on
     if (!(await portFree(f.port))) throw new Error(`port ${f.port} is in use; the EVM fork test needs it`);
-    const p = spawn("anvil", ["--fork-url", f.upstream, "--port", String(f.port), "--host", "127.0.0.1", "--silent"], { stdio: "ignore" });
-    procs.push(p);
+    let up = false;
+    for (const upstream of f.upstreams) {
+      const p = spawn("anvil", ["--fork-url", upstream, "--port", String(f.port), "--host", "127.0.0.1", "--silent"], { stdio: "ignore" });
+      procs.push(p);
+      for (let i = 0; i < 60 && p.exitCode === null && !up; i++) {
+        try { await rpc(f.port, "eth_chainId", []); await rpc(f.port, "eth_getBalance", ["0x0000000000000000000000000000000000000001", "latest"]); up = true; } catch { await new Promise((r) => setTimeout(r, 500)); }
+      }
+      if (up) break;
+      if (p.pid && p.exitCode === null) process.kill(p.pid, "SIGTERM"); // our own child, by PID
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    if (!up) throw new Error(`no anvil fork of ${name} came up on port ${f.port}`);
     process.env[f.env] = `http://127.0.0.1:${f.port}`;
   }
-  for (const [, f] of Object.entries(FORKS)) {
-    for (let i = 0; i < 120; i++) {
-      try { await rpc(f.port, "eth_chainId", []); break; } catch { await new Promise((r) => setTimeout(r, 500)); }
-    }
-  }
   setEvmEthUsd(async () => ETH_USD);
-}, 90_000);
+}, 180_000);
 
 afterAll(() => {
   setEvmEthUsd(null);
