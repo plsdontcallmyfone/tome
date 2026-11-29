@@ -7,8 +7,12 @@
     ".": "./src/index.ts",
     "./jupiter": "./src/jupiter.ts"
   },
-  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
   "dependencies": {
-    "@solana/web3.js": "^1.99.0"
+    "@solana/web3.js": "^1.99.0",
+    "@noble/curves": "^1.9.7"
   }
 }
