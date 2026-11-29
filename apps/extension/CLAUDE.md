@@ -1,8 +1,10 @@
 # apps/extension (tome's browser extension)
 
 Chrome MV3 extension: a side panel with tome's chat that can read and act on the page you are on
-(per-site permission, asked in the chat). It is not a wallet: no keys, no signing, nothing injected
-into pages. Repo rules: ~/tome/CLAUDE.md. Plan: ~/tome/docs/KEYS.md (N2, N3).
+(per-site permission, asked in the chat). Nothing is injected into pages. It holds the user's own
+password-locked key vault (packages/vault; Settings > Keys) and signs the user's live trades on the device when
+they press Approve; tome's server never receives a key. Trades waiting for the user (from any source) are listed
+above the chat (src/sidepanel/pending.tsx). Repo rules: ~/tome/CLAUDE.md. Plan: ~/tome/docs/KEYS.md (N2, N3).
 
 The build setup (webpack, manifest script) derives from Leather (github.com/leather-io/extension,
 MIT, Hiro Systems PBC) by way of ~/cadre-extension-rebuild. Keep LICENSE and the Hiro copyright.

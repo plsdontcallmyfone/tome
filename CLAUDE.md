@@ -108,8 +108,10 @@ local embeddings (bge-small via transformers.js, no API), retrieval, merkle. `se
 
 ## Extension (docs/KEYS.md N2, apps/extension/CLAUDE.md)
 
-`apps/extension`: MV3 side panel only (chat, browser tools, page glow). Not a wallet: the wallet was removed
-2026-11-10 (no keys, no signing, no content scripts). Build setup derives from Leather (MIT, Hiro notice kept).
+`apps/extension`: MV3 side panel only (chat, browser tools, page glow, Explore). The old wallet was removed
+2026-11-10 (no content scripts, no site providers); since then the panel holds the password-locked key vault
+(packages/vault, VAULT.md V3) that signs the user's own live trades on the device, and lists every trade waiting
+for the user (pending.tsx). Build setup derives from Leather (MIT, Hiro notice kept).
 Not in the pnpm workspace (own lockfile, pnpm 10): `cd apps/extension && pnpm build` (dist/), load unpacked.
 API address is a build constant: `TOME_API=... pnpm build` (default http://127.0.0.1:12201).
 - Side panel (`src/sidepanel/`): the tome chat via `packages/ui-chat` (shared with the web app) with browser tools
@@ -267,7 +269,7 @@ tome asks before every trade, after it has a plan, and a live trade is signed on
   and the side bar strip (`apps/web/components/pending-trades.tsx`) call the API directly. The card takes a
   signer from `SignerContext` (or its `signer` prop): `{ ready, lockedReason?, holds?(keyAddress), sign(sign,
   summary) => submit body }`. With none, or one that is not ready, a live request shows the reason and Approve
-  stays off; with one it goes approve, "Signing", "Sending", then the fill. The host apps provide it (V3, V4).
+  stays off; with one it goes approve, "Signing", "Sending", then the fill. The host apps provide it: the extension (V3, whole panel) and the web app (V4, every page).
 - Config: `trade.approval_ttl_secs` 120, `trade.sign_ttl_secs` 20, `trade.urgent_ttl_secs` 900,
   `trade.max_drift_bps` 50, `trade.reask_cooldown_secs` 300, `trade.stuck_after_secs` 120, `hl.max_slippage_bps`
   100, `hl.practice_slippage_bps` 5, `hl.tpsl_on_exchange` true, `hl.reconcile_every_secs` 15.
@@ -275,10 +277,12 @@ tome asks before every trade, after it has a plan, and a live trade is signed on
   is off. Without it approve does one REST read (about 2 s).
 - Card states by hand: start an API on 12233 against tome_test, `npx tsx evals/trade-seed.ts` in services/api,
   then `node apps/web/e2e/trade-cards.mjs <chatId>` (headless).
-- Not built or not proven: a user-asked close of a one-off position from chat; the web and extension signers
-  (V3, V4), so a live request cannot be approved from either app yet; a real Hyperliquid fill (needs testnet
-  USDC: the signed payload is checked for format and signer against a mocked exchange, and the trigger wire
-  against the vendor's own signing vector). Solana prepare, sign, submit is proven on devnet.
+- A user closes their own position with `POST /api/positions/:id/close` or the chat tool `close_position`
+  (practice closes at once; live becomes a close request the device signs). `GET /api/trades?status=waiting` lists
+  pending requests plus approved ones still waiting for a signature (the web strip and the extension list use it).
+- Not proven: a real Hyperliquid fill (needs testnet USDC: the signed payload is checked for format and signer
+  against a fake exchange, and the trigger wire against the vendor's own signing vector). Solana prepare, sign,
+  submit is proven on devnet.
 
 ## Data receipts and consent (docs/DATA.md D1, built 2026-11-10)
 
