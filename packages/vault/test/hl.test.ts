@@ -102,9 +102,12 @@ describe("signHlAction equals packages/hl signL1Action", () => {
   test("the vendor's published vectors", async () => {
     const { vault } = await newVault();
     const test_ = await vault.importKey({ kind: "evm_pk", secret: VENDOR_TEST_KEY, label: "vendor", network: "hyperliquid:testnet" });
+    // the same key added for mainnet signs the mainnet vectors: a key added for the testnet never signs mainnet
+    const main_ = await vault.importKey({ kind: "evm_pk", secret: VENDOR_TEST_KEY, label: "vendor main", network: "hyperliquid:mainnet" });
     const order = orderAction([limitOrderWire({ asset: 1, isBuy: true, px: 100, sz: 100, tif: "Gtc" })]) as HlAction;
+    await expect(vault.signHlAction({ keyId: test_.id, action: order, nonce: 0, network: "mainnet" })).rejects.toThrow(/different network/);
     // test_l1_action_signing_order_matches
-    expect(await vault.signHlAction({ keyId: test_.id, action: order, nonce: 0, network: "mainnet" })).toEqual({
+    expect(await vault.signHlAction({ keyId: main_.id, action: order, nonce: 0, network: "mainnet" })).toEqual({
       r: "0xd65369825a9df5d80099e513cce430311d7d26ddf477f5b3a33d2806b100d78e",
       s: "0x2b54116ff64054968aa237c20ca9ff68000f977c93289157748a3162b6ea940e",
       v: 28,
@@ -118,7 +121,7 @@ describe("signHlAction equals packages/hl signL1Action", () => {
     const withCloid = orderAction([
       limitOrderWire({ asset: 1, isBuy: true, px: 100, sz: 100, tif: "Gtc", cloid: "0x00000000000000000000000000000001" }),
     ]) as HlAction;
-    expect(await vault.signHlAction({ keyId: test_.id, action: withCloid, nonce: 0, network: "mainnet" })).toEqual({
+    expect(await vault.signHlAction({ keyId: main_.id, action: withCloid, nonce: 0, network: "mainnet" })).toEqual({
       r: "0x41ae18e8239a56cacbc5dad94d45d0b747e5da11ad564077fcac71277a946e3",
       s: "0x3c61f667e747404fe7eea8f90ab0e76cc12ce60270438b2058324681a00116da",
       v: 27,

@@ -9,3 +9,4 @@ export * from "./sign.ts";
 export * from "./reconcile.ts";
 export * from "./venues.ts";
 export * from "./plugins.ts";
+export * from "./mainnet.ts";

@@ -33,10 +33,13 @@ export const KIND_NAME: Record<KeyKind, string> = { hl_api: "Hyperliquid API key
  * per-trade and daily caps are sol.mainnet_max_trade_usd and sol.mainnet_max_daily_usd, enforced by the executor).
  * Config keys.allowed_networks can only narrow this list.
  */
-const NETWORKS: Record<string, { kinds: KeyKind[]; name: string; account: { venue: "hyperliquid" | "solana" | "evm"; network: string } | null; mainnet?: true }> = {
+const NETWORKS: Record<string, { kinds: KeyKind[]; name: string; account: { venue: "hyperliquid" | "solana" | "evm"; network: string } | null; mainnet?: string }> = {
   "hyperliquid:testnet": { kinds: ["hl_api", "evm_pk"], name: "Hyperliquid testnet", account: { venue: "hyperliquid", network: "testnet" } },
+  // mainnets: `mainnet` names the config switch that must be on (owner 2026-11-29: capped real-money test)
+  "hyperliquid:mainnet": { kinds: ["hl_api", "evm_pk"], name: "Hyperliquid mainnet (small capped trades)", account: { venue: "hyperliquid", network: "mainnet" }, mainnet: "hl.mainnet_enabled" },
   "solana:devnet": { kinds: ["sol_pk"], name: "Solana devnet", account: { venue: "solana", network: "devnet" } },
-  "solana:mainnet": { kinds: ["sol_pk"], name: "Solana mainnet (small capped swaps)", account: { venue: "solana", network: "mainnet" }, mainnet: true },
+  "solana:mainnet": { kinds: ["sol_pk"], name: "Solana mainnet (small capped swaps)", account: { venue: "solana", network: "mainnet" }, mainnet: "sol.mainnet_enabled" },
+  "evm:arbitrum": { kinds: ["evm_pk"], name: "Arbitrum (small capped swaps)", account: { venue: "evm", network: "arbitrum" }, mainnet: "evm.mainnet_enabled" },
   "evm:sepolia": { kinds: ["evm_pk"], name: "Sepolia", account: { venue: "evm", network: "sepolia" } },
   "evm:base-sepolia": { kinds: ["evm_pk"], name: "Base Sepolia", account: { venue: "evm", network: "base-sepolia" } },
 };
@@ -44,8 +47,9 @@ const TESTNETS = NETWORKS;
 
 /** Solana mainnet is open only while the owner's switch is on. */
 export async function solMainnetEnabled(): Promise<boolean> {
-  return (await config<boolean>("sol.mainnet_enabled").catch(() => false)) === true;
+  return switchOn("sol.mainnet_enabled");
 }
+const switchOn = async (key: string) => (await config<boolean>(key).catch(() => false)) === true;
 
 export class KeyRouteError extends Error {
   constructor(public code: number, message: string) { super(message); }
@@ -57,7 +61,7 @@ export class KeyRouteError extends Error {
  * (assertNetworkOpen).
  */
 export function assertTestnet(network: string): void {
-  if (network === "solana:mainnet") return;
+  if (NETWORKS[network]?.mainnet) return; // a listed mainnet passes here and is held to its switch in assertNetworkOpen
   if (/main/i.test(network) || /^(evm:(ethereum|base|arbitrum|optimism|polygon|bsc)|solana:mainnet-beta|hyperliquid:mainnet)$/i.test(network)) {
     throw new KeyRouteError(400, "Mainnet keys are not accepted. tome trades on testnets only for now.");
   }
@@ -67,13 +71,19 @@ export function assertTestnet(network: string): void {
 /** A mainnet network passes only while its switch is on. */
 export async function assertNetworkOpen(network: string): Promise<void> {
   assertTestnet(network);
-  if (NETWORKS[network]?.mainnet && !(await solMainnetEnabled())) throw new KeyRouteError(400, "Solana mainnet is switched off. tome trades on testnets only for now.");
+  const sw = NETWORKS[network]?.mainnet;
+  if (sw && !(await switchOn(sw))) throw new KeyRouteError(400, `${NETWORKS[network]!.name.replace(/ \(.*\)$/, "")} is switched off. tome trades on testnets there for now.`);
 }
 
 async function allowedNetworks(): Promise<string[]> {
   const v = await config<unknown>("keys.allowed_networks");
-  const open = await solMainnetEnabled();
-  return (Array.isArray(v) ? v.map(String) : []).filter((n) => NETWORKS[n] && (NETWORKS[n]!.mainnet ? open : !/main/i.test(n)));
+  const out: string[] = [];
+  for (const n of Array.isArray(v) ? v.map(String) : []) {
+    const net = NETWORKS[n];
+    if (!net) continue;
+    if (net.mainnet ? await switchOn(net.mainnet) : !/main/i.test(n)) out.push(n);
+  }
+  return out;
 }
 
 /** The networks each kind of key may be registered for right now (what the vault's import form offers). */
@@ -138,8 +148,8 @@ export interface HlChecks {
   maxBuilderFee(user: string, builder: string): Promise<number>;
 }
 const timeout = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("timed out")), ms))]);
-const hlChecks = (): HlChecks => {
-  const info = InfoClient.forNetwork("testnet");
+const hlChecks = (network: "testnet" | "mainnet" = "testnet"): HlChecks => {
+  const info = InfoClient.forNetwork(network);
   return {
     extraAgents: (user) => timeout(info.post({ type: "extraAgents", user }, 1), 8000),
     maxBuilderFee: async (user, builder) => Number(await timeout(info.post({ type: "maxBuilderFee", user, builder }, 1), 8000)),
@@ -228,7 +238,7 @@ function readAddress(kind: KeyKind, raw: string): string {
 }
 
 /** Register a signer: public data plus a signature by that key over a challenge tome issued. */
-export async function registerTradeKey(userId: string, raw: unknown, checks: HlChecks = hlChecks()): Promise<{ key: PublicKeyRow; verification?: Verification }> {
+export async function registerTradeKey(userId: string, raw: unknown, checksIn?: HlChecks): Promise<{ key: PublicKeyRow; verification?: Verification }> {
   // before anything else reads the body: nothing that is, or is named like, a private key gets in
   if (hasKeyMaterial(raw)) throw new KeyRouteError(400, NO_KEYS);
   const parsed = RegisterInput.safeParse(raw);
@@ -240,9 +250,11 @@ export async function registerTradeKey(userId: string, raw: unknown, checks: HlC
   const net = TESTNETS[input.network]!;
   if (!(await allowedNetworks()).includes(input.network)) throw new KeyRouteError(400, `${net.name} is switched off for new keys right now.`);
   if (!net.kinds.includes(input.kind)) throw new KeyRouteError(400, `A ${KIND_NAME[input.kind]} cannot be used on ${net.name}.`);
-  if (net.account?.venue === "hyperliquid" && (await config<string>("hl.network")) !== net.account.network) {
+  if (net.account?.venue === "hyperliquid" && !net.mainnet && (await config<string>("hl.network")) !== net.account.network) {
     throw new KeyRouteError(400, "tome's Hyperliquid trading is not set to testnet, so this key cannot be registered.");
   }
+  // Hyperliquid's view of the key is read on the network it is registered for
+  const checks = checksIn ?? hlChecks(net.account?.venue === "hyperliquid" && net.account.network === "mainnet" ? "mainnet" : "testnet");
   const address = readAddress(input.kind, input.address);
   let main: string | null = null;
   if (input.kind === "hl_api") {

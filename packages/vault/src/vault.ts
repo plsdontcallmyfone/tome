@@ -707,6 +707,10 @@ export function createVault(storage: VaultStorage, opts: VaultOptions = {}): Vau
         if (record.kind === "hl_api" && isMainnet !== isHlMainnet(record.network)) {
           throw new VaultError("bad_input", "This key was imported for a different network than this order is for.");
         }
+        // an EVM key added for a Hyperliquid network signs only that network's orders (a testnet key never signs mainnet)
+        if (record.kind === "evm_pk" && record.network.startsWith("hyperliquid:") && isMainnet !== isHlMainnet(record.network)) {
+          throw new VaultError("bad_input", "This key was imported for a different network than this order is for.");
+        }
         const vaultAddress = input.vaultAddress ?? null;
         if (vaultAddress !== null && !isEvmAddress(vaultAddress)) {
           throw new VaultError("bad_input", "The account address in this request is not valid.");

@@ -24,6 +24,7 @@ import { exitPrices, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill, us
 import { assertDevnet, markFor, poolFor, solLiveAccount, solPracticeAccount, solUsd } from "./sol.ts";
 import { KeyError, signRefusal } from "./live-account.ts";
 import { pluginFor, pluginNamed } from "./venues.ts";
+import { checkMainnetGate } from "./mainnet.ts";
 import { hlVenue, prepareClose, prepareOpen, submitClose, submitOpen, verifySubmission, SubmitError, type HlVenue, type Prepared, type SignPayload, type SubmitBody } from "./sign.ts";
 
 export type TradeNotify = (userId: string, event: Record<string, unknown>) => void;
@@ -189,7 +190,8 @@ async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
     slip = await practiceSlipBps();
     estSlip = slip; // a practice fill applies exactly this
   } else {
-    const { net, acct } = await hlLiveAccount(x.userId);
+    const { net, acct } = await hlLiveAccount(x.userId, (a.network as Network | undefined) ?? null);
+    if (net === "mainnet") await checkMainnetGate("hyperliquid", x.userId, usd);
     accountId = acct.id;
     keyAddress = String(acct.key_address).toLowerCase();
     label = acct.key_label ? `${acct.key_label} (Hyperliquid ${short(String(acct.address))})` : `Hyperliquid ${short(String(acct.address))}`;
@@ -302,7 +304,7 @@ export async function requestClose(x: CloseInput, deps: TradeDeps = {}): Promise
   const label = !live ? "Practice account" : `${p0.key_label} (${venueName} ${short(String(p0.address))})`;
   const order = {
     ...(plugin ? { plugin: plugin.name } : {}),
-    venue: p0.venue, network: meta?.network ?? (p0.venue === "solana" ? "devnet" : p0.mode === "practice" ? market.network : await config<Network>("hl.network")), mode: p0.mode, market: p0.market, side: p0.side,
+    venue: p0.venue, network: meta?.network ?? (p0.venue === "solana" ? "devnet" : p0.mode === "practice" ? market.network : (p0.network ?? await config<Network>("hl.network"))), mode: p0.mode, market: p0.market, side: p0.side,
     size_usd: open.reduce((s, p) => s + Number(p.margin_usd ?? Number(p.entry_px) * Number(p.size)), 0), leverage: null, size: open.reduce((s, p) => s + Number(p.size), 0),
     account_id: p0.account_id, account_label: label, key_address: live ? (p0.venue === "solana" ? String(p0.key_address) : String(p0.key_address).toLowerCase()) : null,
     max_slippage_bps: meta ? meta.maxSlippageBps : p0.venue === "solana" ? Number(await config<number>(p0.mode === "practice" ? "sol.practice_slippage_bps" : "sol.max_slippage_bps")) : p0.mode === "practice" ? await practiceSlipBps() : await maxSlipBps(),

@@ -46,16 +46,23 @@ export const maxSlipBps = async () => Number(await config<number>("hl.max_slippa
  * The Hyperliquid account live orders go through: a registered signer that is switched on. Never the
  * practice row. Throws when the user's keys are all switched off.
  */
-export async function hlAccount(userId: string) {
-  const net = await config<Network>("hl.network");
+export async function hlAccount(userId: string, network?: Network | null) {
+  const net = network ?? (await config<Network>("hl.network"));
   return { net, acct: await liveAccount(userId, "hyperliquid", net) };
 }
 
-/** The account for a live order, or the refusal the user reads. */
-export async function hlLiveAccount(userId: string) {
-  const { net, acct } = await hlAccount(userId);
-  if (!acct || keyState(acct) !== "on") throw new Error(noKeyMessage("hyperliquid"));
-  if (net !== "testnet") throw new Error("tome trades on the Hyperliquid testnet only for now");
+/**
+ * The account for a live order, or the refusal the user reads. `network` "mainnet" is the capped real-money path
+ * (owner 2026-11-29): its switch and caps are checked by the caller (mainnet.ts checkMainnetGate); anything else
+ * that is not the testnet is refused here.
+ */
+export async function hlLiveAccount(userId: string, network?: Network | null) {
+  const { net, acct } = await hlAccount(userId, network);
+  if (net !== "testnet" && net !== "mainnet") throw new Error("tome trades on the Hyperliquid testnet only for now");
+  if (net === "mainnet" && (await config<boolean>("hl.mainnet_enabled").catch(() => false)) !== true) {
+    throw new Error("Hyperliquid mainnet is switched off. tome trades on the testnet there for now.");
+  }
+  if (!acct || keyState(acct) !== "on") throw new Error(net === "mainnet" ? "Add a Hyperliquid mainnet key to your device vault and switch it on before trading on mainnet." : noKeyMessage("hyperliquid"));
   return { net, acct };
 }
 

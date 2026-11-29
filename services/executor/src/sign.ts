@@ -23,15 +23,16 @@ import { accountWithKey, markKeyUsed, signRefusal } from "./live-account.ts";
 import { exitPrices, iocPrice, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill } from "./sizing.ts";
 import { assertDevnet, poolFor, rawOf, solAmount, solClient, solUsd } from "./sol.ts";
 import { pluginFor, pluginNamed, type PluginPrepared, type PluginSign, type VenuePlugin } from "./venues.ts";
+import { checkMainnetGate } from "./mainnet.ts";
 
 export const SOL_EXITS_NOTICE = "Stops and targets on Solana only fire while a device holding this key is open.";
 
 export interface HlSignItem { action: HlAction; nonce: number }
 export interface HlSign {
-  venue: "hyperliquid"; network: "testnet";
+  venue: "hyperliquid"; network: Network;
   /** the registered signer that must sign (an API wallet, or the account's own key) */
   keyAddress: string;
-  /** the exact L1 action to sign: hash it as packages/hl signL1Action does, vaultAddress null, expiresAfter null, testnet */
+  /** the exact L1 action to sign: hash it as packages/hl signL1Action does, vaultAddress null, expiresAfter null, for `network` */
   action: HlAction; nonce: number; vaultAddress: null; expiresAt: string;
   /** signed and sent before the main action (a leverage update) */
   pre?: HlSignItem[];
@@ -56,11 +57,15 @@ const shortAddr = (s: string) => (s.length > 12 ? `${s.slice(0, 6)}..${s.slice(-
 const num = (n: number, sig = 7) => String(+n.toPrecision(sig));
 const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
 
-/** Hyperliquid testnet, or a refusal: mainnet is not relayed whatever the config says. */
-async function hlTestnet(): Promise<"testnet"> {
-  const net = await config<Network>("hl.network");
-  if (net !== "testnet") throw new Error("tome trades on the Hyperliquid testnet only for now");
-  return "testnet";
+/**
+ * The Hyperliquid network of an order or a prepared payload: the testnet, or mainnet only while hl.mainnet_enabled is
+ * on (owner 2026-11-29, capped). Anything else is refused. The relay to mainnet also needs HL_ALLOW_MAINNET=1.
+ */
+async function hlNet(network: unknown): Promise<Network> {
+  const net = (network ?? (await config<Network>("hl.network"))) as Network;
+  if (net === "testnet") return "testnet";
+  if (net === "mainnet" && (await config<boolean>("hl.mainnet_enabled").catch(() => false)) === true) return "mainnet";
+  throw new Error(net === "mainnet" ? "Hyperliquid mainnet is switched off. tome trades on the testnet there for now." : "tome trades on the Hyperliquid testnet only for now");
 }
 
 async function signerFor(accountId: string): Promise<any> {
@@ -95,7 +100,8 @@ async function leverageNeedsUpdate(info: InfoClient, account: string, coin: stri
 
 async function prepareHlOpen(row: any, fresh: number, expiresAt: string, venue: HlVenue): Promise<Prepared> {
   const o = row.order as Record<string, any>, a = o.action;
-  const net = await hlTestnet();
+  const net = await hlNet(o.network);
+  if (net === "mainnet") await checkMainnetGate("hyperliquid", row.user_id, Number(o.size_usd)); // the switch and caps again, at prepare
   const acct = await signerFor(o.account_id);
   const info = venue.info(net);
   const m = o.asset_index !== null && o.asset_index !== undefined && o.sz_decimals !== null && o.sz_decimals !== undefined
@@ -149,7 +155,7 @@ async function seen(accountId: string, kind: "tid" | "oid", ref: unknown, positi
 
 async function submitHlOpen(row: any, p: Prepared, body: SubmitBody, onSend: () => void, venue: HlVenue): Promise<ExecResult> {
   const s = p.sign as HlSign, c = p.ctx, o = row.order as Record<string, any>;
-  const net = await hlTestnet();
+  const net = await hlNet(s.network);
   const acct = await signerFor(c.accountId);
   if (String(acct.key_address).toLowerCase() !== s.keyAddress) throw new Error("the key on this account changed since the order was prepared");
   for (let i = 0; i < (s.pre?.length ?? 0); i++) {
@@ -202,7 +208,7 @@ async function openRows(row: any): Promise<any[]> {
 
 async function prepareHlClose(row: any, open: any[], expiresAt: string, venue: HlVenue): Promise<Prepared> {
   const p0 = open[0];
-  const net = await hlTestnet();
+  const net = await hlNet(p0.network);
   const acct = await signerFor(p0.account_id);
   const info = venue.info(net);
   const m = await loadPerpMarket(info, p0.market);
@@ -241,7 +247,7 @@ export interface CloseOutcome { ok: boolean; notes: string[] }
 
 async function submitHlClose(row: any, p: Prepared, body: SubmitBody, onSend: () => void, venue: HlVenue): Promise<CloseOutcome> {
   const s = p.sign as HlSign, c = p.ctx, reason = String(row.order.reason ?? "closed early");
-  const net = await hlTestnet();
+  const net = await hlNet(s.network);
   const acct = await signerFor(c.accountId);
   if (String(acct.key_address).toLowerCase() !== s.keyAddress) throw new Error("the key on this account changed since the close was prepared");
   onSend();
@@ -459,7 +465,7 @@ export function verifySubmission(p: Prepared, body: SubmitBody): void {
   }
   const check = (item: HlSignItem, sig: Signature | undefined, what: string) => {
     let who: string;
-    try { who = recoverL1Signer(item.action, s.vaultAddress, item.nonce, null, false, sig as Signature); }
+    try { who = recoverL1Signer(item.action, s.vaultAddress, item.nonce, null, s.network === "mainnet", sig as Signature); }
     catch { throw new SubmitError(`Send the signature for ${what} as { r, s, v }.`); }
     if (who !== s.keyAddress) throw new SubmitError(`Refused: ${what} was not signed by ${shortAddr(s.keyAddress)}, the key registered for this account.`);
   };

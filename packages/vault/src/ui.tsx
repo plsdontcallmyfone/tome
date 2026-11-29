@@ -26,9 +26,14 @@ export type KeyKind = keyof typeof KIND_WORDS;
 
 /** Networks a key of each kind can be imported for (test networks only for now). */
 export const NETWORKS: Record<KeyKind, { id: string; label: string }[]> = {
-  hl_api: [{ id: 'hyperliquid:testnet', label: 'Hyperliquid testnet' }],
+  hl_api: [
+    { id: 'hyperliquid:testnet', label: 'Hyperliquid testnet' },
+    { id: 'hyperliquid:mainnet', label: 'Hyperliquid mainnet (real money, small capped trades)' },
+  ],
   evm_pk: [
     { id: 'hyperliquid:testnet', label: 'Hyperliquid testnet' },
+    { id: 'hyperliquid:mainnet', label: 'Hyperliquid mainnet (real money, small capped trades)' },
+    { id: 'evm:arbitrum', label: 'Arbitrum (real money, small capped swaps)' },
     { id: 'evm:sepolia', label: 'Sepolia' },
     { id: 'evm:base-sepolia', label: 'Base Sepolia' },
   ],
@@ -321,9 +326,12 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
         }
         // every venue says which signer it needs; one this device does not know is refused, never signed as another
         if (sign.venue !== 'hyperliquid') throw new Error(`This version cannot sign ${String(sign.venue)} trades yet. Update tome.`);
+        // the key added for this order's Hyperliquid network (the same address may sit here for several networks)
+        const hk =
+          keys.find(x => (x.kind === 'hl_api' || x.kind === 'evm_pk') && x.network === `hyperliquid:${String(sign.network)}` && same(x.address, String(sign.keyAddress))) ?? k;
         const one = (x: { action: any; nonce: number }) =>
           vault.signHlAction({
-            keyId: k.id,
+            keyId: hk.id,
             action: x.action,
             nonce: x.nonce,
             network: sign.network,
