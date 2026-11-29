@@ -3,7 +3,8 @@
 // (packages/hl/src/client.ts baseUrlFor; loopback only, never mainnet).
 //
 // It answers the info reads tome uses (meta for the main dex and HIP-3 dexes, perpDexs, allMids, activeAssetData,
-// frontendOpenOrders, clearinghouseState, spotClearinghouseState, outcomeMeta, l2Book, userFills, settledOutcome,
+// frontendOpenOrders, clearinghouseState, spotClearinghouseState, spotMetaAndAssetCtxs (outcome contexts), outcomeMeta,
+// l2Book, userFills, settledOutcome,
 // extraAgents, maxBuilderFee) and fills every order sent to /exchange at its limit price (perps and outcome sides),
 // recording each body so a check can read exactly what the server relayed. It checks nothing about signatures:
 // that is the server's job (verifySubmission) and is tested there.
@@ -13,6 +14,7 @@
 //
 // Standalone: `npx tsx packages/hl/test/fake-hl.ts 12240`.
 import { createServer, type Server } from "node:http";
+import { recoverL1Signer } from "../src/signing";
 
 export interface FakeOutcome { outcome: number; name: string; description: string; yes: number }
 export interface FakeState {
@@ -36,6 +38,10 @@ export interface FakeState {
   settled: Record<number, number>;
   /** when set, /exchange answers this instead of filling (to test refusals) */
   reject: string | null;
+  /** API wallet (lower-case) -> the account it trades for; an order signed by a listed agent lands on that account */
+  agents?: Record<string, string>;
+  /** outcome contexts reported by spotMetaAndAssetCtxs: coin "#<enc>" -> day volume in USDC (default 0) */
+  outcomeVolume?: Record<string, number>;
 }
 
 export interface FakeHl {
@@ -118,7 +124,15 @@ export async function startFakeHl(o: { port: number; state?: Partial<FakeState> 
       if (state.reject) return send({ status: "err", response: state.reject });
       const act = b.action ?? {};
       if (act.type !== "order") return send({ status: "ok", response: { type: "default" } });
-      const user = String(b.vaultAddress ?? "fake-user").toLowerCase();
+      // whose account: the vault address when given, else the signer of the action (or the account its API
+      // wallet trades for), as on Hyperliquid; "fake-user" when the signature cannot be read
+      let user = String(b.vaultAddress ?? "fake-user").toLowerCase();
+      if (!b.vaultAddress) {
+        try {
+          const who = recoverL1Signer(act, null, Number(b.nonce), b.expiresAfter ?? null, false, b.signature);
+          user = state.agents?.[who] ?? who;
+        } catch { /* unsigned bodies (tests of the fake itself) stay on "fake-user" */ }
+      }
       const statuses = (act.orders ?? []).map((w: any, i: number) => {
         // trigger children of a grouped order rest; the entry fills at its limit price
         if (i > 0 && w.t?.trigger) return "waitingForFill";
@@ -153,6 +167,13 @@ export async function startFakeHl(o: { port: number; state?: Partial<FakeState> 
       case "spotClearinghouseState": {
         const bal = state.spot[user] ?? {};
         return send({ balances: [{ coin: "USDC", token: 0, total: "1000", hold: "0", entryNtl: "0" }, ...Object.entries(bal).filter(([, v]) => v.total > 0).map(([coin, v]) => ({ coin, total: String(v.total), hold: "0", entryNtl: String(v.entryNtl) }))] });
+      }
+      case "spotMetaAndAssetCtxs": {
+        const ctxs = state.outcomes.flatMap((x) => ([0, 1] as const).map((side) => {
+          const coin = `#${outcomeEncoding(x.outcome, side)}`, px = String(side === 0 ? x.yes : +(1 - x.yes).toFixed(6));
+          return { coin, markPx: px, midPx: px, prevDayPx: px, dayNtlVlm: String(state.outcomeVolume?.[coin] ?? 0), dayBaseVlm: "0", circulatingSupply: "0", totalSupply: "0" };
+        }));
+        return send([{ universe: [], tokens: [] }, ctxs]);
       }
       case "outcomeMeta": return send({ outcomes: state.outcomes.map((x) => ({ outcome: x.outcome, name: x.name, description: x.description, sideSpecs: [{ name: "template:Yes" }, { name: "template:No" }], quoteToken: "USDC" })), questions: [], deployers: [], feeScale: "1" });
       case "l2Book": {
