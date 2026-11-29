@@ -402,8 +402,16 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { i
 
   const o = t.order ?? {}, qt = t.quote ?? {}, ex = t.exits ?? {}, res = t.result ?? {};
   const isClose = t.kind === "close";
-  const sol = o.venue === "solana";
-  const name = sol ? shortAddr(String(o.market)) : String(o.market);
+  const outcome = String(o.market ?? "").startsWith("outcome:");
+  // spot buys and prediction market shares: an amount, no leverage, no position value
+  const sol = o.venue === "solana" || o.venue === "evm" || outcome;
+  const name = o.symbol ? String(o.symbol) : outcome ? String(o.side_name ?? o.market) : sol ? shortAddr(String(o.market)) : String(o.market);
+  const unit = outcome ? "shares" : sol ? (o.symbol ? String(o.symbol) : "tokens") : name;
+  const netName = o.venue === "evm" ? (o.network === "base-sepolia" ? "Base Sepolia" : "Sepolia")
+    : o.venue === "solana" ? (o.network === "mainnet" ? "Solana mainnet" : "Solana devnet")
+    : outcome ? "Hyperliquid prediction market (testnet)" : null;
+  // safety checks a venue ran before asking (Solana tokens through Jupiter): each one named, its value, pass or fail
+  const checks: any[] = Array.isArray(qt.checks) ? qt.checks : Array.isArray(qt.safety?.checks) ? qt.safety.checks : [];
   const left = new Date(t.expiresAt).getTime() - (now + skew.current);
   const total = new Date(t.expiresAt).getTime() - new Date(t.createdAt).getTime();
   const live = o.mode === "live";
@@ -432,7 +440,8 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { i
     } catch (e) { setErr((e as Error).message); await load(); } finally { setBusy(null); setSigning(null); }
   };
   const exitsWord = ex.stop_pct != null && ex.target_pct != null ? "stop and target" : ex.stop_pct != null ? "stop" : "target";
-  const title = isClose ? `Close ${name}${o.side ? ` ${o.side}` : ""}` : sol ? `Buy ${name}` : `${o.side === "short" ? "Short" : "Long"} ${name}${o.leverage ? ` ${o.leverage}x` : ""}`;
+  const title = outcome ? (isClose ? `Sell ${o.label ?? name}` : String(o.label ?? `Buy ${name}`))
+    : isClose ? (sol ? `Sell ${name}` : `Close ${name}${o.side ? ` ${o.side}` : ""}`) : sol ? `Buy ${name}` : `${o.side === "short" ? "Short" : "Long"} ${name}${o.leverage ? ` ${o.leverage}x` : ""}`;
   const from = t.source === "strategy" ? `Strategy${t.name ? `: ${t.name}` : ""}` : t.source === "agent" ? `Agent${t.name ? `: ${t.name}` : ""}` : "From this chat";
   const chip = status === "pending" ? (left > 0 ? <span className="chip warn">{t.urgent ? "Needs your signature" : "Waiting for you"}</span> : <span className="chip">Expired</span>)
     : unsigned ? <span className="chip warn">Needs a signature</span>
@@ -451,27 +460,39 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { i
       <dl className="kv trade-kv">
         {isClose ? (
           <>
-            {Number.isFinite(Number(o.size)) && <><dt>Size</dt><dd>{Number(o.size)} {sol ? "tokens" : name}</dd></>}
+            {Number.isFinite(Number(o.size)) && <><dt>Size</dt><dd>{Number(o.size)} {unit}</dd></>}
             {qt.entry_px != null && <><dt>Entry</dt><dd>{price(Number(qt.entry_px))}</dd></>}
             {qt.px != null && <><dt>Price when asked</dt><dd>{price(Number(qt.px))}</dd></>}
             {qt.est_pnl_usd != null && <><dt>Result if closed then</dt><dd className={Number(qt.est_pnl_usd) >= 0 ? "pos" : "neg"}>{usd(Number(qt.est_pnl_usd))}</dd></>}
           </>
         ) : (
           <>
-            <dt>Margin</dt><dd>{usd(Number(o.size_usd))}</dd>
+            <dt>{sol ? "Amount" : "Margin"}</dt><dd>{usd(Number(o.size_usd))}{o.pay ? <span className="faint"> in {String(o.pay)}</span> : null}</dd>
             {!sol && <><dt>Position</dt><dd>{usd(Number(o.notional_usd))} at {o.leverage}x</dd></>}
-            {Number.isFinite(Number(o.size)) && <><dt>Size</dt><dd>{Number(o.size)} {sol ? "tokens" : name}</dd></>}
+            {Number.isFinite(Number(o.size)) && <><dt>Size</dt><dd>{outcome ? "" : "about "}{Number(o.size)} {unit}</dd></>}
             {qt.px != null && <><dt>Price when asked</dt><dd>{price(Number(qt.px))}</dd></>}
             {ex.stop_pct != null && <><dt>Stop</dt><dd>-{ex.stop_pct}% on the position{ex.stop_px != null ? `, near ${price(Number(ex.stop_px))}` : ""}</dd></>}
             {ex.target_pct != null && <><dt>Target</dt><dd>+{ex.target_pct}% on the position{ex.target_px != null ? `, near ${price(Number(ex.target_px))}` : ""}</dd></>}
           </>
         )}
+        {netName && <><dt>Network</dt><dd>{netName}{o.venue === "solana" && o.network === "mainnet" ? <span className="chip warn" style={{ marginLeft: 6 }}>Real money</span> : null}</dd></>}
+        {outcome && o.question && <><dt>Question</dt><dd>{String(o.question)}</dd></>}
         {o.account_label && <><dt>Account</dt><dd>{o.account_label}</dd></>}
         {qt.est_slippage_bps != null && <><dt>Estimated slippage</dt><dd>{bps(Number(qt.est_slippage_bps))}</dd></>}
         {o.max_slippage_bps != null && qt.est_slippage_bps == null && <><dt>Slippage limit</dt><dd>{bps(Number(o.max_slippage_bps))}</dd></>}
         {qt.est_fee_usd != null && <><dt>Estimated fee</dt><dd>{usd(Number(qt.est_fee_usd), 4)}{qt.fee_note ? <span className="faint"> ({qt.fee_note})</span> : null}</dd></>}
-        {qt.route && <><dt>Route</dt><dd>{qt.route}</dd></>}
+        {qt.route && <><dt>Route</dt><dd>{typeof qt.route === "string" ? qt.route : String(qt.route?.label ?? qt.route?.name ?? "")}</dd></>}
       </dl>
+      {checks.length > 0 && (
+        <div className="trade-checks small" aria-label="Safety checks">
+          {checks.map((c: any, i: number) => (
+            <div key={i} className="row" style={{ gap: 6 }}>
+              <span className={`chip ${c.pass === false || c.ok === false ? "bad" : "good"}`}>{c.pass === false || c.ok === false ? "Fails" : "Passes"}</span>
+              <span className="grow">{String(c.label ?? c.name ?? c.id)}{c.value != null ? <span className="faint"> ({String(c.value)})</span> : null}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="trade-plan" title={t.plan}>{t.plan}</div>
       {!isClose && (ex.stop_pct != null || ex.target_pct != null) && status === "pending" && left > 0 && (
         <div className="trade-note faint small">

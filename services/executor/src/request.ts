@@ -83,9 +83,13 @@ const planText = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 400) || "
 
 /** One plain line for notifications: what is being asked. */
 export function summarize(kind: string, o: Record<string, any>): string {
-  const name = o.venue === "solana" ? short(String(o.market)) : String(o.market);
-  if (kind === "close") return `Close ${name}${o.side ? ` ${o.side}` : ""} (${o.mode})`;
-  if (o.venue === "solana") return `Buy ${name} with ${money(o.size_usd)} (${o.mode})`;
+  const spot = o.venue === "solana" || o.venue === "evm";
+  const where = o.venue === "evm" ? ` on ${o.network === "base-sepolia" ? "Base Sepolia" : "Sepolia"}` : o.venue === "solana" && o.network === "mainnet" ? " on Solana mainnet" : "";
+  const name = o.symbol ? String(o.symbol) : spot ? short(String(o.market)) : String(o.market);
+  // prediction markets carry their own wording ("Yes on <question>"), set by their plugin
+  if (String(o.market).startsWith("outcome:")) return kind === "close" ? `Sell ${o.label ?? name} (${o.mode})` : `${o.label ?? `Buy ${name}`} (${o.mode})`;
+  if (kind === "close") return spot ? `Sell ${name}${where} (${o.mode})` : `Close ${name}${o.side ? ` ${o.side}` : ""} (${o.mode})`;
+  if (spot) return `Buy ${name}${where} with ${money(o.size_usd)} (${o.mode})`;
   return `${o.side === "short" ? "Short" : "Long"} ${name} ${o.leverage}x with ${money(o.size_usd)} margin (${o.mode})`;
 }
 

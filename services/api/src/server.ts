@@ -18,6 +18,7 @@ import { solStatus } from "./sol.ts";
 import { limitsRoutes } from "./limits-routes.ts";
 import { tradeRoutes } from "./trade-routes.ts";
 import { outcomeRoutes } from "./outcome-routes.ts";
+import { evmRoutes } from "./evm-routes.ts";
 import { strategyRoutes } from "./strategy-routes.ts";
 import { dataWidgetRoutes } from "./widget-data.ts";
 import { tradeWidgetRoutes, WATCH_ALERTS_ONLY } from "./widget-trade.ts";
@@ -196,6 +197,7 @@ const routes: [string, RegExp, Handler][] = [
   ...limitsRoutes(json, body, notify),
   ...tradeRoutes(json, body, notify),
   ...outcomeRoutes(json, body),
+  ...evmRoutes(json),
   ...strategyRoutes(json, body),
   ...dataWidgetRoutes(json, body, notify),
   ...tradeWidgetRoutes(json, body, notify),
