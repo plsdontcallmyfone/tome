@@ -18,9 +18,10 @@ Never edit ~/cadre-extension-rebuild (another project).
   src/shared/tome (page-glow.ts, constants.ts with APP_NAME, read by scripts/generate-manifest.js).
   The chat UI, opening styles (.open*) and PixelField come from packages/ui-chat (shared with the
   web app; import it, edit it there).
-- API address: build constant `TOME_API` (default http://127.0.0.1:12201):
-  `TOME_API=https://api.example pnpm build`. The web app address is derived from it
-  (session.ts webBaseFor). `TOME_DIST` builds into another folder (the checks use it).
+- API address: decided when the panel starts (session.ts resolveServer): the user's choice in
+  Settings > Server, else the https pointer file at build constant `TOME_CONFIG_URL`, else build
+  constant `TOME_API` (default http://127.0.0.1:12201). `API_BASE` and `WEB_BASE` are live bindings.
+  Details and the store build command: docs/DEPLOY.md, "Moving servers without a new extension upload". `TOME_DIST` builds into another folder (the checks use it).
 - Sign-in (opening screen, data-phase idle | busy | ok | err):
   - Connect: makes a secret (kept in chrome.storage.session `tome:connect`), sends its sha256 to
     `POST /api/auth/connect/start`, shows the code, opens `<web>/connect?c=<hash>` in a tab, then

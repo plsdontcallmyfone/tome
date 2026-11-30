@@ -33,14 +33,20 @@ import { LimitsSection } from './limits-ui';
 import { PendingTrades } from './pending';
 import {
   API_BASE,
+  BUILD_API,
+  SERVER_SOURCE,
   type Session,
+  WEB_BASE,
+  checkServer,
   devUserName,
   loadSession,
+  parseServer,
+  resolveServer,
   setDevUserName,
+  setServer,
   signInWithKey,
   signOut,
   tokenRejected,
-  webBaseFor,
 } from './session';
 import { type SiteGrant, grants, revokeSite } from './sites';
 import { runBrowserTool, targetTab } from './tools';
@@ -96,7 +102,8 @@ export function App() {
 
   useEffect(() => {
     (async () => {
-      configure({ apiBase: API_BASE, webBase: webBaseFor(API_BASE) });
+      await resolveServer();
+      configure({ apiBase: API_BASE, webBase: WEB_BASE });
       setTokenGetter(async () => (await loadSession())?.token ?? null);
       const [s, d] = await Promise.all([loadSession(), devUserName()]);
       setSession(s);
@@ -159,7 +166,7 @@ export function App() {
                 className="icon-btn"
                 aria-label="Open the Tome web app"
                 title="Open the Tome web app"
-                href={webBaseFor(API_BASE)}
+                href={WEB_BASE}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -373,7 +380,7 @@ function SignIn({
     setPhase('err');
   }, []);
   const openTab = (p: PendingConnect) =>
-    void chrome.tabs.create({ url: connectUrl(webBaseFor(api), p.challenge) });
+    void chrome.tabs.create({ url: connectUrl(WEB_BASE, p.challenge) });
 
   // a connect started before the panel was closed is still waiting: pick it up
   useEffect(() => {
@@ -552,16 +559,12 @@ function Settings({ who, onSignOut }: { who: string | null | undefined; onSignOu
         </div>
         <div className="set-row">
           <span className="grow">Keys, limits and strategies</span>
-          <a
-            className="btn small"
-            href={`${webBaseFor(API_BASE)}/keys`}
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a className="btn small" href={`${WEB_BASE}/keys`} target="_blank" rel="noreferrer">
             Open the web app
           </a>
         </div>
       </section>
+      <ServerSection />
       <KeysSection />
       <LimitsSection />
       <section className="set">
@@ -707,5 +710,76 @@ function Chats({
         </div>
       </aside>
     </div>
+  );
+}
+
+// Which tome server this panel talks to. Changing it signs out (a token belongs to one server) and
+// restarts the panel so every part reads the new address.
+function ServerSection() {
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const from =
+    SERVER_SOURCE === 'user'
+      ? 'set here'
+      : SERVER_SOURCE === 'pointer'
+        ? 'from the published address'
+        : 'built in';
+  const save = async () => {
+    const s = parseServer({ api: text });
+    if (!s) return setMsg('Use an https address, for example https://api.example.com');
+    setBusy(true);
+    setMsg(null);
+    if (!(await checkServer(s.api))) {
+      setBusy(false);
+      return setMsg('No tome server answered at that address');
+    }
+    await setServer(s);
+    location.reload();
+  };
+  const reset = async () => {
+    await setServer(null);
+    location.reload();
+  };
+  return (
+    <section className="set">
+      <div className="set-h">Server</div>
+      <div className="set-row">
+        <span className="grow ell" title={API_BASE}>
+          {new URL(API_BASE).host}
+        </span>
+        <span className="faint small">{from}</span>
+      </div>
+      <div className="set-row">
+        <input
+          className="input grow"
+          placeholder="https://api.example.com"
+          value={text}
+          onChange={e => setText(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !busy) void save();
+          }}
+        />
+        <button className="btn small" disabled={busy || !text.trim()} onClick={() => void save()}>
+          {busy ? 'Checking' : 'Use'}
+        </button>
+      </div>
+      {SERVER_SOURCE === 'user' ? (
+        <div className="set-row">
+          <span className="grow muted small">Built in: {new URL(BUILD_API).host}</span>
+          <button className="btn small" onClick={() => void reset()}>
+            Use the default
+          </button>
+        </div>
+      ) : null}
+      {msg ? (
+        <p className="muted small" style={{ margin: 0 }}>
+          {msg}
+        </p>
+      ) : null}
+      <p className="muted small" style={{ margin: 0 }}>
+        Changing the server signs you out.
+      </p>
+    </section>
   );
 }

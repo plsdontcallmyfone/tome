@@ -4,12 +4,11 @@
 // components set style props. Network: this app, the tome API, Privy's sign-in. Frames: Privy only. Nobody may
 // frame this app. See node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md.
 import { NextResponse, type NextRequest } from "next/server";
-
-const API = (process.env.NEXT_PUBLIC_TOME_API ?? "http://127.0.0.1:12201").replace(/\/$/, "");
+import { runtimeConfig } from "@/lib/runtime";
 const PRIVY_CONNECT = "https://auth.privy.io https://*.privy.io https://*.rpc.privy.systems wss://relay.walletconnect.com wss://relay.walletconnect.org https://explorer-api.walletconnect.com";
 const PRIVY_FRAMES = "https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org https://challenges.cloudflare.com";
 
-export function cspFor(nonce: string, dev: boolean): string {
+export function cspFor(nonce: string, dev: boolean, API = runtimeConfig().apiBase): string {
   const httpsOnly = API.startsWith("https://");
   return [
     "default-src 'self'",

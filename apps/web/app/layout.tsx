@@ -5,6 +5,7 @@ import "./notify.css";
 import "./trades.css";
 import { connection } from "next/server";
 import { Shell } from "@/components/shell";
+import { runtimeConfig } from "@/lib/runtime";
 
 export const metadata: Metadata = {
   title: "Tome",
@@ -14,10 +15,11 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // every page renders per request, so the Content Security Policy nonce (proxy.ts) reaches its scripts
   await connection();
+  const { apiBase, privyAppId } = runtimeConfig();
   return (
     <html lang="en">
       <body>
-        <Shell>{children}</Shell>
+        <Shell apiBase={apiBase} privyAppId={privyAppId}>{children}</Shell>
       </body>
     </html>
   );

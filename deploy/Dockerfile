@@ -1,6 +1,6 @@
 # tome: one image for the API (with its loops) and one for the web app. Build from the repo root:
 #   docker build -f deploy/Dockerfile --target api -t tome-api .
-#   docker build -f deploy/Dockerfile --target web --build-arg NEXT_PUBLIC_TOME_API=https://api.example -t tome-web .
+#   docker build -f deploy/Dockerfile --target web -t tome-web .   (run with -e TOME_PUBLIC_API=https://api.example)
 FROM node:22-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=1
 RUN corepack enable && corepack prepare pnpm@10.30.3 --activate
@@ -24,9 +24,8 @@ WORKDIR /app/services/api
 CMD ["npx", "tsx", "src/server.ts"]
 
 FROM deps AS web-build
-ARG NEXT_PUBLIC_TOME_API
-ARG NEXT_PUBLIC_PRIVY_APP_ID
-ENV NEXT_PUBLIC_TOME_API=$NEXT_PUBLIC_TOME_API NEXT_PUBLIC_PRIVY_APP_ID=$NEXT_PUBLIC_PRIVY_APP_ID NEXT_TELEMETRY_DISABLED=1
+# the API address and Privy app are runtime env (TOME_PUBLIC_API, TOME_PRIVY_APP_ID), not build args
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY apps/web apps/web
 RUN pnpm --filter @tome/web build
 

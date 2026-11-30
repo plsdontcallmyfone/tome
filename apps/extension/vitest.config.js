@@ -9,6 +9,7 @@ export default defineConfig({
   },
   define: {
     TOME_API: JSON.stringify('http://127.0.0.1:12201'),
+    TOME_CONFIG_URL: JSON.stringify('https://pointer.test/tome.json'),
   },
   resolve: {
     alias: {

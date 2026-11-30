@@ -38,7 +38,7 @@ docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
 curl http://127.0.0.1:12201/api/ready  # {"ready":true}
 ```
 
-`PUBLIC_API_URL` is built into the web app, so changing it needs `up -d --build web`.
+`PUBLIC_API_URL` and `PRIVY_APP_ID` are read when the web server starts (as `TOME_PUBLIC_API` and `TOME_PRIVY_APP_ID`), not baked into the image. To move the API, change `deploy/.env` and run `up -d web`; no rebuild.
 
 ## Settings worth knowing
 
@@ -65,4 +65,12 @@ curl http://127.0.0.1:12201/api/ready  # {"ready":true}
 
 - More than one API copy (the loops assume one).
 - Log shipping and alerting.
-- The extension points at `http://127.0.0.1:12201` by default; a store build needs the public API address in its network preset.
+## Moving servers without a new extension upload
+
+The extension decides its server each time the panel starts (apps/extension/src/sidepanel/session.ts), first match wins:
+
+1. The user's own choice in Settings > Server (checked with `GET /api/health`; changing it signs out).
+2. The pointer file at `TOME_CONFIG_URL`, a build constant, https only: `{"api": "https://api.example", "web": "https://example"}` (`web` optional, default drops `api.` from the API host). The last good answer is kept, so a pointer that is down changes nothing.
+3. The build default `TOME_API`.
+
+A store build: `TOME_API=https://api.<domain> TOME_CONFIG_URL=https://<somewhere only the owner can edit>/tome.json pnpm build`. Whoever can edit the pointer decides where every installed copy connects, including which server prepares the trades users sign, so keep it on a host only the owner controls. Moving later: deploy the new server, edit the pointer, and every copy follows on its next start.

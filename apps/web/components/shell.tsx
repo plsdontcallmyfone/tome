@@ -3,14 +3,12 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
-import { api, devUser, setDevUser, setTokenGetter } from "@/lib/api";
+import { api, configure, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
 import { PendingTrades } from "@/components/pending-trades";
 import { Logo, PixelField, SignerContext, TomeFace } from "@tome/ui-chat";
 import { useVault } from "@tome/vault/react";
 import { signerFor, vault } from "@/lib/vault";
-
-const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
 
 // The sidebar shows the four places people work in. Everything else is one click away under the name at
 // the bottom (owner 2026-11-11: the sidebar had far too much going on).
@@ -168,13 +166,17 @@ function Frame({ who, out, children }: { who: string; out: () => void; children:
 // pages anyone can open without signing in: they render outside the sign-in gate and the sidebar
 const PUBLIC = new Set(["/verify"]);
 
-export function Shell({ children }: { children: React.ReactNode }) {
+// apiBase and privyAppId come from the server at request time (lib/runtime.ts via app/layout.tsx), so a
+// built image can be pointed at another API or sign-in app by changing its environment and restarting.
+export function Shell({ children, apiBase, privyAppId }: { children: React.ReactNode; apiBase: string; privyAppId: string }) {
+  // set before any child renders or runs an effect, on the server and in the browser
+  configure({ apiBase });
   const path = usePathname();
   if (PUBLIC.has(path)) return <>{children}</>;
   const body = (who: string, out: () => void) => <Frame who={who} out={out}>{children}</Frame>;
-  if (!PRIVY_APP_ID) return <DevGate>{body}</DevGate>;
+  if (!privyAppId) return <DevGate>{body}</DevGate>;
   return (
-    <PrivyProvider appId={PRIVY_APP_ID} config={{ loginMethods: ["google", "email"], embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, solana: { createOnLogin: "users-without-wallets" } } }}>
+    <PrivyProvider appId={privyAppId} config={{ loginMethods: ["google", "email"], embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, solana: { createOnLogin: "users-without-wallets" } } }}>
       <PrivyGate>{body}</PrivyGate>
     </PrivyProvider>
   );

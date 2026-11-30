@@ -22,8 +22,13 @@ const DIST_ROOT_PATH = process.env.TOME_DIST
 const IS_DEV = process.env.TOME_ENVIRONMENT === 'development';
 const IS_PUBLISHING = !!process.env.IS_PUBLISHING;
 
-// Where tome's API lives is fixed at build time: TOME_API=https://api.example pnpm build
+// Where tome's API lives: TOME_API is the built-in default, TOME_CONFIG_URL an optional https pointer file
+// ({"api": "...", "web": "..."}) the panel reads on start, so a published copy can move servers without an
+// upload. Users can also pick a server in Settings. See src/sidepanel/session.ts.
 const TOME_API = (process.env.TOME_API ?? 'http://127.0.0.1:12201').replace(/\/$/, '');
+const TOME_CONFIG_URL = (process.env.TOME_CONFIG_URL ?? '').trim();
+if (TOME_CONFIG_URL && !TOME_CONFIG_URL.startsWith('https://'))
+  throw new Error('TOME_CONFIG_URL must be https');
 
 function gitBranch() {
   try {
@@ -107,6 +112,7 @@ export const config = {
     }),
     new webpack.DefinePlugin({
       TOME_API: JSON.stringify(TOME_API),
+      TOME_CONFIG_URL: JSON.stringify(TOME_CONFIG_URL),
     }),
   ],
 };

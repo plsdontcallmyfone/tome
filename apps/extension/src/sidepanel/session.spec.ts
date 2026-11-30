@@ -1,10 +1,19 @@
-import { API_BASE, looksLikeKey, signInWithKey, tokenRejected, webBaseFor } from './session';
+import * as S from './session';
+import { looksLikeKey, signInWithKey, tokenRejected, webBaseFor } from './session';
 
 const store: Record<string, unknown> = {};
 beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
   vi.stubGlobal('chrome', {
-    storage: { local: { set: async (v: Record<string, unknown>) => void Object.assign(store, v) } },
+    storage: {
+      local: {
+        set: async (v: Record<string, unknown>) => void Object.assign(store, v),
+        get: async (keys: string[]) => Object.fromEntries(keys.map(k => [k, store[k]])),
+        remove: async (keys: string | string[]) => {
+          for (const k of ([] as string[]).concat(keys)) delete store[k];
+        },
+      },
+    },
   });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -15,7 +24,53 @@ const reply = (status: number, body: unknown) =>
 
 describe('session', () => {
   it('takes the API address from the build', () => {
-    expect(API_BASE).toBe('http://127.0.0.1:12201');
+    expect(S.BUILD_API).toBe('http://127.0.0.1:12201');
+  });
+
+  it('accepts https servers, and http only on this machine', () => {
+    expect(S.parseServer({ api: 'https://api.tome.xyz/' })).toEqual({
+      api: 'https://api.tome.xyz',
+      web: 'https://tome.xyz',
+    });
+    expect(S.parseServer({ api: 'https://a.example', web: 'https://b.example/x' })).toEqual({
+      api: 'https://a.example',
+      web: 'https://b.example',
+    });
+    expect(S.parseServer({ api: 'http://127.0.0.1:12201' })?.web).toBe('http://127.0.0.1:12200');
+    expect(S.parseServer({ api: 'http://evil.example' })).toBeNull();
+    expect(S.parseServer({ api: 'https://a.example', web: 'http://b.example' })).toBeNull();
+    expect(S.parseServer({ api: 'javascript:alert(1)' })).toBeNull();
+    expect(S.parseServer('https://a.example')).toBeNull();
+  });
+
+  it('picks the server: the user, then the pointer, then the last good pointer, then the build', async () => {
+    const down = vi.fn(async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    const ptr = reply(200, { api: 'https://api.one.example' }) as unknown as typeof fetch;
+
+    expect((await S.resolveServer(down)).api).toBe('http://127.0.0.1:12201');
+    expect(S.SERVER_SOURCE).toBe('build');
+
+    expect((await S.resolveServer(ptr)).api).toBe('https://api.one.example');
+    expect(S.API_BASE).toBe('https://api.one.example');
+    expect(S.WEB_BASE).toBe('https://one.example');
+    expect(S.SERVER_SOURCE).toBe('pointer');
+
+    // pointer down: keep its last good answer
+    expect((await S.resolveServer(down)).api).toBe('https://api.one.example');
+    // pointer answering junk: same
+    const junk = reply(200, { api: 'http://evil.example' }) as unknown as typeof fetch;
+    expect((await S.resolveServer(junk)).api).toBe('https://api.one.example');
+
+    store['tome:session'] = { token: 't', who: 'w' };
+    await S.setServer({ api: 'https://api.mine.example', web: 'https://mine.example' });
+    expect(store['tome:session']).toBeUndefined(); // a new server signs out
+    expect((await S.resolveServer(ptr)).api).toBe('https://api.mine.example');
+    expect(S.SERVER_SOURCE).toBe('user');
+
+    await S.setServer(null);
+    expect((await S.resolveServer(ptr)).api).toBe('https://api.one.example');
   });
 
   it('finds the web app that goes with an API', () => {

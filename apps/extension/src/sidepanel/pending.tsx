@@ -16,8 +16,9 @@ export function PendingTrades() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ trades: Row[] }>('/api/trades?status=waiting');
-      setRows(r.trades);
+      const r = await api<{ trades?: Row[] }>('/api/trades?status=waiting');
+      // anything but a list (an error body, an older server) shows nothing instead of breaking the panel
+      setRows(Array.isArray(r?.trades) ? r.trades : []);
     } catch {
       /* signed out or the API is down: nothing to show */
     }
