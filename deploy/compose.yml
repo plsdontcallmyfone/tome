@@ -42,6 +42,8 @@ services:
       TOME_TELEGRAM_ENV: /secrets/telegram.env
       TOME_HELIUS_ENV: /secrets/helius.env
       TOME_APIFY_TOKEN_FILE: /secrets/apify-token
+      # HMAC secret for receipt ids: made once on the server (openssl rand -hex 32), back it up; losing it changes every id
+      TOME_RECEIPT_SECRET_FILE: /secrets/receipt-secret
       HF_HOME: /cache/hf
     volumes:
       - ./secrets:/secrets:ro

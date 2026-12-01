@@ -20,14 +20,14 @@ Key files are mounted read-only from `deploy/secrets/` (ignored by git) and neve
 | File in `deploy/secrets/` | What it is | Local source |
 | --- | --- | --- |
 | `providers.env` | `OPENROUTER_API_KEY=...` (and `ANTHROPIC_API_KEY` if the direct route is used) | `~/.config/units/providers.env` |
-| `key-enc` | Encrypts the stored trading-only agent keys. Losing it means every user reconnects. | `~/.config/tome/key-enc` |
+| `receipt-secret` | HMAC secret behind receipt ids (`openssl rand -hex 32`, made on the server). Back it up; losing it changes every id. | made on the server |
 | `devnet-deployer.json` | Pays for devnet timestamp memos. Devnet only. | `~/.config/tome/devnet-deployer.json` |
 | `attestor.json` | Signs royalty settles and posts payout epochs. Needs a little devnet SOL. | `~/.config/tome/devnet/attestor.json` |
 | `telegram.env` (optional) | `TELEGRAM_BOT_TOKEN=...` for Telegram notices. | not created yet |
 | `helius.env` (optional) | Solana RPC key for the wallet signal. Falls back to the public RPC. | `~/.config/instance/helius.env` |
 | `apify-token` (optional) | X post signals. Without it those signals say they are unavailable. | `~/.config/apify-token` |
 
-Back up `key-enc` somewhere other than the server.
+Back up `receipt-secret` somewhere other than the server. (`key-enc` is no longer read: the server holds no keys since migration 0018.)
 
 ## Start
 
