@@ -61,7 +61,7 @@ curl http://127.0.0.1:12201/api/ready  # {"ready":true}
 
 ## Not covered yet
 
-- This stack has not been run end to end yet: the first build attempt filled the test machine's disk. Budget several GB for images and build cache.
+- First run end to end 2026-12-01 on a 4 GB box with 4 GB swap: about 13 GB of disk after the build.
 
 - More than one API copy (the loops assume one).
 - Log shipping and alerting.
