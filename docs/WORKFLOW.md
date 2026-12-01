@@ -9,7 +9,7 @@ a waitlist) shows: the graph is built from a chat prompt, nodes carry live widge
 action nodes are editable in place, a side chat takes "ask for a workflow change", and past revisions are
 listed.
 
-Tome already stores exactly this structure. A strategy draft (`packages/core/src/strategy.ts`) is signals,
+tome already stores exactly this structure. A strategy draft (`packages/core/src/strategy.ts`) is signals,
 triggers (each watching one signal) and actions; the engine evaluates it and writes `evaluations`; actions
 raise trade requests the user approves. Today it is drawn as a vertical chain inside a card
 (`Strategy` in `packages/ui-chat/src/cards.tsx`), there is no strategy page, a draft cannot be edited, and

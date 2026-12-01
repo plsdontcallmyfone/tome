@@ -173,8 +173,8 @@ export function App() {
               <span className="brand"></span>
               <a
                 className="icon-btn"
-                aria-label="Open the Tome web app"
-                title="Open the Tome web app"
+                aria-label="Open the tome web app"
+                title="Open the tome web app"
                 href={WEB_BASE}
                 target="_blank"
                 rel="noreferrer"

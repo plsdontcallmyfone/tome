@@ -20,7 +20,7 @@ components. Light theme is the default (`<html class="light">`).
   chart red #f1424e; primary button #141414 hover #3b3b3b pressed #4f4f4f disabled #d3d3d3; focus ring #4f4f4f.
 - Data colours (light): cyan #00aa92, blue #4181ff, sky #00a1e1, purple #a568f9, periwinkle #8d82f8, pink #ed50a7,
   coral #f76046, orange #ee7b00, yellow #d39900, lime #9ca900, green #00ae63.
-- Logo: isometric block mark + "Tome" wordmark (capital T, weight 500), `app/components/logo.tsx`; colours back
+- Logo: isometric block mark + "tome" wordmark (all lowercase, owner 2026-12-01; weight 500), `app/components/logo.tsx`; colours back
   #fa5000, left #74aad8, right #ffbe5b, front #fff, silhouette #000. Copy the owner's SVG paths; never redraw.
 - Radii: 2, 4, 6, 8, 12, 16. Shadows: composer `0 1px 2px rgba(0,0,0,.04)`; widget ring `0 0 0 2.5px #dbdbdb`; nothing else.
 - Focus: inset 2px #4f4f4f, no outline. Scrollbar thin, #dbdbdb on transparent. Transition 150ms cubic-bezier(.4,0,.2,1);

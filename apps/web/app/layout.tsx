@@ -8,7 +8,7 @@ import { Shell } from "@/components/shell";
 import { runtimeConfig } from "@/lib/runtime";
 
 export const metadata: Metadata = {
-  title: "Tome",
+  title: "tome",
   description: "Say what you think will happen. tome turns it into a strategy that runs from your own wallet.",
 };
 

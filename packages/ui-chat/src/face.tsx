@@ -60,7 +60,7 @@ export function TomeFace({ size = 120, zoom = 3.4, gaze = 1, className, hero = f
     return () => { gone = true; if (face) { live.delete(face); face.destroy(); } setOn(false); };
   }, [zoom, gaze]);
   return (
-    <span ref={host} className={`tome-face${on ? " on" : ""}${className ? ` ${className}` : ""}`} style={{ width: size, height: size }} role="img" aria-label="Tome">
+    <span ref={host} className={`tome-face${on ? " on" : ""}${className ? ` ${className}` : ""}`} style={{ width: size, height: size }} role="img" aria-label="tome">
       <LogoMark size={size} frame={200 * zoom} />
     </span>
   );
@@ -75,7 +75,7 @@ export function HeaderFace({ size = 40 }: { size?: number }) {
 /** Mark + wordmark, as in the sidebar and headers. `live` makes the mark the interactive face (see HeaderFace). */
 export function Logo({ mark = 28, word = 16, live: alive = false }: { mark?: number; word?: number; live?: boolean }) {
   return (
-    <span className="logo" role="img" aria-label="Tome">
+    <span className="logo" role="img" aria-label="tome">
       {alive ? <HeaderFace size={Math.round(mark * 1.5)} /> : <LogoMark size={mark} />}
       <Wordmark height={word} />
     </span>

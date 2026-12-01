@@ -36,9 +36,9 @@ export default function TermsPage() {
   return (
     <div className="vf">
       <header className="vf-bar">
-        <a className="logo" href="/" aria-label="Tome"><Logo /></a>
+        <a className="logo" href="/" aria-label="tome"><Logo /></a>
         <span>Terms</span>
-        <a className="btn small" href="/">Open Tome</a>
+        <a className="btn small" href="/">Open tome</a>
       </header>
       <main className="vf-main">
         <h1 className="h1">Terms of service</h1>
@@ -149,7 +149,7 @@ export default function TermsPage() {
           </section>
         </article>
 
-        <div className="lg-foot"><a href="/privacy">Privacy policy</a><a href="/verify">Verify a receipt</a><a href="/">Open Tome</a></div>
+        <div className="lg-foot"><a href="/privacy">Privacy policy</a><a href="/verify">Verify a receipt</a><a href="/">Open tome</a></div>
       </main>
     </div>
   );

@@ -1,7 +1,7 @@
 # Widgets: the contract between the API and the cards (follow-up to docs/WORKFLOW.md, owner 2026-11-11)
 
 Free, keyless data only. Every card names its source. No invented numbers: a value that cannot be read is
-null and the card says so. Tome always asks before a trade: nothing here places an order by itself.
+null and the card says so. tome always asks before a trade: nothing here places an order by itself.
 Tools live in `services/api/src/widget-data.ts` and `widget-trade.ts` (their own defs, runner and routes);
 cards live in `packages/ui-chat/src/widgets.tsx`. A tool returns `{ result, card: { kind, data } }`.
 

@@ -26,11 +26,11 @@ export function LogoMark({ size = 24, className, frame = 520 }: { size?: number;
   );
 }
 
-/** "Tome" set in the site typeface; the box is cap-height tall so it lines up with the mark. */
+/** "tome" set in the site typeface, all lowercase (owner 2026-12-01); the box is cap-height tall so it lines up with the mark and 240 wide, the word's measured width. */
 export function Wordmark({ height = 16, className, label }: { height?: number; className?: string; label?: string }) {
   return (
-    <svg viewBox="0 0 262 74" height={height} fill="none" className={className} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
-      <text x="0" y="74" fill="currentColor" fontFamily="bdoGrotesk, sans-serif" fontSize="100" fontWeight="500" letterSpacing="-2">Tome</text>
+    <svg viewBox="0 0 240 74" height={height} fill="none" className={className} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
+      <text x="0" y="74" fill="currentColor" fontFamily="bdoGrotesk, sans-serif" fontSize="100" fontWeight="500" letterSpacing="-2">tome</text>
     </svg>
   );
 }

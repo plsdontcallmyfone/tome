@@ -80,9 +80,9 @@ export default function VerifyPage() {
   return (
     <div className="vf">
       <header className="vf-bar">
-        <a className="logo" href="/" aria-label="Tome"><Logo /></a>
+        <a className="logo" href="/" aria-label="tome"><Logo /></a>
         <span>Verify</span>
-        <a className="btn small" href="/">Open Tome</a>
+        <a className="btn small" href="/">Open tome</a>
       </header>
       <main className="vf-main">
         <h1 className="h1">Verify a receipt</h1>

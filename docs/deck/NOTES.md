@@ -1,13 +1,13 @@
-# Tome pitch deck, first draft: notes
+# tome pitch deck, first draft: notes
 
 Files: `index.html` (the deck; arrow keys or click to move, prints one slide per page), `tome-deck.pdf`
 (exported from it with headless Chromium), `assets/` (font and screenshots). Written 2026-11-10.
-Nothing here is published anywhere. Everything Tome does today runs on test networks (Hyperliquid testnet,
+Nothing here is published anywhere. Everything tome does today runs on test networks (Hyperliquid testnet,
 Solana devnet) or in practice mode; the deck says so on every slide.
 
 ## Speaker notes
 
-1. **Say what you think will happen. Tome finds the trade, asks you, then acts.**
+1. **Say what you think will happen. tome finds the trade, asks you, then acts.**
    Open with the one sentence and stop. Say right away that this is pre-launch software on test networks, so
    nobody listens to the rest assuming real money is moving. The background is the product's own opening screen.
 
@@ -16,11 +16,11 @@ Solana devnet) or in practice mode; the deck says so on every slide.
    then trust something with your keys. This slide is framing only; if asked for market numbers, say they are
    not in this draft yet.
 
-3. **Tome turns a sentence about the market into a trade you approve.**
+3. **tome turns a sentence about the market into a trade you approve.**
    Read the product's own line on the screenshot: "What do you think will happen?". The point is that the
    input is plain language and the output is something you approve, not something that runs on its own.
 
-4. **You say it, Tome plans it, you approve it, and it executes at once.**
+4. **You say it, tome plans it, you approve it, and it executes at once.**
    Use the card on the right as the worked example: two signals, a trigger that was met, an action with stop
    and target. Say clearly that it is a practice-mode run with simulated fills, and that the 4 to 8 ms figure
    is approval to order sent in practice-mode tests, not a live exchange measurement.
@@ -29,7 +29,7 @@ Solana devnet) or in practice mode; the deck says so on every slide.
    Left to right: the chat sits beside any page, Explore sends its cursors over the links and reads what is
    behind them, then it sums up in chat. The Explore shots are from a local test page, not a real exchange.
 
-6. **Tome coaches your own trading against your own rules.**
+6. **tome coaches your own trading against your own rules.**
    The coach reads your own Hyperliquid history (read only) and flags where you broke rules you set. Be exact
    about status: the reading, the 15 checks, rules and the Coach page exist; watching live in the side panel
    and the check before you place an order are planned.
@@ -124,7 +124,7 @@ All taken headless (Playwright Chromium from `apps/extension/node_modules`), 202
 4. **Market size and comparables.** A sourced market figure for slide 2, and whether to name other products.
    The claims about other products in `docs/PLAN.md` need checking against public sources before they go on a slide.
 5. **Timeline.** Dates for mainnet and for the token, if the owner wants to state any. The deck promises none.
-6. **Business model.** Which fees Tome charges and at what rates. The docs mention a builder fee on
+6. **Business model.** Which fees tome charges and at what rates. The docs mention a builder fee on
    Hyperliquid, a protocol share on Solana and token buybacks, all adjustable; the deck states none of them
    as a revenue model.
 7. **Token.** Whether to mention it at all to this audience, and in what words. Slide 11 says only "planned, not launched".

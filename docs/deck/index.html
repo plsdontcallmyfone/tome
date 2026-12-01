@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tome pitch deck (first draft)</title>
+<title>tome pitch deck (first draft)</title>
 <style>
 @font-face {
   font-family: "bdoGrotesk";
@@ -136,7 +136,7 @@ ol.steps p { font-size: 15px; line-height: 22px; font-weight: 450; color: var(--
     <path d="M16.452 27.158Q15.795 26.783 16.452 26.407L21.211 23.688Q22.001 23.236 22.792 23.688L27.550 26.407Q28.207 26.783 27.550 27.158L22.792 29.878Q22.001 30.330 21.211 29.878Z" fill="#ffffff"/>
   </symbol>
   <symbol id="word" viewBox="0 0 262 74" fill="none">
-    <text x="0" y="74" fill="currentColor" font-family="bdoGrotesk, sans-serif" font-size="100" font-weight="500" letter-spacing="-2">Tome</text>
+    <text x="0" y="74" fill="currentColor" font-family="bdoGrotesk, sans-serif" font-size="100" font-weight="500" letter-spacing="-2">tome</text>
   </symbol>
 </svg>
 
@@ -146,11 +146,11 @@ ol.steps p { font-size: 15px; line-height: 22px; font-weight: 450; color: var(--
 <section class="slide" id="s1">
   <canvas id="field" aria-hidden="true"></canvas>
   <div class="clear" id="clear">
-    <div class="logo" role="img" aria-label="Tome">
+    <div class="logo" role="img" aria-label="tome">
       <svg width="56" height="56"><use href="#mark"/></svg>
       <svg class="word" viewBox="0 0 262 74"><use href="#word"/></svg>
     </div>
-    <h1>Say what you think will happen. Tome finds the trade, asks you, then acts.</h1>
+    <h1>Say what you think will happen. tome finds the trade, asks you, then acts.</h1>
     <p class="lede">A chat and a browser side panel for trading your own view of the market, with your keys kept on your own device.</p>
     <div class="tagrow"><span class="dot"></span>Pre-launch. Everything runs on test networks today.</div>
   </div>
@@ -183,11 +183,11 @@ ol.steps p { font-size: 15px; line-height: 22px; font-weight: 450; color: var(--
 <section class="slide" id="s3">
   <div class="split">
     <div class="col">
-      <h2>Tome turns a sentence about the market into a trade you approve.</h2>
-      <p class="lede">You describe the view in your own words. Tome checks live market data, proposes the best way to trade it, and always asks before a trade.</p>
+      <h2>tome turns a sentence about the market into a trade you approve.</h2>
+      <p class="lede">You describe the view in your own words. tome checks live market data, proposes the best way to trade it, and always asks before a trade.</p>
       <p class="note">Screenshot: the web app's opening screen, local build.</p>
     </div>
-    <div class="pic"><div class="shot" style="width:556px;height:550px"><img src="assets/web-chat.png" alt="Tome web app: What do you think will happen?"></div></div>
+    <div class="pic"><div class="shot" style="width:556px;height:550px"><img src="assets/web-chat.png" alt="tome web app: What do you think will happen?"></div></div>
   </div>
 </section>
 
@@ -195,10 +195,10 @@ ol.steps p { font-size: 15px; line-height: 22px; font-weight: 450; color: var(--
 <section class="slide" id="s4">
   <div class="split">
     <div class="col" style="gap:18px">
-      <h2>You say it, Tome plans it, you approve it, and it executes at once.</h2>
+      <h2>You say it, tome plans it, you approve it, and it executes at once.</h2>
       <ol class="steps">
         <li><div><h3>You say it</h3><p>A view in plain words, with any condition you care about.</p></div></li>
-        <li><div><h3>Tome plans</h3><p>It ranks the markets that express the view and drafts a signal, a trigger and an action.</p></div></li>
+        <li><div><h3>tome plans</h3><p>It ranks the markets that express the view and drafts a signal, a trigger and an action.</p></div></li>
         <li><div><h3>You approve</h3><p>Every open is a request showing size, stop and target. An unanswered request expires.</p></div></li>
         <li><div><h3>It executes</h3><p>No model call sits between your approval and the order. In practice-mode tests, approval to order sent measured 4 to 8 ms.</p></div></li>
       </ol>
@@ -219,7 +219,7 @@ ol.steps p { font-size: 15px; line-height: 22px; font-weight: 450; color: var(--
       <figcaption><b>The same chat, beside any page.</b> It asks the first time it reads or uses a site.</figcaption>
     </figure>
     <figure>
-      <div class="shot"><img src="assets/ext-explore-cursors.png" alt="Explore: Tome's cursors on the links of a test page"></div>
+      <div class="shot"><img src="assets/ext-explore-cursors.png" alt="Explore: tome's cursors on the links of a test page"></div>
       <figcaption><b>Explore.</b> Its cursors fan out over the links and read what is behind them. Shown on a test page.</figcaption>
     </figure>
     <figure>
@@ -233,7 +233,7 @@ ol.steps p { font-size: 15px; line-height: 22px; font-weight: 450; color: var(--
 <section class="slide" id="s6">
   <div class="split">
     <div class="col">
-      <h2>Tome coaches your own trading against your own rules.</h2>
+      <h2>tome coaches your own trading against your own rules.</h2>
       <ul class="points">
         <li>It <b>reads your linked Hyperliquid account</b> (read only) and rebuilds your trades.</li>
         <li><b>15 behaviour checks</b>, each with exact evidence: too much leverage, no stop, revenge trades, cutting winners early.</li>
@@ -252,7 +252,7 @@ ol.steps p { font-size: 15px; line-height: 22px; font-weight: 450; color: var(--
       <h2>Your keys stay on your device, and nothing opens without your yes.</h2>
       <ul class="points">
         <li><b>A password-locked vault on your device.</b> The server prepares an order; your device signs it.</li>
-        <li><b>Tome asks before every open.</b> Only the stop and target shown on the request you approved fire without asking.</li>
+        <li><b>tome asks before every open.</b> Only the stop and target shown on the request you approved fire without asking.</li>
         <li><b>Limits you set:</b> budget, daily loss and expiry per strategy, plus limits across the account.</li>
         <li><b>Stop everything</b> halts strategies and agents and cancels waiting requests.</li>
       </ul>

@@ -34,9 +34,9 @@ export default function PrivacyPage() {
   return (
     <div className="vf">
       <header className="vf-bar">
-        <a className="logo" href="/" aria-label="Tome"><Logo /></a>
+        <a className="logo" href="/" aria-label="tome"><Logo /></a>
         <span>Privacy</span>
-        <a className="btn small" href="/">Open Tome</a>
+        <a className="btn small" href="/">Open tome</a>
       </header>
       <main className="vf-main">
         <h1 className="h1">Privacy policy</h1>
@@ -196,7 +196,7 @@ export default function PrivacyPage() {
           </section>
         </article>
 
-        <div className="lg-foot"><a href="/terms">Terms of service</a><a href="/verify">Verify a receipt</a><a href="/">Open Tome</a></div>
+        <div className="lg-foot"><a href="/terms">Terms of service</a><a href="/verify">Verify a receipt</a><a href="/">Open tome</a></div>
       </main>
     </div>
   );
