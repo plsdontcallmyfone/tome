@@ -41,6 +41,9 @@ function Recent() {
   );
 }
 
+// links inside the small note under the account menu (the menu's own `a` rule makes full-height rows)
+const NOTE_LINK = { display: "inline", height: "auto", padding: 0, borderRadius: 0, fontSize: "inherit", color: "inherit", textDecoration: "underline", textUnderlineOffset: 2 } as const;
+
 function Account({ who, onSignOut }: { who: string; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -61,7 +64,7 @@ function Account({ who, onSignOut }: { who: string; onSignOut: () => void }) {
         <div className="acct-menu" role="menu">
           {MORE.map((m) => <Link key={m.href} href={m.href} role="menuitem" aria-current={path.startsWith(m.href) ? "page" : undefined}>{m.label}</Link>)}
           <button role="menuitem" onClick={onSignOut}>Sign out</button>
-          <div className="acct-note">Testnet. Practice by default.</div>
+          <div className="acct-note">Testnet. Practice by default. <a href="/terms" style={NOTE_LINK}>Terms</a> and <a href="/privacy" style={NOTE_LINK}>Privacy</a>.</div>
         </div>
       )}
       <button className="acct" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -137,6 +140,7 @@ function PrivyGate({ children }: { children: (who: string, out: () => void) => R
           <div className="open-line" aria-hidden />
           <p className="open-say">&nbsp;</p>
           <button className="open-go" onClick={login}>Continue with Google</button>
+          <div className="open-links"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></div>
         </div>
       </div>
     );
@@ -164,7 +168,7 @@ function Frame({ who, out, children }: { who: string; out: () => void; children:
 }
 
 // pages anyone can open without signing in: they render outside the sign-in gate and the sidebar
-const PUBLIC = new Set(["/verify"]);
+const PUBLIC = new Set(["/verify", "/privacy", "/terms"]);
 
 // apiBase and privyAppId come from the server at request time (lib/runtime.ts via app/layout.tsx), so a
 // built image can be pointed at another API or sign-in app by changing its environment and restarting.

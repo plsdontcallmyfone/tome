@@ -1,0 +1,38 @@
+/* Privacy and Terms pages: public, no sign-in (PUBLIC in components/shell.tsx). They reuse the Verify page's
+   top bar (.vf, .vf-bar, .vf-main from data.css) and add long-form text styles here. */
+
+.lg-draft { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; margin: 0 0 24px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--text); font-size: 14px; line-height: 20px; }
+.lg-draft i { flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--warn); }
+.lg-draft b { font-weight: 550; color: var(--warn); }
+
+.lg-meta { display: flex; gap: 16px; flex-wrap: wrap; margin: -12px 0 24px; font-size: 13px; line-height: 18px; color: var(--faint); }
+.lg-meta b { font-weight: 500; color: var(--dim); }
+
+.lg-toc { margin: 0 0 24px; padding: 14px 16px; }
+.lg-toc ol { margin: 0; padding-left: 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; font-size: 14px; line-height: 20px; color: var(--dim); }
+.lg-toc a { color: var(--dim); text-decoration: none; }
+.lg-toc a:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+
+.lg-doc { padding: 4px 24px 24px; }
+.lg-doc section { scroll-margin-top: 16px; }
+.lg-doc h2 { font-size: 18px; line-height: 26px; font-weight: 550; letter-spacing: -0.005em; margin: 24px 0 8px; }
+.lg-doc h3 { font-size: 15px; line-height: 22px; font-weight: 550; margin: 16px 0 6px; }
+.lg-doc p, .lg-doc li { font-size: 15px; line-height: 24px; color: var(--dim); overflow-wrap: anywhere; }
+.lg-doc p { margin: 0 0 10px; }
+.lg-doc ul { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.lg-doc b { font-weight: 550; color: var(--text); }
+.lg-doc a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.lg-doc a:hover { text-decoration-color: var(--faint); }
+.lg-doc code { font: inherit; color: var(--text); background: var(--inset); padding: 1px 5px; border-radius: 4px; }
+.lg-doc .lg-quote { margin: 8px 0 12px; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--inset); color: var(--text); }
+
+.lg-fill { color: var(--warn); background: var(--warn-soft); padding: 1px 5px; border-radius: 4px; font-weight: 500; }
+
+.lg-foot { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; padding: 24px 16px 0; font-size: 13px; color: var(--faint); }
+.lg-foot a { color: var(--faint); text-decoration: none; }
+.lg-foot a:hover { color: var(--text); }
+
+@media (max-width: 640px) {
+  .lg-toc ol { grid-template-columns: minmax(0, 1fr); }
+  .lg-doc { padding: 4px 16px 20px; }
+}
