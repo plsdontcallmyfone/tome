@@ -150,12 +150,21 @@ type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 type Body = (req: http.IncomingMessage) => Promise<any>;
 type H = (req: http.IncomingMessage, res: http.ServerResponse, c: { userId: string; tokenId?: string }, m: RegExpMatchArray) => Promise<void>;
 
-/** The caller's address for the per-IP limit. Behind the local reverse proxy it is the hop the proxy added. */
+/**
+ * The caller's address for the per-IP limit. Behind the reverse proxy it is the hop the proxy added. The proxy is
+ * trusted when it connects from this machine, or from an address starting with one of the comma-separated
+ * prefixes in TOME_TRUSTED_PROXY (under docker compose the host's proxy arrives from the bridge gateway, e.g.
+ * "172."; only safe while the API port is bound to localhost, as deploy/compose.yml does).
+ */
 export function clientIp(req: http.IncomingMessage): string {
-  const peer = req.socket?.remoteAddress ?? "unknown";
+  const peer = (req.socket?.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   const fwd = req.headers["x-forwarded-for"];
-  if (typeof fwd === "string" && /^(::1|::ffff:127\.|127\.)/.test(peer)) return fwd.split(",").pop()!.trim() || peer;
+  if (typeof fwd === "string" && trustedProxy(peer)) return fwd.split(",").pop()!.trim() || peer;
   return peer;
+}
+function trustedProxy(peer: string): boolean {
+  if (/^(::1|127\.)/.test(peer)) return true;
+  return (process.env.TOME_TRUSTED_PROXY ?? "").split(",").map((s) => s.trim()).some((p) => p && peer.startsWith(p));
 }
 
 /**

@@ -9,6 +9,7 @@ import { createRemoteJWKSet } from "jose";
 import { verifyAccessToken } from "@privy-io/node";
 import { one } from "@tome/db";
 import { verifyAccessToken as verifyTomeToken, TOKEN_PREFIX } from "./access-routes.ts";
+import { adminNames } from "./ops.ts";
 
 function privyEnv(): { appId?: string } {
   const f = process.env.TOME_PRIVY_ENV ?? `${os.homedir()}/.config/tome/privy.env`;
@@ -41,6 +42,7 @@ export async function authenticate(req: IncomingMessage): Promise<Caller | null>
         "insert into users (privy_did) values ($1) on conflict (privy_did) do update set privy_did = excluded.privy_did returning id",
         [did],
       );
+      if (adminNames().includes(did)) await one("update users set is_admin = true where id = $1 and not is_admin returning id", [u!.id]);
       return { userId: u!.id, privyDid: did };
     } catch {
       return null;

@@ -18,6 +18,8 @@ export function allow(userId: string, kind: "chat" | "api" | "connect" | "verify
   b.tokens = Math.min(perMin, b.tokens + ((now - b.at) / 60_000) * perMin);
   b.at = now;
   buckets.set(k, b);
+  // a bucket idle for 10 minutes is full again, so it can go (keeps the map from growing with every IP seen)
+  if (buckets.size > 10_000) for (const [key, v] of buckets) if (now - v.at > 600_000) buckets.delete(key);
   if (b.tokens < 1) return false;
   b.tokens -= 1;
   return true;
@@ -74,20 +76,38 @@ export async function recordUsage(userId: string, model: string, purpose: string
   );
 }
 
-export async function usageToday(userId: string): Promise<{ spentUsd: number; capUsd: number; over: boolean }> {
-  const r = await one<{ s: string | null }>("select sum(cost_usd) as s from llm_usage where user_id = $1 and day = (now() at time zone 'utc')::date", [userId]);
+/**
+ * Today's model spend for one user against limits.llm_daily_usd, and for everyone together against
+ * limits.llm_global_daily_usd (every new sign-in is a new user, so the per-user cap alone does not bound the bill).
+ * `over` is true when either is reached; `global` says it was the shared one.
+ */
+export async function usageToday(userId: string): Promise<{ spentUsd: number; capUsd: number; over: boolean; global?: boolean }> {
+  const r = await one<{ s: string | null; all: string | null }>(
+    `select sum(cost_usd) filter (where user_id = $1) as s, sum(cost_usd) as "all"
+       from llm_usage where day = (now() at time zone 'utc')::date`,
+    [userId],
+  );
   const capUsd = Number(await config("limits.llm_daily_usd"));
   const spentUsd = Number(r?.s ?? 0);
-  return { spentUsd, capUsd, over: spentUsd >= capUsd };
+  const globalCap = Number(await config("limits.llm_global_daily_usd"));
+  const global = Number.isFinite(globalCap) && globalCap > 0 && Number(r?.all ?? 0) >= globalCap;
+  return { spentUsd, capUsd, over: spentUsd >= capUsd || global, ...(global ? { global: true } : {}) };
 }
 
 // ---- admins
 
-/** TOME_ADMIN names the first admin: a username or a sign-in address. Applied at start. */
+/**
+ * TOME_ADMIN names the first admins: comma-separated usernames (dev sign-in), Privy user ids (did:privy:..., what
+ * Google sign-in creates) or older sign-in addresses. Applied at start and whenever a Privy user is first seen
+ * (auth.ts), so the owner can sign in first and be named after, or the other way round.
+ */
+export function adminNames(): string[] {
+  return (process.env.TOME_ADMIN ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+}
 export async function applyAdminEnv(): Promise<void> {
-  const who = process.env.TOME_ADMIN;
-  if (!who) return;
-  await q("update users set is_admin = true where username = $1 or sol_login = $1", [who]);
+  const who = adminNames();
+  if (!who.length) return;
+  await q("update users set is_admin = true where username = any($1) or sol_login = any($1) or privy_did = any($1)", [who]);
 }
 export async function isAdmin(userId: string): Promise<boolean> {
   return Boolean((await one<{ is_admin: boolean }>("select is_admin from users where id = $1", [userId]))?.is_admin);

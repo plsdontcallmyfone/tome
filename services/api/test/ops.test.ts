@@ -1,7 +1,8 @@
 // Request limits, the usage ledger with the provider's listed prices, the daily cap, and config edits with audit.
 import { test, expect, beforeAll } from "vitest";
 import { q, one, config, setConfig } from "@tome/db";
-import { allow, recordUsage, usageToday } from "../src/ops.ts";
+import { adminNames, allow, applyAdminEnv, recordUsage, usageToday } from "../src/ops.ts";
+import { clientIp } from "../src/access-routes.ts";
 
 let userId = "";
 beforeAll(async () => {
@@ -39,4 +40,52 @@ test("usage is priced from the provider's list, the cap trips, config edits are 
   const audit = await q("select old_value, new_value from config_audit where key = 'limits.llm_daily_usd' and by_user = $1 order by id desc limit 2", [userId]);
   expect(audit.length).toBe(2);
   await expect(setConfig("no.such.key", 1, userId)).rejects.toThrow(/does not exist/);
+});
+
+test("the shared daily cap stops everyone once all users together reach it", async () => {
+  const other = (await one<{ id: string }>("insert into users (username) values ('ops_test_b') on conflict (username) do update set username = excluded.username returning id"))!.id;
+  const shared = await config<number>("limits.llm_global_daily_usd");
+  try {
+    await setConfig("limits.llm_global_daily_usd", 0, userId);
+    expect((await usageToday(other)).over).toBe(false); // 0 = off
+    await setConfig("limits.llm_global_daily_usd", 0.000001, userId);
+    const u = await usageToday(other); // other spent nothing; ops_test's spend counts for everyone
+    expect(u.over).toBe(true);
+    expect(u.global).toBe(true);
+    expect(u.spentUsd).toBe(0);
+  } finally {
+    await setConfig("limits.llm_global_daily_usd", shared, userId);
+  }
+});
+
+test("TOME_ADMIN names admins by Privy user id as well as username", async () => {
+  const did = `did:privy:opstest${Date.now()}`;
+  const id = (await one<{ id: string }>("insert into users (privy_did) values ($1) returning id", [did]))!.id;
+  const before = process.env.TOME_ADMIN;
+  try {
+    process.env.TOME_ADMIN = `someone_else, ${did}`;
+    expect(adminNames()).toEqual(["someone_else", did]);
+    await applyAdminEnv();
+    expect((await one<{ is_admin: boolean }>("select is_admin from users where id = $1", [id]))!.is_admin).toBe(true);
+  } finally {
+    process.env.TOME_ADMIN = before;
+    await q("delete from users where id = $1", [id]);
+  }
+});
+
+test("per-IP limits read the proxy's forwarded address only from a trusted proxy", () => {
+  const req = (peer: string, fwd?: string) => ({ socket: { remoteAddress: peer }, headers: fwd ? { "x-forwarded-for": fwd } : {} }) as any;
+  const before = process.env.TOME_TRUSTED_PROXY;
+  try {
+    delete process.env.TOME_TRUSTED_PROXY;
+    expect(clientIp(req("127.0.0.1", "9.9.9.9"))).toBe("9.9.9.9");
+    expect(clientIp(req("172.18.0.1", "9.9.9.9"))).toBe("172.18.0.1"); // not trusted yet
+    expect(clientIp(req("5.5.5.5", "9.9.9.9"))).toBe("5.5.5.5"); // a client cannot pick its own address
+    process.env.TOME_TRUSTED_PROXY = "172.";
+    expect(clientIp(req("::ffff:172.18.0.1", "1.1.1.1, 9.9.9.9"))).toBe("9.9.9.9"); // the hop the proxy added
+    expect(clientIp(req("5.5.5.5", "9.9.9.9"))).toBe("5.5.5.5");
+  } finally {
+    if (before === undefined) delete process.env.TOME_TRUSTED_PROXY;
+    else process.env.TOME_TRUSTED_PROXY = before;
+  }
 });

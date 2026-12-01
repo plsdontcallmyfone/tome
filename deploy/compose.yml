@@ -34,6 +34,8 @@ services:
       TOME_ADMIN: ${TOME_ADMIN:-}
       TOME_SOL_RPC: ${TOME_SOL_RPC:-https://api.devnet.solana.com}
       PRIVY_APP_ID: ${PRIVY_APP_ID:-}
+      # Caddy on the host reaches the API through the docker bridge gateway; trust its X-Forwarded-For for per-IP limits
+      TOME_TRUSTED_PROXY: ${TOME_TRUSTED_PROXY:-172.}
       # key files, mounted read-only from ./secrets (never baked into the image)
       TOME_PROVIDERS_ENV: /secrets/providers.env
       TOME_KEY_ENC_FILE: /secrets/key-enc

@@ -95,7 +95,7 @@ export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}
     const waiting = await one("select 1 from trade_requests where agent_id = $1 and (status = 'approved' or (status = 'pending' and expires_at > now()))", [a.id]);
     if (waiting) return finish({ outcome: "skipped", detail: "Not thinking: a trade request is waiting for your answer." });
     const cap = deps.usageToday ? await deps.usageToday(a.user_id) : null;
-    if (cap?.over) return finish({ outcome: "skipped", detail: `Not thinking: you reached today's usage limit ($${cap.capUsd}). It resets at midnight UTC.` });
+    if (cap?.over) return finish({ outcome: "skipped", detail: (cap as { global?: boolean }).global ? "Not thinking: tome reached today's usage limit for everyone. It resets at midnight UTC." : `Not thinking: you reached today's usage limit ($${cap.capUsd}). It resets at midnight UTC.` });
     const maxCalls = Number(await config("agents.daily_model_calls"));
     if ((await callsToday(a.id)) >= maxCalls) return finish({ outcome: "skipped", detail: `Not thinking: this agent used its ${maxCalls} model calls for today.` });
 

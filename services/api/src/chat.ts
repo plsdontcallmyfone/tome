@@ -132,7 +132,7 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
     if (opts.signal?.aborted) break;
     // the daily spend cap (config limits.llm_daily_usd) is checked before every model call
     const spend = await usageToday(userId);
-    if (spend.over) { emit("error", `You have reached today's usage limit ($${spend.capUsd}). It resets at midnight UTC.`); break; }
+    if (spend.over) { emit("error", spend.global ? "tome has reached today's usage limit for everyone. It resets at midnight UTC." : `You have reached today's usage limit ($${spend.capUsd}). It resets at midnight UTC.`); break; }
     const messages = await history(chatId);
     const stream = client.beta.messages.stream({
       model: claudeModel(m.claude.model),
