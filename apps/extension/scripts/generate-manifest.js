@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 const IS_DEV = process.env.TOME_ENVIRONMENT === 'development';
 const PREVIEW_RELEASE = process.env.PREVIEW_RELEASE;
 const TARGET_BROWSER = process.env.TARGET_BROWSER ?? 'chromium';
+// Check builds only (scripts/*-check.mjs): Chrome's permission prompt cannot be answered in headless
+// Chromium, so the checks' copy is given the local test sites up front. Never in a store build
+// (scripts/build-store.sh refuses it).
+const CHECK_HOSTS = process.env.TOME_CHECK_HOSTS === '1';
 
 // Product name: APP_NAME in src/shared/tome/constants.ts (change it there).
 const APP_NAME = (() => {
@@ -19,7 +23,12 @@ const APP_NAME = (() => {
 })();
 
 // Icons: the owner's logo (TOME Face v1, white on black), resized only. Never redraw or generate them.
-const icons = { 16: 'assets/icons/16.png', 32: 'assets/icons/32.png', 48: 'assets/icons/48.png', 128: 'assets/icons/128.png' };
+const icons = {
+  16: 'assets/icons/16.png',
+  32: 'assets/icons/32.png',
+  48: 'assets/icons/48.png',
+  128: 'assets/icons/128.png',
+};
 
 // Extension pages run only their own scripts and may call out (the tome API); nothing may frame them.
 const csp =
@@ -51,19 +60,22 @@ const manifest = {
   // page you are on, only on sites you allow (per site, asked in the chat); storage: the sign-in
   // token and the list of allowed sites
   permissions: ['storage', 'sidePanel', 'tabs', 'scripting', 'activeTab'],
+  // no site access at install: each site is asked for when the user allows it in the chat
+  // (chrome.permissions.request for that one origin, src/sidepanel/sites.ts)
+  optional_host_permissions: ['*://*/*'],
   side_panel: {
     default_path: 'sidepanel.html',
   },
   commands: {
     _execute_action: {
       suggested_key: {
-        default: 'Ctrl+Shift+B',
-        mac: 'MacCtrl+Shift+B',
+        // not Ctrl+Shift+B: Chrome's bookmarks bar
+        default: 'Ctrl+Shift+Y',
+        mac: 'MacCtrl+Shift+Y',
       },
       description: `Opens ${APP_NAME}`,
     },
   },
-  host_permissions: ['*://*/*'],
   content_security_policy: {
     extension_pages: csp,
   },
@@ -82,5 +94,10 @@ export default function generateManifest(packageVersion) {
   const version = packageVersion.includes('-') ? packageVersion.split('-')[0] : packageVersion;
   const name = IS_DEV ? `${APP_NAME} Dev` : PREVIEW_RELEASE ? `${APP_NAME} Preview` : APP_NAME;
 
-  return deepMerge.all([{ version, name }, manifest, browserSpecificConfig[TARGET_BROWSER]]);
+  return deepMerge.all([
+    { version, name },
+    manifest,
+    CHECK_HOSTS ? { host_permissions: ['http://127.0.0.1/*'] } : {},
+    browserSpecificConfig[TARGET_BROWSER],
+  ]);
 }

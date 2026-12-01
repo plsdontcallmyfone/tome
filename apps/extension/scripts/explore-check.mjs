@@ -119,7 +119,7 @@ const work = mkdtempSync(path.join(os.tmpdir(), 'tome-explore-'));
 const dist = path.join(work, 'dist');
 execFileSync('npx', ['webpack', '--config', 'webpack/webpack.config.prod.js'], {
   cwd: ROOT,
-  env: { ...process.env, TOME_API: API, TOME_DIST: dist },
+  env: { ...process.env, TOME_API: API, TOME_DIST: dist, TOME_CHECK_HOSTS: '1' },
   stdio: ['ignore', 'ignore', 'inherit'],
 });
 mkdirSync(SHOTS, { recursive: true });

@@ -48,7 +48,14 @@ import {
   signOut,
   tokenRejected,
 } from './session';
-import { type SiteGrant, grants, revokeSite } from './sites';
+import {
+  type SiteGrant,
+  grants,
+  revokeSeeTabs,
+  revokeSite,
+  seeTabsGrant,
+  tidyHostAccess,
+} from './sites';
 import { runBrowserTool, targetTab } from './tools';
 import { KeysSection, signerFor, vault } from './vault';
 
@@ -103,6 +110,8 @@ export function App() {
   useEffect(() => {
     (async () => {
       await resolveServer();
+      // Chrome access left over from an "Allow for now" in a panel that has closed is given back
+      void tidyHostAccess();
       configure({ apiBase: API_BASE, webBase: WEB_BASE });
       setTokenGetter(async () => (await loadSession())?.token ?? null);
       const [s, d] = await Promise.all([loadSession(), devUserName()]);
@@ -541,10 +550,14 @@ function SignIn({
 
 function Settings({ who, onSignOut }: { who: string | null | undefined; onSignOut(): void }) {
   const [rows, setRows] = useState<SiteGrant[] | null>(null);
+  const [tabsAt, setTabsAt] = useState<number | null>(null);
   const load = () => {
     grants()
       .then(setRows)
       .catch(() => setRows([]));
+    seeTabsGrant()
+      .then(g => setTabsAt(g?.at ?? null))
+      .catch(() => setTabsAt(null));
   };
   useEffect(load, []);
   return (
@@ -575,8 +588,25 @@ function Settings({ who, onSignOut }: { who: string | null | undefined; onSignOu
         </p>
       </section>
       <div className="card">
+        {tabsAt !== null && (
+          <div className="strip-row">
+            <span className="grow">Your open tabs</span>
+            <span className="faint small">since {new Date(tabsAt).toLocaleDateString()}</span>
+            <button
+              className="btn small"
+              onClick={async () => {
+                await revokeSeeTabs();
+                load();
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        )}
         {rows === null ? null : rows.length === 0 ? (
-          <div className="empty small">No sites yet. tome will ask when it first needs one.</div>
+          tabsAt !== null ? null : (
+            <div className="empty small">No sites yet. tome will ask when it first needs one.</div>
+          )
         ) : (
           rows.map(r => (
             <div key={r.origin} className="strip-row">

@@ -1,9 +1,11 @@
 // Which tabs are glowing. The glow means "tome is on and watching this page": while the panel is open
 // and signed in, the tab tome sees glows (glowWatch follows it from tab to tab). The background worker
 // holds the same list over a port, so closing the panel turns the glow off (white blink, red, gone).
+//
+// The glow is a script in the page, so it needs Chrome's access to the site: it shows on sites the user
+// allowed (or the tab tome was opened on, through activeTab) and nowhere else. On other pages the
+// injection is refused and nothing happens.
 import { GLOW_PORT, type GlowMode, pageGlow } from '@shared/tome/page-glow';
-
-import { trackPointer } from './explore-page';
 
 const lit = new Set<number>();
 let port: chrome.runtime.Port | null = null;
@@ -26,11 +28,9 @@ function tell() {
 async function run(tabId: number, mode: GlowMode) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, func: pageGlow, args: [mode] });
-    // a watched page also remembers where the pointer is, so Explore's cursors can start from it
-    if (mode === 'on' || mode === 'steady')
-      await chrome.scripting.executeScript({ target: { tabId }, func: trackPointer });
   } catch {
-    // a page tome cannot run in (browser pages, the web store): no glow there
+    // a site the user has not allowed, or a page no extension may run in (browser pages, the web
+    // store): no glow there
   }
 }
 

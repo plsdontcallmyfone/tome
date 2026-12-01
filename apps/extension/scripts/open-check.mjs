@@ -9,7 +9,7 @@
 // revoked token dropping back to the opening screen. Screenshots in screenshots/open-*.png.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -97,6 +97,12 @@ check(
     !manifest.options_ui &&
     manifest.side_panel?.default_path === 'sidepanel.html' &&
     manifest.permissions.join() === 'storage,sidePanel,tabs,scripting,activeTab' &&
+    // no site access at install: each site is asked for in the chat
+    !manifest.host_permissions &&
+    manifest.optional_host_permissions?.join() === '*://*/*' &&
+    manifest.commands?._execute_action?.suggested_key?.default === 'Ctrl+Shift+Y' &&
+    !readdirSync(dist).some(f => f.endsWith('.map')) &&
+    existsSync(path.join(dist, 'THIRD-PARTY-NOTICES')) &&
     !/wallet/i.test(JSON.stringify(manifest)),
   manifest.permissions.join(' ')
 );

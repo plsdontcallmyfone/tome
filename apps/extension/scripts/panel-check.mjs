@@ -102,7 +102,7 @@ const work = mkdtempSync(path.join(os.tmpdir(), 'tome-panel-'));
 const DIST = path.join(work, 'dist');
 execFileSync('npx', ['webpack', '--config', 'webpack/webpack.config.prod.js'], {
   cwd: ROOT,
-  env: { ...process.env, TOME_API: `http://127.0.0.1:${API_PORT}`, TOME_DIST: DIST },
+  env: { ...process.env, TOME_API: `http://127.0.0.1:${API_PORT}`, TOME_DIST: DIST, TOME_CHECK_HOSTS: '1' },
   stdio: ['ignore', 'ignore', 'inherit'],
 });
 mkdirSync(SHOTS, { recursive: true });

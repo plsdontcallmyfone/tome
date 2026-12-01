@@ -16,11 +16,12 @@ import {
   exploreEnd,
   exploreMark,
   exploreShow,
+  trackPointer,
 } from './explore-page';
 import { glowAct, glowHide, glowShow } from './glow';
 import { clickAt, pressKeys, readPage, scrollBy, typeInto, viewport } from './page-scripts';
 import { fence, pageBlock } from './page-text';
-import { blockedReason, ensureAllowed } from './sites';
+import { blockedReason, ensureAllowed, mayListTabs } from './sites';
 
 const MAX_PAGE_CHARS = 20_000;
 const SHOT_MAX_W = 1280;
@@ -90,6 +91,14 @@ async function shot(tab: Tab, ui: RunnerUi): Promise<ToolContent> {
   let dataUrl: string;
   try {
     dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 75 });
+  } catch (e) {
+    // Chrome lets an extension capture a tab only with access to every site (tome does not ask for
+    // that) or activeTab: the user opened tome from its icon or shortcut while on this tab
+    if (/all_urls|activeTab/.test((e as Error).message))
+      throw new Error(
+        'Chrome lets tome take a screenshot of this tab only after the user opens tome from its toolbar icon or shortcut while on it; use page_read instead'
+      );
+    throw e;
   } finally {
     await glowShow(tab.id);
   }
@@ -125,6 +134,16 @@ export async function runBrowserTool(
   try {
     if (call.name === 'tabs') {
       if (i.action === 'list') {
+        // every tab's title and address goes to the model only after the user allows it (asked once)
+        if (!(await mayListTabs(ui))) {
+          const t = await targetTab();
+          return {
+            content: json({
+              tabs: [{ tabId: t.id, title: t.title, url: t.url, active: true }],
+              note: 'The user has not allowed tome to see their other tabs, so only the tab they are on is listed.',
+            }),
+          };
+        }
         const tabs = await chrome.tabs.query({ currentWindow: true });
         return {
           content: json(
@@ -214,6 +233,9 @@ export async function runBrowserTool(
         return { content: json({ ok: true }) };
       }
       case 'explore': {
+        // the pointer tracker goes in only now, while Explore runs (cursors start from the pointer if it
+        // moves over the page, else from the middle); nothing is left running on watched pages
+        await inPage(tab.id, trackPointer, []).catch(() => {});
         const links = await inPage(tab.id, collectLinks, [
           i.focus ? String(i.focus) : null,
           Number(i.max ?? 6),

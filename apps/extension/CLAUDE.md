@@ -1,7 +1,8 @@
 # apps/extension (tome's browser extension)
 
 Chrome MV3 extension: a side panel with tome's chat that can read and act on the page you are on
-(per-site permission, asked in the chat). Nothing is injected into pages. It holds the user's own
+(per-site permission, asked in the chat). No content scripts: the panel injects small scripts
+(chrome.scripting) only into sites the user allowed: the page tools, the glow, and Explore's cursors. It holds the user's own
 password-locked key vault (packages/vault; Settings > Keys) and signs the user's live trades on the device when
 they press Approve; tome's server never receives a key. Trades waiting for the user (from any source) are listed
 above the chat (src/sidepanel/pending.tsx). Repo rules: ~/tome/CLAUDE.md. Plan: ~/tome/docs/KEYS.md (N2, N3).
@@ -30,15 +31,34 @@ Never edit ~/cadre-extension-rebuild (another project).
   - On an API with dev auth, Connect goes straight in as test user `owner` ("Test name" picks another).
   - A token the API answers 401 to (checked on start, when the panel is shown again, and after
     each run) is dropped and the opening screen returns.
-- Storage: chrome.storage.local `tome:session` {token, who}, `tome:dev-user`, `tome:agent-sites`;
+- Site access (src/sidepanel/sites.ts): the manifest asks for no hosts (`optional_host_permissions: *://*/*`,
+  no `host_permissions`). The first time a tool needs a site, the chat asks (Always on this site, Allow for
+  now, No); a yes then calls `chrome.permissions.request({origins:[origin+'/*']})` as the first thing after
+  the button click resolves the ask, so it runs inside the click's user gesture (Chrome refuses it
+  otherwise, even when already granted; explore-check proves the path). Remove in Settings calls
+  `chrome.permissions.remove`; a new panel gives back any origin that is not an "always" site
+  (`tidyHostAccess`, so "Allow for now" ends with the panel). A site allowed in tome whose Chrome access
+  was taken away (chrome://extensions) is asked again.
+- Screenshots: Chrome's captureVisibleTab needs `<all_urls>` or activeTab, never a per-site grant (checked
+  in headless Chromium 2026-12-01; the old blanket `*://*/*` did not satisfy it either). tome does not ask
+  for every site, so the screenshot tool works on the tab the user opened tome on from the toolbar icon
+  or shortcut (activeTab) and otherwise answers with a plain error telling the model to use page_read.
+- Open tabs: `tabs list` sends every tab's title and address only after "Let tome see your open tabs?"
+  (Always: `tome:see-tabs`, removable in Settings > Sites; Allow for now; Only this tab, remembered for the
+  panel). Until then it returns only the tab the user is on, with a note saying why.
+- Shortcut: Ctrl+Shift+Y (mac Control+Shift+Y); Ctrl+Shift+B is Chrome's bookmarks bar.
+- Storage: chrome.storage.local `tome:session` {token, who}, `tome:dev-user`, `tome:agent-sites`, `tome:see-tabs`;
   chrome.storage.session `tome:connect`, `tome:panel-chat`.
 - Page glow (src/shared/tome/page-glow.ts, src/sidepanel/glow.ts): means "tome is on and watching
   this page". While the panel is open and signed in, the tab tome sees (the "Sees" line) blinks
-  white once, pulses green twice and disappears (owner: a constant border is annoying while trading),
-  with no tool call or site permission needed (it reads nothing). It
+  white once, pulses green twice and disappears (owner: a constant border is annoying while trading).
+  It needs no tool call, but it is a script in the page, so it shows only on sites the user allowed
+  (or the tab tome was opened on, through activeTab); elsewhere nothing is drawn. It
   follows the user from tab to tab (the tab left behind is cleared quietly) and comes back steady
   after a reload. On sign-out, or when the panel closes (background port `tome:glow`), it blinks
   white, turns red and fades. It does not turn off when a chat run ends. Hidden during screenshots.
+- Explore's pointer tracker (explore-page.ts trackPointer) is injected only when Explore runs, never on
+  merely watched pages; the cursors start from the pointer if it moved over the page, else the middle.
 - Private fields are never read or typed (page-scripts.ts). Page text reaches the model fenced in
   `<page>` tags (page-text.ts).
 - Fonts: BDO Grotesk. Logo: the owner's TOME face (logo pack "TOME Face v1"). The still mark is
@@ -49,6 +69,19 @@ Never edit ~/cadre-extension-rebuild (another project).
   PNG resized (public/assets/icons). Never redraw or generate the logo.
 - The "Sees" line with Explore sits under the composer (owner 2026-11-11), not above it.
 
+## Store build
+
+`TOME_API=https://api.example scripts/build-store.sh` (optional `TOME_CONFIG_URL=https://...`): refuses a
+non-https `TOME_API` or `TOME_CONFIG_URL`, `TOME_CHECK_HOSTS` and `TOME_ENVIRONMENT`; builds with
+`IS_PUBLISHING=1` (version = package.json `version`, no random suffix) into a temp folder; checks the
+manifest (name, version, permissions, no host_permissions, optional hosts, shortcut), that no `.map` file
+or trailing map link ships, that LICENSE and THIRD-PARTY-NOTICES are there and that the built-in server is
+the https one given (never the 127.0.0.1 default); then writes `store/tome-<version>.zip` (gitignored).
+Production builds (`pnpm build`) have no source maps; the dev build keeps inline ones. Bump `version` in
+package.json for each upload. THIRD-PARTY-NOTICES lists what the bundle includes (Leather/Hiro MIT,
+React, three.js, viem and its deps, noble/scure, Geist and BDO Grotesk OFL); update it when a dependency
+is added.
+
 ## Checks
 
 `pnpm build`, `pnpm typecheck`, `pnpm lint:eslint`, `pnpm test:unit` (vitest),
@@ -56,6 +89,9 @@ Never edit ~/cadre-extension-rebuild (another project).
 `node scripts/face-panel-look.mjs` and `node scripts/face-look.mjs` (screenshots of the live face in the
 panel and on the web app), `node scripts/explore-check.mjs` (Explore cursors and the panel windows, mock API on 12228 playing the model, test site on 12229; no model or credits needed),
 `node scripts/panel-check.mjs` (side panel e2e: live model, test page on 12224, its own API on
-12226 against tome_test). Both build their own copy of the extension, run headless Chromium with a
+12226 against tome_test). explore-check and panel-check build with `TOME_CHECK_HOSTS=1`, which adds
+`host_permissions: http://127.0.0.1/*` (Chrome's permission prompt cannot be answered headless); the
+in-chat ask still runs and its chrome.permissions.request still needs the click's gesture. open-check
+builds the real manifest and checks it. The checks build their own copy of the extension, run headless Chromium with a
 throwaway profile (scripts/launch.mjs) and write screenshots/ (gitignored). Never the owner's
 Chrome. Ports: 12220-12229.

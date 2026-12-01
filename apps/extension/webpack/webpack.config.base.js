@@ -108,6 +108,9 @@ export const config = {
     new CopyWebpackPlugin({
       patterns: [
         { from: path.join(ROOT_PATH, 'public', 'assets'), to: path.join(DIST_ROOT_PATH, 'assets') },
+        // licenses travel with every copy: Leather's MIT notice (LICENSE) and the bundled parts
+        { from: path.join(ROOT_PATH, 'LICENSE'), to: DIST_ROOT_PATH },
+        { from: path.join(ROOT_PATH, 'THIRD-PARTY-NOTICES'), to: DIST_ROOT_PATH },
       ],
     }),
     new webpack.DefinePlugin({
