@@ -129,7 +129,7 @@ API address: user choice in Settings > Server, else the `TOME_CONFIG_URL` pointe
   Server side: `services/api/src/{client-tools,chat}.ts` (turn pauses on a browser tool, `tool-results` resumes).
 - Sign-in: Connect (connect this browser: code + `/connect` tab + claim poll) or a pasted access key; see
   "Access and sign-in" below. On a dev-auth API, Connect goes straight in as `owner`.
-- Glow: the tab the open, signed-in panel sees glows green; red and gone on sign-out or panel close.
+- Glow: the tab the open, signed-in panel sees glows green (only on sites the user allowed, or the tab tome was opened on); red and gone on sign-out or panel close. Site access is per site (`optional_host_permissions`), see apps/extension/CLAUDE.md.
 - Tests: `pnpm test:unit`, `node scripts/open-check.mjs` (opening + sign-in, mock API on 12227),
   `node scripts/panel-check.mjs` (side panel e2e, live model, test page 12224 + its own API on 12226 against
   tome_test). Headless only.
