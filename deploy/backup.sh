@@ -7,3 +7,5 @@ mkdir -p backups
 out="backups/tome-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
 docker compose -f compose.yml exec -T db pg_dump -U tome -d tome --no-owner | gzip > "$out"
 echo "wrote deploy/$out"
+# keep two weeks on the box (TOME_BACKUP_KEEP_DAYS); copy them off the machine as well
+find backups -name 'tome-*.sql.gz' -mtime +"${TOME_BACKUP_KEEP_DAYS:-14}" -delete
