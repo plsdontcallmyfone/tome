@@ -241,16 +241,13 @@ try {
     .catch(() => {});
   check('explore shows cursors on the links', await cursors);
   // each cursor opens its own window in the panel, in its colour, showing the text taken in
-  const opened = await panel
-    .waitForFunction(() => document.querySelectorAll('.xws .xw').length >= 3, undefined, {
-      timeout: 30000,
-      polling: 50,
-    })
-    .then(
-      () => true,
-      () => false
-    );
-  check('explore opens a window per cursor in the panel', opened);
+  // polled through the locator (the same way the checks below read the windows); a live model can take well
+  // over 30 s to reach the third link
+  let mostWindows = 0;
+  for (const until = Date.now() + 120000; Date.now() < until && mostWindows < 3; await sleep(250))
+    mostWindows = Math.max(mostWindows, await panel.locator('.xws .xw').count());
+  const windowsOpened = mostWindows >= 3;
+  check('explore opens a window per cursor in the panel', windowsOpened, `most seen: ${mostWindows}`);
   await sleep(900);
   await site.screenshot({ path: `${SHOTS}/explore-cursors.png` });
   await panel.screenshot({ path: `${SHOTS}/explore-windows-live.png` });
