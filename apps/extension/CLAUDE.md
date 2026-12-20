@@ -71,8 +71,9 @@ Never edit ~/cadre-extension-rebuild (another project).
 
 ## Store build
 
-`TOME_API=https://api.example scripts/build-store.sh` (optional `TOME_CONFIG_URL=https://...`): refuses a
-non-https `TOME_API` or `TOME_CONFIG_URL`, `TOME_CHECK_HOSTS` and `TOME_ENVIRONMENT`; builds with
+`TOME_API=https://api.example TOME_CONFIG_URL=https://plsdontcallmyfone.github.io/tome/tome.json scripts/build-store.sh`
+(the pointer is required so every store copy can be moved without an upload): refuses a
+non-https or missing `TOME_API` or `TOME_CONFIG_URL`, checks the built-in pointer equals the one given, `TOME_CHECK_HOSTS` and `TOME_ENVIRONMENT`; builds with
 `IS_PUBLISHING=1` (version = package.json `version`, no random suffix) into a temp folder; checks the
 manifest (name, version, permissions, no host_permissions, optional hosts, shortcut), that no `.map` file
 or trailing map link ships, that LICENSE and THIRD-PARTY-NOTICES are there and that the built-in server is

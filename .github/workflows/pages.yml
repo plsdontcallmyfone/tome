@@ -1,0 +1,31 @@
+# Publishes site/ (the pointer tome.json and the static privacy and terms pages) to GitHub Pages, so they live
+# off the server: a server move is "edit site/tome.json, push". Build site/ locally with
+# node scripts/build-site.mjs and commit it; this workflow only uploads what is committed.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the pointer
+        run: node -e "const s=require('./site/tome.json'); if(!/^https:\/\//.test(s.api)) throw new Error('site/tome.json api must be https')"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

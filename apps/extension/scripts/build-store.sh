@@ -2,11 +2,12 @@
 # The Chrome Web Store copy: a production build with the published version, checked, then zipped to
 # store/tome-<version>.zip (gitignored). Run from anywhere:
 #
-#   TOME_API=https://api.example scripts/build-store.sh
-#   TOME_API=https://api.example TOME_CONFIG_URL=https://example/tome.json scripts/build-store.sh
+#   TOME_API=https://api.example TOME_CONFIG_URL=https://plsdontcallmyfone.github.io/tome/tome.json scripts/build-store.sh
 #
-# TOME_API (required, https) is the built-in server; TOME_CONFIG_URL (optional, https) is the pointer
-# file the panel reads on start (see src/sidepanel/session.ts and docs/DEPLOY.md).
+# TOME_API (required, https) is the built-in server, used only until the pointer has answered once.
+# TOME_CONFIG_URL (required, https) is the pointer file the panel reads on every start (site/tome.json on
+# GitHub Pages; see src/sidepanel/session.ts and docs/DEPLOY.md). A store copy without one could never move
+# servers without a new upload and review, so the build refuses to run without it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,8 +21,8 @@ fail() {
 API="${TOME_API:-}"
 [[ "$API" =~ ^https://[^/[:space:]]+ ]] || fail "TOME_API must be an https URL (got '${API}')"
 CONFIG="${TOME_CONFIG_URL:-}"
-[[ -z "$CONFIG" || "$CONFIG" =~ ^https://[^/[:space:]]+ ]] ||
-  fail "TOME_CONFIG_URL must be an https URL when set (got '${CONFIG}')"
+[[ "$CONFIG" =~ ^https://[^/[:space:]]+ ]] ||
+  fail "TOME_CONFIG_URL must be an https URL: a store copy needs the pointer to stay hotswappable (got '${CONFIG}')"
 [[ "${TOME_CHECK_HOSTS:-}" == "1" ]] && fail "TOME_CHECK_HOSTS is for the headless checks only"
 [[ -n "${TOME_ENVIRONMENT:-}" ]] && fail "unset TOME_ENVIRONMENT (a store build is a production build)"
 
@@ -76,6 +77,9 @@ const built = /BUILD_API\s*=\s*\w*trim\(\s*"([^"]*)"/.exec(panel)?.[1];
 if (built === undefined) bad.push('could not find the built-in server in sidepanel.js');
 else if (built !== process.env.TOME_API.replace(/\/$/, ''))
   bad.push(`built-in server is ${built}, not ${process.env.TOME_API}`);
+// the pointer is built in, so every installed copy follows site/tome.json
+const ptr = /CONFIG_URL\s*=\s*\w*trim\(\s*"([^"]*)"/.exec(panel)?.[1];
+if (ptr !== process.env.TOME_CONFIG_URL) bad.push(`built-in pointer is ${ptr ?? 'missing'}, not ${process.env.TOME_CONFIG_URL}`);
 if (/BUILD_API\s*=\s*\w*trim\(\s*"http:\/\/(127\.0\.0\.1|localhost)/.test(panel))
   bad.push('the built-in server is the local default');
 if (/[\u2013\u2014]/.test(fs.readFileSync(path.join(dist, 'manifest.json'), 'utf8')))

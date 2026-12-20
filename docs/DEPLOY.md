@@ -73,4 +73,13 @@ The extension decides its server each time the panel starts (apps/extension/src/
 2. The pointer file at `TOME_CONFIG_URL`, a build constant, https only: `{"api": "https://api.example", "web": "https://example"}` (`web` optional, default drops `api.` from the API host). The last good answer is kept, so a pointer that is down changes nothing.
 3. The build default `TOME_API`.
 
-A store build: `cd apps/extension && TOME_API=https://api.<domain> TOME_CONFIG_URL=https://<somewhere only the owner can edit>/tome.json scripts/build-store.sh` (checks the manifest and writes `store/tome-<version>.zip`; see apps/extension/CLAUDE.md "Store build"). Whoever can edit the pointer decides where every installed copy connects, including which server prepares the trades users sign, so keep it on a host only the owner controls. Moving later: deploy the new server, edit the pointer, and every copy follows on its next start.
+A store build: `cd apps/extension && TOME_API=https://api.<current host> TOME_CONFIG_URL=https://plsdontcallmyfone.github.io/tome/tome.json scripts/build-store.sh` (the pointer is required since 2026-12-20) (checks the manifest and writes `store/tome-<version>.zip`; see apps/extension/CLAUDE.md "Store build"). Whoever can edit the pointer decides where every installed copy connects, including which server prepares the trades users sign, so keep it on a host only the owner controls. Moving later: deploy the new server, edit the pointer, and every copy follows on its next start.
+
+### What lives off the server (owner's choice 2026-12-20: GitHub Pages)
+
+`site/` in this repo is published to https://plsdontcallmyfone.github.io/tome/ by `.github/workflows/pages.yml` on every push to main that touches `site/`. It holds:
+
+- `site/tome.json`, the pointer. Edit it by hand. It is never generated.
+- `site/privacy/` and `site/terms/`, static renders of the web app's pages, made by `node scripts/build-site.mjs`. Rerun it and commit after changing either page. These are the URLs for the store listing, so they keep working while the server is down or moving. Their "Open tome" links follow the pointer.
+
+To move servers: bring up the new box (this file, from the top), add its web address to Privy's allowed domains, set `site/tome.json` to the new `api` and `web`, then commit and push. Every installed extension follows on its next start. A copy that cannot reach the pointer keeps the last address that worked. Users who set their own server in Settings stay on it.
