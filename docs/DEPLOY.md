@@ -27,6 +27,8 @@ Key files are mounted read-only from `deploy/secrets/` (ignored by git) and neve
 | `helius.env` (optional) | Solana RPC key for the wallet signal. Falls back to the public RPC. | `~/.config/instance/helius.env` |
 | `apify-token` (optional) | X post signals. Without it those signals say they are unavailable. | `~/.config/apify-token` |
 
+The API container runs as uid 1000 (`node`): `chown -R 1000:1000 deploy/secrets && chmod 500 deploy/secrets && chmod 400 deploy/secrets/*`, or chat fails with "no OPENROUTER_API_KEY in the key files". Put only `OPENROUTER_API_KEY` in `providers.env`, not every provider key.
+
 Back up `receipt-secret` somewhere other than the server. (`key-enc` is no longer read: the server holds no keys since migration 0018.)
 
 ## Start
