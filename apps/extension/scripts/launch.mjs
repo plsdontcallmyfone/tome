@@ -12,12 +12,13 @@ export async function launchExtension({
   dist,
   profileDir,
   viewport = { width: 1200, height: 800 },
+  extraArgs = [],
 }) {
   const ctx = await chromium.launchPersistentContext(profileDir, {
     channel: 'chromium',
     headless: true,
     viewport,
-    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--no-first-run'],
+    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--no-first-run', ...extraArgs],
   });
   let [sw] = ctx.serviceWorkers();
   if (!sw) sw = await ctx.waitForEvent('serviceworker');

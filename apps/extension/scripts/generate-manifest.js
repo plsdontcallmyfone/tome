@@ -97,7 +97,11 @@ export default function generateManifest(packageVersion) {
   return deepMerge.all([
     { version, name },
     manifest,
-    CHECK_HOSTS ? { host_permissions: ['http://127.0.0.1/*'] } : {},
+    // headless checks only (build-store.sh refuses TOME_CHECK_HOSTS): Chrome's permission prompt cannot be answered
+    // headless. TOME_CHECK_HOST_EXTRA adds more patterns (store-shots.mjs: https://en.wikipedia.org/*).
+    CHECK_HOSTS
+      ? { host_permissions: ['http://127.0.0.1/*', ...(process.env.TOME_CHECK_HOST_EXTRA ?? '').split(',').filter(Boolean)] }
+      : {},
     browserSpecificConfig[TARGET_BROWSER],
   ]);
 }
