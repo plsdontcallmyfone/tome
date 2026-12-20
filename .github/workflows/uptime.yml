@@ -1,0 +1,63 @@
+# Every 15 minutes: is tome up where the pointer says it is? Reads site/tome.json from GitHub Pages (so it follows a
+# server move), checks the API health and the web app. Down: opens one issue "tome is down" (GitHub emails the
+# repo owner) and adds a comment while it stays down only when the reason changes. Back up: comments and closes it.
+# GitHub pauses scheduled workflows after 60 days without a commit; re-enable it in the Actions tab if that happens.
+name: uptime
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check
+        id: check
+        run: |
+          set +e
+          ptr=$(curl -fsS -m 20 https://plsdontcallmyfone.github.io/tome/tome.json)
+          if [ -z "$ptr" ]; then echo "reason=the pointer https://plsdontcallmyfone.github.io/tome/tome.json does not answer" >> "$GITHUB_OUTPUT"; exit 0; fi
+          api=$(echo "$ptr" | jq -r .api); web=$(echo "$ptr" | jq -r '.web // empty')
+          [ -z "$web" ] && web=$(echo "$api" | sed 's#://api\.#://#')
+          reason=""
+          for i in 1 2 3; do
+            h=$(curl -fsS -m 20 "$api/api/health"); w=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$web/")
+            if echo "$h" | grep -q '"ok":true' && [ "$w" = 200 ]; then reason=""; break; fi
+            reason="API $api/api/health answered '${h:-nothing}', web $web answered ${w:-nothing}"
+            sleep 20
+          done
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          echo "where=$api" >> "$GITHUB_OUTPUT"
+      - name: Open, update or close the issue
+        uses: actions/github-script@v7
+        env:
+          REASON: ${{ steps.check.outputs.reason }}
+          WHERE: ${{ steps.check.outputs.where }}
+        with:
+          script: |
+            const title = 'tome is down';
+            const { owner, repo } = context.repo;
+            const open = (await github.rest.issues.listForRepo({ owner, repo, state: 'open', labels: 'uptime' })).data
+              .find(i => i.title === title);
+            const reason = process.env.REASON;
+            const at = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+            if (reason) {
+              if (!open) {
+                await github.rest.issues.create({ owner, repo, title, labels: ['uptime'],
+                  body: `Down since ${at}.\n\n${reason}\n\nIf the box is gone: \`deploy/move.sh\` (docs/DEPLOY.md). This closes by itself when tome answers again.` });
+              } else {
+                const last = (await github.rest.issues.listComments({ owner, repo, issue_number: open.number, per_page: 100 })).data.pop();
+                const lastReason = (last ? last.body : open.body) || '';
+                if (!lastReason.includes(reason)) await github.rest.issues.createComment({ owner, repo, issue_number: open.number, body: `${at}: still down. ${reason}` });
+              }
+            } else if (open) {
+              await github.rest.issues.createComment({ owner, repo, issue_number: open.number, body: `Back up at ${at} (${process.env.WHERE}).` });
+              await github.rest.issues.update({ owner, repo, issue_number: open.number, state: 'closed' });
+            }
