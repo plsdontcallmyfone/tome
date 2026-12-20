@@ -57,6 +57,22 @@ curl http://127.0.0.1:12201/api/ready  # {"ready":true}
 - `GET /api/admin/health` (admin): uptime, which loops run, open event streams, row counts.
 - `GET /api/admin/usage` (admin): model calls and cost by day and by user, priced from the provider's own list.
 
+## Moving to a new box (one command)
+
+`deploy/move.sh` does the whole move from the owner's Mac: buys a BitLaunch box (nibble-4096, Dallas, Ubuntu 24.04, $52/month; or `--box 1.2.3.4` for one you have), provisions it (`deploy/provision-box.sh`: swap, Docker with capped logs, Caddy TLS, key-only SSH, backup cron), ships the committed code, writes `deploy/.env`, copies only the secrets the server reads (the OpenRouter key alone, two devnet keys, the receipt secret from `~/Backups/tome`) readable by the container user, restores the newest dump from `~/Backups/tome` (`--no-restore` skips it), builds, checks HTTPS, then repoints `site/tome.json` and pushes it (`--no-pointer` skips that). A fresh box first installs its own security updates, so the first run takes 25 to 35 minutes. It never deletes the old box and cannot change Privy: it prints the address to add to Privy's allowed domains (`node scripts/privy-check.mjs` checks it). BitLaunch is reached through public DNS because this Mac's resolver has answered app.bitlaunch.io with a wrong address.
+
+## Backups off the box
+
+`deploy/pull-backup.sh` runs on the owner's Mac every day at 10:30 (launchd `com.tome.pull-backup`, log `~/Backups/tome/pull.log`): it makes a fresh dump on the box and copies every dump plus the receipt secret to `~/Backups/tome` (60 days kept). It finds the box from the live pointer. `deploy/move.sh` restores from there. The Mac must be awake for it to run (launchd runs a missed job at the next wake).
+
+## Uptime alerts
+
+`.github/workflows/uptime.yml` checks the API health and the web app every 15 minutes, at whatever address the live pointer names. When either fails three times in a row it opens one issue, "tome is down" (label `uptime`; GitHub emails the repo owner), and closes it by itself when tome answers again. GitHub pauses scheduled workflows after 60 days without a commit; turn it back on in the Actions tab if that happens.
+
+## Real money is off by default
+
+Migration 0031 sets `sol.mainnet_enabled`, `hl.mainnet_enabled` and `evm.mainnet_enabled` to false (audited), so a fresh database, a new box included, cannot trade real money until an admin turns a switch on at `/api/admin/config`. Tests that need one on switch it on in tome_test for their own run. `apps/extension/scripts/mainnet-check.mjs` (the owner's capped test) does the same for its run. A real-money Solana trade on the server should go through a paid RPC (`TOME_SOL_MAINNET_RPC`): the public one answers 429 to simulations.
+
 ## Backups
 
 `deploy/backup.sh` writes a dated, gzipped dump to `deploy/backups/`. Run it from cron and copy the files off the machine. Restore command is in the script's header.
