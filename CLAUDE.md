@@ -13,6 +13,7 @@ Add your row before you write a file. Update it when you start, not when you fin
 
 | Who | Started | Working on | Files / area |
 | --- | --- | --- | --- |
+| Claude Code session (server move) | 2026-12-20 | DONE 2026-12-20: old box 64.94.85.215 was gone from BitLaunch (data lost, backups were on the box). New box tome-prod-2 64.95.10.163 (BitLaunch id 6b276dc5187c7b01f37ba901, nibble-4096 dal1, same ssh key ~/.ssh/tome_vps), web https://tome.64-95-10-163.sslip.io, API https://api.tome.64-95-10-163.sslip.io, mainnet switches set off (audited), backup cron 03:17, pointer moved. Local DNS hijacks app.bitlaunch.io: call the API with --resolve to 172.66.41.25. Open: Privy allowed domains, TOME_ADMIN | deploy, site/tome.json, docs/DEPLOY.md |
 | Claude Code session (hotswap 2) | 2026-12-20 | DONE 2026-12-20: everything hotswappable. LIVE https://plsdontcallmyfone.github.io/tome/ (tome.json, privacy/, terms/): pointer tome.json + static privacy/terms on GitHub Pages (owner chose 2026-12-20), store build requires TOME_CONFIG_URL, zip rebuilt with the pointer | site/**, scripts/build-site.mjs, .github/workflows/pages.yml, apps/extension/scripts/build-store.sh, docs/DEPLOY.md |
 | Claude subagent (privacy and terms) | 2026-12-01 | DONE 2026-12-01: draft Privacy Policy and Terms of Service pages (marked draft, owner to approve), public routes /privacy and /terms, links from the sign-in screen and account menu | apps/web/app/{privacy,terms}/**, apps/web/app/legal.css, apps/web/components/shell.tsx (PUBLIC set + links only) |
 | Claude subagent (store fixes) | 2026-12-01 | DONE 2026-12-01: Chrome Web Store readiness. No host access at install (optional_host_permissions), each site asked in chat then chrome.permissions.request in the click gesture, Settings remove gives it back, "Allow for now" given back on next panel; glow only on allowed sites; open-tabs ask (`tome:see-tabs`); pointer tracker only during Explore; shortcut Ctrl+Shift+Y; no prod source maps; scripts/build-store.sh -> store/tome-<version>.zip; THIRD-PARTY-NOTICES in every build. Screenshot tool needs activeTab (Chrome refuses per-site capture). Checks: unit 32, open-check 29/29, explore-check 12/12, panel-check 6/7 (OpenRouter 402) | apps/extension/** |
@@ -257,7 +258,7 @@ Use `TOME_SETTLE=0 TOME_AGENTS=0` for API instances started by tests (the settle
   author USDC payout from escrow is NOT built. Attestor key `~/.config/tome/devnet/attestor.json` needs devnet SOL.
 - Ops: `services/api/src/ops.ts` (request limits, model spend ledger + daily cap, admin routes; first admin from
   `TOME_ADMIN`). Every limit and fee is a config row; edits go through `/api/admin/config` and are audited.
-- Deploy kit: `deploy/` + docs/DEPLOY.md. Running in production since 2026-12-01 on 64.94.85.215 (see the hotswap row above).
+- Deploy kit: `deploy/` + docs/DEPLOY.md. Running in production since 2026-12-20 on 64.95.10.163 (see the server move row above; the 2026-12-01 box is gone).
 - Full test run: `TOME_DATABASE_URL=postgres:///tome_test TOME_SETTLE=0 TOME_AGENTS=0 pnpm -r --workspace-concurrency=1 test`
   (live Hyperliquid, devnet and model calls; run serially or Hyperliquid rate-limits).
 

@@ -4,12 +4,12 @@ A guide for the owner's review, written 2026-12-01. It covers what changed betwe
 
 ## 1. Try it as a user (about 20 minutes)
 
-Two things must be done first, or sign-in and chat will not work: add `https://tome.64-94-85-215.sslip.io` to the Privy app's allowed domains, and add OpenRouter credits.
+Two things must be done first, or sign-in and chat will not work: add `https://tome.64-95-10-163.sslip.io` to the Privy app's allowed domains, and add OpenRouter credits.
 
-1. Open https://tome.64-94-85-215.sslip.io. Check the sign-in screen, the Terms and Privacy links under "Continue with Google", and that the name reads "tome" in lowercase, including the browser tab.
+1. Open https://tome.64-95-10-163.sslip.io. Check the sign-in screen, the Terms and Privacy links under "Continue with Google", and that the name reads "tome" in lowercase, including the browser tab.
 2. Sign in with Google. Tell the session your account so it can make you admin (see section 4).
 3. Ask the chat for a trade idea. Approve one in practice mode. Real-money venues are switched off, so a live trade should be refused with a clear reason.
-4. Read https://tome.64-94-85-215.sslip.io/privacy and /terms. They are drafts: check every sentence against what you want promised, and fill the highlighted `[owner to fill: ...]` items.
+4. Read https://tome.64-95-10-163.sslip.io/privacy and /terms. They are drafts: check every sentence against what you want promised, and fill the highlighted `[owner to fill: ...]` items.
 5. Install the extension from https://github.com/plsdontcallmyfone/tome/releases/tag/ext-v0.1.0. Unzip it, open chrome://extensions, turn on Developer mode, click Load unpacked and pick the folder.
    - Open the panel with Ctrl+Shift+Y (on a Mac, Control+Shift+Y).
    - Click Connect and approve on the web page.
@@ -52,7 +52,7 @@ From `~/tome`:
   ```
   cd services/api && TOME_DATABASE_URL=postgres:///tome_test npx vitest run test/ops.test.ts test/access.test.ts
   ```
-- **Server health:** `curl https://api.tome.64-94-85-215.sslip.io/api/health` should answer `privy:true, devAuth:false`.
+- **Server health:** `curl https://api.tome.64-95-10-163.sslip.io/api/health` should answer `privy:true, devAuth:false`.
 - **Code review:** read the diff of any commit above with `git show <commit>`.
 
 ## 4. Known limits and decisions still open
