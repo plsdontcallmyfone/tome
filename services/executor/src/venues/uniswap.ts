@@ -218,7 +218,13 @@ export async function evmQuote(x: { network?: string; token: string; side: "buy"
 
 /** For chat tools and routes: the tokens tome knows on each EVM test network (from config). */
 export async function evmTokens(network?: string) {
-  const nets = network ? [network] : await config<string[]>("evm.networks");
+  let nets = network ? [network] : await config<string[]>("evm.networks");
+  // a mainnet chain is offered to the chat tools only while its real-money switch is on (it would be refused anyway)
+  if (!network && !(await config<boolean>("evm.mainnet_enabled"))) {
+    const keep: string[] = [];
+    for (const n of nets) if (!(await isMainnet("evm", n))) keep.push(n);
+    nets = keep;
+  }
   const out: { network: string; networkName: string; chainId: number; tokens: { address: string; symbol: string; decimals: number; note: string }[] }[] = [];
   for (const n of nets) {
     const net = await evmNet(n);

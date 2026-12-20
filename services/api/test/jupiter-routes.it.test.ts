@@ -1,7 +1,7 @@
 // The Jupiter read routes (services/api/src/jupiter-routes.ts), called straight through their handlers against
 // tome_test and the real keyless Jupiter API. Read only: nothing is prepared or sent.
 // Run: TOME_DATABASE_URL=postgres:///tome_test npx vitest run test/jupiter-routes.it.test.ts
-import { test, expect, beforeAll } from "vitest";
+import { test, expect, beforeAll, afterAll } from "vitest";
 import type http from "node:http";
 import { one } from "@tome/db";
 import { jupiterRoutes } from "../src/jupiter-routes.ts";
@@ -21,6 +21,11 @@ async function call(method: string, url: string): Promise<{ code: number; body: 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`jr${Date.now()}`]))!.id;
+  // real money is off by default (migration 0031): on in tome_test for this file only, off again after
+  await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
+});
+afterAll(async () => {
+  await one("update config set value = 'false'::jsonb where key = 'sol.mainnet_enabled' returning key");
 });
 
 test("caps: the switch and the caps from config, nothing used yet", async () => {

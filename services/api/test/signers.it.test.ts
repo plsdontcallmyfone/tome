@@ -273,9 +273,11 @@ test("testnets only, a kind must fit its network, and the location must be named
   for (const network of ["hyperliquid:mainnet", "evm:ethereum", "solana:mainnet-beta", "evm:base"]) {
     const r = await register(u, k, { network });
     expect(r.code, network).toBe(400);
-    expect(r.body.error).toBe("Mainnet keys are not accepted. tome trades on testnets only for now.");
+    // Hyperliquid mainnet has a real-money switch (off by default, migration 0031); the others are never accepted
+    expect(r.body.error).toBe(network === "hyperliquid:mainnet" ? "Hyperliquid mainnet is switched off. tome trades on testnets there for now." : "Mainnet keys are not accepted. tome trades on testnets only for now.");
   }
-  expect(() => assertTestnet("hyperliquid:mainnet")).toThrow(/Mainnet keys are not accepted/);
+  expect(() => assertTestnet("evm:ethereum")).toThrow(/Mainnet keys are not accepted/);
+  expect(() => assertTestnet("hyperliquid:mainnet")).not.toThrow(); // a listed mainnet: held to its switch instead
   expect((await register(u, k, { network: "evm:unknown" })).body.error).toBe("That network is not one tome accepts keys for.");
   expect((await register(u, k, { network: "solana:devnet" })).body.error).toBe("A EVM private key cannot be used on Solana devnet.");
   expect((await register(u, k, { location: "server" })).body.error).toBe("Say where the key is kept: extension or web.");

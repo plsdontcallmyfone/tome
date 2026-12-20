@@ -18,7 +18,7 @@ let a = "", b = "", chat = "", ideaId = "", transcript = "", inval = 0;
 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
-  execSync("npx tsx ../../packages/db/src/migrate.ts", { env: process.env, stdio: "ignore" });
+  execSync("node --experimental-strip-types ../../packages/db/src/migrate.ts", { env: process.env, stdio: "ignore" });
   // hermetic: ideas from earlier runs must not be visible to this run's dedupe (test database only, checked above)
   await q("update ideas set visibility = 'private'");
   a = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`ia${Date.now()}`]))!.id;

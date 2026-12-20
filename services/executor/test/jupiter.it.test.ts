@@ -82,8 +82,11 @@ async function simulate(b64: string, o: { sigVerify: boolean; replaceRecentBlock
 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
-  const on = await one<{ value: any }>("select value from config where key = 'sol.mainnet_enabled'");
-  if (on?.value !== true) throw new Error("tome_test needs sol.mainnet_enabled = true (migration 0024)");
+  // real money is off by default (migration 0031): on in tome_test for this file only, off again after
+  await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
+});
+afterAll(async () => {
+  await one("update config set value = 'false'::jsonb where key = 'sol.mainnet_enabled' returning key");
 });
 beforeEach(async () => {
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`jp${Date.now()}${Math.floor(Math.random() * 1e6)}`]))!.id;
@@ -141,7 +144,7 @@ test("live buy: request (rug checks, caps in the quote) -> approve -> a real mai
   // runtime stops at the fee: the transaction itself is well formed and its lookup tables resolve.
   const sim = await simulate(signed, { sigVerify: false, replaceRecentBlockhash: true });
   expect(sim.value.err).not.toBeNull();
-  expect(JSON.stringify(sim.value.err)).toMatch(/AccountNotFound|InsufficientFundsForFee|InsufficientFunds/);
+  expect(JSON.stringify(sim.value.err)).toMatch(/AccountNotFound|InsufficientFundsForFee|InsufficientFunds|InvalidAccountForFee/);
   console.log(`[jupiter it] empty throwaway wallet, simulation: ${JSON.stringify(sim.value.err)}`);
   // nothing was sent: the request still waits for a signature, and no order was written
   const row = await one<any>("select status, submitted_at from trade_requests where id = $1", [r.id]);

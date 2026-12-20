@@ -51,6 +51,12 @@ const run = (cmd, args, opts) => {
 const asUser = (p, init = {}) =>
   fetch(API + p, { ...init, headers: { 'content-type': 'application/json', 'x-tome-user': user, ...(init.headers ?? {}) } }).then(r => r.json());
 const env = { ...process.env, TOME_DATABASE_URL: DB, TOME_TELEGRAM_ENV: '/nonexistent/telegram.env' };
+// Real money is off by default (migration 0031). The owner's go for this run is the stages named on the command
+// line: the switches are turned on in tome_test (never the production database) for the run and off again after.
+const SWITCHES = ['sol.mainnet_enabled', 'hl.mainnet_enabled', 'evm.mainnet_enabled'];
+const setSwitches = on =>
+  execFileSync('psql', [DB, '-qAtc', `update config set value = '${on}'::jsonb where key in (${SWITCHES.map(k => `'${k}'`).join(',')})`]);
+setSwitches(true);
 
 const api = run('node', ['--import', 'tsx', 'src/server.ts'], {
   cwd: path.join(REPO, 'services/api'),
@@ -156,6 +162,7 @@ try {
   await ctx?.close().catch(() => {});
   for (const p of kids) { try { process.kill(-p.pid, 'SIGKILL'); } catch { try { p.kill('SIGKILL'); } catch { /* gone */ } } }
   rmSync(work, { recursive: true, force: true });
+  setSwitches(false);
 }
 const bad = results.filter(r => !r.ok).length;
 console.log(`\n${results.length - bad}/${results.length} passed`);

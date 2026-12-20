@@ -52,7 +52,8 @@ class LowSpot extends InfoClient {
 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
-  if ((await config("hl.mainnet_enabled")) !== true) throw new Error("tome_test needs hl.mainnet_enabled = true (migration 0028)");
+  // real money is off by default (migration 0031); this test turns the switch on in tome_test only, and back off after
+  await setMainnet(true);
   testnet = await startFakeHl({ port: 12248 });
   mainnet = await startFakeHl({ port: 12249 });
   process.env.TOME_HL_API_URL = testnet.url;
@@ -164,7 +165,7 @@ test("settlement checks each position on its own network", async () => {
 });
 
 afterAll(async () => {
-  await setMainnet(true).catch(() => {});
+  await setMainnet(false).catch(() => {}); // off by default since migration 0031
   Object.assign(outcomeVenue, orig);
   delete process.env.TOME_HL_API_URL;
   // leave nothing open in tome_test: the engine's watcher prices every open position
