@@ -19,10 +19,12 @@
 .acct-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .acct-here { font-size: 13px; color: var(--faint); }
 .acct-menu { position: absolute; left: 12px; right: 12px; bottom: calc(100% - 4px); z-index: 20; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.08); transform-origin: bottom center; animation: pop 0.18s var(--ease) both; }
-.acct-menu a, .acct-menu button { display: flex; align-items: center; height: 34px; padding: 0 10px; border: 0; background: none; border-radius: 6px; font: inherit; font-size: 14px; color: var(--dim); text-decoration: none; cursor: pointer; text-align: left; }
+.acct-menu a, .acct-menu button { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; background: none; border-radius: 6px; font: inherit; font-size: 14px; color: var(--dim); text-decoration: none; cursor: pointer; text-align: left; }
 .acct-menu a:hover, .acct-menu button:hover { background: var(--hover); color: var(--text); }
 .acct-menu a[aria-current="page"] { color: var(--text); background: rgba(20, 20, 20, 0.06); }
 .acct-menu button { margin-top: 4px; }
+.acct-ico { flex: none; color: var(--faint); }
+.acct-menu a:hover .acct-ico, .acct-menu button:hover .acct-ico, .acct-menu a[aria-current="page"] .acct-ico { color: var(--text); }
 .acct-note { padding: 8px 10px 4px; font-size: 12px; color: var(--faint); border-top: 1px solid var(--line-soft); margin-top: 4px; }
 .main { min-width: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sunk) transparent; }
 .recent { margin: 20px 12px 0; padding: 14px 0 24px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }

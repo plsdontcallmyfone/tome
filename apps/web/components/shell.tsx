@@ -20,6 +20,18 @@ const NAV = [
   { href: "/agents", label: "Agents" },
   { href: "/ideas", label: "Ideas" },
 ];
+// Menu icons: Lucide (ISC licence, lucide.dev), inlined so the web app needs no icon package.
+const ICON: Record<string, React.ReactNode> = {
+  "/portfolio": <><path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z" /><path d="M21.21 15.89A10 10 0 1 1 8 2.83" /></>,
+  "/keys": <><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></>,
+  "/coach": <><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" /></>,
+  "/royalties": <><circle cx="8" cy="8" r="6" /><path d="M18.09 10.37A6 6 0 1 1 10.34 18" /><path d="M7 6h1v4" /><path d="m16.71 13.88.7.71-2.82 2.82" /></>,
+  "/data": <><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5V19A9 3 0 0 0 21 19V5" /><path d="M3 12A9 3 0 0 0 21 12" /></>,
+  "/settings": <><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></>,
+  out: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
+};
+const Icon = ({ k }: { k: string }) => <svg className="acct-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON[k]}</svg>;
+
 const MORE = [
   { href: "/portfolio", label: "Portfolio" },
   { href: "/keys", label: "Keys" },
@@ -64,8 +76,8 @@ function Account({ who, onSignOut }: { who: string; onSignOut: () => void }) {
     <div className="side-foot" ref={box}>
       {open && (
         <div className="acct-menu" role="menu">
-          {MORE.map((m) => <Link key={m.href} href={m.href} role="menuitem" aria-current={path.startsWith(m.href) ? "page" : undefined}>{m.label}</Link>)}
-          <button role="menuitem" onClick={onSignOut}>Sign out</button>
+          {MORE.map((m) => <Link key={m.href} href={m.href} role="menuitem" aria-current={path.startsWith(m.href) ? "page" : undefined}><Icon k={m.href} />{m.label}</Link>)}
+          <button role="menuitem" onClick={onSignOut}><Icon k="out" />Sign out</button>
           <div className="acct-note">Testnet. Practice by default. <a href="/terms" style={NOTE_LINK}>Terms</a> and <a href="/privacy" style={NOTE_LINK}>Privacy</a>.</div>
         </div>
       )}
@@ -135,6 +147,7 @@ function DevGate({ children, extensionUrl }: { children: (who: string, out: () =
     const actions: WalletActions = {
       generate: async () => { const n = devName(readDraft()?.name ?? ""); setDevUser(n); setWho(n); return "done"; },
       logIn: () => setLegacy(true),
+      devLogIn: (n) => { clearDraft(); setDevUser(n); setWho(n); },
     };
     return <Onboarding actions={actions} signedIn={!!who} addresses={{}} extensionUrl={extensionUrl} onOpenWeb={() => rerender((x) => x + 1)} />;
   }
@@ -182,6 +195,7 @@ function PrivyGate({ children, extensionUrl }: { children: (who: string, out: ()
       },
       verify: async (code) => { await loginWithCode({ code }); },
       logIn: () => { clearDraft(); login(); },
+      google: () => { clearDraft(); login({ loginMethods: ["google"] }); },
     };
     const addresses: Addresses = { evm: evmOf(user), sol: solOf(user) };
     return <Onboarding actions={actions} signedIn={authenticated} addresses={addresses} extensionUrl={extensionUrl} onOpenWeb={() => rerender((x) => x + 1)} />;

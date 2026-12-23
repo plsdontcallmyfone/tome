@@ -29,8 +29,12 @@ export type WalletActions = {
   generate: (email: string) => Promise<"code" | "done">;
   /** Finish the email path with the code that arrived. */
   verify?: (code: string) => Promise<void>;
-  /** The open sign-in window, for "Already signed up? Log in". */
+  /** Privy's own sign-in window with every method (fallback). */
   logIn: () => void;
+  /** Log in with Google (Privy). Absent in local test mode. */
+  google?: () => void;
+  /** Local test mode: log in as a name. */
+  devLogIn?: (name: string) => void;
 };
 export type Addresses = { evm?: string; sol?: string };
 
@@ -46,6 +50,7 @@ export function Onboarding({ actions, signedIn, addresses, extensionUrl, onOpenW
 }) {
   const [d, setD] = useState<Draft>({ step: 0, name: "", email: "" });
   const [loaded, setLoaded] = useState(false);
+  const [login, setLogin] = useState(false);
   useEffect(() => { const saved = readDraft(); if (saved) setD(saved); setLoaded(true); }, []);
   // the flow never scrolls: every step fits the window
   useEffect(() => {
@@ -57,10 +62,11 @@ export function Onboarding({ actions, signedIn, addresses, extensionUrl, onOpenW
   // signing in finishes the wallet step, wherever it happened (Privy's window, the email code, a guest account)
   useEffect(() => { if (loaded && signedIn && d.step === 2) go({ step: 3 }); }, [loaded, signedIn, d.step]);
   if (!loaded) return null;
+  if (login) return <div className="ob"><LogIn actions={actions} onSignUp={() => setLogin(false)} /></div>;
   return (
     <div className="ob">
       <Bar step={d.step} />
-      {d.step === 0 && <Hello onNext={() => go({ step: 1 })} onLogIn={actions.logIn} />}
+      {d.step === 0 && <Hello onNext={() => go({ step: 1 })} onLogIn={() => { clearDraft(); setLogin(true); }} />}
       {d.step === 1 && <About draft={d} onBack={() => go({ step: 0 })} onNext={(name, email) => go({ step: 2, name, email })} />}
       {d.step === 2 && <Wallets draft={d} actions={actions} onBack={() => go({ step: 1 })} />}
       {d.step === 3 && <Where name={d.name} addresses={addresses} extensionUrl={extensionUrl} onOpenWeb={() => { clearDraft(); onOpenWeb(); }} />}
@@ -145,6 +151,66 @@ function Wallets({ draft, actions, onBack }: { draft: Draft; actions: WalletActi
           <strong>{busy === "generate" ? "Making your wallets…" : "Make wallets for me"}</strong>
           <span>{draft.email ? "An EVM and a Solana wallet, tied to your email." : "An EVM and a Solana wallet, kept in this browser."}</span>
         </button>
+      </div>
+    </Page>
+  );
+}
+
+/** "Already signed up? Log in": the same quiet page, the ways back in, nothing else. */
+function LogIn({ actions, onSignUp }: { actions: WalletActions; onSignUp: () => void }) {
+  const [email, setEmail] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const run = async (f: () => Promise<unknown>) => {
+    setBusy(true); setErr("");
+    try { await f(); } catch (e: any) { setErr(e?.message && !/closed|cancel/i.test(e.message) ? e.message : "That did not work. Try again."); }
+    finally { setBusy(false); }
+  };
+  const foot = <>{err ? <p className="ob-err" role="alert">{err}</p> : null}<p className="ob-alt">New here? <button type="button" onClick={onSignUp}>Sign up</button></p></>;
+
+  if (actions.devLogIn) {
+    const ok = /^[a-z0-9_]{2,24}$/.test(name.trim().toLowerCase());
+    return (
+      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok) actions.devLogIn!(name.trim().toLowerCase()); }}>
+        <Page onBack={onSignUp} foot={<><button className="ob-go" disabled={!ok}>Log in <Arrow /></button>{foot}</>}>
+          <p className="ob-say">Welcome back.</p>
+          <label className="ob-field"><span>Name <em>local test mode</em></span><input value={name} onChange={(x) => setName(x.target.value)} autoFocus autoComplete="username" /></label>
+        </Page>
+      </form>
+    );
+  }
+  if (code !== null) {
+    const ok = /^\d{6}$/.test(code.trim());
+    return (
+      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok && actions.verify) void run(() => actions.verify!(code.trim())); }}>
+        <Page onBack={() => setCode(null)} foot={<><button className="ob-go" disabled={!ok || busy}>{busy ? "Checking…" : <>Log in <Arrow /></>}</button>{foot}</>}>
+          <p className="ob-say">I sent a code to {email}.</p>
+          <label className="ob-field"><span>Code</span><input value={code} onChange={(x) => setCode(x.target.value.replace(/\D/g, "").slice(0, 6))} autoFocus inputMode="numeric" autoComplete="one-time-code" /></label>
+        </Page>
+      </form>
+    );
+  }
+  if (email !== null) {
+    const ok = EMAIL.test(email.trim());
+    return (
+      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok) void run(async () => { await actions.generate(email.trim()); setCode(""); }); }}>
+        <Page onBack={() => setEmail(null)} foot={<><button className="ob-go" disabled={!ok || busy}>{busy ? "Sending…" : <>Send me a code <Arrow /></>}</button>{foot}</>}>
+          <p className="ob-say">Welcome back. What&rsquo;s your email?</p>
+          <label className="ob-field"><span>Email</span><input type="email" value={email} onChange={(x) => setEmail(x.target.value)} autoFocus autoComplete="email" inputMode="email" /></label>
+        </Page>
+      </form>
+    );
+  }
+  return (
+    <Page onBack={onSignUp} foot={foot}>
+      <p className="ob-say">Welcome back.</p>
+      <p className="ob-say ob-say--dim">Log in the way you signed up.</p>
+      <div className="ob-choices">
+        <button type="button" className="ob-choice ob-choice--row" disabled={busy} onClick={() => setEmail("")}><strong>Continue with email</strong></button>
+        <button type="button" className="ob-choice ob-choice--row" disabled={busy || !actions.connect} onClick={() => actions.connect && void run(actions.connect)}><strong>Connect a wallet</strong></button>
+        {actions.google ? <button type="button" className="ob-choice ob-choice--row" disabled={busy} onClick={actions.google}><strong>Continue with Google</strong></button> : null}
       </div>
     </Page>
   );

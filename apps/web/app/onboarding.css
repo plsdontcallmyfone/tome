@@ -33,6 +33,7 @@
 .ob-choices { display: grid; gap: 12px; margin-top: 8px; }
 .ob-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 20px 22px; border: 1px solid var(--ob-line); border-radius: 12px; background: var(--ob-card); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s ease; }
 .ob-choice:hover:not(:disabled) { border-color: var(--ob-text); }
+.ob-choice--row { padding: 16px 20px; }
 .ob-choice:disabled { opacity: 0.5; cursor: default; }
 .ob-choice strong { font-size: 18px; font-weight: 550; }
 .ob-choice span { font-size: 15px; line-height: 1.45; color: var(--ob-dim); }
