@@ -47,6 +47,12 @@ export function Onboarding({ actions, signedIn, addresses, extensionUrl, onOpenW
   const [d, setD] = useState<Draft>({ step: 0, name: "", email: "" });
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { const saved = readDraft(); if (saved) setD(saved); setLoaded(true); }, []);
+  // the flow never scrolls: every step fits the window
+  useEffect(() => {
+    const el = document.documentElement, prev = el.style.overflow;
+    el.style.overflow = "hidden";
+    return () => { el.style.overflow = prev; };
+  }, []);
   const go = (next: Partial<Draft>) => setD((cur) => { const n = { ...cur, ...next }; writeDraft(n); return n; });
   // signing in finishes the wallet step, wherever it happened (Privy's window, the email code, a guest account)
   useEffect(() => { if (loaded && signedIn && d.step === 2) go({ step: 3 }); }, [loaded, signedIn, d.step]);
@@ -146,44 +152,38 @@ function Wallets({ draft, actions, onBack }: { draft: Draft; actions: WalletActi
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-function Where({ name, addresses, extensionUrl, onOpenWeb }: { name: string; addresses: Addresses; extensionUrl: string; onOpenWeb: () => void }) {
-  const wallets = [addresses.evm && `EVM ${short(addresses.evm)}`, addresses.sol && `Solana ${short(addresses.sol)}`].filter(Boolean);
+function Where({ name, extensionUrl, onOpenWeb }: { name: string; addresses: Addresses; extensionUrl: string; onOpenWeb: () => void }) {
+  const chrome = (
+    <>
+      <img src="/brand/chrome.svg" alt="" width={44} height={44} />
+      <strong>Chrome extension</strong>
+      <span>{extensionUrl ? "Add to Chrome" : "Coming soon"}</span>
+    </>
+  );
   return (
-    <div className="ob-page ob-page--wide">
+    <div className="ob-page">
       <div className="ob-body">
         <TomeFace size={64} zoom={3.4} className="ob-face" />
         <p className="ob-say">You&rsquo;re in{name ? `, ${name}` : ""}. Where do you want to use tome?</p>
-        {wallets.length ? <p className="ob-note">Your wallets: {wallets.join(" · ")}</p> : null}
         <div className="ob-apps">
-          <div className="ob-app">
-            <strong>Chrome extension</strong>
-            <span>tome sits next to every page you trade on. It reads the chart in front of you, plans the trade and asks before every order.</span>
-            {extensionUrl
-              ? <a className="ob-go" href={extensionUrl} target="_blank" rel="noreferrer">Add to Chrome <Arrow /></a>
-              : <button className="ob-go" disabled>Coming soon to Chrome</button>}
-          </div>
-          <div className="ob-app">
+          {extensionUrl
+            ? <a className="ob-app" href={extensionUrl} target="_blank" rel="noreferrer">{chrome}</a>
+            : <div className="ob-app ob-app--soon" aria-disabled="true">{chrome}</div>}
+          <button type="button" className="ob-app" onClick={onOpenWeb}>
+            <Globe />
             <strong>Web app</strong>
-            <span>Everything in this tab: chat, strategies, agents, ideas and your portfolio.</span>
-            <button className="ob-go ob-go--light" onClick={onOpenWeb}>Open the web app <Arrow /></button>
-          </div>
+            <span>Open in this tab</span>
+          </button>
         </div>
-        <Rewards />
+        {/* the incentives program in one line; the reasoning is docs/INCENTIVES.md */}
+        <p className="ob-note">Trade with the extension and earn rewards for the trading data you choose to share.</p>
       </div>
     </div>
   );
 }
 
-/** The incentives program in a few lines (the full reasoning is docs/INCENTIVES.md). */
-function Rewards() {
-  return (
-    <section className="ob-rewards" aria-labelledby="ob-rewards-h">
-      <h2 id="ob-rewards-h">The companion pays you for what you teach it</h2>
-      <p>Trading is moving to AI agents, and agents learn from data. Prices and fills are already public. What nobody has is the reasoning around a trade: what you were looking at, what you asked for, which trades you approved or turned down, and how they turned out.</p>
-      <p>The extension sees that whole loop, on your screen and only with your say-so. We think it is some of the most valuable data going into 2027, so the people who make it should share in it.</p>
-      <p>Turn on Teach tome under Data. Every trade, decision and idea you share gets a public receipt that proves it was counted without showing what it was, and rewards will be credited against those receipts. Turn it off any time and nothing new is used.</p>
-    </section>
-  );
+function Globe() {
+  return <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>;
 }
 
 function Arrow() {
