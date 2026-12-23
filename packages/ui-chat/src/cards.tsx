@@ -24,8 +24,144 @@ export function CardView({ card }: { card: Card }) {
     case "news": return <News data={card.data} />;
     case "posts": return <Posts data={card.data} />;
     case "traders": return <Traders data={card.data} />;
+    case "research": return <Briefing data={card.data} />;
+    case "trading": return <TradingProfile data={card.data} />;
+    case "error": return <ErrorCard message={card.data?.message} />;
     default: return null;
   }
+}
+
+/** A failed turn: one plain sentence, and Retry when the host can send the message again. */
+export function ErrorCard({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  return (
+    <div className="card card-b row error-card" role="alert">
+      <span className="dot-bad" aria-hidden />
+      <span className="grow">{message || "Something went wrong. Try again."}</span>
+      {onRetry ? <button type="button" className="btn small" onClick={onRetry}>Retry</button> : null}
+    </div>
+  );
+}
+
+const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const hoursText = (h: number) => (h < 1 ? "within the hour" : h < 48 ? `in ${Math.round(h)} h` : `in ${Math.round(h / 24)} days`);
+const EVENT: Record<string, string> = { macro_print: "CPI-type prints", central_bank: "central bank decisions" };
+
+/** research: the briefing on one market, every figure from the tool's own result. */
+function Briefing({ data }: { data: any }) {
+  const m = data?.market ?? {};
+  const pos = data?.yours?.position;
+  const events: any[] = data?.events ?? [];
+  const moves: any[] = data?.eventMoves ?? [];
+  const ideas: any[] = data?.ideas ?? [];
+  const flags: any[] = data?.yours?.flags ?? [];
+  return (
+    <div className="card">
+      <div className="card-h">
+        <span className="card-t grow">{data.coin}</span>
+        <span className="faint small">Hyperliquid, {data.cached ? "recent" : "live"}</span>
+      </div>
+      <div className="tiles brief-tiles">
+        <div><span>Price</span><b className="num">{fin(m.price) ? price(m.price) : "n/a"}</b></div>
+        <div><span>24h</span><b className={`num ${fin(m.change24hPct) ? (m.change24hPct >= 0 ? "pos" : "neg") : ""}`}>{fin(m.change24hPct) ? pct(m.change24hPct) : "n/a"}</b></div>
+        <div title="Positive means longs pay shorts"><span>Funding / h</span><b className="num">{fin(m.fundingPctPerHour) ? `${m.fundingPctPerHour.toFixed(5)}%` : "n/a"}</b></div>
+        <div><span>Open interest</span><b className="num">{fin(m.openInterestUsd) ? compactUsd(m.openInterestUsd) : "n/a"}</b></div>
+      </div>
+      {data.summary ? <div className="card-b">{data.summary}</div> : null}
+      {events.length > 0 || moves.length > 0 ? (
+        <div className="card-b brief-sec">
+          <div className="brief-k">Coming up</div>
+          {events.length === 0 ? <div className="faint small">No FOMC or CPI in the next two weeks.</div> : events.map((e) => (
+            <div key={`${e.name}${e.at}`} className="row small"><span className="grow">{e.name}</span><span className="faint">{fin(e.inHours) ? hoursText(e.inHours) : ""}</span></div>
+          ))}
+          {moves.map((x) => (
+            <div key={`${x.catalystType}${x.horizonHours}`} className="faint small">
+              After {EVENT[x.catalystType] ?? x.catalystType}, {data.coin} moved {x.eventMovePct}% on average over {x.horizonHours} h, against {x.ordinaryMovePct}% on other days ({x.pastEvents} past events).
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {ideas.length > 0 ? (
+        <div className="brief-sec">
+          <div className="brief-k card-b" style={{ paddingBottom: 0 }}>Ideas from tome users</div>
+          {ideas.map((r) => (
+            <a key={r.id} className="strip-row" {...webLink(`/ideas/${r.id}`)}>
+              <span className="grow" style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 550 }}>{r.title ?? "Untitled"}</span><span className="faint small">{r.author}, {r.direction}</span></span>
+              <strong className="num">{fin(r.score) ? Math.round(r.score) : ""}</strong>
+            </a>
+          ))}
+        </div>
+      ) : null}
+      <div className="card-b brief-sec">
+        <div className="brief-k">You</div>
+        {pos ? (
+          <div className="small">
+            {pos.side === "long" ? "Long" : "Short"} {pos.size} {data.coin}{fin(pos.entryPx) ? ` from ${price(pos.entryPx)}` : ""}
+            {fin(pos.unrealizedPnlUsd) ? <>, <span className={pos.unrealizedPnlUsd >= 0 ? "pos" : "neg"}>{usd(pos.unrealizedPnlUsd)}</span> unrealised</> : null}
+            <span className="faint"> on your linked {pos.network} account</span>
+          </div>
+        ) : <div className="faint small">{data?.yours?.linked ? "No open position here on your linked accounts." : "No linked trading account, so tome cannot see your position."}</div>}
+        {flags.length > 0 ? <div className="faint small">{flags.length === 1 ? "1 recent coach note" : `${flags.length} recent coach notes`} on {data.coin}: {flags[0].line}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+/** my_trading: the user's own record on their linked accounts, only the fields the tool returned. */
+function TradingProfile({ data }: { data: any }) {
+  if (!data || data.linked === 0) {
+    return (
+      <div className="card card-b row">
+        <span className="grow"><span style={{ fontWeight: 550, display: "block" }}>No trading account linked</span><span className="faint small">Link a Hyperliquid address on the Coach page and tome reads your trades from it.</span></span>
+        <a className="btn small" {...webLink("/coach")}>Coach</a>
+      </div>
+    );
+  }
+  const p = data.profile ?? {};
+  const recent: any[] = data.recent ?? [];
+  const flags: any[] = data.flags ?? [];
+  const coins = Object.entries((p.byCoin ?? {}) as Record<string, { trips: number; netPnlUsd: number }>).sort((a, b) => b[1].netPnlUsd - a[1].netPnlUsd);
+  const hold = (h: unknown) => (fin(h) ? (h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`) : "n/a");
+  return (
+    <div className="card">
+      <div className="card-h"><span className="card-t grow">Your trading</span><span className="faint small">last {data.days} days, {p.trips ?? 0} round trips</span></div>
+      {!p.trips ? <div className="card-b faint small">No closed round trips in this window on your linked accounts.</div> : (
+        <>
+          <div className="tiles brief-tiles">
+            <div><span>Net</span><b className={`num ${fin(p.netPnlUsd) ? (p.netPnlUsd >= 0 ? "pos" : "neg") : ""}`}>{fin(p.netPnlUsd) ? usd(p.netPnlUsd) : "n/a"}</b></div>
+            <div><span>Win rate</span><b className="num">{fin(p.winRate) ? `${Math.round(p.winRate * 100)}%` : "n/a"}</b><small>{p.wins} of {p.trips}</small></div>
+            <div title="Average win divided by average loss"><span>Payoff</span><b className="num">{fin(p.payoff) ? p.payoff.toFixed(2) : "n/a"}</b></div>
+            <div><span>Fees</span><b className="num">{fin(p.feesUsd) ? usd(p.feesUsd) : "n/a"}</b></div>
+          </div>
+          <div className="card-b brief-sec">
+            <div className="row small"><span className="grow">Winners held</span><span className="num">{hold(p.avgHoldWinnersH)}</span></div>
+            <div className="row small"><span className="grow">Losers held</span><span className="num">{hold(p.avgHoldLosersH)}</span></div>
+            {fin(p.averagedDownShare) ? <div className="row small"><span className="grow">Added to a loser</span><span className="num">{Math.round(p.averagedDownShare * 100)}% of trips</span></div> : null}
+          </div>
+          {coins.length > 0 ? (
+            <div style={{ overflowX: "auto" }}>
+              <table className="tbl">
+                <thead><tr><th>Market</th><th className="r">Trips</th><th className="r">Net</th></tr></thead>
+                <tbody>{coins.slice(0, 6).map(([c, v]) => (
+                  <tr key={c}><td>{c}</td><td className="r">{v.trips}</td><td className={`r ${v.netPnlUsd >= 0 ? "pos" : "neg"}`}>{usd(v.netPnlUsd)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          ) : null}
+        </>
+      )}
+      {recent.length > 0 && !p.trips ? (
+        <div className="card-b faint small">{recent.length === 1 ? "1 trade" : `${recent.length} trades`} still open or partly closed.</div>
+      ) : null}
+      {flags.length > 0 ? (
+        <div className="card-b brief-sec">
+          <div className="brief-k">Coach notes</div>
+          {flags.slice(0, 3).map((f, i) => (
+            <div key={i} className="row small"><span className={`chip ${f.severity === "high" ? "bad" : f.severity === "warn" ? "warn" : ""}`}>{f.coin ?? "all"}</span><span className="grow">{f.line}</span></div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function Quotes({ rows }: { rows: any[] }) {

@@ -82,7 +82,7 @@ const CloseInput = z.object({
 // the whole new draft, not a patch: the saved revision is exactly what the user then reads
 const ReviseInput = z.object({
   strategyId: z.string().uuid().describe("the id of the existing strategy to change"),
-  draft: z.unknown().describe("the complete new strategy, same shape as draft_strategy takes"),
+  draft: z.record(z.unknown()).describe("the complete new strategy: exactly the object draft_strategy takes (name, thesis, signals, triggers, actions, limits)"),
   note: z.string().min(1).max(200).describe("what changed, in a few plain words, e.g. 'Stop moved to 5%'"),
 });
 
@@ -96,18 +96,28 @@ import { dataToolDefs, runDataTool } from "./widget-data.ts";
 import { tradeToolDefs, runTradeTool } from "./widget-trade.ts";
 
 /** Every server tool: the ones defined here plus the widget files' own. */
-export const allToolDefs = (): Anthropic.Beta.BetaTool[] => [...TOOL_DEFS, ...dataToolDefs, ...tradeToolDefs];
+export const allToolDefs = (): Anthropic.Beta.BetaTool[] => [...TOOL_DEFS, ...dataToolDefs, ...tradeToolDefs].map((t) => (DESCRIBE[t.name] ? { ...t, description: DESCRIBE[t.name]! } : t));
+
+/**
+ * Descriptions that resolve an overlap between tools of different files, kept in one place so the model
+ * reads one consistent list. Fixed strings: the tool list is part of the cached prompt prefix.
+ */
+const DESCRIBE: Record<string, string> = {
+  quick_trade: "Show a blank Hyperliquid perp trade ticket the user fills in and reviews themselves. Use ONLY when the user wants to set up a trade by hand or asks for a ticket; to trade from chat use propose_trade. Pass only the fields they stated. It places nothing and asks nothing.",
+  fear_greed: "Show the crypto Fear and Greed index (0 to 100, alternative.me, daily) as a card with its history. Use when the user asks about market mood or sentiment. Use read_signal fear_greed only when checking it as a strategy signal.",
+  news: "Show the latest headlines from tome's news feeds as a card, optionally only those matching some words. Use when the user asks what is happening or for news on a topic; it gives headlines and links only, never the articles. For a market briefing with numbers use research.",
+};
 
 export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   {
     name: "market_quote",
-    description: "Live Hyperliquid perp data for markets: price, 24h change, hourly funding, open interest, 24h volume, max leverage. Use before quoting any number.",
+    description: "Live Hyperliquid perp numbers for one or more markets (crypto and xyz: stock perps): price, 24h change, hourly funding, open interest, 24h volume, max leverage, as a table card. Use for prices and comparisons; for a fuller picture of one market use research.",
     input_schema: schema(QuoteInput),
     eager_input_streaming: true,
   },
   {
     name: "read_signal",
-    description: "Read the current value of one signal exactly as the engine would (price, funding, open_interest, indicator rsi/sma, fear_greed, polymarket). Says plainly when a signal kind is not wired yet.",
+    description: "Read one strategy signal exactly as the engine would (indicator rsi/sma, polymarket odds, price, funding, open_interest, fear_greed). Use it to check a signal before drafting a strategy on it, or for an indicator value. For plain prices use market_quote; for the mood index card use fear_greed. Says plainly when a signal kind is not wired yet.",
     input_schema: schema(SignalInput),
     eager_input_streaming: true,
   },
@@ -137,20 +147,20 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: "research",
-    description: "A short briefing on one market: live price, funding and open interest, upcoming FOMC or CPI and how this market moved around past ones, what tome users think (ideas), and the user's own open position and rules for it. Use when the user asks what is going on with a ticker.",
+    description: "A briefing card on one Hyperliquid market: live price, funding and open interest, upcoming FOMC or CPI and how this market moved around past ones, what tome users think, and the user's own position and rules for it. Use when the user asks what is going on with one ticker. For headlines use news; for bare prices use market_quote. Limited per hour.",
     input_schema: schema(z.object({ coin: z.string().min(1).max(20).describe("Hyperliquid market, e.g. ETH, SOL, xyz:NVDA") })),
     eager_input_streaming: true,
   },
   {
     name: "my_trading",
-    description: "The user's own trading on the accounts they linked in tome (Hyperliquid): profile (win rate, payoff, hold times of winners vs losers, average leverage, best and worst markets), recent round trips, and recent coach flags where they broke their own rules. Use when the user asks about their trading, habits, risk or rules. Empty when they linked no account.",
+    description: "A profile card of the user's own trading on the accounts they linked in tome (Hyperliquid): profile (win rate, payoff, hold times of winners vs losers, average leverage, best and worst markets), recent round trips, and recent coach flags where they broke their own rules. Use when the user asks about their trading, habits, risk or rules. Empty when they linked no account.",
     input_schema: schema(z.object({ days: z.number().int().min(1).max(365).optional().describe("look back this many days, default 30") })),
     eager_input_streaming: true,
   },
   {
     name: "propose_trade",
     description:
-      "Ask the user to approve one trade now (not a strategy with triggers). Nothing is placed by this call: the user sees a card with the order, the price, the stop and target and your plan, and presses Approve or Reject. On approve tome places it at once with no further thinking. The request expires if unanswered. Call it once, after you have decided; your turn ends when it returns.",
+      "Ask the user to approve one trade now, on any venue (not a strategy with triggers). This is the way to trade from chat; quick_trade only shows a blank ticket. Nothing is placed by this call: the user sees a card with the order, the price, the stop and target and your plan, and presses Approve or Reject. On approve tome places it at once with no further thinking. The request expires if unanswered. Call it once, after you have decided; your turn ends when it returns.",
     input_schema: schema(TradeInput),
     eager_input_streaming: true,
   },
@@ -177,7 +187,8 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
     name: "revise_strategy",
     description:
       "Change a strategy that already exists: the user names it, or the chat was opened from its page (its id and current draft are then given to you). Send the complete new draft, not only the changed part; it is validated like draft_strategy and saved as a new revision of the same strategy. As there, an action may carry `when` (the ids of the triggers it waits on) to branch; without it the action waits on all triggers. A running strategy cannot be changed: ask the user to stop it first. Use draft_strategy for a new strategy.",
-    input_schema: schema(z.object({ strategyId: ReviseInput.shape.strategyId, draft: StrategyDraft, note: ReviseInput.shape.note })),
+    // the draft's schema is draft_strategy's, sent once in the tool list; the draft is validated the same way on save
+    input_schema: schema(ReviseInput),
     eager_input_streaming: true,
   },
 ];
@@ -230,13 +241,19 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
     }
     case "research": {
       const coin = String((input as any)?.coin ?? "");
-      return { result: await researchTicker(ctx.userId, coin) };
+      const r = await researchTicker(ctx.userId, coin);
+      if (!r.ok) return { result: r, isError: true };
+      return { result: r, card: { kind: "research", data: r } };
     }
     case "my_trading": {
       const days = typeof (input as any)?.days === "number" ? (input as any).days : 30;
       const [t, flags] = await Promise.all([myTrading(ctx.userId, { days, recent: 10 }), flagsFor(ctx.userId, { limit: 15 })]);
-      if (t.addresses === 0) return { result: { linked: 0, note: "No trading account linked yet. The user can link a Hyperliquid address on the Coach page or let the extension watch them trade." } };
-      return { result: { days, ...t, flags: flags.map((f: any) => ({ kind: f.kind, severity: f.severity, coin: f.coin, line: f.line, at: f.at })) } };
+      if (t.addresses === 0) {
+        const result = { linked: 0, note: "No trading account linked yet. The user can link a Hyperliquid address on the Coach page or let the extension watch them trade." };
+        return { result, card: { kind: "trading", data: result } };
+      }
+      const result = { days, ...t, flags: flags.map((f: any) => ({ kind: f.kind, severity: f.severity, coin: f.coin, line: f.line, at: f.at })) };
+      return { result, card: { kind: "trading", data: result } };
     }
     case "propose_trade": {
       const p = TradeInput.safeParse(input);
@@ -269,7 +286,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
         const network = p.data.network ?? "testnet";
         const markets = await findOutcomes(p.data.query, { network, limit: p.data.limit ?? 6 });
         return {
-          result: { markets: markets.map((m) => ({ id: m.id, question: m.question, expiry: m.expiry, sides: m.sides.map((s) => ({ market: s.market, name: s.name, price: s.mid ?? s.mark })), dayVolumeUsd: m.dayVolumeUsd })) },
+          result: { network, markets: markets.map((m) => ({ id: m.id, question: m.question, expiry: m.expiry, sides: m.sides.map((s) => ({ market: s.market, name: s.name, price: s.mid ?? s.mark })), dayVolumeUsd: m.dayVolumeUsd })) },
           card: { kind: "outcomes", data: { network, markets } },
         };
       } catch (e) {
@@ -291,7 +308,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       if (held[0].mode === "live" && held.length > 1) {
         // several live positions in the same market and side close with one request, one signature
         const req = await requestClose({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, positionIds: held.map((h) => h.id), reason: "closed by you", plan: "You asked to close this position.", actionId: `close-${held[0].id}` }, { notify: toolNotify }).catch((e) => { out.push((e as Error).message); return null; });
-        if (req) return { result: { requested: true, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card: { kind: "trade", data: { id: req.id, request: req } } };
+        if (req) return { result: { requested: true, requestId: req.id, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card: { kind: "trade", data: { id: req.id, request: req } } };
         return { result: { error: out[0] ?? "the close could not be asked" }, isError: true };
       }
       for (const h of held) {
@@ -302,7 +319,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
         } catch (e) { out.push((e as Error).message); }
       }
       return card
-        ? { result: { requested: true, notes: out, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card }
+        ? { result: { requested: true, requestId: card.data.id, notes: out, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card }
         : { result: { closed: out } };
     }
     case "draft_strategy": {
