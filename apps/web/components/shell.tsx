@@ -30,6 +30,7 @@ const ICON: Record<string, React.ReactNode> = {
   "/royalties": <><circle cx="8" cy="8" r="6" /><path d="M18.09 10.37A6 6 0 1 1 10.34 18" /><path d="M7 6h1v4" /><path d="m16.71 13.88.7.71-2.82 2.82" /></>,
   "/data": <><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5V19A9 3 0 0 0 21 19V5" /><path d="M3 12A9 3 0 0 0 21 12" /></>,
   "/settings": <><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></>,
+  "/flows": <><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></>,
   out: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
 };
 const Icon = ({ k }: { k: string }) => <svg className="acct-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON[k]}</svg>;
@@ -79,6 +80,7 @@ function Account({ who, onSignOut }: { who: string; onSignOut: () => void }) {
       {open && (
         <div className="acct-menu" role="menu">
           {MORE.map((m) => <Link key={m.href} href={m.href} role="menuitem" aria-current={path.startsWith(m.href) ? "page" : undefined}><Icon k={m.href} />{m.label}</Link>)}
+          <Link href="/flows" role="menuitem"><Icon k="/flows" />Sign-up flows</Link>
           <button role="menuitem" onClick={onSignOut}><Icon k="out" />Sign out</button>
           <div className="acct-note">Testnet. Practice by default. <a href="/terms" style={NOTE_LINK}>Terms</a> and <a href="/privacy" style={NOTE_LINK}>Privacy</a>.</div>
         </div>
@@ -231,7 +233,7 @@ function Frame({ who, out, children }: { who: string; out: () => void; children:
 const SOLANA_CONNECTORS = toSolanaWalletConnectors();
 
 // pages anyone can open without signing in: they render outside the sign-in gate and the sidebar
-const PUBLIC = new Set(["/verify", "/privacy", "/terms"]);
+const PUBLIC = new Set(["/verify", "/privacy", "/terms", "/flows"]);
 
 // apiBase and privyAppId come from the server at request time (lib/runtime.ts via app/layout.tsx), so a
 // built image can be pointed at another API or sign-in app by changing its environment and restarting.

@@ -1,0 +1,8 @@
+/* The flows page's switcher: a small pill floating over the preview, out of the flow's way. */
+.fl-bar { position: fixed; top: 26px; right: 20px; z-index: 50; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 999px; background: #0d0d0c; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.fl-tag { color: #a3a29c; margin-right: 4px; }
+.fl-bar select { height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: #2a2a28; color: #fff; font: inherit; font-size: 14px; }
+.fl-bar button, .fl-bar a { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: #fff; font: inherit; font-size: 16px; text-decoration: none; cursor: pointer; }
+.fl-bar a { font-size: 14px; color: #d6d5cf; }
+.fl-bar button:hover, .fl-bar a:hover { background: #2a2a28; }
+@media (max-width: 640px) { .fl-bar { top: auto; bottom: 16px; right: 50%; transform: translateX(50%); } }
