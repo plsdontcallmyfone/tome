@@ -236,7 +236,7 @@ test("watch: the tool saves a draft with watch true and no actions, and start re
 test("portfolio: practice and live are separate, sums match the seeded positions, one-off trades are included", async () => {
   const who = `wtp_${stamp}`.slice(0, 24);
   const uid = (await call(who, "GET", "/api/me")).json.user.id as string;
-  expect((await call(who, "GET", "/api/portfolio?mode=practice")).json).toEqual({ mode: "practice", realisedUsd: 0, unrealisedUsd: 0, closed: 0, points: [], open: [], activity: [] });
+  expect((await call(who, "GET", "/api/portfolio?mode=practice")).json).toEqual({ mode: "practice", realisedUsd: 0, unrealisedUsd: 0, closed: 0, points: [], open: [], activity: [], cashUsd: Number(await config("practice.starting_usd")), equityUsd: Number(await config("practice.starting_usd")) });
   const acct = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet','practice') returning id", [uid]))!.id;
   const strat = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','stopped') returning id", [uid, JSON.stringify({ name: "Seeded strategy" })]))!.id;
   const seed = (mode: string, strategyId: string | null, pnl: number | null, minsAgo: number | null, o: { market?: string; side?: string; stop?: number | null } = {}) =>
@@ -257,7 +257,9 @@ test("portfolio: practice and live are separate, sums match the seeded positions
 
   const p = await call(who, "GET", "/api/portfolio?mode=practice");
   expect(p.status).toBe(200);
-  expect(Object.keys(p.json).sort()).toEqual(["activity", "closed", "mode", "open", "points", "realisedUsd", "unrealisedUsd"]);
+  expect(Object.keys(p.json).sort()).toEqual(["activity", "cashUsd", "closed", "equityUsd", "mode", "open", "points", "realisedUsd", "unrealisedUsd"]);
+  // seeded rows carry no cost_usd (never charged), so the cash stays at the start and they add nothing to equity
+  expect(p.json.cashUsd).toBe(Number(await config("practice.starting_usd")));
   expect(p.json).toMatchObject({ mode: "practice", closed: 3 });
   expect(p.json.points.map((x: number[]) => x[1])).toEqual([1.5, 0.75, 3]);
   expect(p.json.realisedUsd).toBeCloseTo(3, 9);
@@ -277,7 +279,7 @@ test("portfolio: practice and live are separate, sums match the seeded positions
   expect(p.json.activity.every((a: any) => a.mode === "practice")).toBe(true);
 
   const l = await call(who, "GET", "/api/portfolio?mode=live");
-  expect(l.json).toMatchObject({ mode: "live", realisedUsd: 6, unrealisedUsd: 0, closed: 2, open: [] });
+  expect(l.json).toMatchObject({ mode: "live", realisedUsd: 6, unrealisedUsd: 0, closed: 2, open: [], cashUsd: null, equityUsd: null });
   expect(l.json.points.map((x: number[]) => x[1])).toEqual([-4, 6]);
   expect(l.json.activity.map((a: any) => [a.kind, a.mode, a.side, a.strategyId])).toEqual([["order", "live", "short", null]]);
 

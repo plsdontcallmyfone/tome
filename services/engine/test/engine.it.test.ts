@@ -98,6 +98,25 @@ test("a stop fires without asking", async () => {
   expect((await requests(s.id)).length).toBe(1);
 }, 30_000);
 
+test("a practice perp at its liquidation price is liquidated by the watcher before its stop, and pays back what is left of the margin", async () => {
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft({ limits: { budgetUsd: 20, maxPerTradeUsd: 20, maxLeverage: 3, maxRuns: 2 } }))]);
+  await tickStrategy(s, notify);
+  await approve(s.id);
+  const pos = await one<any>("select * from positions where strategy_id = $1", [s.id]);
+  expect(Number(pos.cost_usd)).toBe(20);
+  expect(Number(pos.liq_px)).toBeLessThan(Number(pos.entry_px));
+  // as if the market had fallen through the liquidation price (and the stop): liquidation wins
+  await q("update positions set liq_px = entry_px * 2, stop_px = entry_px * 2 where id = $1", [pos.id]);
+  const before = events.length;
+  await watchPositions(notify);
+  const done = await one<any>("select * from positions where id = $1", [pos.id]);
+  expect(done.closed_at).not.toBeNull();
+  expect(Number(done.exit_px)).toBeCloseTo(Number(pos.entry_px) * 2, 6);
+  expect(events.slice(before).some((e) => e.type === "exit" && e.reason === "liquidation" && e.positionId === pos.id)).toBe(true);
+  const rows = await q<any>("select kind from practice_ledger where position_id = $1 order by id", [pos.id]);
+  expect(rows.map((r) => r.kind)).toEqual(["open", "fee", "liquidation", "fee"]);
+}, 30_000);
+
 test("a run is only counted when its request executes: reject and expiry count nothing, and the strategy waits before asking again", async () => {
   const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft())]);
   await tickStrategy(s, notify);
