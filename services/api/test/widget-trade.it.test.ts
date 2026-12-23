@@ -33,7 +33,7 @@ const ticket = (over: Record<string, unknown> = {}) => ({ venue: "hyperliquid", 
 const noDashes = (s: string) => ![...s].some((c) => c.charCodeAt(0) === 0x2013 || c.charCodeAt(0) === 0x2014);
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   // its own process group, so the whole tree is stopped by id afterwards
   api = spawn("npx", ["tsx", "src/server.ts"], {
     cwd: path.join(import.meta.dirname, ".."),

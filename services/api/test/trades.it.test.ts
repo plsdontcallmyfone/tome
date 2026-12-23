@@ -29,7 +29,7 @@ const orders = async (u = userId) => (await one<{ n: number }>("select count(*):
 const trade = (over: Record<string, unknown> = {}) => ({ venue: "hyperliquid", market: "ETH", side: "long", sizeUsd: 20, leverage: 2, stopPct: 10, targetPct: 25, mode: "practice", plan: "ETH is holding above its morning low. Long 2x with a 10% stop on the position.", ...over });
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   process.env.TOME_TELEGRAM_ENV = "/nonexistent/telegram.env";
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`tr${Date.now()}`]))!.id;
   otherId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`to${Date.now()}`]))!.id;

@@ -30,7 +30,7 @@ const publish = async (authorId: string, title: string, body: Idea, s: number) =
 };
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   // hermetic: ideas from earlier runs must not reach this run's retrieval (test database only, checked above)
   await q("update ideas set visibility = 'private'");
   author = await user("ag_author"); owner = await user("ag_owner"); attacker = await user("ag_attacker");

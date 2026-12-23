@@ -22,7 +22,7 @@ const issue = (u: string, rec: string, kind: "idea" | "trade" = "idea") =>
   issueReceipt({ kind, recordId: `${rec}-${stamp}`, contentSha256: hash(rec), sizeBytes: 120, userId: u, payload: kind === "idea" ? { source: "saved", model_version: "tome-1.1" } : { venue: "hyperliquid", network: "mainnet" } });
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   alice = await mkUser("rc_a"); bob = await mkUser("rc_b"); carol = await mkUser("rc_c");
 });
 

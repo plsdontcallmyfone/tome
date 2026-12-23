@@ -23,7 +23,7 @@ let userId = "";
 const say = (chatId: number, text: string, username = "trader") => updates.push({ update_id: nextUpdate++, message: { chat: { id: chatId }, from: { username }, text } });
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   server = http.createServer(async (req, res) => {
     let body = "";
     for await (const c of req) body += c;

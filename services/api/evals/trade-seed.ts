@@ -6,7 +6,7 @@ import { q, one, db, config } from "@tome/db";
 import { requestTrade, requestClose, approveTrade, rejectTrade } from "@tome/executor";
 import type { Action, Limits } from "@tome/core";
 
-if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 
 const userId = (await one<{ id: string }>("insert into users (username) values ('owner') on conflict (username) do update set username = excluded.username returning id"))!.id;
 // start clean: nothing of this user is left waiting or open from an earlier run

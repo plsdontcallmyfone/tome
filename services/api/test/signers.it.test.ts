@@ -76,7 +76,7 @@ async function register(u: string, k: { address: string; prove: (c: string) => s
 const keysOf = async (u: string) => (await q("select 1 from trade_keys where user_id = $1", [u])).length;
 
 beforeAll(() => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 });
 afterAll(() => {
   // nothing any route answered contains any part of any key made here

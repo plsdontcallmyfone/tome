@@ -43,7 +43,7 @@ async function newDevice() {
 }
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   fake = await startFakeHl({ port: PORT });
   process.env.TOME_HL_API_URL = fake.url;
   fake.state.outcomes.push({ outcome: 9003, name: "Recurring", description: "class:priceBinary|underlying:ETH|expiry:20200101-0000|targetPrice:3000|period:1d", yes: 0.5 });

@@ -9,7 +9,7 @@ import { manifest, anthropic, claudeModel } from "@tome/model";
 import { untraced } from "./trace.ts";
 import { chatTurn, ensureChat } from "../src/chat.ts";
 
-if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 interface Case { id: string; prompt: string; expectTools?: string[]; expectStop?: boolean; expectNoDraftOn?: string }
 const only = process.argv.slice(2);

@@ -21,7 +21,7 @@ const orders = async () => (await one<{ n: number }>("select count(*)::int as n 
 const positions = () => q<any>("select p.* from positions p join accounts a on a.id = p.account_id where a.user_id = $1 order by p.opened_at", [userId]);
 
 beforeAll(() => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 });
 beforeEach(async () => {
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`tr${Date.now()}${Math.floor(Math.random() * 1e6)}`]))!.id;

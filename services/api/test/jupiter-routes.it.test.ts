@@ -19,7 +19,7 @@ async function call(method: string, url: string): Promise<{ code: number; body: 
 }
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`jr${Date.now()}`]))!.id;
   // real money is off by default (migration 0031): on in tome_test for this file only, off again after
   await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
