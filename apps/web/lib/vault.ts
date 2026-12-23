@@ -10,4 +10,4 @@ import { api } from "@/lib/api";
 export const vault = createVault(typeof indexedDB === "undefined" ? memoryStorage() : idbStorage());
 if (typeof document !== "undefined") vault.lockOnHide(document);
 
-export const { KeysSection, signerFor } = createVaultUi({ vault, api, location: "web" });
+export const { KeysSection, signerFor, register, registered } = createVaultUi({ vault, api, location: "web" });

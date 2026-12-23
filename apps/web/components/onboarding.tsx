@@ -9,6 +9,7 @@
 // after sign-in until you pick where to go.
 import { useEffect, useState } from "react";
 import { TomeFace } from "@tome/ui-chat";
+import { MIN_PASSWORD_LENGTH, makeMnemonic } from "@tome/vault";
 import "@/app/onboarding.css";
 
 const KEY = "tome-onboarding";
@@ -25,9 +26,12 @@ export const choosingApp = () => readDraft()?.step === 3;
 export type WalletActions = {
   /** Sign in with a wallet the person already has (Privy's wallet window). Absent in local test mode. */
   connect?: () => Promise<void>;
-  /** Make an EVM and a Solana wallet for them. With an email, a code goes to it first. */
-  generate: (email: string) => Promise<"code" | "done">;
-  /** Finish the email path with the code that arrived. */
+  /** Keep the recovery phrase's keys in this browser's vault (locked by `password`) and sign in: with the email
+   *  when there is one (a code goes to it first), else with the phrase's own EVM key. */
+  fromPhrase: (phrase: string, password: string, email: string) => Promise<"code" | "done">;
+  /** Send a sign-in code to an email (Log in). Absent in local test mode. */
+  sendCode?: (email: string) => Promise<void>;
+  /** Finish an email sign-in with the code that arrived. */
   verify?: (code: string) => Promise<void>;
   /** Privy's own sign-in window with every method (fallback). */
   logIn: () => void;
@@ -118,22 +122,54 @@ function About({ draft, onBack, onNext }: { draft: Draft; onBack: () => void; on
 }
 
 function Wallets({ draft, actions, onBack }: { draft: Draft; actions: WalletActions; onBack: () => void }) {
-  const [busy, setBusy] = useState<"connect" | "generate" | "verify" | null>(null);
+  const [phase, setPhase] = useState<"pick" | "phrase" | "password" | "code">("pick");
+  // made once per visit to this step and held in memory only: never stored, never sent
+  const [phrase, setPhrase] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [code, setCode] = useState<string | null>(null);
-  const run = async (what: "connect" | "generate" | "verify", f: () => Promise<unknown>) => {
-    setBusy(what); setErr("");
-    try { await f(); } catch (e: any) { setErr(e?.message && !/closed|cancel/i.test(e.message) ? e.message : what === "connect" ? "No wallet connected. Try again or let tome make one." : "That did not work. Try again."); }
-    finally { setBusy(null); }
+  const run = async (f: () => Promise<unknown>, fallback = "That did not work. Try again.") => {
+    setBusy(true); setErr("");
+    try { await f(); } catch (e: any) { setErr(e?.message && !/closed|cancel/i.test(e.message) ? e.message : fallback); }
+    finally { setBusy(false); }
   };
-  if (code !== null) {
+
+  if (phase === "phrase") {
+    const words = phrase.split(" ");
+    return (
+      <Page onBack={() => setPhase("pick")} foot={<button className="ob-go" disabled={!saved} onClick={() => setPhase("password")}>Continue <Arrow /></button>}>
+        <p className="ob-say">Your recovery phrase.</p>
+        <p className="ob-note">Write these 12 words down in order and keep them somewhere safe. They are the only way to get your wallets back, and tome never sees them.</p>
+        <ol className="ob-words">{words.map((w, i) => <li key={i}><span>{i + 1}</span>{w}</li>)}</ol>
+        <div className="ob-row">
+          <button type="button" className="ob-link" onClick={() => { void navigator.clipboard?.writeText(phrase).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy words"}</button>
+          <label className="ob-check"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /> I saved my recovery phrase</label>
+        </div>
+      </Page>
+    );
+  }
+  if (phase === "password") {
+    const ok = password.length >= MIN_PASSWORD_LENGTH;
+    return (
+      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) void run(async () => { if ((await actions.fromPhrase(phrase, password, draft.email)) === "code") setPhase("code"); }); }}>
+        <Page onBack={() => setPhase("phrase")} foot={<>{err ? <p className="ob-err" role="alert">{err}</p> : null}<button className="ob-go" disabled={!ok || busy}>{busy ? "Setting up your accounts…" : <>Create my accounts <Arrow /></>}</button></>}>
+          <p className="ob-say">Now a password for this browser.</p>
+          <p className="ob-note">It unlocks your wallets here so you can approve trades. Forget it and your recovery phrase brings everything back.</p>
+          <label className="ob-field"><span>Password <em>at least {MIN_PASSWORD_LENGTH} characters</em></span><input type="password" value={password} onChange={(x) => setPassword(x.target.value)} autoFocus autoComplete="new-password" /></label>
+        </Page>
+      </form>
+    );
+  }
+  if (phase === "code") {
     const ok = /^\d{6}$/.test(code.trim());
     return (
-      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok && actions.verify) void run("verify", () => actions.verify!(code.trim())); }}>
-        <Page onBack={() => setCode(null)} foot={<button className="ob-go" disabled={!ok || busy !== null}>{busy ? "Checking…" : <>Continue <Arrow /></>}</button>}>
+      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok && actions.verify) void run(() => actions.verify!(code.trim())); }}>
+        <Page foot={<>{err ? <p className="ob-err" role="alert">{err}</p> : null}<button className="ob-go" disabled={!ok || busy}>{busy ? "Checking…" : <>Continue <Arrow /></>}</button></>}>
           <p className="ob-say">I sent a code to {draft.email}.</p>
           <label className="ob-field"><span>Code</span><input value={code} onChange={(x) => setCode(x.target.value.replace(/\D/g, "").slice(0, 6))} autoFocus inputMode="numeric" autoComplete="one-time-code" /></label>
-          {err ? <p className="ob-err" role="alert">{err}</p> : null}
         </Page>
       </form>
     );
@@ -141,15 +177,15 @@ function Wallets({ draft, actions, onBack }: { draft: Draft; actions: WalletActi
   return (
     <Page onBack={onBack} foot={err ? <p className="ob-err" role="alert">{err}</p> : <p className="ob-note ob-note--center">Your keys stay yours. tome asks before every trade.</p>}>
       <p className="ob-say">Nice to meet you, {draft.name}. Now your wallets.</p>
-      <p className="ob-say ob-say--dim">Use one you already have, or I&rsquo;ll make an EVM wallet and a Solana wallet for you.</p>
+      <p className="ob-say ob-say--dim">Use one you already have, or I&rsquo;ll make new ones you can trade with right away.</p>
       <div className="ob-choices">
-        <button type="button" className="ob-choice" disabled={!actions.connect || busy !== null} onClick={() => actions.connect && void run("connect", actions.connect)}>
-          <strong>{busy === "connect" ? "Waiting for your wallet…" : "Connect a wallet"}</strong>
+        <button type="button" className="ob-choice" disabled={!actions.connect || busy} onClick={() => actions.connect && void run(actions.connect, "No wallet connected. Try again or let tome make one.")}>
+          <strong>Connect a wallet</strong>
           <span>{actions.connect ? "MetaMask, Phantom, Rabby, Coinbase Wallet and others." : "Needs the sign-in service, which local test mode does not run."}</span>
         </button>
-        <button type="button" className="ob-choice" disabled={busy !== null} onClick={() => void run("generate", async () => { if ((await actions.generate(draft.email)) === "code") setCode(""); })}>
-          <strong>{busy === "generate" ? "Making your wallets…" : "Make wallets for me"}</strong>
-          <span>{draft.email ? "An EVM and a Solana wallet, tied to your email." : "An EVM and a Solana wallet, kept in this browser."}</span>
+        <button type="button" className="ob-choice" disabled={busy} onClick={() => { setPhrase(makeMnemonic()); setSaved(false); setCopied(false); setPhase("phrase"); }}>
+          <strong>Make wallets for me</strong>
+          <span>One recovery phrase for an EVM and a Solana wallet, ready on Hyperliquid, Solana and EVM testnets.</span>
         </button>
       </div>
     </Page>
@@ -158,8 +194,11 @@ function Wallets({ draft, actions, onBack }: { draft: Draft; actions: WalletActi
 
 /** "Already signed up? Log in": the same quiet page, the ways back in, nothing else. */
 function LogIn({ actions, onSignUp }: { actions: WalletActions; onSignUp: () => void }) {
-  const [email, setEmail] = useState<string | null>(null);
-  const [code, setCode] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"pick" | "email" | "code" | "phrase" | "name">("pick");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [phrase, setPhrase] = useState("");
+  const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -168,49 +207,68 @@ function LogIn({ actions, onSignUp }: { actions: WalletActions; onSignUp: () => 
     try { await f(); } catch (e: any) { setErr(e?.message && !/closed|cancel/i.test(e.message) ? e.message : "That did not work. Try again."); }
     finally { setBusy(false); }
   };
-  const foot = <>{err ? <p className="ob-err" role="alert">{err}</p> : null}<p className="ob-alt">New here? <button type="button" onClick={onSignUp}>Sign up</button></p></>;
+  const back = () => { setErr(""); setPhase("pick"); };
+  const foot = (button?: React.ReactNode) => <>{err ? <p className="ob-err" role="alert">{err}</p> : null}{button}<p className="ob-alt">New here? <button type="button" onClick={onSignUp}>Sign up</button></p></>;
+  const go = (label: string, ok: boolean, wait = "One moment…") => <button className="ob-go" disabled={!ok || busy}>{busy ? wait : <>{label} <Arrow /></>}</button>;
+  const submit = (ok: boolean, f: () => Promise<unknown>) => (e: React.FormEvent) => { e.preventDefault(); if (ok && !busy) void run(f); };
 
-  if (actions.devLogIn) {
+  if (phase === "name") {
     const ok = /^[a-z0-9_]{2,24}$/.test(name.trim().toLowerCase());
     return (
-      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok) actions.devLogIn!(name.trim().toLowerCase()); }}>
-        <Page onBack={onSignUp} foot={<><button className="ob-go" disabled={!ok}>Log in <Arrow /></button>{foot}</>}>
+      <form className="ob-form" onSubmit={submit(ok, async () => actions.devLogIn!(name.trim().toLowerCase()))}>
+        <Page onBack={back} foot={foot(go("Log in", ok))}>
           <p className="ob-say">Welcome back.</p>
           <label className="ob-field"><span>Name <em>local test mode</em></span><input value={name} onChange={(x) => setName(x.target.value)} autoFocus autoComplete="username" /></label>
         </Page>
       </form>
     );
   }
-  if (code !== null) {
+  if (phase === "phrase") {
+    const words = phrase.trim().split(/\s+/).filter(Boolean).length;
+    const ok = (words === 12 || words === 24) && password.length >= MIN_PASSWORD_LENGTH;
+    return (
+      <form className="ob-form" onSubmit={submit(ok, () => actions.fromPhrase(phrase, password, ""))}>
+        <Page onBack={back} foot={foot(go("Log in", ok, "Restoring your accounts…"))}>
+          <p className="ob-say">Enter your recovery phrase.</p>
+          <label className="ob-field"><span>Recovery phrase <em>12 or 24 words</em></span><textarea className="ob-area" value={phrase} onChange={(x) => setPhrase(x.target.value)} autoFocus rows={3} autoComplete="off" spellCheck={false} /></label>
+          <label className="ob-field"><span>Password for this browser <em>at least {MIN_PASSWORD_LENGTH} characters</em></span><input type="password" value={password} onChange={(x) => setPassword(x.target.value)} autoComplete="current-password" /></label>
+        </Page>
+      </form>
+    );
+  }
+  if (phase === "code") {
     const ok = /^\d{6}$/.test(code.trim());
     return (
-      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok && actions.verify) void run(() => actions.verify!(code.trim())); }}>
-        <Page onBack={() => setCode(null)} foot={<><button className="ob-go" disabled={!ok || busy}>{busy ? "Checking…" : <>Log in <Arrow /></>}</button>{foot}</>}>
+      <form className="ob-form" onSubmit={submit(ok, () => actions.verify!(code.trim()))}>
+        <Page onBack={() => setPhase("email")} foot={foot(go("Log in", ok, "Checking…"))}>
           <p className="ob-say">I sent a code to {email}.</p>
           <label className="ob-field"><span>Code</span><input value={code} onChange={(x) => setCode(x.target.value.replace(/\D/g, "").slice(0, 6))} autoFocus inputMode="numeric" autoComplete="one-time-code" /></label>
         </Page>
       </form>
     );
   }
-  if (email !== null) {
+  if (phase === "email") {
     const ok = EMAIL.test(email.trim());
     return (
-      <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok) void run(async () => { await actions.generate(email.trim()); setCode(""); }); }}>
-        <Page onBack={() => setEmail(null)} foot={<><button className="ob-go" disabled={!ok || busy}>{busy ? "Sending…" : <>Send me a code <Arrow /></>}</button>{foot}</>}>
+      <form className="ob-form" onSubmit={submit(ok, async () => { await actions.sendCode!(email.trim()); setCode(""); setPhase("code"); })}>
+        <Page onBack={back} foot={foot(go("Send me a code", ok, "Sending…"))}>
           <p className="ob-say">Welcome back. What&rsquo;s your email?</p>
           <label className="ob-field"><span>Email</span><input type="email" value={email} onChange={(x) => setEmail(x.target.value)} autoFocus autoComplete="email" inputMode="email" /></label>
         </Page>
       </form>
     );
   }
+  const choice = (label: string, onClick: () => void) => <button type="button" className="ob-choice ob-choice--row" disabled={busy} onClick={onClick}><strong>{label}</strong></button>;
   return (
-    <Page onBack={onSignUp} foot={foot}>
+    <Page onBack={onSignUp} foot={foot()}>
       <p className="ob-say">Welcome back.</p>
       <p className="ob-say ob-say--dim">Log in the way you signed up.</p>
       <div className="ob-choices">
-        <button type="button" className="ob-choice ob-choice--row" disabled={busy} onClick={() => setEmail("")}><strong>Continue with email</strong></button>
-        <button type="button" className="ob-choice ob-choice--row" disabled={busy || !actions.connect} onClick={() => actions.connect && void run(actions.connect)}><strong>Connect a wallet</strong></button>
-        {actions.google ? <button type="button" className="ob-choice ob-choice--row" disabled={busy} onClick={actions.google}><strong>Continue with Google</strong></button> : null}
+        {actions.sendCode ? choice("Continue with email", () => setPhase("email")) : null}
+        {actions.connect ? choice("Connect a wallet", () => void run(actions.connect!)) : null}
+        {choice("Use my recovery phrase", () => setPhase("phrase"))}
+        {actions.google ? choice("Continue with Google", actions.google) : null}
+        {actions.devLogIn ? choice("Local test name", () => setPhase("name")) : null}
       </div>
     </Page>
   );

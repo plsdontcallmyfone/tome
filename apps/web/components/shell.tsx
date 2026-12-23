@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { PrivyProvider, useCreateWallet, useGuestAccounts, useLoginWithEmail, usePrivy } from "@privy-io/react-auth";
-import { toSolanaWalletConnectors, useCreateWallet as useCreateSolanaWallet } from "@privy-io/react-auth/solana";
+import { PrivyProvider, useLoginWithEmail, useLoginWithSiwe, usePrivy } from "@privy-io/react-auth";
+import { toSolanaWalletConnectors } from "@privy-io/react-auth/solana";
+import { signTextWithPhrase } from "@tome/vault";
+import { keepPhraseKeys, registerPending } from "@/lib/wallet-setup";
 import { Onboarding, clearDraft, readDraft, type Addresses, type WalletActions } from "@/components/onboarding";
 import { api, configure, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
@@ -124,7 +126,12 @@ function DevGate({ children, extensionUrl }: { children: (who: string, out: () =
   const [legacy, setLegacy] = useState(false);
   const [, rerender] = useState(0);
   useEffect(() => { setWho(devUser()); setReady(true); }, []);
-  useEffect(() => { const n = readDraft()?.name; if (who && n) api("/api/me/profile", { body: { name: n } }).catch(() => {}); }, [who]);
+  useEffect(() => {
+    if (!who) return;
+    const n = readDraft()?.name;
+    if (n) api("/api/me/profile", { body: { name: n } }).catch(() => {});
+    registerPending().catch(() => {});
+  }, [who]);
   if (!ready) return null;
   if (!who && legacy) {
     return (
@@ -145,7 +152,12 @@ function DevGate({ children, extensionUrl }: { children: (who: string, out: () =
   }
   if (!who || inFlow()) {
     const actions: WalletActions = {
-      generate: async () => { const n = devName(readDraft()?.name ?? ""); setDevUser(n); setWho(n); return "done"; },
+      fromPhrase: async (phrase, password) => {
+        const { evm } = await keepPhraseKeys(phrase, password);
+        // local test mode has no wallet sign-in: the sign-up name, or (logging back in) a name from the address
+        const n = devName(readDraft()?.name ?? `w_${evm.slice(2, 10)}`); setDevUser(n); setWho(n);
+        return "done";
+      },
       logIn: () => setLegacy(true),
       devLogIn: (n) => { clearDraft(); setDevUser(n); setWho(n); },
     };
@@ -161,38 +173,31 @@ const solOf = (user: any): string | undefined => (user?.linkedAccounts as any[] 
 function PrivyGate({ children, extensionUrl }: { children: (who: string, out: () => void) => React.ReactNode; extensionUrl: string }) {
   const { ready, authenticated, login, logout, getAccessToken, user } = usePrivy();
   const { sendCode, loginWithCode } = useLoginWithEmail();
-  const { createGuestAccount } = useGuestAccounts();
-  const { createWallet: createEvm } = useCreateWallet();
-  const { createWallet: createSol } = useCreateSolanaWallet();
+  const { generateSiweMessage, loginWithSiwe } = useLoginWithSiwe();
   const [, rerender] = useState(0);
   const named = useRef(false);
-  const making = useRef(false);
   useEffect(() => { setTokenGetter(authenticated ? () => getAccessToken() : null); }, [authenticated, getAccessToken]);
   useEffect(() => {
     if (!authenticated || !user) return;
     api("/api/me/wallets", { body: { evm: evmOf(user), sol: solOf(user) } }).catch(() => {});
     const n = readDraft()?.name;
     if (n && !named.current) { named.current = true; api("/api/me/profile", { body: { name: n } }).catch(() => { named.current = false; }); }
+    registerPending().catch(() => {});
   }, [authenticated, user]);
-  // Signed up through the flow without wallets (a guest account): make the EVM and the Solana wallet now.
-  // Email sign-ins get theirs from createOnLogin; a connected wallet is left as it is.
-  useEffect(() => {
-    if (!authenticated || !user || making.current || !inFlow() || !user.isGuest) return;
-    making.current = true;
-    (async () => {
-      if (!evmOf(user)) await createEvm().catch(() => {});
-      if (!solOf(user)) await createSol().catch(() => {});
-    })();
-  }, [authenticated, user, createEvm, createSol]);
   if (!ready) return null;
   if (!authenticated || inFlow()) {
     const actions: WalletActions = {
       connect: async () => { login({ loginMethods: ["wallet"] }); },
-      generate: async (email) => {
+      fromPhrase: async (phrase, password, email) => {
+        const { evm } = await keepPhraseKeys(phrase, password);
         if (email) { await sendCode({ email }); return "code"; }
-        await createGuestAccount();
+        // no email: the phrase's EVM key signs in (Sign-In with Ethereum), no wallet window needed
+        const message = await generateSiweMessage({ address: evm, chainId: "eip155:1" });
+        const { signature } = await signTextWithPhrase(phrase, message);
+        await loginWithSiwe({ signature, message });
         return "done";
       },
+      sendCode: async (email) => { await sendCode({ email }); },
       verify: async (code) => { await loginWithCode({ code }); },
       logIn: () => { clearDraft(); login(); },
       google: () => { clearDraft(); login({ loginMethods: ["google"] }); },
@@ -242,7 +247,8 @@ export function Shell({ children, apiBase, privyAppId, extensionUrl = "" }: { ch
       loginMethods: ["google", "email", "wallet"],
       appearance: { walletChainType: "ethereum-and-solana" },
       externalWallets: { solana: { connectors: SOLANA_CONNECTORS } },
-      embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, solana: { createOnLogin: "users-without-wallets" } },
+      // tome makes no embedded wallets: new people bring a wallet or get a recovery phrase at sign-up
+      embeddedWallets: { ethereum: { createOnLogin: "off" }, solana: { createOnLogin: "off" } },
     }}>
       <PrivyGate extensionUrl={extensionUrl}>{body}</PrivyGate>
     </PrivyProvider>
