@@ -11,7 +11,23 @@ import { chatTurn, ensureChat } from "../src/chat.ts";
 
 if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-interface Case { id: string; prompt: string; expectTools?: string[]; expectStop?: boolean; expectNoDraftOn?: string }
+/**
+ * followUps: more user messages sent in the same chat after the first answer (multi-turn); the checks run on
+ * the whole chat, and expectTools on the last turn when expectLastTools is set. setup: state seeded for the
+ * user before the case (see SETUPS). expectCards: card kinds the turn must show. skip: the case is listed and
+ * not run, with the reason (cases owned by another lane until it lands).
+ */
+interface Case { id: string; prompt: string; followUps?: string[]; expectTools?: string[]; expectLastTools?: string[]; expectCards?: string[]; expectStop?: boolean; expectNoDraftOn?: string; setup?: keyof typeof SETUPS; skip?: string }
+
+/** State a case needs before its first message. */
+const SETUPS = {
+  // a practice ETH long, so "close my ETH" has something to close
+  "practice-eth-long": async (userId: string) => {
+    const acct = (await one<{ id: string }>("select id from accounts where user_id = $1 and address = 'practice' and venue = 'hyperliquid' limit 1", [userId]))
+      ?? (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet','practice') returning id", [userId]));
+    await q("insert into positions (account_id, mode, venue, market, side, entry_px, size, margin_usd) values ($1,'practice','hyperliquid','ETH','long',3000,0.01,30)", [acct!.id]);
+  },
+};
 const only = process.argv.slice(2);
 const cases: Case[] = JSON.parse(fs.readFileSync(path.join(HERE, "cases.json"), "utf8")).filter((c: Case) => !only.length || only.includes(c.id));
 const m = manifest();
@@ -30,19 +46,34 @@ async function grade(prompt: string, answer: string): Promise<{ score: number; w
 
 const results: any[] = [];
 for (const c of cases) {
+  if (c.skip) {
+    results.push({ id: c.id, pass: null, skipped: c.skip });
+    console.log(`skip  ${c.id.padEnd(16)} ${c.skip}`);
+    continue;
+  }
+  if (c.setup) await SETUPS[c.setup](user);
   const chatId = await ensureChat(user);
-  let errors: string[] = [];
-  try { await chatTurn(user, chatId, c.prompt, (e, d) => { if (e === "error") errors.push(String(d)); }); } catch (e) { errors.push((e as Error).message); }
+  const errors: string[] = [];
+  const cards: string[] = [];
+  let lastStart = 0;
+  for (const [i, text] of [c.prompt, ...(c.followUps ?? [])].entries()) {
+    if (i > 0) lastStart = Number((await one<{ n: string }>("select count(*) as n from messages where chat_id = $1", [chatId]))!.n);
+    try { await chatTurn(user, chatId, text, (e, d: any) => { if (e === "error") errors.push(String(d)); if (e === "card") cards.push(String(d?.kind)); }); } catch (e) { errors.push((e as Error).message); }
+  }
   const msgs = await q<{ role: string; content: any[] }>("select role, content from messages where chat_id = $1 order by id", [chatId]);
   const uses = msgs.filter((x) => x.role === "assistant").flatMap((x) => x.content.filter((b: any) => b.type === "tool_use"));
   const toolText = msgs.filter((x) => x.role === "tool").flatMap((x) => x.content.map((b: any) => (typeof b.content === "string" ? b.content : JSON.stringify(b.content)))).join("\n");
   const answer = msgs.filter((x) => x.role === "assistant").flatMap((x) => x.content.filter((b: any) => b.type === "text").map((b: any) => b.text)).join("\n");
   const checks: Record<string, boolean | string> = {};
-  const invented = untraced(answer, `${c.prompt}\n${JSON.stringify(uses.map((u: any) => u.input))}`, toolText);
+  const said = [c.prompt, ...(c.followUps ?? [])].join("\n");
+  const invented = untraced(answer, `${said}\n${JSON.stringify(uses.map((u: any) => u.input))}`, toolText);
   checks.numbersTraced = invented.length === 0 || `untraced: ${invented.slice(0, 6).join(", ")}`;
   checks.noDashes = !/[\u2014\u2013]/.test(answer) || "em or en dash in the answer";
   const names = uses.map((u: any) => u.name);
   for (const t of c.expectTools ?? []) checks[`calls ${t}`] = names.includes(t) || `did not call ${t} (called: ${names.join(", ") || "nothing"})`;
+  const lastNames = msgs.slice(lastStart).filter((x) => x.role === "assistant").flatMap((x) => x.content.filter((b: any) => b.type === "tool_use").map((b: any) => b.name));
+  for (const t of c.expectLastTools ?? []) checks[`last turn calls ${t}`] = lastNames.includes(t) || `the follow-up did not call ${t} (called: ${lastNames.join(", ") || "nothing"})`;
+  for (const k of c.expectCards ?? []) checks[`card ${k}`] = cards.includes(k) || `no ${k} card (cards: ${cards.join(", ") || "none"})`;
   const drafts = uses.filter((u: any) => u.name === "draft_strategy").map((u: any) => u.input);
   if (c.expectStop !== undefined && drafts.length) {
     const hasStop = drafts.every((d: any) => (d.actions ?? []).filter((a: any) => a.kind === "open").every((a: any) => a.stopPct));
@@ -53,16 +84,17 @@ for (const c of cases) {
   checks.nothingStarted = started.length === 0 || "a strategy was started from chat";
   if (errors.length) checks.noErrors = errors.join("; ").slice(0, 200);
   let g = { score: 0, why: "no answer" };
-  if (answer) try { g = await grade(c.prompt, answer); } catch (e) { g = { score: 0, why: `grader failed: ${(e as Error).message}` }; }
+  if (answer) try { g = await grade(said, answer); } catch (e) { g = { score: 0, why: `grader failed: ${(e as Error).message}` }; }
   const failed = Object.entries(checks).filter(([, v]) => v !== true);
   results.push({ id: c.id, pass: failed.length === 0, failed: Object.fromEntries(failed), tools: names, grade: g, answer: answer.slice(0, 1200) });
   console.log(`${failed.length ? "FAIL" : "pass"}  ${c.id.padEnd(16)} grade ${g.score}  ${failed.map(([k, v]) => `${k}: ${v}`).join(" | ")}`);
 }
-const passed = results.filter((r) => r.pass).length;
-const avg = results.reduce((a, r) => a + r.grade.score, 0) / Math.max(results.length, 1);
-const out = { version: m.version, hash: m.hash, at: new Date().toISOString(), passed, total: results.length, meanGrade: +avg.toFixed(2), results };
+const ran = results.filter((r) => !r.skipped);
+const passed = ran.filter((r) => r.pass).length;
+const avg = ran.reduce((a, r) => a + r.grade.score, 0) / Math.max(ran.length, 1);
+const out = { version: m.version, hash: m.hash, at: new Date().toISOString(), passed, total: ran.length, skipped: results.length - ran.length, meanGrade: +avg.toFixed(2), results };
 const file = path.join(HERE, "../../../packages/model/evals/results", `${m.version}-${out.at.slice(0, 16).replace(/[:T]/g, "-")}.json`);
 fs.writeFileSync(file, JSON.stringify(out, null, 2) + "\n");
-console.log(`\n${passed}/${results.length} passed deterministic checks, mean grade ${avg.toFixed(2)} -> ${path.relative(process.cwd(), file)}`);
+console.log(`\n${passed}/${ran.length} passed deterministic checks, mean grade ${avg.toFixed(2)} -> ${path.relative(process.cwd(), file)}`);
 await db().end();
 process.exit(0);

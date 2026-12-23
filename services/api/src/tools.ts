@@ -103,7 +103,7 @@ export const allToolDefs = (): Anthropic.Beta.BetaTool[] => [...TOOL_DEFS, ...da
  * reads one consistent list. Fixed strings: the tool list is part of the cached prompt prefix.
  */
 const DESCRIBE: Record<string, string> = {
-  quick_trade: "Show a blank Hyperliquid perp trade ticket the user fills in and reviews themselves. Use ONLY when the user asks for a ticket or to set the trade up by hand; to trade from chat use propose_trade. Pass only the fields they stated. It places nothing and asks nothing.",
+  quick_trade: "Show a blank Hyperliquid perp trade ticket the user fills in and reviews themselves. Use ONLY when the user wants to set up a trade by hand or asks for a ticket; to trade from chat use propose_trade. Pass only the fields they stated. It places nothing and asks nothing.",
   fear_greed: "Show the crypto Fear and Greed index (0 to 100, alternative.me, daily) as a card with its history. Use when the user asks about market mood or sentiment. Use read_signal fear_greed only when checking it as a strategy signal.",
   news: "Show the latest headlines from tome's news feeds as a card, optionally only those matching some words. Use when the user asks what is happening or for news on a topic; it gives headlines and links only, never the articles. For a market briefing with numbers use research.",
 };

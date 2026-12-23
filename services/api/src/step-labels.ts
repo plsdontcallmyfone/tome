@@ -6,12 +6,12 @@ const clip = (s: unknown, n = 32) => {
   return t.length > n ? `${t.slice(0, n - 1)}...` : t;
 };
 
-/** A market as the user would say it: a mint or contract address is "the token", an outcome side is "the market". */
+/** A market as the user would say it: a mint or contract address is "token", an outcome side "prediction market". */
 function marketName(m: unknown): string {
   const s = String(m ?? "").trim();
   if (!s) return "";
-  if (s.startsWith("outcome:")) return "the prediction market";
-  if (/^0x[0-9a-fA-F]{40}$/.test(s) || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) return "the token";
+  if (s.startsWith("outcome:")) return "prediction market";
+  if (/^0x[0-9a-fA-F]{40}$/.test(s) || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) return "token";
   return clip(s.toUpperCase().replace(/^XYZ:/, ""), 16);
 }
 

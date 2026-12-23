@@ -11,14 +11,14 @@ export const TURN_FAILED = "Something went wrong while answering. Try again.";
 type Kind = "billing" | "auth" | "busy" | "other";
 
 export function classify(message: string): Kind {
-  if (/\b402\b|billing_error|payment_required|more credits|insufficient.{0,12}credits/i.test(message)) return "billing";
+  if (/\b402\b|billing_error|payment_required|more credits|insufficient.{0,12}credits|key limit exceeded|limit_usd/i.test(message)) return "billing";
   if (/\b401\b|\b403\b|authentication_error|permission_error|invalid.{0,10}key/i.test(message)) return "auth";
   if (/\b429\b|\b529\b|rate.?limit|overloaded/i.test(message)) return "busy";
   return "other";
 }
 
 const OPERATOR: Record<"billing" | "auth", { title: string; body: string }> = {
-  billing: { title: "Chat model out of credits", body: "A chat turn failed with a billing error (402) from the model provider. Add credits on OpenRouter; users see that the model is unavailable." },
+  billing: { title: "Chat model out of credits", body: "A chat turn failed with a billing error from the model provider (402, or the key's spend limit was reached). Add credits or raise the key's limit on OpenRouter; users see that the model is unavailable." },
   auth: { title: "Chat model key refused", body: "A chat turn failed because the model provider refused tome's key. Check the key in providers.env; users see that the model is unavailable." },
 };
 
