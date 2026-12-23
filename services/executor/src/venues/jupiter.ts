@@ -26,6 +26,7 @@ import { guardOpenOrKill } from "../guard.ts";
 import { NEEDS_DEVICE, KeyError, accountWithKey, keyState, liveAccount, markKeyUsed, signRefusal } from "../live-account.ts";
 import { SOL_EXITS_NOTICE, SubmitError } from "../sign.ts";
 import { exitPrices, pnlUsd, usdOf } from "../sizing.ts";
+import { chargeOpen, closePracticePosition, inTx, practiceFeeUsd } from "../practice-cash.ts";
 import type { PluginPrepared, PluginSubmit, ResolveInput, Resolved, VenuePlugin } from "../venues.ts";
 
 // ------------------------------------------------------------------------------------------ deps, config
@@ -317,7 +318,7 @@ async function resolveOpen(x: ResolveInput): Promise<Resolved> {
   const pay = payOf(a);
   if (a.market === payMintOf(pay)) throw new Error("that is the token the trade pays with; pick another token");
   const usd = usdOf(a, x.limits);
-  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1 });
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1, feeUsd: x.mode === "practice" ? await practiceFeeUsd("jupiter", usd) : 0 });
   let caps: MainnetCaps | null = null;
   let accountId: string, label: string, keyAddress: string | null = null;
   if (x.mode === "live") {
@@ -355,21 +356,27 @@ async function executePractice(x: { userId: string; strategyId?: string; action:
   const a = x.action;
   if (a.side === "short") return { ok: false, status: "rejected", detail: "Solana is spot only: tome can buy and sell tokens there, not short them" };
   const usd = usdOf(a, x.limits);
-  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: "practice", limits: x.limits, usd, leverage: 1 });
+  // route pool fees are inside the quote; tome's platform fee is charged as it would be live
+  const fee = await practiceFeeUsd("jupiter", usd);
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: "practice", limits: x.limits, usd, leverage: 1, feeUsd: fee });
   const qd = await jupQuote({ mint: a.market, side: "buy", usd, pay: payOf(a) });
   const { stop, target } = exitPrices(qd.routePx, "long", 1, a.stopPct, a.targetPct);
   const accountId = await practiceAccount(x.userId);
-  const order = await one<{ id: string }>(
-    `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
-     values ($1,$2,'practice','solana',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
-    [x.strategyId ?? null, accountId, a.market, usd, JSON.stringify({ action: a, network: "mainnet", payMint: qd.payMint, amountIn: qd.amountIn, quoteOut: qd.amountOut, hops: qd.hops, priceSource: "Jupiter route quote" }), qd.routePx, qd.tokens],
-  );
-  const pos = await one<{ id: string }>(
-    `insert into positions (strategy_id, account_id, mode, venue, network, market, side, entry_px, size, stop_px, target_px, margin_usd)
-     values ($1,$2,'practice','solana','mainnet',$3,'long',$4,$5,$6,$7,$8) returning id`,
-    [x.strategyId ?? null, accountId, a.market, qd.routePx, qd.tokens, stop, target, usd],
-  );
-  return { ok: true, status: "practice", detail: `practice buy ${num(qd.tokens)} of ${short(a.market)} for $${num(usd)} at $${num(qd.routePx)} each (Jupiter quote, Solana mainnet)`, orderId: order!.id, positionId: pos!.id };
+  const { order, pos } = await inTx(async (c) => {
+    const order = (await c.query<{ id: string }>(
+      `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
+       values ($1,$2,'practice','solana',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
+      [x.strategyId ?? null, accountId, a.market, usd, JSON.stringify({ action: a, network: "mainnet", payMint: qd.payMint, amountIn: qd.amountIn, quoteOut: qd.amountOut, hops: qd.hops, priceSource: "Jupiter route quote", feeUsd: fee }), qd.routePx, qd.tokens],
+    )).rows[0]!;
+    const pos = (await c.query<{ id: string }>(
+      `insert into positions (strategy_id, account_id, mode, venue, network, market, side, entry_px, size, stop_px, target_px, margin_usd, cost_usd)
+       values ($1,$2,'practice','solana','mainnet',$3,'long',$4,$5,$6,$7,$8,$8) returning id`,
+      [x.strategyId ?? null, accountId, a.market, qd.routePx, qd.tokens, stop, target, usd],
+    )).rows[0]!;
+    await chargeOpen(c, { userId: x.userId, costUsd: usd, feeUsd: fee, positionId: pos.id, orderId: order.id });
+    return { order, pos };
+  });
+  return { ok: true, status: "practice", detail: `practice buy ${num(qd.tokens)} of ${short(a.market)} for $${num(usd)} at $${num(qd.routePx)} each (Jupiter quote, Solana mainnet)`, orderId: order.id, positionId: pos.id };
 }
 
 async function closePosition(p: any, reason: string): Promise<string> {
@@ -379,7 +386,7 @@ async function closePosition(p: any, reason: string): Promise<string> {
   const qd = await jupQuote({ mint: p.market, side: "sell", tokens: size });
   const px = qd.usd / qd.tokens;
   const pnl = pnlUsd("long", entry, px, size);
-  await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1", [p.id, px, pnl]);
+  await closePracticePosition(p, px, pnl, { feeUsd: await practiceFeeUsd("jupiter", px * size) });
   return `closed ${name} (${reason}) at $${num(px)}, ${pnl >= 0 ? "+" : "-"}$${Math.abs(pnl).toFixed(2)}`;
 }
 

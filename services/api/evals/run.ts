@@ -9,7 +9,7 @@ import { manifest, anthropic, claudeModel } from "@tome/model";
 import { untraced } from "./trace.ts";
 import { chatTurn, ensureChat } from "../src/chat.ts";
 
-if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /**
  * followUps: more user messages sent in the same chat after the first answer (multi-turn); the checks run on

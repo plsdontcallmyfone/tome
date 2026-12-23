@@ -12,7 +12,7 @@ const TESTNET_MASTER = "0x408430d0a5ef8b117407f561f3905f47e0b492f7";
 let user = "", busy = "", linkedId = "";
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   execSync("node --experimental-strip-types ../../packages/db/src/migrate.ts", { env: process.env, stdio: "ignore" });
   user = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`co${Date.now()}`]))!.id;
   // a public mainnet account with more than one page (2000) of fills: pick one from the latest ETH trades

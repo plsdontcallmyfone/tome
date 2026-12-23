@@ -5,7 +5,7 @@ import { test, expect, beforeAll } from "vitest";
 import { findOutcomes, outcomeDetail } from "../src/index.ts";
 
 beforeAll(() => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   delete process.env.TOME_HL_API_URL; // this file reads the real testnet
 });
 

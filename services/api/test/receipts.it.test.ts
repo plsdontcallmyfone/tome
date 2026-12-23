@@ -34,7 +34,7 @@ async function call(who: string | null, method: string, route: string, body?: un
 const hash = (s: string) => sha256Hex(`${s}-${stamp}`);
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   api = spawn("npx", ["tsx", "src/server.ts"], {
     cwd: path.join(import.meta.dirname, ".."),
     env: { ...process.env, TOME_API_PORT: String(PORT), TOME_DEV_AUTH: "1", TOME_ENGINE: "0", TOME_IDEAS: "0", TOME_COACH: "0", TOME_AGENTS: "0", TOME_SETTLE: "0", TOME_TELEGRAM: "0", TOME_RECEIPTS: "0" },

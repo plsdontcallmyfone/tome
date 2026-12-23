@@ -33,7 +33,7 @@ const ticket = (over: Record<string, unknown> = {}) => ({ venue: "hyperliquid", 
 const noDashes = (s: string) => ![...s].some((c) => c.charCodeAt(0) === 0x2013 || c.charCodeAt(0) === 0x2014);
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   // its own process group, so the whole tree is stopped by id afterwards
   api = spawn("npx", ["tsx", "src/server.ts"], {
     cwd: path.join(import.meta.dirname, ".."),
@@ -81,11 +81,14 @@ test("ticket-info: slippage from config, the user's own leverage rule and accoun
   expect(r.json).toEqual({
     slippageBps: { practice: Number(await config("hl.practice_slippage_bps")), live: Number(await config("hl.max_slippage_bps")) },
     userMaxLeverage: null,
-    maxPerTradeUsd: (await config<number | null>("limits.account_max_exposure_usd")) ?? null,
+    maxExposureUsd: (await config<number | null>("limits.account_max_exposure_usd")) ?? null,
+    cashUsd: expect.any(Number),
+    equityUsd: expect.any(Number),
+    practiceFeeBps: Number(await config("fees.practice_hl_taker_bps")),
   });
   await q("insert into user_rules (user_id, rules) values ($1,$2) on conflict (user_id) do update set rules = excluded.rules", [otherId, JSON.stringify({ maxLeverage: 4 })]);
   expect((await call(OTHER, "POST", "/api/limits", { maxExposureUsd: 250 })).status).toBe(200);
-  expect((await call(OTHER, "GET", "/api/trades/ticket-info")).json).toMatchObject({ userMaxLeverage: 4, maxPerTradeUsd: 250 });
+  expect((await call(OTHER, "GET", "/api/trades/ticket-info")).json).toMatchObject({ userMaxLeverage: 4, maxExposureUsd: 250 });
   expect((await call(null, "GET", "/api/trades/ticket-info")).status).toBe(401);
 }, 30_000);
 
@@ -233,7 +236,7 @@ test("watch: the tool saves a draft with watch true and no actions, and start re
 test("portfolio: practice and live are separate, sums match the seeded positions, one-off trades are included", async () => {
   const who = `wtp_${stamp}`.slice(0, 24);
   const uid = (await call(who, "GET", "/api/me")).json.user.id as string;
-  expect((await call(who, "GET", "/api/portfolio?mode=practice")).json).toEqual({ mode: "practice", realisedUsd: 0, unrealisedUsd: 0, closed: 0, points: [], open: [], activity: [] });
+  expect((await call(who, "GET", "/api/portfolio?mode=practice")).json).toEqual({ mode: "practice", realisedUsd: 0, unrealisedUsd: 0, closed: 0, points: [], open: [], activity: [], cashUsd: Number(await config("practice.starting_usd")), equityUsd: Number(await config("practice.starting_usd")) });
   const acct = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet','practice') returning id", [uid]))!.id;
   const strat = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','stopped') returning id", [uid, JSON.stringify({ name: "Seeded strategy" })]))!.id;
   const seed = (mode: string, strategyId: string | null, pnl: number | null, minsAgo: number | null, o: { market?: string; side?: string; stop?: number | null } = {}) =>
@@ -254,7 +257,9 @@ test("portfolio: practice and live are separate, sums match the seeded positions
 
   const p = await call(who, "GET", "/api/portfolio?mode=practice");
   expect(p.status).toBe(200);
-  expect(Object.keys(p.json).sort()).toEqual(["activity", "closed", "mode", "open", "points", "realisedUsd", "unrealisedUsd"]);
+  expect(Object.keys(p.json).sort()).toEqual(["activity", "cashUsd", "closed", "equityUsd", "mode", "open", "points", "realisedUsd", "unrealisedUsd"]);
+  // seeded rows carry no cost_usd (never charged), so the cash stays at the start and they add nothing to equity
+  expect(p.json.cashUsd).toBe(Number(await config("practice.starting_usd")));
   expect(p.json).toMatchObject({ mode: "practice", closed: 3 });
   expect(p.json.points.map((x: number[]) => x[1])).toEqual([1.5, 0.75, 3]);
   expect(p.json.realisedUsd).toBeCloseTo(3, 9);
@@ -274,7 +279,7 @@ test("portfolio: practice and live are separate, sums match the seeded positions
   expect(p.json.activity.every((a: any) => a.mode === "practice")).toBe(true);
 
   const l = await call(who, "GET", "/api/portfolio?mode=live");
-  expect(l.json).toMatchObject({ mode: "live", realisedUsd: 6, unrealisedUsd: 0, closed: 2, open: [] });
+  expect(l.json).toMatchObject({ mode: "live", realisedUsd: 6, unrealisedUsd: 0, closed: 2, open: [], cashUsd: null, equityUsd: null });
   expect(l.json.points.map((x: number[]) => x[1])).toEqual([-4, 6]);
   expect(l.json.activity.map((a: any) => [a.kind, a.mode, a.side, a.strategyId])).toEqual([["order", "live", "short", null]]);
 

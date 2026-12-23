@@ -24,6 +24,7 @@ import { jupiterRoutes } from "./jupiter-routes.ts";
 import { strategyRoutes } from "./strategy-routes.ts";
 import { dataWidgetRoutes } from "./widget-data.ts";
 import { tradeWidgetRoutes, WATCH_ALERTS_ONLY } from "./widget-trade.ts";
+import { practiceRoutes } from "./practice-routes.ts";
 import { tradeKeyRoutes } from "./trade-keys.ts";
 import { setToolNotify } from "./tools.ts";
 import { agentRoutes, agentDeps } from "./agents-routes.ts";
@@ -200,6 +201,7 @@ const routes: [string, RegExp, Handler][] = [
   ...strategyRoutes(json, body),
   ...dataWidgetRoutes(json, body, notify),
   ...tradeWidgetRoutes(json, body, notify),
+  ...practiceRoutes(json, notify),
   ...agentRoutes(json, body, notify),
   ...royaltyRoutes(json, body),
   ...coachRoutes(json, body, notify),

@@ -18,6 +18,7 @@ import type { ExecInput, ExecResult } from "./execute.ts";
 import { exitPrices, lamportsForUsd, pnlUsd, tokenUsdFromFill, usdOf } from "./sizing.ts";
 import { guardOpenOrKill } from "./guard.ts";
 import { NEEDS_DEVICE, keyState, liveAccount, noKeyMessage } from "./live-account.ts";
+import { chargeOpen, closePracticePosition, inTx, practiceFeeUsd } from "./practice-cash.ts";
 
 let client: MandateClient | null = null;
 export const solClient = () => (client ??= new MandateClient());
@@ -97,7 +98,8 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
 
   const usd = usdOf(a, x.limits);
   // strategy budget, daily loss and expiry, then the user's account limits (guard.ts); spot has no leverage
-  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode as "practice" | "live", limits: x.limits, usd, leverage: 1 });
+  const estFee = x.mode === "practice" ? await practiceFeeUsd("sol_devnet", usd) : 0;
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode as "practice" | "live", limits: x.limits, usd, leverage: 1, feeUsd: estFee });
   const [su, pool] = await Promise.all([solUsd(), poolFor(mint)]);
   const lamports = lamportsForUsd(usd, su);
   const quote = cpOut(pool.reserveQuote, pool.reserveBase, lamports);
@@ -110,17 +112,21 @@ export async function executeSol(x: ExecInput): Promise<ExecResult> {
     const { stop, target } = exitPrices(f.usd, "long", 1, a.stopPct, a.targetPct);
     const accountId = await solPracticeAccount(x.userId);
     x.onSend?.();
-    const order = await one<{ id: string }>(
-      `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
-       values ($1,$2,'practice','solana',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
-      [x.strategyId ?? null, accountId, a.market, usd, JSON.stringify({ action: a, lamportsIn: lamports.toString(), solUsd: su, solUsdSource: `Hyperliquid SOL mark (${market.network})`, priceSource: "devnet pool quote", solPerToken: f.solPerToken }), f.usd, f.tokens],
-    );
-    const pos = await one<{ id: string }>(
-      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
-       values ($1,$2,'practice','solana',$3,'long',$4,$5,$6,$7,$8) returning id`,
-      [x.strategyId ?? null, accountId, a.market, f.usd, f.tokens, stop, target, usd],
-    );
-    return { ok: true, status: "practice", detail: `practice buy ${f.tokens} tokens for ${sol(lamports)} SOL ($${usd}) at $${f.usd.toPrecision(6)} each`, orderId: order!.id, positionId: pos!.id };
+    const { order, pos } = await inTx(async (c) => {
+      const order = (await c.query<{ id: string }>(
+        `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
+         values ($1,$2,'practice','solana',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
+        [x.strategyId ?? null, accountId, a.market, usd, JSON.stringify({ action: a, lamportsIn: lamports.toString(), solUsd: su, solUsdSource: `Hyperliquid SOL mark (${market.network})`, priceSource: "devnet pool quote", solPerToken: f.solPerToken, feeUsd: estFee }), f.usd, f.tokens],
+      )).rows[0]!;
+      const pos = (await c.query<{ id: string }>(
+        `insert into positions (strategy_id, account_id, mode, venue, network, market, side, entry_px, size, stop_px, target_px, margin_usd, cost_usd)
+         values ($1,$2,'practice','solana','devnet',$3,'long',$4,$5,$6,$7,$8,$8) returning id`,
+        [x.strategyId ?? null, accountId, a.market, f.usd, f.tokens, stop, target, usd],
+      )).rows[0]!;
+      await chargeOpen(c, { userId: x.userId, costUsd: usd, feeUsd: estFee, positionId: pos.id, orderId: order.id });
+      return { order, pos };
+    });
+    return { ok: true, status: "practice", detail: `practice buy ${f.tokens} tokens for ${sol(lamports)} SOL ($${usd}) at $${f.usd.toPrecision(6)} each`, orderId: order.id, positionId: pos.id };
   }
 
   // live: the server cannot sign. request.ts prepares the swap and the device signs it.
@@ -150,7 +156,7 @@ export async function closeSolPosition(p: any, reason: string): Promise<string> 
     const qd = await sellQuoteUsd(mint, rawOf(size, pool.decimals));
     const px = qd.usd * (1 - slip / 10_000);
     const pnl = pnlUsd("long", entry, px, size);
-    await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1", [p.id, px, pnl]);
+    await closePracticePosition(p, px, pnl, { feeUsd: await practiceFeeUsd("sol_devnet", px * size) });
     return `closed ${short} (${reason}) at $${px.toPrecision(6)}, ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
   }
   // live: only the user's device can sign the sale

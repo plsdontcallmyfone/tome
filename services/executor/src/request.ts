@@ -24,6 +24,7 @@ import { exitPrices, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill, us
 import { assertDevnet, markFor, poolFor, solLiveAccount, solPracticeAccount, solUsd } from "./sol.ts";
 import { KeyError, signRefusal } from "./live-account.ts";
 import { pluginFor, pluginNamed } from "./venues.ts";
+import { practiceFeeUsd } from "./practice-cash.ts";
 import { checkMainnetGate } from "./mainnet.ts";
 import { hlVenue, prepareClose, prepareOpen, submitClose, submitOpen, verifySubmission, SubmitError, type HlVenue, type Prepared, type SignPayload, type SubmitBody } from "./sign.ts";
 
@@ -178,7 +179,9 @@ async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
   const usd = usdOf(a, x.limits);
   const ctx = await market.perp(a.market);
   if (lev > ctx.maxLeverage) throw new Error(`${a.market} allows at most ${ctx.maxLeverage}x`);
-  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: lev });
+  // practice pays the venue's taker fee on the position value from the practice USDC balance
+  const practiceFee = x.mode === "practice" ? await practiceFeeUsd("hl_perp", usd * lev) : null;
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: lev, feeUsd: practiceFee ?? 0 });
   let accountId: string, label: string, network: string, px: number, source: string, szDecimals = ctx.szDecimals, assetIndex: number | undefined, keyAddress: string | null = null;
   let slip: number, estSlip: number | null = null, feeUsd: number | null = null, feeNote: string | null = null;
   if (x.mode === "practice") {
@@ -189,6 +192,8 @@ async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
     source = `Hyperliquid ${market.network} ${market.live ? "live feed" : "snapshot"}`;
     slip = await practiceSlipBps();
     estSlip = slip; // a practice fill applies exactly this
+    feeUsd = practiceFee;
+    feeNote = "Hyperliquid taker fee, paid from practice USDC";
   } else {
     const { net, acct } = await hlLiveAccount(x.userId, (a.network as Network | undefined) ?? null);
     if (net === "mainnet") await checkMainnetGate("hyperliquid", x.userId, usd);
@@ -214,7 +219,7 @@ async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
   const size = perpOrderSize(usd, lev, px, szDecimals);
   const ex = exitPrices(px, a.side, lev, a.stopPct, a.targetPct);
   return {
-    order: { venue: "hyperliquid", network, mode: x.mode, market: a.market, resolved_market: ctx.coin, side: a.side, size_usd: usd, leverage: lev, notional_usd: usd * lev, size, account_id: accountId, account_label: label, key_address: keyAddress, max_slippage_bps: slip, asset_index: assetIndex ?? null, sz_decimals: szDecimals, action: a, limits: x.limits },
+    order: { venue: "hyperliquid", network, mode: x.mode, market: a.market, resolved_market: ctx.coin, side: a.side, size_usd: usd, leverage: lev, notional_usd: usd * lev, size, account_id: accountId, account_label: label, key_address: keyAddress, max_slippage_bps: slip, asset_index: assetIndex ?? null, sz_decimals: szDecimals, max_leverage: ctx.maxLeverage, action: a, limits: x.limits },
     quote: { px, at: new Date().toISOString(), source, est_fee_usd: feeUsd, fee_note: feeNote, est_slippage_bps: estSlip, route: null },
     // on_venue: the stop and target will rest on the exchange with the entry, so they fire with every device off
     exits: { stop_pct: a.stopPct ?? null, target_pct: a.targetPct ?? null, stop_px: ex.stop, target_px: ex.target, on_venue: x.mode === "live" && (ex.stop !== null || ex.target !== null) && (await config<boolean>("hl.tpsl_on_exchange")) === true },
@@ -240,7 +245,7 @@ async function resolveSol(x: RequestInput) {
   if (a.side === "short") throw new Error("Solana is spot only: tome can buy and sell tokens there, not short them");
   try { new PublicKey(a.market); } catch { throw new Error(`${a.market} is not a Solana token address`); }
   const usd = usdOf(a, x.limits);
-  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1 });
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1, feeUsd: x.mode === "practice" ? await practiceFeeUsd("sol_devnet", usd) : 0 });
   const qd = await solBuyQuote(a.market, usd);
   let accountId: string, label: string, slip: number, keyAddress: string | null = null;
   if (x.mode === "practice") {
@@ -459,7 +464,7 @@ export async function approveTrade(id: string, userId: string, deps: TradeDeps =
     let sentAt: number | null = null;
     const r = await execute({
       strategyId: row.strategy_id ?? undefined, userId, mode: o.mode, action: o.action as Action, limits: o.limits as Limits,
-      prepared: { px: fresh, assetIndex: o.asset_index ?? undefined, szDecimals: o.sz_decimals ?? undefined },
+      prepared: { px: fresh, assetIndex: o.asset_index ?? undefined, szDecimals: o.sz_decimals ?? undefined, maxLeverage: o.max_leverage ?? undefined },
       onSend: () => { sentAt ??= performance.now(); },
     });
     const total = Math.round(performance.now() - t0);

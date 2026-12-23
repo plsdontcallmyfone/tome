@@ -12,7 +12,7 @@
 import { StrategyDraft, hasBranches, type Action } from "@tome/core";
 import { q, one } from "@tome/db";
 import { evaluate, readSignal, type Detail, type History, type Reading } from "@tome/signals";
-import { execute, closePosition, closeOrAsk, exitHit, markFor, LimitError, dayPnl, getAccountLimits, killAll, requestTrade, requestClose, strategyHold, runsUsed, expireTrades, cancelRequests, reconcileHl, reconcileHlDue, type KillResult, type ReconcileDeps } from "@tome/executor";
+import { execute, closePosition, closeOrAsk, exitHit, markFor, liquidatePractice, LimitError, dayPnl, getAccountLimits, killAll, requestTrade, requestClose, strategyHold, runsUsed, expireTrades, cancelRequests, reconcileHl, reconcileHlDue, type KillResult, type ReconcileDeps } from "@tome/executor";
 
 export type Notify = (userId: string, event: Record<string, unknown>) => void;
 
@@ -221,6 +221,15 @@ export async function watchPositions(notify: Notify): Promise<void> {
     try {
       // Hyperliquid: the perp's mark. Solana: USD per token if the position were sold into the pool now.
       const mark = await markFor(p);
+      // a practice perp at its liquidation price is liquidated there first, so its loss stays inside the margin
+      if (p.mode === "practice" && p.liq_px !== null) {
+        const liq = await liquidatePractice(p, mark);
+        if (liq) {
+          notify(p.user_id, { type: "exit", strategyId: p.strategy_id, positionId: p.id, reason: "liquidation", detail: liq });
+          await finishIfDone(p.strategy_id);
+          continue;
+        }
+      }
       const hit = exitHit(p.side, mark, p.stop_px === null ? null : Number(p.stop_px), p.target_px === null ? null : Number(p.target_px));
       if (!hit) continue;
       if (p.mode === "live") {
