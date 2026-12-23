@@ -7,7 +7,7 @@
 // come in as `WalletActions`. The step and the answers live in sessionStorage, so signing in through
 // Privy's own window (or a reload) carries on where you were, and the shell keeps showing the last step
 // after sign-in until you pick where to go.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TomeFace } from "@tome/ui-chat";
 import { MIN_PASSWORD_LENGTH, makeMnemonic } from "@tome/vault";
 import "@/app/onboarding.css";
@@ -87,6 +87,44 @@ export function Onboarding({ actions, signedIn, addresses, extensionUrl, onOpenW
   );
 }
 
+type Line = string | { text: string; dim?: boolean };
+const TYPE_MS = 18;        // per character
+const PAUSE = 14;          // characters' worth of pause between lines
+
+/**
+ * tome's lines, written out a character at a time, one line after the other (owner 2026-12-23, after the
+ * reference flow). The whole text is laid out from the start (the rest is transparent), so nothing moves as it
+ * types. A click shows everything at once; with reduced motion it is all there from the start.
+ */
+function Said({ lines }: { lines: Line[] }) {
+  const items = lines.map((l) => (typeof l === "string" ? { text: l, dim: false } : { text: l.text, dim: !!l.dim }));
+  const key = items.map((l) => l.text).join("\n");
+  const total = items.reduce((n, l) => n + l.text.length + PAUSE, 0);
+  const [n, setN] = useState(0);
+  const at = useRef(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { at.current = total; setN(total); return; }
+    at.current = 0;
+    setN(0);
+    const id = window.setInterval(() => { at.current = Math.min(total, at.current + 1); setN(at.current); if (at.current >= total) window.clearInterval(id); }, TYPE_MS);
+    return () => window.clearInterval(id);
+  }, [key]);
+  let left = n;
+  return (
+    <div className="ob-said" onClick={() => { at.current = total; setN(total); }}>
+      {items.map((l, k) => {
+        const shown = Math.max(0, Math.min(l.text.length, left));
+        left -= l.text.length + PAUSE;
+        return (
+          <p key={k} className={l.dim ? "ob-say ob-say--dim" : "ob-say"} aria-label={l.text}>
+            <span aria-hidden>{l.text.slice(0, shown)}</span><span aria-hidden className="ob-ghost">{l.text.slice(shown)}</span>
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 function Page({ children, foot, onBack }: { children: React.ReactNode; foot: React.ReactNode; onBack?: () => void }) {
   return (
     <div className="ob-page">
@@ -106,9 +144,7 @@ function Hello({ onNext, onLogIn }: { onNext: () => void; onLogIn: () => void })
       <button className="ob-go" onClick={onNext} autoFocus>Get started <Arrow /></button>
       <p className="ob-alt">Already signed up? <button type="button" onClick={onLogIn}>Log in</button></p>
     </>}>
-      <p className="ob-say">Hi, I&rsquo;m tome.</p>
-      <p className="ob-say">Tell me the trade you want and I&rsquo;ll plan it, show you the cost and ask before every order.</p>
-      <p className="ob-say">Three quick steps and you&rsquo;re in.</p>
+      <Said lines={["Hi, I’m tome.", "Tell me the trade you want and I’ll plan it, show you the cost and ask before every order.", "Three quick steps and you’re in."]} />
     </Page>
   );
 }
@@ -121,7 +157,7 @@ function About({ draft, onBack, onNext }: { draft: Draft; onBack: () => void; on
   return (
     <form className="ob-form" onSubmit={(ev) => { ev.preventDefault(); if (ok) onNext(n, e); }}>
       <Page onBack={onBack} foot={<button className="ob-go" disabled={!ok}>Continue <Arrow /></button>}>
-        <p className="ob-say">What should I call you?</p>
+        <Said lines={["What should I call you?"]} />
         <label className="ob-field"><span>Name</span><input value={name} onChange={(x) => setName(x.target.value)} autoFocus autoComplete="given-name" maxLength={40} /></label>
         <label className="ob-field"><span>Email <em>optional</em></span><input type="email" value={email} onChange={(x) => setEmail(x.target.value)} autoComplete="email" inputMode="email" /></label>
         <p className="ob-note">With an email you can sign back in on any device. Without one, this browser is your way in.</p>
@@ -150,7 +186,7 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
     const words = phrase.split(" ");
     return (
       <Page onBack={() => setPhase("pick")} foot={<button className="ob-go" disabled={!saved} onClick={() => setPhase("password")}>Continue <Arrow /></button>}>
-        <p className="ob-say">Your recovery phrase.</p>
+        <Said lines={["Your recovery phrase."]} />
         <p className="ob-note">Write these 12 words down in order and keep them somewhere safe. They are the only way to get your wallets back, and tome never sees them.</p>
         <ol className="ob-words">{words.map((w, i) => <li key={i}><span>{i + 1}</span>{w}</li>)}</ol>
         <div className="ob-row">
@@ -165,7 +201,7 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
     return (
       <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) void run(async () => { if ((await actions.fromPhrase(phrase, password, draft.email)) === "code") setPhase("code"); }); }}>
         <Page onBack={() => setPhase("phrase")} foot={<>{err ? <p className="ob-err" role="alert">{err}</p> : null}<button className="ob-go" disabled={!ok || busy}>{busy ? "Setting up your accounts…" : <>Create my accounts <Arrow /></>}</button></>}>
-          <p className="ob-say">Now a password for this browser.</p>
+          <Said lines={["Now a password for this browser."]} />
           <p className="ob-note">It unlocks your wallets here so you can approve trades. Forget it and your recovery phrase brings everything back.</p>
           <label className="ob-field"><span>Password <em>at least {MIN_PASSWORD_LENGTH} characters</em></span><input type="password" value={password} onChange={(x) => setPassword(x.target.value)} autoFocus autoComplete="new-password" /></label>
         </Page>
@@ -177,7 +213,7 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
     return (
       <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok && actions.verify) void run(() => actions.verify!(code.trim())); }}>
         <Page foot={<>{err ? <p className="ob-err" role="alert">{err}</p> : null}<button className="ob-go" disabled={!ok || busy}>{busy ? "Checking…" : <>Continue <Arrow /></>}</button></>}>
-          <p className="ob-say">I sent a code to {draft.email}.</p>
+          <Said lines={[`I sent a code to ${draft.email}.`]} />
           <label className="ob-field"><span>Code</span><input value={code} onChange={(x) => setCode(x.target.value.replace(/\D/g, "").slice(0, 6))} autoFocus inputMode="numeric" autoComplete="one-time-code" /></label>
         </Page>
       </form>
@@ -185,8 +221,7 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
   }
   return (
     <Page onBack={onBack} foot={err ? <p className="ob-err" role="alert">{err}</p> : <p className="ob-note ob-note--center">Your keys stay yours. tome asks before every trade.</p>}>
-      <p className="ob-say">Nice to meet you, {draft.name}. Now your wallets.</p>
-      <p className="ob-say ob-say--dim">Use one you already have, or I&rsquo;ll make new ones you can trade with right away.</p>
+      <Said lines={[`Nice to meet you, ${draft.name}. Now your wallets.`, { text: "Use one you already have, or I’ll make new ones you can trade with right away.", dim: true }]} />
       <div className="ob-choices">
         <button type="button" className="ob-choice" disabled={!actions.connect || busy} onClick={() => actions.connect && void run(actions.connect, "No wallet connected. Try again or let tome make one.")}>
           <strong>Connect a wallet</strong>
@@ -226,7 +261,7 @@ function LogIn({ actions, onSignUp, start }: { actions: WalletActions; onSignUp:
     return (
       <form className="ob-form" onSubmit={submit(ok, async () => actions.devLogIn!(name.trim().toLowerCase()))}>
         <Page onBack={back} foot={foot(go("Log in", ok))}>
-          <p className="ob-say">Welcome back.</p>
+          <Said lines={["Welcome back."]} />
           <label className="ob-field"><span>Name <em>local test mode</em></span><input value={name} onChange={(x) => setName(x.target.value)} autoFocus autoComplete="username" /></label>
         </Page>
       </form>
@@ -238,7 +273,7 @@ function LogIn({ actions, onSignUp, start }: { actions: WalletActions; onSignUp:
     return (
       <form className="ob-form" onSubmit={submit(ok, () => actions.fromPhrase(phrase, password, ""))}>
         <Page onBack={back} foot={foot(go("Log in", ok, "Restoring your accounts…"))}>
-          <p className="ob-say">Enter your recovery phrase.</p>
+          <Said lines={["Enter your recovery phrase."]} />
           <label className="ob-field"><span>Recovery phrase <em>12 or 24 words</em></span><textarea className="ob-area" value={phrase} onChange={(x) => setPhrase(x.target.value)} autoFocus rows={3} autoComplete="off" spellCheck={false} /></label>
           <label className="ob-field"><span>Password for this browser <em>at least {MIN_PASSWORD_LENGTH} characters</em></span><input type="password" value={password} onChange={(x) => setPassword(x.target.value)} autoComplete="current-password" /></label>
         </Page>
@@ -250,7 +285,7 @@ function LogIn({ actions, onSignUp, start }: { actions: WalletActions; onSignUp:
     return (
       <form className="ob-form" onSubmit={submit(ok, () => actions.verify!(code.trim()))}>
         <Page onBack={() => setPhase("email")} foot={foot(go("Log in", ok, "Checking…"))}>
-          <p className="ob-say">I sent a code to {email}.</p>
+          <Said lines={[`I sent a code to ${email}.`]} />
           <label className="ob-field"><span>Code</span><input value={code} onChange={(x) => setCode(x.target.value.replace(/\D/g, "").slice(0, 6))} autoFocus inputMode="numeric" autoComplete="one-time-code" /></label>
         </Page>
       </form>
@@ -261,7 +296,7 @@ function LogIn({ actions, onSignUp, start }: { actions: WalletActions; onSignUp:
     return (
       <form className="ob-form" onSubmit={submit(ok, async () => { await actions.sendCode!(email.trim()); setCode(""); setPhase("code"); })}>
         <Page onBack={back} foot={foot(go("Send me a code", ok, "Sending…"))}>
-          <p className="ob-say">Welcome back. What&rsquo;s your email?</p>
+          <Said lines={["Welcome back. What’s your email?"]} />
           <label className="ob-field"><span>Email</span><input type="email" value={email} onChange={(x) => setEmail(x.target.value)} autoFocus autoComplete="email" inputMode="email" /></label>
         </Page>
       </form>
@@ -270,8 +305,7 @@ function LogIn({ actions, onSignUp, start }: { actions: WalletActions; onSignUp:
   const choice = (label: string, onClick: () => void) => <button type="button" className="ob-choice ob-choice--row" disabled={busy} onClick={onClick}><strong>{label}</strong></button>;
   return (
     <Page onBack={onSignUp} foot={foot()}>
-      <p className="ob-say">Welcome back.</p>
-      <p className="ob-say ob-say--dim">Log in the way you signed up.</p>
+      <Said lines={["Welcome back.", { text: "Log in the way you signed up.", dim: true }]} />
       <div className="ob-choices">
         {actions.sendCode ? choice("Continue with email", () => setPhase("email")) : null}
         {actions.connect ? choice("Connect a wallet", () => void run(actions.connect!)) : null}
@@ -297,7 +331,7 @@ function Where({ name, extensionUrl, onOpenWeb }: { name: string; addresses: Add
     <div className="ob-page">
       <div className="ob-body">
         <TomeFace size={64} zoom={3.4} className="ob-face" />
-        <p className="ob-say">You&rsquo;re in{name ? `, ${name}` : ""}. Where do you want to use tome?</p>
+        <Said lines={[`You’re in${name ? `, ${name}` : ""}. Where do you want to use tome?`]} />
         <div className="ob-apps">
           {extensionUrl
             ? <a className="ob-app" href={extensionUrl} target="_blank" rel="noreferrer">{chrome}</a>
