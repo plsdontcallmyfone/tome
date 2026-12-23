@@ -4,6 +4,8 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
 import { VaultError } from './errors';
+import { isMnemonic } from './mnemonic';
+import { importPhrase } from './phrase-import';
 import { useVault } from './react';
 import type { Vault, VaultStatus } from './vault';
 
@@ -139,6 +141,54 @@ function Forget({ onForget, disabled }: { onForget(): void; disabled: boolean })
     <button className="btn small" onClick={() => setSure(true)}>
       Forget
     </button>
+  );
+}
+
+/** The recovery phrase from sign-up (or any 12 or 24 words): adds its EVM and Solana keys for every venue. */
+function FromPhrase({ busy, onPhrase }: { busy: boolean; onPhrase(phrase: string): void }) {
+  const [open, setOpen] = useState(false);
+  const [phrase, setPhrase] = useState('');
+  if (!open)
+    return (
+      <button className="btn" onClick={() => setOpen(true)}>
+        Add from a recovery phrase
+      </button>
+    );
+  const ready = isMnemonic(phrase);
+  return (
+    <form
+      className="set-form"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        if (!ready) return;
+        onPhrase(phrase);
+        setPhrase('');
+        setOpen(false);
+      }}
+    >
+      <textarea
+        className="input"
+        aria-label="Recovery phrase"
+        placeholder="Your 12 or 24 words"
+        rows={3}
+        value={phrase}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={e => setPhrase(e.target.value)}
+      />
+      <p className="muted small" style={{ margin: 0 }}>
+        Adds the phrase&apos;s keys for Hyperliquid, Solana, Sepolia and Base Sepolia (testnets) and connects them to tome.
+        The words are not kept.
+      </p>
+      <div className="row">
+        <button className="btn primary" disabled={!ready || busy}>
+          Add keys
+        </button>
+        <button type="button" className="btn" onClick={() => { setPhrase(''); setOpen(false); }}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -433,6 +483,24 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
             No keys yet. The safest one to add is a Hyperliquid API key (on Hyperliquid: More, then
             API): it can trade but cannot withdraw.
           </div>
+        )}
+
+        {st.unlocked && (
+          <FromPhrase
+            busy={busy}
+            onPhrase={phrase =>
+              run(async () => {
+                const { ids } = await importPhrase(vault, phrase);
+                const have = await registered();
+                const done = (id: string) => {
+                  const k = st.keys.find(x => x.id === id);
+                  return !!k && have.some(r => r.address.toLowerCase() === k.address.toLowerCase() && r.network === k.network);
+                };
+                for (const id of ids) if (!done(id)) await register(id).catch(() => {});
+                reload();
+              })
+            }
+          />
         )}
 
         {st.unlocked && (

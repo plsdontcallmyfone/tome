@@ -13,6 +13,7 @@ export {
   type HlValue,
   type HlSignature,
 } from "./hl-sign";
-export { makeMnemonic, isMnemonic, deriveKeys, signTextWithPhrase, type DerivedKeys } from "./mnemonic";
+export { makeMnemonic, isMnemonic, deriveKeys, signTextWithPhrase, PHRASE_VENUES, type DerivedKeys } from "./mnemonic";
+export { importPhrase } from "./phrase-import";
 export { parseSolanaTx, solanaAddress, type ParsedSolanaTx } from "./solana";
 export { EVM_NETWORKS, EVM_CHAIN_IDS, checkEvmTx, evmNetworkOfKey, type EvmTxFields, type EvmNetwork } from "./evm";

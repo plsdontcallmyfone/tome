@@ -7,30 +7,19 @@
 //   keepPhraseKeys   derive, open or create the vault, import one key per venue (no network calls)
 //   registerPending  after sign-in: prove each new key to tome (signed challenge) and switch it on
 // The phrase itself is never stored, sent or logged; only the vault holds the derived secrets, encrypted.
-import { deriveKeys, VaultError, type KeyKind } from "@tome/vault";
+import { importPhrase } from "@tome/vault";
 import { register, registered, vault } from "@/lib/vault";
 
-/** One key per venue tome trades on (testnets; mainnet stays behind its own switches and caps). */
-const VENUES: { kind: KeyKind; network: string; label: string; chain: "evm" | "sol" }[] = [
-  { kind: "evm_pk", network: "hyperliquid:testnet", label: "Hyperliquid", chain: "evm" },
-  { kind: "evm_pk", network: "evm:sepolia", label: "Sepolia", chain: "evm" },
-  { kind: "evm_pk", network: "evm:base-sepolia", label: "Base Sepolia", chain: "evm" },
-  { kind: "sol_pk", network: "solana:devnet", label: "Solana", chain: "sol" },
-];
 const PENDING = "tome-register-pending";
 
 /** Put the phrase's keys in this browser's vault, locked by `password`. Returns the EVM and Solana addresses. */
 export async function keepPhraseKeys(phrase: string, password: string): Promise<{ evm: string; sol: string }> {
-  const keys = deriveKeys(phrase);
   const st = await vault.status();
   if (!st.exists) await vault.create(password);
   else if (!st.unlocked) await vault.unlock(password);
-  for (const v of VENUES) {
-    try { await vault.importKey({ kind: v.kind, label: v.label, network: v.network, secret: keys[v.chain].secret }); }
-    catch (e) { if (!(e instanceof VaultError && e.code === "duplicate")) throw e; }
-  }
-  try { sessionStorage.setItem(PENDING, JSON.stringify([keys.evm.address.toLowerCase(), keys.sol.address])); } catch {}
-  return { evm: keys.evm.address, sol: keys.sol.address };
+  const { evm, sol } = await importPhrase(vault, phrase);
+  try { sessionStorage.setItem(PENDING, JSON.stringify([evm.toLowerCase(), sol])); } catch {}
+  return { evm, sol };
 }
 
 /** Signed in now: register every phrase key tome does not know yet and switch it on. Safe to call repeatedly. */

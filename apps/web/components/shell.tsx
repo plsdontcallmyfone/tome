@@ -112,8 +112,9 @@ function Side({ who, onSignOut }: { who: string; onSignOut: () => void }) {
   );
 }
 
-/** In the sign-up flow past the "about you" step: the gate keeps showing the flow until a place is picked. */
-const inFlow = () => (readDraft()?.step ?? 0) >= 2;
+/** In the sign-up flow past the "about you" step: the gate keeps showing the flow until a place is picked.
+ *  Not on /connect: someone who came from the extension's Connect goes straight to approving it once signed in. */
+const inFlow = () => (readDraft()?.step ?? 0) >= 2 && !(typeof location !== "undefined" && location.pathname === "/connect");
 
 /** Local test mode's user name from the name given at sign-up (dev sign-in wants 2 to 24 of a-z, 0-9, _). */
 const devName = (name: string) => {
@@ -133,6 +134,7 @@ function DevGate({ children, extensionUrl }: { children: (who: string, out: () =
     const n = readDraft()?.name;
     if (n) api("/api/me/profile", { body: { name: n } }).catch(() => {});
     registerPending().catch(() => {});
+    if (location.pathname === "/connect") clearDraft();
   }, [who]);
   if (!ready) return null;
   if (!who && legacy) {
@@ -185,6 +187,7 @@ function PrivyGate({ children, extensionUrl }: { children: (who: string, out: ()
     const n = readDraft()?.name;
     if (n && !named.current) { named.current = true; api("/api/me/profile", { body: { name: n } }).catch(() => { named.current = false; }); }
     registerPending().catch(() => {});
+    if (location.pathname === "/connect") clearDraft();
   }, [authenticated, user]);
   if (!ready) return null;
   if (!authenticated || inFlow()) {

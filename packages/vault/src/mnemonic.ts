@@ -75,3 +75,11 @@ export async function signTextWithPhrase(phrase: string, text: string): Promise<
   const acct = mnemonicToAccount(normalize(phrase), { path: "m/44'/60'/0'/0/0" });
   return { address: acct.address, signature: await acct.signMessage({ message: text }) };
 }
+
+/** One key per venue tome trades on from a phrase (testnets; mainnet stays behind its own switches and caps). */
+export const PHRASE_VENUES = [
+  { kind: "evm_pk", network: "hyperliquid:testnet", label: "Hyperliquid", chain: "evm" },
+  { kind: "evm_pk", network: "evm:sepolia", label: "Sepolia", chain: "evm" },
+  { kind: "evm_pk", network: "evm:base-sepolia", label: "Base Sepolia", chain: "evm" },
+  { kind: "sol_pk", network: "solana:devnet", label: "Solana", chain: "sol" },
+] as const;
