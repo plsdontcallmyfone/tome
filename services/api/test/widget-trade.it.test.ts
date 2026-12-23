@@ -81,11 +81,14 @@ test("ticket-info: slippage from config, the user's own leverage rule and accoun
   expect(r.json).toEqual({
     slippageBps: { practice: Number(await config("hl.practice_slippage_bps")), live: Number(await config("hl.max_slippage_bps")) },
     userMaxLeverage: null,
-    maxPerTradeUsd: (await config<number | null>("limits.account_max_exposure_usd")) ?? null,
+    maxExposureUsd: (await config<number | null>("limits.account_max_exposure_usd")) ?? null,
+    cashUsd: expect.any(Number),
+    equityUsd: expect.any(Number),
+    practiceFeeBps: Number(await config("fees.practice_hl_taker_bps")),
   });
   await q("insert into user_rules (user_id, rules) values ($1,$2) on conflict (user_id) do update set rules = excluded.rules", [otherId, JSON.stringify({ maxLeverage: 4 })]);
   expect((await call(OTHER, "POST", "/api/limits", { maxExposureUsd: 250 })).status).toBe(200);
-  expect((await call(OTHER, "GET", "/api/trades/ticket-info")).json).toMatchObject({ userMaxLeverage: 4, maxPerTradeUsd: 250 });
+  expect((await call(OTHER, "GET", "/api/trades/ticket-info")).json).toMatchObject({ userMaxLeverage: 4, maxExposureUsd: 250 });
   expect((await call(null, "GET", "/api/trades/ticket-info")).status).toBe(401);
 }, 30_000);
 

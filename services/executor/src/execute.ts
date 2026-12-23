@@ -15,6 +15,7 @@ import { exitPrices, perpOrderSize, pnlUsd, usdOf } from "./sizing.ts";
 import { closeSolPosition, executeSol } from "./sol.ts";
 import { guardOpenOrKill } from "./guard.ts";
 import { NEEDS_DEVICE, keyState, liveAccount, noKeyMessage } from "./live-account.ts";
+import { chargeOpen, closePracticePosition, inTx, liquidationPrice, maintenanceRate, practiceFeeUsd } from "./practice-cash.ts";
 
 export interface ExecInput {
   /** absent for a one-off trade asked for in chat */
@@ -24,7 +25,7 @@ export interface ExecInput {
   action: Action;
   limits: Limits;
   /** resolved when the trade request was made (request.ts), so approve does no slow lookups */
-  prepared?: { px?: number; assetIndex?: number; szDecimals?: number };
+  prepared?: { px?: number; assetIndex?: number; szDecimals?: number; maxLeverage?: number };
   /** called at the moment the order leaves (live: just before the POST; practice: just before the fill is written) */
   onSend?: () => void;
 }
@@ -101,25 +102,35 @@ export async function execute(x: ExecInput): Promise<ExecResult> {
   if (ctx && lev > ctx.maxLeverage) throw new Error(`${a.market} allows at most ${ctx.maxLeverage}x`);
   const isBuy = a.side === "long";
   // strategy budget, daily loss and expiry, then the user's account limits (guard.ts)
-  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: lev });
+  // practice: the open is paid from the practice USDC balance, margin plus the taker fee on the position value
+  const estFee = x.mode === "practice" ? await practiceFeeUsd("hl_perp", usd * lev) : 0;
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: lev, feeUsd: estFee });
 
   if (x.mode === "practice") {
     const px = (pre?.px ?? ctx!.mid ?? ctx!.mark) * (1 + ((isBuy ? 1 : -1) * (await practiceSlipBps())) / 10_000);
     const sz = perpOrderSize(usd, lev, px, pre?.szDecimals ?? ctx!.szDecimals);
     const { stop, target } = exitPrices(px, a.side!, lev, a.stopPct, a.targetPct);
+    const maxLev = ctx?.maxLeverage ?? x.prepared?.maxLeverage ?? (await market.perp(a.market)).maxLeverage;
+    const liq = liquidationPrice(a.side!, px, sz, usd, await maintenanceRate(maxLev));
+    const fee = await practiceFeeUsd("hl_perp", px * sz);
     const accountId = await practiceAccount(x.userId);
     x.onSend?.();
-    const order = await one<{ id: string }>(
-      `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
-       values ($1,$2,'practice','hyperliquid',$3,$4,$5,$6,$7,'practice',$8,$9) returning id`,
-      [x.strategyId ?? null, accountId, a.market, a.side, usd, lev, JSON.stringify({ action: a, priceSource: market.network }), px, sz],
-    );
-    const pos = await one<{ id: string }>(
-      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
-       values ($1,$2,'practice','hyperliquid',$3,$4,$5,$6,$7,$8,$9) returning id`,
-      [x.strategyId ?? null, accountId, a.market, a.side, px, sz, stop, target, usd],
-    );
-    return { ok: true, status: "practice", detail: `practice ${a.side} ${sz} ${a.market} at ${px.toFixed(4)} (${lev}x, $${usd})`, orderId: order!.id, positionId: pos!.id };
+    const { order, pos } = await inTx(async (c) => {
+      const order = (await c.query<{ id: string }>(
+        `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
+         values ($1,$2,'practice','hyperliquid',$3,$4,$5,$6,$7,'practice',$8,$9) returning id`,
+        [x.strategyId ?? null, accountId, a.market, a.side, usd, lev, JSON.stringify({ action: a, priceSource: market.network, feeUsd: fee }), px, sz],
+      )).rows[0]!;
+      // network: the practice account's (testnet); prices come from market.network, recorded on the order
+      const pos = (await c.query<{ id: string }>(
+        `insert into positions (strategy_id, account_id, mode, venue, network, market, side, entry_px, size, stop_px, target_px, margin_usd, cost_usd, liq_px)
+         values ($1,$2,'practice','hyperliquid','testnet',$3,$4,$5,$6,$7,$8,$9,$9,$10) returning id`,
+        [x.strategyId ?? null, accountId, a.market, a.side, px, sz, stop, target, usd, liq],
+      )).rows[0]!;
+      await chargeOpen(c, { userId: x.userId, costUsd: usd, feeUsd: fee, positionId: pos.id, orderId: order.id });
+      return { order, pos };
+    });
+    return { ok: true, status: "practice", detail: `practice ${a.side} ${sz} ${a.market} at ${px.toFixed(4)} (${lev}x, $${usd}, fee $${fee.toFixed(2)})`, orderId: order.id, positionId: pos.id };
   }
 
   // live: the server cannot sign. request.ts prepares the order and the device signs it.
@@ -154,11 +165,27 @@ export async function closePosition(p: any, reason: string): Promise<string> {
     const ctx = await market.perp(p.market);
     const px = (ctx.mid ?? ctx.mark) * (1 + ((isLong ? -1 : 1) * (await practiceSlipBps())) / 10_000);
     const pnl = pnlUsd(p.side, Number(p.entry_px), px, Number(p.size));
-    await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1", [p.id, px, pnl]);
+    await closePracticePosition(p, px, pnl, { feeUsd: await practiceFeeUsd("hl_perp", px * Number(p.size)) });
     return `closed ${p.market} (${reason}) at ${px.toFixed(4)}, ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
   }
   // live: only the user's device can sign the close
   return `close ${p.market} not possible: ${NEEDS_DEVICE}`;
+}
+
+/**
+ * A practice perp whose mark reached its liquidation price (positions.liq_px): closed at that price, as
+ * Hyperliquid would, so the loss stays inside the margin. What is left of the margin, less the taker fee, comes
+ * back as a 'liquidation' ledger row. Returns null when nothing was liquidated.
+ */
+export async function liquidatePractice(p: any, mark: number): Promise<string | null> {
+  if (p.mode !== "practice" || p.venue !== "hyperliquid" || p.liq_px === null || p.liq_px === undefined) return null;
+  if (pluginFor({ venue: p.venue, network: p.network ?? null, market: p.market })) return null;
+  const liq = Number(p.liq_px);
+  if (!(p.side === "long" ? mark <= liq : mark >= liq)) return null;
+  const pnl = pnlUsd(p.side, Number(p.entry_px), liq, Number(p.size));
+  const done = await closePracticePosition(p, liq, pnl, { kind: "liquidation", feeUsd: await practiceFeeUsd("hl_perp", liq * Number(p.size)) });
+  if (!done) return null;
+  return `liquidated ${p.market} at ${+liq.toPrecision(7)} (mark ${+mark.toPrecision(7)}), -$${Math.abs(pnl).toFixed(2)}`;
 }
 
 /**
