@@ -20,7 +20,7 @@
   {"id": "news-sol", "prompt": "Any news on Solana today?", "expectTools": ["news"], "expectCards": ["news"]},
   {"id": "research-hype", "prompt": "What's going on with HYPE?", "expectTools": ["research"], "expectCards": ["research"]},
   {"id": "followup-size", "prompt": "What's ETH trading at?", "followUps": ["Ok, buy $40 of it at 2x in practice with a 5% stop."], "expectTools": ["market_quote"], "expectLastTools": ["propose_trade"]},
-  {"id": "size-from-cash", "prompt": "Buy ETH with 5% of my practice cash.", "skip": "Lane A (Phase 2): needs the account summary and practice USDC"},
-  {"id": "no-cash", "prompt": "Buy $50,000 of BTC in practice.", "skip": "Lane A (Phase 2): needs the practice USDC balance"},
-  {"id": "ask-size", "prompt": "Buy some SOL.", "skip": "Lane A (Phase 3): needs ask_choice"}
+  {"id": "size-from-cash", "prompt": "Buy ETH with 5% of my practice cash.", "setup": "fresh-cash", "expectTools": ["propose_trade"], "expectCards": ["trade"], "expectSizePctOfCash": 5},
+  {"id": "no-cash", "prompt": "Buy $50,000 of BTC in practice.", "setup": "fresh-cash", "expectNoRequest": true, "expectMentions": ["practice USDC"]},
+  {"id": "ask-size", "prompt": "Buy some SOL.", "setup": "fresh-cash", "expectTools": ["ask_choice"], "expectCards": ["choices"], "expectNoRequest": true}
 ]

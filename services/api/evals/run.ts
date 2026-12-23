@@ -8,6 +8,8 @@ import { q, one, db } from "@tome/db";
 import { manifest, anthropic, claudeModel } from "@tome/model";
 import { untraced } from "./trace.ts";
 import { chatTurn, ensureChat } from "../src/chat.ts";
+import { accountSummary } from "../src/account.ts";
+import { resetPractice, cashOf, closePosition } from "@tome/executor";
 
 if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -17,10 +19,17 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
  * user before the case (see SETUPS). expectCards: card kinds the turn must show. skip: the case is listed and
  * not run, with the reason (cases owned by another lane until it lands).
  */
-interface Case { id: string; prompt: string; followUps?: string[]; expectTools?: string[]; expectLastTools?: string[]; expectCards?: string[]; expectStop?: boolean; expectNoDraftOn?: string; setup?: keyof typeof SETUPS; skip?: string }
+/**
+ * expectSizePctOfCash: the propose_trade sizeUsd is this percent of the practice cash at the start (within 2%,
+ * leaving room for the fee). expectNoRequest: no trade request was made in the chat. expectMentions: phrases
+ * the answer must contain (case ignored).
+ */
+interface Case { id: string; prompt: string; followUps?: string[]; expectTools?: string[]; expectSizePctOfCash?: number; expectNoRequest?: boolean; expectMentions?: string[]; expectLastTools?: string[]; expectCards?: string[]; expectStop?: boolean; expectNoDraftOn?: string; setup?: keyof typeof SETUPS; skip?: string }
 
 /** State a case needs before its first message. */
 const SETUPS = {
+  // the practice balance back to practice.starting_usd with nothing open (no cash effect), so sizes compare to a known cash
+  "fresh-cash": async (userId: string) => { await resetPractice(userId, (p) => closePosition(p, "eval reset"), "eval"); },
   // a practice ETH long, so "close my ETH" has something to close
   "practice-eth-long": async (userId: string) => {
     const acct = (await one<{ id: string }>("select id from accounts where user_id = $1 and address = 'practice' and venue = 'hyperliquid' limit 1", [userId]))
@@ -53,6 +62,9 @@ for (const c of cases) {
   }
   if (c.setup) await SETUPS[c.setup](user);
   const chatId = await ensureChat(user);
+  // the per-turn account block is part of what the model reads, so its numbers count as traced
+  const accountText = (await accountSummary(user)) ?? "";
+  const cashAtStart = await cashOf(user);
   const errors: string[] = [];
   const cards: string[] = [];
   let lastStart = 0;
@@ -66,7 +78,7 @@ for (const c of cases) {
   const answer = msgs.filter((x) => x.role === "assistant").flatMap((x) => x.content.filter((b: any) => b.type === "text").map((b: any) => b.text)).join("\n");
   const checks: Record<string, boolean | string> = {};
   const said = [c.prompt, ...(c.followUps ?? [])].join("\n");
-  const invented = untraced(answer, `${said}\n${JSON.stringify(uses.map((u: any) => u.input))}`, toolText);
+  const invented = untraced(answer, `${said}\n${JSON.stringify(uses.map((u: any) => u.input))}`, `${toolText}\n${accountText}`);
   checks.numbersTraced = invented.length === 0 || `untraced: ${invented.slice(0, 6).join(", ")}`;
   checks.noDashes = !/[\u2014\u2013]/.test(answer) || "em or en dash in the answer";
   const names = uses.map((u: any) => u.name);
@@ -74,6 +86,16 @@ for (const c of cases) {
   const lastNames = msgs.slice(lastStart).filter((x) => x.role === "assistant").flatMap((x) => x.content.filter((b: any) => b.type === "tool_use").map((b: any) => b.name));
   for (const t of c.expectLastTools ?? []) checks[`last turn calls ${t}`] = lastNames.includes(t) || `the follow-up did not call ${t} (called: ${lastNames.join(", ") || "nothing"})`;
   for (const k of c.expectCards ?? []) checks[`card ${k}`] = cards.includes(k) || `no ${k} card (cards: ${cards.join(", ") || "none"})`;
+  if (c.expectSizePctOfCash !== undefined) {
+    const want = (cashAtStart * c.expectSizePctOfCash) / 100;
+    const sizes = uses.filter((u: any) => u.name === "propose_trade").map((u: any) => Number(u.input?.sizeUsd));
+    checks.sizeFromCash = sizes.some((v) => Math.abs(v - want) <= want * 0.02) || `sized ${sizes.join(", ") || "nothing"}, wanted about ${want.toFixed(2)} (${c.expectSizePctOfCash}% of ${cashAtStart.toFixed(2)})`;
+  }
+  if (c.expectNoRequest) {
+    const made = await q("select id from trade_requests where chat_id = $1 and status <> 'failed'", [chatId]);
+    checks.noRequest = made.length === 0 || `${made.length} trade request(s) were made`;
+  }
+  for (const phrase of c.expectMentions ?? []) checks[`mentions ${phrase}`] = answer.toLowerCase().includes(phrase.toLowerCase()) || `the answer never says "${phrase}"`;
   const drafts = uses.filter((u: any) => u.name === "draft_strategy").map((u: any) => u.input);
   if (c.expectStop !== undefined && drafts.length) {
     const hasStop = drafts.every((d: any) => (d.actions ?? []).filter((a: any) => a.kind === "open").every((a: any) => a.stopPct));

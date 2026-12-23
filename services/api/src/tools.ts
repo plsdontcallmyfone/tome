@@ -9,11 +9,12 @@ import { market, readSignal } from "@tome/signals";
 import { manifest } from "@tome/model";
 import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
 import { myTrading, flagsFor, proposeRules, SetRulesInput, researchTicker } from "@tome/coach-service";
-import { requestTrade, requestClose, LimitError, findOutcomes } from "@tome/executor";
+import { requestTrade, requestClose, LimitError, findOutcomes, PracticeCashError, cashOf, usd6 } from "@tome/executor";
 import type { Action, Limits } from "@tome/core";
 import { checkDraft, saveRevision, StrategyEditError } from "./strategy-routes.ts";
 import { closeOwnPosition } from "./trade-routes.ts";
 import { q } from "@tome/db";
+import { accountSnapshot } from "./account.ts";
 
 /** Where a trade request made from chat is announced (the server sets its notifier; tests may leave it unset). */
 let toolNotify: ((userId: string, event: Record<string, unknown>) => void) | undefined;
@@ -59,7 +60,7 @@ const TradeInput = z.object({
   network: z.string().optional().describe("Solana: mainnet (real money, small capped swaps through Jupiter) or devnet (the test pool); EVM: sepolia or base-sepolia. Hyperliquid prediction markets: mainnet only for a market find_outcomes found on mainnet, else leave out (testnet). Leave out for Hyperliquid perps"),
   pay: z.enum(["SOL", "USDC"]).optional().describe("Solana mainnet buys only: spend SOL (default) or USDC"),
   side: z.enum(["long", "short"]).describe("perps only; spot buys and prediction market buys use long"),
-  sizeUsd: z.number().positive().describe("margin in USD; the position is this times leverage"),
+  sizeUsd: z.number().positive().describe("dollars the user puts in: margin for a perp (the position is this times leverage), the spend for a buy. In practice this plus the fee is paid from the practice USDC cash and must fit it"),
   leverage: z.number().positive().max(1000).optional().describe("Hyperliquid only, default 1"),
   stopPct: z.number().positive().max(100).optional().describe("loss on the position (margin) that closes it; pre-approved with the trade"),
   targetPct: z.number().positive().optional().describe("gain on the position that closes it; pre-approved with the trade"),
@@ -77,6 +78,12 @@ const CloseInput = z.object({
   market: z.string().min(1).max(80).describe("the market of the open position to close, as the user's positions show it (ETH, xyz:NVDA, a token mint, outcome:<id>:yes)"),
   side: z.enum(["long", "short"]).optional().describe("only when the user holds both sides of the same market"),
   mode: z.enum(["practice", "live"]).optional().describe("only when the user holds the market in both modes"),
+});
+
+const ChoiceInput = z.object({
+  question: z.string().min(3).max(200).describe("one short question, e.g. 'How much SOL do you want to buy?'"),
+  options: z.array(z.string().min(1).max(60)).min(2).max(5).describe("2 to 5 short answers the user can tap, each a complete reply in their words, e.g. '$100', '$500', '5% of my cash ($500)'"),
+  allowCustom: z.boolean().optional().describe("true when the user may type an answer that is not in the list"),
 });
 
 // the whole new draft, not a patch: the saved revision is exactly what the user then reads
@@ -163,6 +170,16 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
       "Ask the user to approve one trade now, on any venue (not a strategy with triggers). This is the way to trade from chat; quick_trade only shows a blank ticket. Nothing is placed by this call: the user sees a card with the order, the price, the stop and target and your plan, and presses Approve or Reject. On approve tome places it at once with no further thinking. The request expires if unanswered. Call it once, after you have decided; your turn ends when it returns.",
     input_schema: schema(TradeInput),
     eager_input_streaming: true,
+  },
+  {
+    name: "my_account",
+    description: "The user's account right now: practice USDC (cash, in positions, equity), open positions with size and P&L, trades waiting for their answer, trading keys switched on and whether live trading is possible. Shows an account card. Use when they ask about their balance, cash, positions or what is waiting, or before sizing when the account block may be out of date.",
+    input_schema: schema(z.object({})),
+  },
+  {
+    name: "ask_choice",
+    description: "Ask the user one short question with 2 to 5 answers they tap (chips), when something you need is missing or ambiguous: a trade size, which of several tickers, practice or live. Each option is the exact reply the user sends when tapping it. Your turn ends when it returns; their tap is their next message. Do not also ask the question in text.",
+    input_schema: schema(ChoiceInput),
   },
   {
     name: "find_outcomes",
@@ -271,13 +288,31 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       const limits: Limits = { budgetUsd: t.sizeUsd, maxPerTradeUsd: t.sizeUsd, maxLeverage: lev, maxRuns: 1 };
       try {
         const req = await requestTrade({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, mode: t.mode, action, limits, plan: t.plan, meta: { name: "tome" } }, { notify: toolNotify });
+        // practice: what the cash will be once this fills (cash now, less the amount, less the quoted fee)
+        const cashAfterUsd = t.mode === "practice" ? await practiceCashAfter(ctx.userId, req) : null;
         return {
-          result: { requested: true, requestId: req.id, status: "pending", expiresAt: req.expiresAt, quotedPrice: req.quote?.px, note: "The user now sees a card with Approve and Reject. NOTHING HAS TRADED. Do not say it was placed, filled or opened. Your turn is over." },
-          card: { kind: "trade", data: { id: req.id, request: req } },
+          result: { requested: true, requestId: req.id, status: "pending", expiresAt: req.expiresAt, quotedPrice: req.quote?.px, cashAfterUsd, note: "The user now sees a card with Approve and Reject. NOTHING HAS TRADED. Do not say it was placed, filled or opened. Your turn is over." },
+          card: { kind: "trade", data: { id: req.id, request: req, cashAfterUsd } },
         };
       } catch (e) {
+        if (e instanceof PracticeCashError) {
+          // the model resizes from these two numbers, or asks the user with ask_choice
+          return { result: { error: e.message, cashUsd: e.haveUsd, neededUsd: e.needUsd, note: "No request was made and nothing traded. The size plus the fee is more than the user's practice USDC. Offer a size that fits the cash (ask_choice with a few sizes), or tell them in one sentence." }, isError: true };
+        }
         return { result: { error: (e as Error).message, limit: e instanceof LimitError ? e.scope : undefined, note: "No request was made and nothing traded. Tell the user why in one sentence." }, isError: true };
       }
+    }
+    case "my_account": {
+      const s = await accountSnapshot(ctx.userId);
+      return { result: s, card: { kind: "account", data: s } };
+    }
+    case "ask_choice": {
+      const p = ChoiceInput.safeParse(input);
+      if (!p.success) return { result: { error: "invalid choices", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
+      const options = [...new Set(p.data.options.map((o) => o.trim()).filter(Boolean))];
+      if (options.length < 2) return { result: { error: "give at least two different options" }, isError: true };
+      const data = { question: p.data.question.trim(), options, allowCustom: p.data.allowCustom ?? false };
+      return { result: { asked: true, ...data, note: "The user sees the question with tappable answers. Your turn is over; their answer comes as their next message." }, card: { kind: "choices", data } };
     }
     case "find_outcomes": {
       const p = FindOutcomesInput.safeParse(input);
@@ -360,6 +395,14 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
  * realized 30-day volatility relative to the first candidate (a beta proxy until the event-study table
  * exists, M3); risk is one daily volatility move; carry is funding over the horizon.
  */
+/** The practice cash once this open fills: cash now, less the amount it spends, less the quoted fee (none quoted counts as zero). */
+export async function practiceCashAfter(userId: string, req: { order?: any; quote?: any }): Promise<number | null> {
+  const spend = Number(req.order?.size_usd);
+  if (!Number.isFinite(spend)) return null;
+  const fee = Number(req.quote?.est_fee_usd ?? 0);
+  return usd6((await cashOf(userId)) - spend - (Number.isFinite(fee) ? fee : 0));
+}
+
 async function rankExpressions(x: z.infer<typeof ExpressInput>) {
   const all = await market.perps();
   const vols: Record<string, number> = {};

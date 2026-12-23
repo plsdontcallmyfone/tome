@@ -16,6 +16,7 @@ import { CLIENT_TOOL_DEFS, CLIENT_TOOL_NAMES } from "./client-tools.ts";
 import { recordUsage, usageToday } from "./ops.ts";
 import { wiredSignalsText } from "@tome/signals";
 import { stepLabel, STILL_WORKING } from "./step-labels.ts";
+import { accountSummary } from "./account.ts";
 
 export type Emit = (event: "text" | "card" | "status" | "done" | "error" | "tool_request", data: unknown) => void;
 /** strategyId: the chat was opened from that strategy's page, so the model is given its current draft to revise. */
@@ -137,7 +138,8 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
   // a breakpoint on the last fixed block, so per-request blocks after it never break the cache before it
   system[system.length - 1]!.cache_control = { type: "ephemeral" };
   // per-request context goes after the breakpoint, read once per turn
-  const about = opts.strategyId ? await strategyContext(userId, opts.strategyId) : null;
+  const [about, account] = await Promise.all([opts.strategyId ? strategyContext(userId, opts.strategyId) : null, accountSummary(userId)]);
+  if (account) system.push({ type: "text", text: account });
   if (about) system.push({ type: "text", text: about });
   const maxSteps = opts.client ? MAX_STEPS.extension : MAX_STEPS.web;
   const maxTokens = m.claude.maxTokens ?? 32000;
@@ -220,6 +222,8 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
     // a trade request ends the turn: the card carries Approve and Reject, and the model is not called again
     // to think it over (docs/KEYS.md N5). The approve button talks to the API directly.
     if (uses.some((u) => u.name === "propose_trade" && all.get(u.id)?.is_error === false)) { ended = true; break; }
+    // a question with choices ends the turn too: the user answers by tapping a chip (their next message)
+    if (uses.some((u) => u.name === "ask_choice" && all.get(u.id)?.is_error === false)) { ended = true; break; }
   }
   if (!paused && !ended) {
     // every step was used and the last one still wanted tools: end on a sentence, saved so a reload shows it

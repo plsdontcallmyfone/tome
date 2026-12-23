@@ -7,6 +7,7 @@ import { q, one } from "@tome/db";
 type Step = { text?: string; tool?: { name: string; input: unknown }; fail?: Error };
 const script: Step[] = [];
 const seen: any[] = [];
+const systems: any[] = [];
 
 vi.mock("@tome/model", async (orig) => {
   const real: any = await orig();
@@ -18,6 +19,7 @@ vi.mock("@tome/model", async (orig) => {
         messages: {
           stream: (params: any) => {
             seen.push(JSON.parse(JSON.stringify(params.messages)));
+            systems.push(JSON.parse(JSON.stringify(params.system)));
             const step = script.shift() ?? { text: "ok" };
             const handlers: ((d: string) => void)[] = [];
             return {
@@ -114,4 +116,31 @@ test("Retry after a failure with no reply does not store the message twice", asy
   const stored = await rows(chatId);
   expect(stored.filter((r) => r.role === "user").length).toBe(1);
   expect(stored.at(-1)).toMatchObject({ role: "assistant", content: [{ type: "text", text: "Here it is." }] });
+});
+
+test("the account block comes after the cache breakpoint, once per turn, with the user's practice cash", async () => {
+  script.length = 0; systems.length = 0;
+  script.push({ text: "Hi." });
+  const chatId = await ensureChat(userId);
+  await chatTurn(userId, chatId, "how much cash do I have", collector().emit);
+  const sys = systems[0] as any[];
+  const bp = sys.findIndex((b) => b.cache_control);
+  const acct = sys.findIndex((b) => String(b.text).startsWith("The user's account at the start of this turn"));
+  expect(bp).toBeGreaterThanOrEqual(0);
+  expect(acct).toBeGreaterThan(bp);
+  expect(sys[acct].cache_control).toBeUndefined();
+  expect(sys[acct].text).toMatch(/Practice USDC: cash \$[\d,]+\.\d\d/);
+});
+
+test("ask_choice ends the turn: no further model call, a choices card, and the next message is the tap", async () => {
+  script.length = 0; seen.length = 0;
+  script.push({ tool: { name: "ask_choice", input: { question: "How much SOL?", options: ["$100", "$500"] } } }, { text: "should not be reached" });
+  const chatId = await ensureChat(userId);
+  const c = collector();
+  await chatTurn(userId, chatId, "buy some SOL", c.emit);
+  expect(seen.length).toBe(1);
+  expect(c.events.filter((e) => e.ev === "card").map((e) => e.data)).toEqual([{ kind: "choices", data: { question: "How much SOL?", options: ["$100", "$500"], allowCustom: false } }]);
+  expect(c.events.at(-1)!.ev).toBe("done");
+  expect(script.length).toBe(1);
+  script.length = 0;
 });
