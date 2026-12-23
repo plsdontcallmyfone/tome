@@ -86,7 +86,7 @@ function chatError(e: unknown): string {
 
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/me$/, async (_q, res, c) => {
-    const u = await one("select id, username, evm_address, sol_address, training_opt_in, is_admin from users where id = $1", [c.userId]);
+    const u = await one("select id, username, display_name, evm_address, sol_address, training_opt_in, is_admin from users where id = $1", [c.userId]);
     json(res, 200, { user: u, hyperliquid: await hlStatus(c.userId), solana: await solStatus(c.userId) });
   }],
   ["POST", /^\/api\/me\/training$/, async (req, res, c) => {
@@ -95,6 +95,12 @@ const routes: [string, RegExp, Handler][] = [
     if (optIn && !(await mayOptIn(c.userId))) return json(res, 409, { error: NEEDS_CONSENT });
     await q("update users set training_opt_in = $2 where id = $1", [c.userId, optIn]);
     json(res, 200, { optIn });
+  }],
+  ["POST", /^\/api\/me\/profile$/, async (req, res, c) => {
+    // the name given at sign-up; only the name, never an email
+    const { name } = z.object({ name: z.string().trim().min(1).max(40) }).parse(await body(req));
+    await q("update users set display_name = $2 where id = $1", [c.userId, name]);
+    json(res, 200, { name });
   }],
   ["POST", /^\/api\/me\/wallets$/, async (req, res, c) => {
     const w = z.object({ evm: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional(), sol: z.string().min(32).max(44).optional() }).parse(await body(req));

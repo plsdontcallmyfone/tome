@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
+import { PrivyProvider, useCreateWallet, useGuestAccounts, useLoginWithEmail, usePrivy } from "@privy-io/react-auth";
+import { toSolanaWalletConnectors, useCreateWallet as useCreateSolanaWallet } from "@privy-io/react-auth/solana";
+import { Onboarding, clearDraft, readDraft, type Addresses, type WalletActions } from "@/components/onboarding";
 import { api, configure, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
 import { PendingTrades } from "@/components/pending-trades";
@@ -94,13 +96,25 @@ function Side({ who, onSignOut }: { who: string; onSignOut: () => void }) {
   );
 }
 
-function DevGate({ children }: { children: (who: string, out: () => void) => React.ReactNode }) {
+/** In the sign-up flow past the "about you" step: the gate keeps showing the flow until a place is picked. */
+const inFlow = () => (readDraft()?.step ?? 0) >= 2;
+
+/** Local test mode's user name from the name given at sign-up (dev sign-in wants 2 to 24 of a-z, 0-9, _). */
+const devName = (name: string) => {
+  const n = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
+  return n.length >= 2 ? n : `${n || "me"}_1`;
+};
+
+function DevGate({ children, extensionUrl }: { children: (who: string, out: () => void) => React.ReactNode; extensionUrl: string }) {
   const [who, setWho] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [ready, setReady] = useState(false);
+  const [legacy, setLegacy] = useState(false);
+  const [, rerender] = useState(0);
   useEffect(() => { setWho(devUser()); setReady(true); }, []);
+  useEffect(() => { const n = readDraft()?.name; if (who && n) api("/api/me/profile", { body: { name: n } }).catch(() => {}); }, [who]);
   if (!ready) return null;
-  if (!who) {
+  if (!who && legacy) {
     return (
       <div className="open open-page">
         <PixelField />
@@ -117,35 +131,62 @@ function DevGate({ children }: { children: (who: string, out: () => void) => Rea
       </div>
     );
   }
+  if (!who || inFlow()) {
+    const actions: WalletActions = {
+      generate: async () => { const n = devName(readDraft()?.name ?? ""); setDevUser(n); setWho(n); return "done"; },
+      logIn: () => setLegacy(true),
+    };
+    return <Onboarding actions={actions} signedIn={!!who} addresses={{}} extensionUrl={extensionUrl} onOpenWeb={() => rerender((x) => x + 1)} />;
+  }
   return <>{children(who, () => { setDevUser(null); setWho(null); })}</>;
 }
 
-function PrivyGate({ children }: { children: (who: string, out: () => void) => React.ReactNode }) {
+const evmOf = (user: any): string | undefined =>
+  user?.wallet?.chainType === "ethereum" ? user.wallet.address : (user?.linkedAccounts as any[] | undefined)?.find((a) => a.type === "wallet" && a.chainType === "ethereum")?.address;
+const solOf = (user: any): string | undefined => (user?.linkedAccounts as any[] | undefined)?.find((a) => a.type === "wallet" && a.chainType === "solana")?.address;
+
+function PrivyGate({ children, extensionUrl }: { children: (who: string, out: () => void) => React.ReactNode; extensionUrl: string }) {
   const { ready, authenticated, login, logout, getAccessToken, user } = usePrivy();
+  const { sendCode, loginWithCode } = useLoginWithEmail();
+  const { createGuestAccount } = useGuestAccounts();
+  const { createWallet: createEvm } = useCreateWallet();
+  const { createWallet: createSol } = useCreateSolanaWallet();
+  const [, rerender] = useState(0);
+  const named = useRef(false);
+  const making = useRef(false);
   useEffect(() => { setTokenGetter(authenticated ? () => getAccessToken() : null); }, [authenticated, getAccessToken]);
   useEffect(() => {
     if (!authenticated || !user) return;
-    const evm = user.wallet?.chainType === "ethereum" ? user.wallet.address : (user.linkedAccounts as any[]).find((a) => a.type === "wallet" && a.chainType === "ethereum")?.address;
-    const sol = (user.linkedAccounts as any[]).find((a) => a.type === "wallet" && a.chainType === "solana")?.address;
-    api("/api/me/wallets", { body: { evm, sol } }).catch(() => {});
+    api("/api/me/wallets", { body: { evm: evmOf(user), sol: solOf(user) } }).catch(() => {});
+    const n = readDraft()?.name;
+    if (n && !named.current) { named.current = true; api("/api/me/profile", { body: { name: n } }).catch(() => { named.current = false; }); }
   }, [authenticated, user]);
+  // Signed up through the flow without wallets (a guest account): make the EVM and the Solana wallet now.
+  // Email sign-ins get theirs from createOnLogin; a connected wallet is left as it is.
+  useEffect(() => {
+    if (!authenticated || !user || making.current || !inFlow() || !user.isGuest) return;
+    making.current = true;
+    (async () => {
+      if (!evmOf(user)) await createEvm().catch(() => {});
+      if (!solOf(user)) await createSol().catch(() => {});
+    })();
+  }, [authenticated, user, createEvm, createSol]);
   if (!ready) return null;
-  if (!authenticated) {
-    return (
-      <div className="open open-page">
-        <PixelField />
-        <div className="open-box" data-pixel-clear>
-          <TomeFace size={132} />
-          <div className="open-mark">tome</div>
-          <div className="open-line" aria-hidden />
-          <p className="open-say">&nbsp;</p>
-          <button className="open-go" onClick={login}>Continue with Google</button>
-          <div className="open-links"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></div>
-        </div>
-      </div>
-    );
+  if (!authenticated || inFlow()) {
+    const actions: WalletActions = {
+      connect: async () => { login({ loginMethods: ["wallet"] }); },
+      generate: async (email) => {
+        if (email) { await sendCode({ email }); return "code"; }
+        await createGuestAccount();
+        return "done";
+      },
+      verify: async (code) => { await loginWithCode({ code }); },
+      logIn: () => { clearDraft(); login(); },
+    };
+    const addresses: Addresses = { evm: evmOf(user), sol: solOf(user) };
+    return <Onboarding actions={actions} signedIn={authenticated} addresses={addresses} extensionUrl={extensionUrl} onOpenWeb={() => rerender((x) => x + 1)} />;
   }
-  return <>{children(user?.google?.email ?? user?.email?.address ?? "signed in", logout)}</>;
+  return <>{children(user?.google?.email ?? user?.email?.address ?? readDraft()?.name ?? "signed in", logout)}</>;
 }
 
 // pages that fill the whole window themselves (the opening-screen look), so no sidebar around them
@@ -167,21 +208,29 @@ function Frame({ who, out, children }: { who: string; out: () => void; children:
   );
 }
 
+// Solana browser wallets (Phantom, Solflare, Backpack) for "Connect a wallet" at sign-up
+const SOLANA_CONNECTORS = toSolanaWalletConnectors();
+
 // pages anyone can open without signing in: they render outside the sign-in gate and the sidebar
 const PUBLIC = new Set(["/verify", "/privacy", "/terms"]);
 
 // apiBase and privyAppId come from the server at request time (lib/runtime.ts via app/layout.tsx), so a
 // built image can be pointed at another API or sign-in app by changing its environment and restarting.
-export function Shell({ children, apiBase, privyAppId }: { children: React.ReactNode; apiBase: string; privyAppId: string }) {
+export function Shell({ children, apiBase, privyAppId, extensionUrl = "" }: { children: React.ReactNode; apiBase: string; privyAppId: string; extensionUrl?: string }) {
   // set before any child renders or runs an effect, on the server and in the browser
   configure({ apiBase });
   const path = usePathname();
   if (PUBLIC.has(path)) return <>{children}</>;
   const body = (who: string, out: () => void) => <Frame who={who} out={out}>{children}</Frame>;
-  if (!privyAppId) return <DevGate>{body}</DevGate>;
+  if (!privyAppId) return <DevGate extensionUrl={extensionUrl}>{body}</DevGate>;
   return (
-    <PrivyProvider appId={privyAppId} config={{ loginMethods: ["google", "email"], embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, solana: { createOnLogin: "users-without-wallets" } } }}>
-      <PrivyGate>{body}</PrivyGate>
+    <PrivyProvider appId={privyAppId} config={{
+      loginMethods: ["google", "email", "wallet"],
+      appearance: { walletChainType: "ethereum-and-solana" },
+      externalWallets: { solana: { connectors: SOLANA_CONNECTORS } },
+      embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, solana: { createOnLogin: "users-without-wallets" } },
+    }}>
+      <PrivyGate extensionUrl={extensionUrl}>{body}</PrivyGate>
     </PrivyProvider>
   );
 }

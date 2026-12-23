@@ -15,11 +15,11 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // every page renders per request, so the Content Security Policy nonce (proxy.ts) reaches its scripts
   await connection();
-  const { apiBase, privyAppId } = runtimeConfig();
+  const { apiBase, privyAppId, extensionUrl } = runtimeConfig();
   return (
     <html lang="en">
       <body>
-        <Shell apiBase={apiBase} privyAppId={privyAppId}>{children}</Shell>
+        <Shell apiBase={apiBase} privyAppId={privyAppId} extensionUrl={extensionUrl}>{children}</Shell>
       </body>
     </html>
   );
