@@ -286,7 +286,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
         const network = p.data.network ?? "testnet";
         const markets = await findOutcomes(p.data.query, { network, limit: p.data.limit ?? 6 });
         return {
-          result: { markets: markets.map((m) => ({ id: m.id, question: m.question, expiry: m.expiry, sides: m.sides.map((s) => ({ market: s.market, name: s.name, price: s.mid ?? s.mark })), dayVolumeUsd: m.dayVolumeUsd })) },
+          result: { network, markets: markets.map((m) => ({ id: m.id, question: m.question, expiry: m.expiry, sides: m.sides.map((s) => ({ market: s.market, name: s.name, price: s.mid ?? s.mark })), dayVolumeUsd: m.dayVolumeUsd })) },
           card: { kind: "outcomes", data: { network, markets } },
         };
       } catch (e) {
@@ -308,7 +308,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       if (held[0].mode === "live" && held.length > 1) {
         // several live positions in the same market and side close with one request, one signature
         const req = await requestClose({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, positionIds: held.map((h) => h.id), reason: "closed by you", plan: "You asked to close this position.", actionId: `close-${held[0].id}` }, { notify: toolNotify }).catch((e) => { out.push((e as Error).message); return null; });
-        if (req) return { result: { requested: true, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card: { kind: "trade", data: { id: req.id, request: req } } };
+        if (req) return { result: { requested: true, requestId: req.id, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card: { kind: "trade", data: { id: req.id, request: req } } };
         return { result: { error: out[0] ?? "the close could not be asked" }, isError: true };
       }
       for (const h of held) {
@@ -319,7 +319,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
         } catch (e) { out.push((e as Error).message); }
       }
       return card
-        ? { result: { requested: true, notes: out, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card }
+        ? { result: { requested: true, requestId: card.data.id, notes: out, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card }
         : { result: { closed: out } };
     }
     case "draft_strategy": {
