@@ -45,8 +45,8 @@ export function browserLabel(ua: string | undefined): string {
 
 /** A name to show for a user: the username, else a short id (the server stores no email). */
 export async function displayName(userId: string): Promise<string> {
-  const u = await one<{ username: string | null }>("select username from users where id = $1", [userId]);
-  return u?.username ?? `user ${userId.slice(0, 8)}`;
+  const u = await one<{ username: string | null; display_name: string | null }>("select username, display_name from users where id = $1", [userId]);
+  return u?.display_name ?? u?.username ?? `user ${userId.slice(0, 8)}`;
 }
 
 const ttlSecs = async () => Number(await config("auth.connect_ttl_secs"));
