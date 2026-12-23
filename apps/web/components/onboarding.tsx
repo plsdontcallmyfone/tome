@@ -8,7 +8,7 @@
 // Privy's own window (or a reload) carries on where you were, and the shell keeps showing the last step
 // after sign-in until you pick where to go.
 import { useEffect, useRef, useState } from "react";
-import { TomeFace } from "@tome/ui-chat";
+import { TomeFace, api, usd } from "@tome/ui-chat";
 import { MIN_PASSWORD_LENGTH, makeMnemonic } from "@tome/vault";
 import "@/app/onboarding.css";
 
@@ -319,7 +319,19 @@ function LogIn({ actions, onSignUp, start }: { actions: WalletActions; onSignUp:
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
+/** The practice USDC the user starts with, read from the API once they are signed in; null until then (and in previews). */
+function usePracticeCash(): number | null {
+  const [cash, setCash] = useState<number | null>(null);
+  useEffect(() => {
+    let on = true;
+    api<{ cashUsd: number }>("/api/practice/balance").then((b) => { if (on && Number.isFinite(b.cashUsd)) setCash(b.cashUsd); }).catch(() => {});
+    return () => { on = false; };
+  }, []);
+  return cash;
+}
+
 function Where({ name, extensionUrl, onOpenWeb }: { name: string; addresses: Addresses; extensionUrl: string; onOpenWeb: () => void }) {
+  const cash = usePracticeCash();
   const chrome = (
     <>
       <img src="/brand/chrome.svg" alt="" width={44} height={44} />
@@ -342,6 +354,8 @@ function Where({ name, extensionUrl, onOpenWeb }: { name: string; addresses: Add
             <span>Open in this tab</span>
           </button>
         </div>
+        {/* the amount is the user's own practice balance from the API, never a constant; left out until it is read */}
+        {cash !== null ? <p className="ob-note">You have {usd(cash)} in practice USDC to try trades at real prices.</p> : null}
         {/* the incentives program in one line; the reasoning is docs/INCENTIVES.md */}
         <p className="ob-note">Trade with the extension and earn rewards for the trading data you choose to share.</p>
       </div>

@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, price, usd } from "@/lib/api";
+import { refreshBalance, usePracticeBalance } from "@tome/ui-chat";
 import { PnlLine, ago, signed } from "@/components/strategy-side";
 import "../workflow.css";
 
@@ -16,12 +17,15 @@ export default function PortfolioPage() {
   const [mode, setMode] = useState<Mode>("practice");
   const [b, setB] = useState<Book | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const { balance } = usePracticeBalance();
   useEffect(() => {
-    let on = true; setB(null);
+    let on = true;
     const load = () => api<Book>(`/api/portfolio?mode=${mode}`).then((r) => { if (on) { setB(r); setErr(null); } }).catch((e) => { if (on) setErr((e as Error).message); });
     load(); const t = setInterval(load, 10000);
     return () => { on = false; clearInterval(t); };
-  }, [mode]);
+  }, [mode, tick]);
+  useEffect(() => { setB(null); }, [mode]);
   const total = b ? b.realisedUsd + (b.unrealisedUsd ?? 0) : null;
   const from = (s: { strategyId: string | null; strategyName: string | null }) => s.strategyId ? <Link href={`/strategies/${s.strategyId}`}>{s.strategyName ?? "Strategy"}</Link> : <span>One-off trade</span>;
   return (
@@ -36,6 +40,7 @@ export default function PortfolioPage() {
       {err && <p className="err">{err}</p>}
       {!b ? !err && <p className="faint">Loading.</p> : (
         <div className="stack" style={{ gap: 16 }}>
+          {mode === "practice" ? <PracticeCash balance={balance} onReset={() => { refreshBalance(); setTick((x) => x + 1); }} /> : null}
           <div className="card">
             <div className="card-h"><span className="card-t grow">Result</span></div>
             <div className="card-b ss-pnl">
@@ -86,6 +91,51 @@ export default function PortfolioPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+type Balance = { cashUsd: number; inPositionsUsd: number | null; equityUsd: number | null; open: number; unpriced: number };
+
+/** The practice USDC balance: cash, what is in open positions at live marks, equity; and a reset that asks once more inline. */
+function PracticeCash({ balance, onReset }: { balance: Balance | null; onReset: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const reset = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await api<{ closed: string[]; balanceUsd: number }>("/api/practice/reset", { body: {} });
+      setNote(`Practice USDC is back to ${usd(r.balanceUsd)}${r.closed.length ? `; ${r.closed.length} practice ${r.closed.length === 1 ? "position was" : "positions were"} closed` : ""}.`);
+      setAsking(false);
+      onReset();
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const fig = (v: number | null | undefined) => (v === null || v === undefined ? "n/a" : usd(v));
+  return (
+    <div className="card practice-cash">
+      <div className="card-h"><span className="card-t grow">Practice USDC</span></div>
+      <div className="tiles three pc-tiles">
+        <div><span>Cash</span><b className="num" data-testid="pc-cash">{balance ? fig(balance.cashUsd) : "..."}</b></div>
+        <div><span>In positions</span><b className="num">{balance ? fig(balance.inPositionsUsd) : "..."}</b>{balance && balance.inPositionsUsd === null && balance.unpriced > 0 ? <small>{balance.unpriced} without a price now</small> : null}</div>
+        <div><span>Equity</span><b className="num">{balance ? fig(balance.equityUsd) : "..."}</b></div>
+      </div>
+      <div className="actions-row">
+        {asking ? (
+          <>
+            <span className="grow small">Close every practice position and set practice USDC back to the starting amount? Your history stays.</span>
+            <button type="button" className="btn small danger" disabled={busy} onClick={reset}>{busy ? "Resetting" : "Yes, reset"}</button>
+            <button type="button" className="btn small" disabled={busy} onClick={() => setAsking(false)}>Keep it</button>
+          </>
+        ) : (
+          <>
+            <span className="grow faint small">{note ?? "Every practice trade is paid from this cash, with the venue's real fees."}</span>
+            <button type="button" className="btn small" onClick={() => { setNote(null); setAsking(true); }}>Reset practice</button>
+          </>
+        )}
+        {err ? <span className="err small" style={{ flexBasis: "100%" }}>{err}</span> : null}
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
+  CashPill,
   Composer,
   Hello,
   Logo,
@@ -15,6 +16,7 @@ import {
   setDevUser,
   setTokenGetter,
   useChat,
+  usePracticeBalance,
 } from '@tome/ui-chat';
 import { useVault } from '@tome/vault/react';
 
@@ -62,8 +64,12 @@ import { KeysSection, signerFor, vault } from './vault';
 type View = 'chat' | 'settings';
 const CHAT_KEY = 'tome:panel-chat';
 
+/** The first starter names the page tome sees; the others are the same everywhere. */
+const pageStarter = (tab: SeenTab | null) =>
+  tab?.host
+    ? `What is ${tab.host} saying here, and is there a trade in it?`
+    : 'What is this page saying, and is there a trade in it?';
 const EXAMPLES = [
-  'What is this page saying, and is there a trade in it?',
   'Turn what I selected into an idea and save it',
   'What is the fastest way to trade what this page is about?',
 ];
@@ -136,6 +142,8 @@ export function App() {
   }, [verify]);
 
   const signedIn = Boolean(session || dev);
+  // the practice USDC cash for the header, read again on fills, closes, resets and when the panel shows
+  const { balance } = usePracticeBalance(ready && signedIn);
   // live trades are signed here, by the vault on this device; the cards get it through SignerContext
   const vaultState = useVault(vault);
   const signer = useMemo(() => signerFor(vaultState), [vaultState]);
@@ -170,7 +178,9 @@ export function App() {
               <button className="icon-btn" aria-label="Chats" onClick={() => setDrawer(true)}>
                 <PanelIcon />
               </button>
-              <span className="brand"></span>
+              <span className="brand">
+                <CashPill balance={balance} />
+              </span>
               <a
                 className="icon-btn"
                 aria-label="Open the tome web app"
@@ -342,7 +352,7 @@ function ChatView({
       <Composer chat={chat} placeholder="Ask tome, or tell it what to do here" below={sees} />
       {chat.turns.length === 0 && (
         <div className="examples">
-          {EXAMPLES.map(e => (
+          {[pageStarter(tab), ...EXAMPLES].map(e => (
             <button key={e} className="example" onClick={() => chat.send(e)}>
               {e}
             </button>

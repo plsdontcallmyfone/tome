@@ -9,6 +9,7 @@ import { api, postStream } from "./api";
 import { CardView, ErrorCard, type Card } from "./cards";
 import { Md } from "./md";
 import { ExploreWindows, type ExploreLive } from "./explore-windows";
+import { ChatActionsContext, focusComposer, type ChatActions } from "./chat-actions";
 
 export const BROWSER_TOOLS = new Set(["page_read", "find", "screenshot", "click", "type", "key", "scroll", "navigate", "tabs", "explore"]);
 
@@ -61,7 +62,9 @@ export function cardFrom(name: string, input: any, result: any): Card | null {
     case "revise_strategy": return result.strategyId ? { kind: "strategy", data: { id: result.strategyId, draft: input?.draft, revision: result.revision } } : null;
     case "save_idea": return result.ideaId ? { kind: "idea", data: { id: result.ideaId, title: input?.title, status: result.status } } : null;
     case "set_rules": return result.proposalId ? { kind: "rules", data: result } : null;
-    case "propose_trade": return result.requestId ? { kind: "trade", data: { id: result.requestId } } : null;
+    case "propose_trade": return result.requestId ? { kind: "trade", data: { id: result.requestId, cashAfterUsd: typeof result.cashAfterUsd === "number" ? result.cashAfterUsd : null } } : null;
+    case "my_account": return ok && result.practice ? { kind: "account", data: result } : null;
+    case "ask_choice": return ok && Array.isArray(result.options) ? { kind: "choices", data: { question: result.question, options: result.options, allowCustom: Boolean(result.allowCustom) } } : null;
     case "close_position": return result.requestId ? { kind: "trade", data: { id: result.requestId } } : null;
     case "find_outcomes": {
       if (!ok || !Array.isArray(result.markets)) return null;
@@ -255,6 +258,18 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
   return { turns, busy, chatId, send: (m: string) => send(m), retry, stop, answer, reset };
 }
 
+/** What the cards of turn i may do: send as the user, focus the composer; and whether anything was said after it. */
+function actionsFor(chat: UseChat, i: number): ChatActions {
+  const next = chat.turns[i + 1];
+  return {
+    send: (text) => { void chat.send(text); },
+    focusComposer,
+    busy: chat.busy,
+    latest: i === chat.turns.length - 1,
+    nextUser: next && next.role === "user" ? next.parts.map((p) => (p.t === "text" ? p.text : "")).join("") : null,
+  };
+}
+
 export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinking?: string }) {
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [chat.turns]);
@@ -263,7 +278,8 @@ export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinkin
       {chat.turns.map((t, i) => t.role === "user" ? (
         <div key={i} className="msg-u">{t.parts.map((p, j) => (p.t === "text" ? <span key={j}>{p.text}</span> : null))}</div>
       ) : (
-        <div key={i} className="msg-a">
+        <ChatActionsContext.Provider key={i} value={actionsFor(chat, i)}>
+        <div className="msg-a">
           <span className="msg-mark">{i === chat.turns.length - 1 ? <TomeFace size={44} zoom={3.3} gaze={0.55} className="msg-face" hero /> : <LogoMark size={28} />}</span>
           <div className="msg-body">
           {group(t.parts).map((g, j) => Array.isArray(g)
@@ -277,6 +293,7 @@ export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinkin
           {chat.busy && i === chat.turns.length - 1 && t.parts.length === 0 && <LiveLine text={thinking} />}
           </div>
         </div>
+        </ChatActionsContext.Provider>
       ))}
       <div ref={endRef} />
     </div>
