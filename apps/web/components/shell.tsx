@@ -17,7 +17,7 @@ import { signerFor, vault } from "@/lib/vault";
 // The sidebar shows the four places people work in. Everything else is one click away under the name at
 // the bottom (owner 2026-11-11: the sidebar had far too much going on).
 const NAV = [
-  { href: "/", label: "New chat" },
+  { href: "/chat", label: "New chat" },
   { href: "/strategies", label: "Strategies" },
   { href: "/agents", label: "Agents" },
   { href: "/ideas", label: "Ideas" },
@@ -53,7 +53,7 @@ function Recent() {
   return (
     <div className="recent">
       <div className="recent-h">Recent</div>
-      {chats.map((c) => <Link key={c.id} href={`/?c=${c.id}`} aria-current={params.get("c") === c.id ? "page" : undefined} title={c.title ?? ""}>{c.title ?? "Untitled"}</Link>)}
+      {chats.map((c) => <Link key={c.id} href={`/chat?c=${c.id}`} aria-current={params.get("c") === c.id ? "page" : undefined} title={c.title ?? ""}>{c.title ?? "Untitled"}</Link>)}
     </div>
   );
 }
@@ -97,7 +97,7 @@ function Account({ who, onSignOut }: { who: string; onSignOut: () => void }) {
 function Side({ who, onSignOut }: { who: string; onSignOut: () => void }) {
   const path = usePathname();
   const params = useSearchParams();
-  const cur = (href: string) => ((href === "/" ? path === "/" && !params.get("c") : path.startsWith(href)) ? "page" : undefined);
+  const cur = (href: string) => ((href === "/chat" ? path === "/chat" && !params.get("c") : path.startsWith(href)) ? "page" : undefined);
   return (
     <aside className="side">
       <div className="brand"><Logo live /><Notifications /></div>

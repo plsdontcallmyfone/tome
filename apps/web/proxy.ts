@@ -29,9 +29,41 @@ export function cspFor(nonce: string, dev: boolean, API = runtimeConfig().apiBas
   ].join("; ");
 }
 
+// The landing page embeds two prebuilt static pages from public/ (/mirror/index.html, /weft/index.html). They carry
+// inline scripts, so they get their own policy: this origin only, no outside network, framed by this app only.
+const EMBED_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
+const isEmbed = (path: string) => path.startsWith("/mirror/") || path.startsWith("/weft/");
+// the public site (app/(site)): it frames the two embeds above
+const isSite = (path: string) => path === "/" || path === "/privacy-policy";
+
 export function proxy(request: NextRequest) {
+  const { pathname, searchParams } = request.nextUrl;
+  // the chat lived at / before the landing page took it: old chat links keep working
+  if (pathname === "/" && searchParams.has("c")) {
+    const to = request.nextUrl.clone();
+    to.pathname = "/chat";
+    return NextResponse.redirect(to, 308);
+  }
+  if (isEmbed(pathname)) {
+    const res = NextResponse.next();
+    res.headers.set("Content-Security-Policy", EMBED_CSP);
+    return res;
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = cspFor(nonce, process.env.NODE_ENV === "development");
+  let csp = cspFor(nonce, process.env.NODE_ENV === "development");
+  if (isSite(pathname)) csp = csp.replace(/frame-src [^;]+/, "frame-src 'self'").replace(/child-src [^;]+/, "child-src 'self'");
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);

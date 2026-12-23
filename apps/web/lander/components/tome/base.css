@@ -1,0 +1,28 @@
+/* Landing page globals, scoped to the landing route. */
+html:has(.sp-root) {
+  overflow-x: clip;
+}
+body:has(.sp-root) {
+  height: auto;
+  overflow: visible;
+  overflow-x: clip;
+  background: #fff;
+}
+body.sp-menu-open:has(.sp-root) {
+  overflow: hidden;
+}
+.sp-root {
+  --pink: #ff99ff;
+  --pink-light: #ffd0ff;
+  --grey: #f2f1f3;
+  --lilac: #c3abff;
+  --gutter: 2vw;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-tome), Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 560;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}

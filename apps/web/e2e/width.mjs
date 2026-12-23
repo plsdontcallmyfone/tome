@@ -3,7 +3,7 @@
 import { createRequire } from "node:module"; import path from "node:path"; import os from "node:os";
 const { chromium } = createRequire(path.join(os.homedir(), "cadre-web/package.json"))("playwright");
 const b = await chromium.launch({ headless: true });
-const pages = ["/", "/ideas", "/strategies", "/settings", ...(process.argv[2] ? [`/ideas/${process.argv[2]}`] : [])];
+const pages = ["/chat", "/ideas", "/strategies", "/settings", ...(process.argv[2] ? [`/ideas/${process.argv[2]}`] : [])];
 for (const url of pages) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(() => localStorage.setItem("tome.dev.user", "owner"));

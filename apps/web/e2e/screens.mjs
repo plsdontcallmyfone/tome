@@ -30,11 +30,11 @@ async function shoot(name, url, { width = 1440, height = 900, dark = false, full
   console.log("shot", name);
 }
 
-await shoot("01-chat-empty", "/", { full: false });
+await shoot("01-chat-empty", "/chat", { full: false });
 if (chatId) {
-  await shoot("02-chat-thread", `/?c=${chatId}`, { wait: 5000 });
-  await shoot("03-chat-thread-dark", `/?c=${chatId}`, { dark: true, wait: 5000 });
-  await shoot("04-chat-phone", `/?c=${chatId}`, { width: 390, height: 844, wait: 5000 });
+  await shoot("02-chat-thread", `/chat?c=${chatId}`, { wait: 5000 });
+  await shoot("03-chat-thread-dark", `/chat?c=${chatId}`, { dark: true, wait: 5000 });
+  await shoot("04-chat-phone", `/chat?c=${chatId}`, { width: 390, height: 844, wait: 5000 });
 }
 await shoot("05-strategies", "/strategies");
 await shoot("06-settings", "/settings");

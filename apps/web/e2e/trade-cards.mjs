@@ -39,7 +39,7 @@ async function open(name, { width = 1440, height = 1000, dark = false } = {}) {
 
 for (const v of [{ name: "trade-cards", width: 1440 }, { name: "trade-cards-dark", width: 1440, dark: true }, { name: "trade-cards-narrow", width: 390, height: 844 }]) {
   const { ctx, page } = await open(v.name, v);
-  await page.goto(`${WEB}/?c=${chatId}`, { waitUntil: "load" });
+  await page.goto(`${WEB}/chat?c=${chatId}`, { waitUntil: "load" });
   await page.waitForSelector(".card.trade", { timeout: 20_000 });
   await page.waitForTimeout(2500);
   const cards = page.locator(".card.trade");

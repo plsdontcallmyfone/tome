@@ -1,0 +1,10928 @@
+{
+ "prediction": {
+  "leaders": [
+   {
+    "address": "0x1f3a646ce5cbe2c70270e7a46161d89b7c7b895d",
+    "name": "mooseborzoii",
+    "pnl": 1854661.228923204,
+    "trades": [
+     {
+      "key": "0x5d277a98edf3f2b2881c1f7d4564d923ac00daea778a9f39a6fc5aa423edcabe-1-1791471915",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nhl.png",
+      "title": "Sharks vs. Blues: O/U 5.5",
+      "label": "Sharks vs. Blues: O/U 5.5",
+      "meta": "BUY Under",
+      "usd": 635.385682,
+      "ago": "4m ago"
+     },
+     {
+      "key": "0x1aef8d29dc79e6aa77dcf23cd91d4f7dd7370e7c6c68ca618e0971fac8aa7559-0-1791471269",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+      "title": "Spread: Jets (-2.5)",
+      "label": "Spread: Jets (-2.5)",
+      "meta": "BUY Jets",
+      "usd": 916.21535,
+      "ago": "15m ago"
+     },
+     {
+      "key": "0xbe7c9bffeaaa167c1792896d6167f6c7ba29585d5cad97b5ef00980c1548a4bd-1-1791470196",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/brasilerirao-image-52ef283574.png",
+      "title": "Santos FC vs. CR Flamengo: O/U 2.5",
+      "label": "Santos FC vs. CR Flamengo: O/U 2.5",
+      "meta": "BUY Under",
+      "usd": 52.807018,
+      "ago": "32m ago"
+     },
+     {
+      "key": "0xbe6e991877b4c327b7e4f43e8cc766843ee432ade4d2608c30e57a287d7ae727-1-1791469938",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/espn+college+football+logo.png",
+      "title": "Spread: Western Kentucky (-1.5)",
+      "label": "Spread: Western Kentucky (-1.5)",
+      "meta": "BUY Missouri State",
+      "usd": 4.400393,
+      "ago": "37m ago"
+     },
+     {
+      "key": "0xccbe8877cb96cd18b12e5446c06c6e79b98e17b46af0000689e9290faf5aa5af-1-1791469937",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/espn+college+football+logo.png",
+      "title": "Spread: Western Kentucky (-1.5)",
+      "label": "Spread: Western Kentucky (-1.5)",
+      "meta": "BUY Missouri State",
+      "usd": 4773.400622,
+      "ago": "37m ago"
+     },
+     {
+      "key": "0xab6398e059f6a91b48a9e688e156bf90405724be072a788b93d9eacbc54319ea-1-1791469902",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+      "title": "1H Spread: Cowboys (-6.5)",
+      "label": "1H Spread: Cowboys (-6.5)",
+      "meta": "BUY Buccaneers",
+      "usd": 29,
+      "ago": "37m ago"
+     },
+     {
+      "key": "0x5d71b3e412411972d645725c9c629611e8a89c9124daae2ac7ad6a6dee798ca3-1-1791469902",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+      "title": "1H Spread: Cowboys (-6.5)",
+      "label": "1H Spread: Cowboys (-6.5)",
+      "meta": "BUY Buccaneers",
+      "usd": 20,
+      "ago": "37m ago"
+     },
+     {
+      "key": "0x12cb5dd23844220e40779f34b14fc3a11db14ed08190ead1e7e28087fc7f5ff9-1-1791469902",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+      "title": "1H Spread: Cowboys (-6.5)",
+      "label": "1H Spread: Cowboys (-6.5)",
+      "meta": "BUY Buccaneers",
+      "usd": 1003,
+      "ago": "37m ago"
+     },
+     {
+      "key": "0x307eff0e387ebe298e5c694f80dec3f922a5a817dea286aa6781834acd405432-1-1791469902",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+      "title": "1H Spread: Cowboys (-6.5)",
+      "label": "1H Spread: Cowboys (-6.5)",
+      "meta": "BUY Buccaneers",
+      "usd": 92,
+      "ago": "37m ago"
+     },
+     {
+      "key": "0x5ca36895440fa200eda0c9640b8a2c44700ec49b8d4664d993e0fa9e16d8a07e-1-1791469902",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+      "title": "1H Spread: Cowboys (-6.5)",
+      "label": "1H Spread: Cowboys (-6.5)",
+      "meta": "BUY Buccaneers",
+      "usd": 669,
+      "ago": "37m ago"
+     }
+    ]
+   },
+   {
+    "address": "0xcdcccd0f2d86e450d973da415ad2430e5cc7935a",
+    "name": "joseph00677",
+    "pnl": 1581558.1690349996,
+    "trades": [
+     {
+      "key": "0x5e686e12f567a5901477f96b351ef4370eed999c175ec551628d61f0dbd96b62-1-1791398116",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/counter-strike-image-16c415c538.png",
+      "title": "Counter-Strike: Spirit vs M80 - Map 2 Winner",
+      "label": "Counter-Strike: Spirit vs M80 - Map 2 Winner",
+      "meta": "BUY M80",
+      "usd": 6168.74742,
+      "ago": "20h ago"
+     },
+     {
+      "key": "0x8c2b94a74d031b35d8c93c735d2d1ae541ae06f4ca60f916286d2d42a2af79d3-0-1791388990",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/counter-strike-image-16c415c538.png",
+      "title": "Counter-Strike: PARIVISION vs Natus Vincere - Map 2 Winner",
+      "label": "Counter-Strike: PARIVISION vs Natus Vincere - Map 2 Winner",
+      "meta": "BUY PARIVISION",
+      "usd": 3869.2607,
+      "ago": "23h ago"
+     },
+     {
+      "key": "0x7bb60048f35690eda8a907e9af8f2326d864a9a127366bebf4e5edda2208bb7a-0-1791319587",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+      "title": "Will Spain win on 2026-10-06?",
+      "label": "Will Spain win on 2026-10-06?",
+      "meta": "SELL Yes",
+      "usd": 854.1023,
+      "ago": "1d ago"
+     },
+     {
+      "key": "0x15331ce1643dba28f0aef022b152aa984b10dc34484aa601296578a9c4be7663-0-1791319587",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+      "title": "Will Spain win on 2026-10-06?",
+      "label": "Will Spain win on 2026-10-06?",
+      "meta": "SELL Yes",
+      "usd": 53009.28441,
+      "ago": "1d ago"
+     },
+     {
+      "key": "0x32b8ff5ade358eaf372637f54cddbfafe9754ea5b1bd8edae07fbf837a23e580-0-1791319587",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+      "title": "Will Spain win on 2026-10-06?",
+      "label": "Will Spain win on 2026-10-06?",
+      "meta": "SELL Yes",
+      "usd": 599.37003,
+      "ago": "1d ago"
+     },
+     {
+      "key": "0xea2ea2a54f5f588dc9590f3364d08249579e394728596472197a4f264dd659b3-0-1791319587",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+      "title": "Will Spain win on 2026-10-06?",
+      "label": "Will Spain win on 2026-10-06?",
+      "meta": "SELL Yes",
+      "usd": 719.24404,
+      "ago": "1d ago"
+     },
+     {
+      "key": "0x27c9d467cf26ae6de09b8705577443903b63ded024530e5277bad77b7e2f1fac-0-1791319587",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+      "title": "Will Spain win on 2026-10-06?",
+      "label": "Will Spain win on 2026-10-06?",
+      "meta": "SELL Yes",
+      "usd": 899.05505,
+      "ago": "1d ago"
+     },
+     {
+      "key": "0x199c365e17fb0fdd9343dc0fa6371a486d6f4389b6ddd350a30e9efc5a1e0db8-0-1791319587",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+      "title": "Will Spain win on 2026-10-06?",
+      "label": "Will Spain win on 2026-10-06?",
+      "meta": "SELL Yes",
+      "usd": 794.16529,
+      "ago": "1d ago"
+     },
+     {
+      "key": "0x2e89f3761e436eea21ced7a2021e53ee9b8be9d797ed1c738b36a6ef07d05791-0-1791319587",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+      "title": "Will Spain win on 2026-10-06?",
+      "label": "Will Spain win on 2026-10-06?",
+      "meta": "SELL Yes",
+      "usd": 574.39628,
+      "ago": "1d ago"
+     },
+     {
+      "key": "0x3a8f7eeede03dc0a7027e577b19ed4bd679646efd2c628a151fbe693829501c6-0-1791319587",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+      "title": "Will Spain win on 2026-10-06?",
+      "label": "Will Spain win on 2026-10-06?",
+      "meta": "SELL Yes",
+      "usd": 589.38053,
+      "ago": "1d ago"
+     }
+    ]
+   },
+   {
+    "address": "0xe6ca6ebbec97e8a46ff3dbdb2a99d46254fbbff4",
+    "name": "SmartPredictOrNot",
+    "pnl": 807348.2278850001,
+    "trades": [
+     {
+      "key": "0x0ca3690cc8aa5be8e356b0b9c7748f11d9bf64fd83445f2adf8c5b1d8d6e314c-1-1791148447",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 10790.95632,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0x68107ee2885fd999d3c5782f57bb6952f309364d4df498520d935f0c08a082ce-1-1791148423",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 700695,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0x8a50202d790239fddac7646e77cec37a2ca33b55b5f7688b9a8dd17b1ae14af9-1-1791148382",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 114213.285,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0x761c309943202d4aeb981cd55e964a8f942cdce7cefcf1ea25198cc38e253761-1-1791148355",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 24891.48918,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0xd68ced091ce1eaf2b3b774052c4cc166c80dd866fe146629ee1edf0ae4ad3963-1-1791148354",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 104036.39082,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0x10089a7bf16b43ebffe8dfb78b5e7358eb3a53730d39b763a6f5691e7499fd7b-1-1791148343",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 20.4,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0x4f4eac885f8c5306302d96c2165dcc86879b87b66c5cf5c2ee37db2a2bbeca21-1-1791148310",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 10.94375,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0x904a8d985aa8003b697a145742502dbadafde7701653853f1b12cd3476c79bab-1-1791148307",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 4.76,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0xa772edd8a7aaed306c6e16de518a78a7ef47b9be7d5898ce0487a47b56cb807e-1-1791148256",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 4.25,
+      "ago": "3d ago"
+     },
+     {
+      "key": "0xf6966d635ff4688678fa1b29decbf40fc91746ee4d508f3a866f8ff0ae4f2b36-1-1791148255",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+      "title": "Atlanta Braves vs. Los Angeles Dodgers",
+      "label": "Atlanta Braves vs. Los Angeles Dodgers",
+      "meta": "BUY Los Angeles Dodgers",
+      "usd": 234668.94351,
+      "ago": "3d ago"
+     }
+    ]
+   },
+   {
+    "address": "0x6ac5bb06a9eb05641fd5e82640268b92f3ab4b6e",
+    "name": "crispychook99",
+    "pnl": 716034.6330582107,
+    "trades": [
+     {
+      "key": "0xf12a447287a2629efa11bac292ac7aaaeeec6c334fd29cfc57ea5f58e6186228-0-1791455790",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 20.705135,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0x4b176b52c50ac792fd4f9cac8ac4d44427d7dbb267e107268eae0ce2d07396c6-0-1791455732",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 1.756757,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0xb5e13a8be2ce4e574c29eea11b709cefe679b006c1198fd99c1530712d8c6753-0-1791455612",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 1.8018,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0x752e3fec808f79ceb2867aef7412739c472b3b1da5b2b52be4707dbc0661789b-0-1791455612",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 6.5806,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0x05ac4b2055768d7d15c7035a935ff353ff8bf4e05796129368cc67134acc6adc-0-1791455598",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 3.38,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0xc9745300e8d0546c967458629f7163bde112e5e1e4d785ba542f3ff34ea40f9c-0-1791455594",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 16.8272,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0xf21d9c93293a8d7be7f2e019ce1fb1bc46ee376e2258579e9dac52424465dbde-0-1791455591",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 0.351351,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0x00a75f8d7eafa36df578360041e5447b2cca06670dbee9c583be4788e9ee140c-0-1791455589",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 21.158378,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0xad16d6eb9b9fcc54b9701a6ee86fccc6828448e6ba2ba152cd479a77c9c6a379-0-1791455589",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 5.27027,
+      "ago": "4h ago"
+     },
+     {
+      "key": "0x4b9aab0c927be404dcea62456f1dd10e512b38caa74f65be799dab3399f63de4-0-1791455459",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-of-legends-61a4f083a6.png",
+      "title": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "label": "LoL: Natus Vincere vs JD Gaming (BO3) - Demacia Cup Global Invitational Group Stage",
+      "meta": "BUY Natus Vincere",
+      "usd": 2.8886,
+      "ago": "4h ago"
+     }
+    ]
+   },
+   {
+    "address": "0x111f73e91f85b6fe4de1ddec3de2fe32122e355b",
+    "name": "Papeasy",
+    "pnl": 712266.2636207651,
+    "trades": [
+     {
+      "key": "0x97cc0c183d15f84b1bfd691180f7f8a0a5c799e00c05b6d0d2c40061de8ff84a-0-1786734906",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:15PM-3:20PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 1.674626,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0x68cb75e0a2f799717d9e667adbef60e59e0a3f4cb08da8183ca8f0a9c047b4c9-0-1786734904",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:15PM-3:20PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 0.9438,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0x47ff6a2ea8e3c1eff8e1066702bd124c83223ae9cbdb5ec94c8153be1bccc386-0-1786734904",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:15PM-3:20PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 9.752238,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0x6c644a666097507d5fe40691fad00516f44e447b907dd59a3eb5323db35cd7da-0-1786734835",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:10PM-3:15PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 0.041666,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0x22ef40e4ec4903cb49ec1eb8447f7ab90c00858facd158b255bbc1f0cb861bbc-0-1786734835",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:10PM-3:15PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 0.412,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0xcba4bd5fdceea3ac6fb50d49b1a48100777652df9620236e1d7093c03e326109-0-1786734834",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:10PM-3:15PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 0.042083,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0xf79127a854a74ba6f0333b87ba83cf811bf05ae3fe120b1c31d55ad5ce475650-0-1786734834",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:10PM-3:15PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 0.2,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0x31588b34d547292fd2307240356e829a0f18102a6c1693584035159812fe6e75-0-1786734834",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:10PM-3:15PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 0.180466,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0x6a2e9f15d822442f2e3b653e096ab4732ab69c5deabe7ac480b52f1c0a357eb4-1-1786734796",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:10PM-3:15PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Down",
+      "usd": 33.75,
+      "ago": "54d ago"
+     },
+     {
+      "key": "0x0f02a5380a3a526c11bd82f55c60ed5029e92bc0e3e8f8aa2a20f850edffe512-0-1786734621",
+      "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+      "title": "Bitcoin Up or Down - August 14, 3:10PM-3:15PM ET",
+      "label": "Bitcoin Up or Down",
+      "meta": "BUY Up",
+      "usd": 20.169,
+      "ago": "54d ago"
+     }
+    ]
+   }
+  ],
+  "markets": [
+   {
+    "id": "0xc4587ade685303f0894d9da9f9c48a86c8f553b43cf3b549652401801ed3e2b7",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nhl.png",
+    "title": "Sharks vs. Blues: O/U 5.5"
+   },
+   {
+    "id": "0xafc8b1025fa8a418325efb0d900e2d6d795f09a35c98dc8aacfb5cb8cf03b639",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+    "title": "Spread: Jets (-2.5)"
+   },
+   {
+    "id": "0x0ac0f3e7b2611c1ffbe2b212c18bf5169b6aa07523d01b61071cd59c4cfd6ab0",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/brasilerirao-image-52ef283574.png",
+    "title": "Santos FC vs. CR Flamengo: O/U 2.5"
+   },
+   {
+    "id": "0x60abbbe4ee8e44403bd5704edee196b9cc90972e1d9de74f77023b7780230ea8",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/espn+college+football+logo.png",
+    "title": "Spread: Western Kentucky (-1.5)"
+   },
+   {
+    "id": "0x7f96d4f4c26c93414076ebf28aeceb75ca81f328d440e10a7e9925136005e489",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+    "title": "1H Spread: Cowboys (-6.5)"
+   },
+   {
+    "id": "0x0d6c75dfdba2dfa11911cc13b28f829431cebaa523950c2bfd70d88d08619efb",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/counter-strike-image-16c415c538.png",
+    "title": "Counter-Strike: Spirit vs M80 - Map 2 Winner"
+   },
+   {
+    "id": "0xd6a79be7ff8978f614bf05b45deec74ad4a64526e159f3fdbca5a39eeae73a0d",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/counter-strike-image-16c415c538.png",
+    "title": "Counter-Strike: PARIVISION vs Natus Vincere - Map 2 Winner"
+   },
+   {
+    "id": "0x6ed4b324822189cfb9a82b55e105d4221ed055b5f13a7e6c6ec144dcb4bda48d",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/soccer-leagues/unl.png",
+    "title": "Will Spain win on 2026-10-06?"
+   },
+   {
+    "id": "0x66f9fbea80942a3424cc5cb4f19eb53960a965913c0152f8348fa46ab7d3eb25",
+    "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/mlb-f4060398.png",
+    "title": "Atlanta Braves vs. Los Angeles Dodgers"
+   }
+  ]
+ },
+ "stock": {
+  "symbol": "NVDA",
+  "price": "$235.97",
+  "change": -0.630395,
+  "changeLabel": "-0.63%",
+  "lastClose": "$237.47",
+  "avgVolume": "123.67M",
+  "charts": {
+   "1D": {
+    "w": 293,
+    "h": 140,
+    "plot": [
+     0,
+     12,
+     281,
+     96
+    ],
+    "xBase": 124,
+    "ref": 42.4,
+    "line": {
+     "d": "M0,50.5C2,47.4,3.9,44.4,5.9,41.7C8.1,38.8,10.3,36.9,12.5,33.8C14.7,30.8,16.9,23.4,19.1,23.4C21.3,23.4,23.5,37.2,25.7,37.2C27.9,37.2,30.1,37.1,32.2,37.1C34.4,37.1,36.6,48.5,38.8,48.5C41,48.5,43.2,40.4,45.4,40.4C47.6,40.4,49.8,46.1,52,46.1C54.2,46.1,56.4,44.4,58.6,42.9C60.8,41.3,63,36.8,65.2,36.8C67.3,36.8,69.5,41.7,71.7,43.2C73.9,44.6,76.1,44,78.3,45.6C80.5,47.3,82.7,52.6,84.9,53.1C87.1,53.6,89.3,53.4,91.5,53.9C93.7,54.4,95.9,65.2,98.1,68.6C100.2,72,102.4,74.2,104.6,74.2C106.8,74.2,109,72.3,111.2,70.3C113.4,68.4,115.6,62.5,117.8,62.5C120,62.5,122.2,80.5,124.4,80.5C126.6,80.5,128.8,80,131,79.1C133.2,78.2,135.3,70.2,137.5,69C139.7,67.7,141.9,67,144.1,67C146.3,67,148.5,73.7,150.7,75.1C152.9,76.4,155.1,77.1,157.3,77.1C159.5,77.1,161.7,68.7,163.9,68.7C166.1,68.7,168.2,73.5,170.4,73.5C172.6,73.5,174.8,65.8,177,64.9C179.2,64.1,181.4,63.7,183.6,63.7C185.8,63.7,188,65.8,190.2,66.8C192.4,67.9,194.6,69.9,196.8,69.9C199,69.9,201.2,64.4,203.3,64.4C205.5,64.4,207.7,64.6,209.9,65C212.1,65.4,214.3,74.1,216.5,78.5C218.7,83,220.9,88.2,223.1,91.7C225.3,95.3,227.5,97,229.7,99.8C231.9,102.5,234.1,108,236.3,108C238.4,108,240.6,53.5,242.8,49.9C245,46.4,247.2,48.2,249.4,44.6C251.6,41.1,253.8,12,256,12C258.2,12,260.4,22.7,262.6,22.7C264.8,22.7,267,19.3,269.2,19.3C271.3,19.3,273.5,21.1,275.7,24.6C277.5,27.4,279.2,34.9,281,42.4",
+     "color": "var(--color-graphs-line-green)"
+    },
+    "dot": [
+     281,
+     42.4
+    ],
+    "xTicks": [
+     {
+      "x": 31.6,
+      "anchor": "start",
+      "label": "4:00 PM"
+     },
+     {
+      "x": 144.1,
+      "anchor": "middle",
+      "label": "7:39 PM"
+     },
+     {
+      "x": 260.7,
+      "anchor": "end",
+      "label": "11:07 PM"
+     }
+    ]
+   },
+   "1W": {
+    "w": 293,
+    "h": 140,
+    "plot": [
+     0,
+     12,
+     281,
+     96
+    ],
+    "xBase": 124,
+    "ref": 54.5,
+    "line": {
+     "d": "M0,105.7C0.5,105.9,0.9,106.1,1.4,106.1C2.8,106.1,4.2,105.3,5.6,103.5C6.6,102.3,7.5,90.1,8.5,90.1C10.4,90.1,12.2,90.8,14.1,92.1C15.5,93.1,16.9,104,18.4,104C19.3,104,20.2,98.2,21.2,97.2C25.4,92.7,29.7,90.5,33.9,90.5C34.4,90.5,34.8,91,35.3,91.3C36.7,92.2,38.1,93.8,39.5,95.1C41,96.3,42.4,98.7,43.8,98.7C45.7,98.7,47.5,90.4,49.4,88.2C49.9,87.7,50.4,87.3,50.8,86.9C52.2,85.7,53.7,85.6,55.1,84.7C59.8,81.6,64.5,69.1,69.2,69.1C69.7,69.1,70.1,70.5,70.6,70.5C72.5,70.5,74.4,51.1,76.3,51.1C77.2,51.1,78.1,57.4,79.1,59.8C80.5,63.6,81.9,66.9,83.3,68.1C83.8,68.5,84.3,68.8,84.7,68.8C86.1,68.8,87.5,66.9,89,66.6C115.8,61.1,142.6,58.3,169.4,58.3C171.3,58.3,173.2,58.7,175.1,58.7C177,58.7,178.9,55.2,180.7,49.3C181.2,47.8,181.7,45.8,182.2,44.3C184,38.2,185.9,35.2,187.8,31.7C188.7,29.9,189.7,27.4,190.6,27C194.9,25.3,199.1,26.1,203.3,24.4C204.3,24,205.2,23.5,206.2,22.3C207.6,20.4,209,13.1,210.4,13.1C211.3,13.1,212.3,15,213.2,17.6C214.2,20.1,215.1,27.6,216,28.5C217.9,30.3,219.8,31.2,221.7,31.2C222.6,31.2,223.6,29.2,224.5,29.2C229.2,29.2,233.9,31.2,238.6,35.3C239.6,36.1,240.5,42.3,241.5,43.9C242.9,46.3,244.3,46.7,245.7,47.5C247.1,48.3,248.5,48,249.9,48.7C250.4,49,250.9,49.6,251.3,49.6C252.3,49.6,253.2,45.2,254.2,44.6C255.6,43.7,257,43.2,258.4,43.2C262.6,43.2,266.9,52.2,271.1,55.7C273,57.2,274.9,59.9,276.8,59.9C277.7,59.9,278.6,51,279.6,51C280.1,51,280.5,52.8,281,54.5",
+     "color": "var(--color-graphs-line-green)"
+    },
+    "dot": [
+     281,
+     54.5
+    ],
+    "xTicks": [
+     {
+      "x": 18.3,
+      "anchor": "start",
+      "label": "Sep 30"
+     },
+     {
+      "x": 169.4,
+      "anchor": "middle",
+      "label": "Oct 5"
+     },
+     {
+      "x": 279.2,
+      "anchor": "end",
+      "label": "Oct 8"
+     }
+    ]
+   },
+   "1M": {
+    "w": 293,
+    "h": 140,
+    "plot": [
+     0,
+     12,
+     281,
+     96
+    ],
+    "xBase": 124,
+    "ref": 22,
+    "line": {
+     "d": "M0,108C2.1,100.9,4.2,93.7,6.2,93.7C8.3,93.7,10.4,104.3,12.5,104.3C14.6,104.3,16.7,47.1,18.7,47.1C20.8,47.1,22.9,79.7,25,79.7C31.2,79.7,37.5,69.6,43.7,69.6C45.8,69.6,47.9,80,50,80C52,80,54.1,64,56.2,58.3C58.3,52.6,60.4,48.8,62.4,45.7C64.5,42.6,66.6,39.7,68.7,39.7C77,39.7,85.3,46.3,93.7,54.2C95.7,56.1,97.8,56.8,99.9,60.6C102,64.4,104.1,77,106.2,77.2C108.2,77.3,110.3,77.2,112.4,77.4C118.6,77.8,124.9,100.3,131.1,100.3C133.2,100.3,135.3,98,137.4,96.5C139.5,95,141.5,94.7,143.6,91.1C145.7,87.5,147.8,78.5,149.9,74.1C151.9,69.8,154,67.7,156.1,65C162.4,56.8,168.6,53.8,174.8,49C176.9,47.4,179,44.4,181.1,44.4C183.2,44.4,185.3,52.9,187.3,54.9C189.4,56.8,191.5,57.8,193.6,57.8C195.7,57.8,197.7,56.9,199.8,56.2C206.1,54.1,212.3,44.4,218.6,44.4C220.6,44.4,222.7,49.5,224.8,49.5C226.9,49.5,229,47.8,231,45.9C233.1,44,235.2,41.1,237.3,38.2C239.4,35.3,241.5,31.4,243.5,28.5C249.8,20,256,15.1,262.3,13.1C264.3,12.4,266.4,12,268.5,12C270.6,12,272.7,15.9,274.8,17.5C276.8,19.2,278.9,20.6,281,22",
+     "color": "var(--color-graphs-line-green)"
+    },
+    "dot": [
+     281,
+     22
+    ],
+    "xTicks": [
+     {
+      "x": 18.8,
+      "anchor": "start",
+      "label": "Aug 24"
+     },
+     {
+      "x": 112.4,
+      "anchor": "middle",
+      "label": "Sep 11"
+     },
+     {
+      "x": 279.2,
+      "anchor": "end",
+      "label": "Oct 8"
+     }
+    ]
+   },
+   "ALL": {
+    "w": 293,
+    "h": 140,
+    "plot": [
+     0,
+     12,
+     281,
+     96
+    ],
+    "xBase": 124,
+    "ref": 13.3,
+    "line": {
+     "d": "M0,108C0.8,108,1.6,108,2.4,108C3.4,108,4.5,108,5.5,108C6.9,108,8.3,108,9.7,108C10.6,108,11.5,108,12.4,108C14.7,108,16.9,108,19.2,108C20.1,107.9,21.1,107.9,22,107.9C23.2,107.9,24.4,107.9,25.6,107.9C26.9,107.9,28.2,107.9,29.5,107.9C30.6,107.9,31.6,107.9,32.7,107.9C34,107.9,35.3,107.9,36.6,107.8C37.9,107.8,39.3,107.8,40.6,107.8C41.8,107.8,43,107.8,44.2,107.8C45.5,107.8,46.8,107.7,48.1,107.7C49.1,107.7,50,107.7,50.9,107.7C52.1,107.7,53.3,107.8,54.5,107.8C56.6,107.9,58.7,107.9,60.7,107.9C62,107.9,63.2,108,64.4,108C65.4,108,66.3,107.9,67.3,107.9C68.6,107.9,70,107.9,71.4,107.9C72.3,107.9,73.2,107.9,74.2,107.9C76.2,107.9,78.3,107.9,80.3,107.9C81.3,107.9,82.3,107.9,83.3,107.9C84.4,107.9,85.6,107.9,86.7,107.9C87.6,107.9,88.4,107.8,89.2,107.8C91,107.8,92.7,107.8,94.5,107.9C95.5,107.9,96.5,107.9,97.5,107.9C99.4,107.9,101.4,107.9,103.3,107.9C104,107.9,104.6,107.9,105.2,107.9C106.9,107.9,108.6,107.9,110.2,107.9C111.8,107.9,113.5,107.9,115.1,107.9C115.9,107.9,116.7,107.9,117.6,107.9C118.9,107.9,120.3,107.9,121.6,107.9C122.9,107.9,124.3,107.9,125.6,107.9C127.2,107.9,128.7,107.9,130.3,107.8C130.6,107.8,130.9,107.8,131.2,107.8C133.5,107.8,135.7,107.8,138,107.8C139.2,107.8,140.4,107.8,141.7,107.8C142.9,107.8,144.2,107.8,145.5,107.8C147,107.8,148.5,107.7,150.1,107.7C150.8,107.7,151.6,107.7,152.3,107.7C153.4,107.7,154.4,107.6,155.5,107.6C156.7,107.5,157.9,107.4,159.1,107.3C160.9,107.2,162.8,107.1,164.6,107C165.7,106.9,166.9,106.7,168.1,106.6C169.2,106.4,170.3,106.3,171.5,106.2C172.8,106,174.2,105.8,175.6,105.7C176.6,105.6,177.7,105.6,178.8,105.6C179.8,105.5,180.8,105.5,181.7,105.5C184,105.5,186.3,106.5,188.6,106.5C189.3,106.5,190,106.3,190.7,106.3C192.2,106.3,193.8,106.3,195.3,106.3C196.4,106.3,197.4,105.9,198.5,105.7C199.8,105.5,201.1,105.5,202.3,105.2C203.5,104.8,204.7,104,205.8,103.5C206.7,103.2,207.6,102.8,208.4,102.7C210.3,102.5,212.1,102.6,214,102.4C215.5,102.2,217,101,218.5,100.1C220,99.1,221.6,96.7,223.1,96.7C223.5,96.7,223.9,97.9,224.3,98.4C225.8,100.2,227.3,100.5,228.8,101.2C230.3,101.9,231.8,102.5,233.4,102.5C234.4,102.5,235.4,100.4,236.4,99.1C238,97.1,239.5,93.3,241,91.7C241.9,90.8,242.8,90.7,243.6,89.8C245.2,88.2,246.8,87.4,248.3,82.7C249.6,79,250.8,70.4,252.1,66.4C253.5,61.9,254.8,60.7,256.2,58.5C257.4,56.5,258.6,53.5,259.8,53.5C260.5,53.5,261.3,60.1,262,60.1C263.8,60.1,265.5,38.9,267.3,36.6C269,34.3,270.8,35.3,272.5,33.2C273.6,31.9,274.6,29.9,275.7,28.4C277.2,26.2,278.7,26.3,280.3,22.2C280.5,21.5,280.8,17.4,281,13.3",
+     "color": "var(--color-graphs-line-green)"
+    },
+    "dot": [
+     281,
+     13.3
+    ],
+    "xTicks": [
+     {
+      "x": 25,
+      "anchor": "start",
+      "label": "Sep 2003"
+     },
+     {
+      "x": 130.3,
+      "anchor": "middle",
+      "label": "May 2014"
+     },
+     {
+      "x": 269.3,
+      "anchor": "end",
+      "label": "Oct 2026"
+     }
+    ]
+   }
+  }
+ },
+ "options": [
+  {
+   "id": "fd8c6f35-519c-4912-949c-be3df62df38c",
+   "label": "TSLA 370",
+   "type": "put",
+   "premium": 28485
+  },
+  {
+   "id": "dfe381b6-cc73-40af-a5ca-f2199f753bbf",
+   "label": "TSLA 400",
+   "type": "call",
+   "premium": 14900
+  },
+  {
+   "id": "2e7afcd1-0102-40ca-b783-8df353fa1077",
+   "label": "TSLA 370",
+   "type": "put",
+   "premium": 18180
+  },
+  {
+   "id": "bded700f-e32f-4c7d-bfc2-83f61aadc2f5",
+   "label": "TSLA 372.5",
+   "type": "put",
+   "premium": 63750
+  },
+  {
+   "id": "2c79f5f7-b16c-4fc4-91b4-a466af8319fa",
+   "label": "TSLA 400",
+   "type": "call",
+   "premium": 21740
+  }
+ ],
+ "perps": [
+  {
+   "label": "HYPE",
+   "symbol": "HYPE",
+   "title": "HYPE Perp",
+   "openInterest": "$1.68B",
+   "funding": 0.00125,
+   "markIndex": [
+    "$85.20",
+    "$85.19"
+   ],
+   "basis": [
+    "+$0.006",
+    "(+0.01%)"
+   ],
+   "logo": "https://app.hyperliquid.xyz/coins/HYPE.svg",
+   "logoKind": "token",
+   "coin": "HYPE",
+   "fundingLabel": "+0.00125%",
+   "basisSign": 0.006000000000000227,
+   "quote": "85.214",
+   "line": {
+    "1D": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      229,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,23.5L7.2,23.7L8,18.3L13.6,33.6L17.6,34.6L20.7,41L26.3,51.1L31.1,50.5L33.5,44.2L38.3,34.7L40.7,29L44.7,46.4L49.5,34.9L54.3,36.1L57.4,34.5L61.4,49.9L65.4,46.9L71,37.9L72.6,36.5L77.4,30.9L81.4,25.9L86.2,29.3L89.4,30.5L93.4,21.7L96.5,20.7L101.3,28.1L106.1,34.3L108.5,29.4L112.5,32.4L116.5,37.8L119.7,39.4L124.5,47.7L128.5,57.6L133.3,59.2L135.6,47.7L142,52.8L144.4,52.5L148.4,56.6L150.8,56.3L154.8,47.3L159.6,52.3L163.6,56.9L166.8,60.9L171.6,61.1L175.5,59.1L180.3,55.9L183.5,58.7L189.1,71.3L191.5,81.9L196.3,88.7L200.3,98.8L203.5,100.5L206.7,102.9L210.6,88.6L216.2,99.8L219.4,84L221.8,80.8L227.4,84.9L229,99.8",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 36.9,
+       "anchor": "start",
+       "label": "Oct 7, 11:10 PM"
+      },
+      {
+       "x": 222.1,
+       "anchor": "end",
+       "label": "Oct 8, 11:05 PM"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 104.7,
+       "label": "85"
+      },
+      {
+       "x": 237,
+       "y": 81.8,
+       "label": "86"
+      },
+      {
+       "x": 237,
+       "y": 58.8,
+       "label": "87"
+      },
+      {
+       "x": 237,
+       "y": 35.9,
+       "label": "88"
+      },
+      {
+       "x": 237,
+       "y": 13,
+       "label": "89"
+      }
+     ],
+     "grid": {
+      "y": [
+       104.7,
+       81.8,
+       58.8,
+       35.9,
+       13,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       229
+      ]
+     }
+    },
+    "1W": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      223,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,90.6L1.3,83.5L5.3,84.6L9.3,83.6L13.4,74.3L17.4,61.3L21.4,60L26.7,52.7L30.7,61.6L33.4,72.4L37.4,94.7L41.4,70.2L46.7,77.9L50.7,79.6L54.7,81L57.4,80.8L61.4,72.7L65.4,69.9L69.4,68.5L74.8,66.8L76.1,64.7L82.8,63.3L85.5,57.4L89.5,58.8L93.5,61.2L97.5,59.5L102.8,56.1L104.2,57.5L110.8,58.2L113.5,50.5L116.2,34L120.2,31L125.5,33.5L128.2,27.1L134.9,16.5L136.2,18.5L141.5,23.8L146.9,30.8L150.9,32.5L152.2,29.6L156.2,34.8L161.6,44.3L164.2,42.6L169.6,43.2L173.6,54.3L177.6,51.3L181.6,56.3L186.9,70.3L191,75.1L192.3,81.9L199,85.8L201.6,75.8L204.3,79.7L209.6,88.6L215,88.1L217.7,105.4L221.7,100.3L223,106.4",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 13.7,
+       "anchor": "start",
+       "label": "Oct 2"
+      },
+      {
+       "x": 89.5,
+       "anchor": "middle",
+       "label": "Oct 4"
+      },
+      {
+       "x": 223,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 231,
+       "y": 108.4,
+       "label": "85"
+      },
+      {
+       "x": 231,
+       "y": 84.9,
+       "label": "87.5"
+      },
+      {
+       "x": 231,
+       "y": 61.3,
+       "label": "90"
+      },
+      {
+       "x": 231,
+       "y": 37.7,
+       "label": "92.5"
+      },
+      {
+       "x": 231,
+       "y": 14.2,
+       "label": "95"
+      }
+     ],
+     "grid": {
+      "y": [
+       108.4,
+       84.9,
+       61.3,
+       37.7,
+       14.2,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       89.5,
+       223
+      ]
+     }
+    },
+    "1M": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      229,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,71.8L2.6,67L6.4,68L9,74.4L14.1,87L17.9,95.5L23,86.6L26.9,94L29.4,88.8L33.3,94.2L37.1,98.9L40.9,90.5L47.3,88.3L51.2,94.1L53.7,101.9L57.6,100.5L61.4,95.8L65.2,91.7L69.1,75.7L72.9,53.5L76.8,35.7L80.6,33.2L85.7,36.3L87,41.1L92.1,31.3L96,27.1L99.8,31.4L106.2,24.7L110,15.7L112.6,23.3L115.1,29.9L121.5,31L124.1,36.9L126.7,33L133.1,38L134.3,37.8L140.7,31.5L145.8,38.2L148.4,48.3L152.2,53.5L154.8,57.1L159.9,62.4L162.5,63.4L167.6,56.1L172.7,51.1L176.5,56.1L179.1,50.9L182.9,46.2L188.1,54L191.9,50.1L195.7,45.9L199.6,44.7L203.4,33.3L208.5,27.5L209.8,31.4L214.9,37.3L218.8,42.6L223.9,52.7L226.4,58.3L229,67",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 21.7,
+       "anchor": "start",
+       "label": "Sep 9"
+      },
+      {
+       "x": 110,
+       "anchor": "middle",
+       "label": "Sep 23"
+      },
+      {
+       "x": 229,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 89.8,
+       "label": "80"
+      },
+      {
+       "x": 237,
+       "y": 46,
+       "label": "90"
+      }
+     ],
+     "grid": {
+      "y": [
+       89.8,
+       46,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       110,
+       229
+      ]
+     }
+    },
+    "ALL": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      227,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,103.1L1.2,105.6L4.8,108.1L10.5,102.3L14.5,100.4L18.1,97.8L22.9,91.6L26.6,82.8L31,82L33.4,76.3L37.8,79.7L41.9,77.3L46.3,68.4L51.1,72.1L54.3,78.1L58,70.2L61.6,70.9L66.4,70.4L71.2,60.1L73.7,68.2L79.3,68.2L82.5,77.1L84.5,79.3L89.4,72.2L95.4,78L97.8,83.3L102.2,83.3L107.1,89L109.9,93.5L113.9,92.8L119.1,92.4L121.6,94.7L125.6,86.8L129.2,86.1L134.4,87.3L137.6,86.3L141.7,83L145.7,76.9L149.3,78.9L153.3,77.8L155.8,72.4L163,75L165.8,73.1L169,70L173.5,52.1L177.5,54.1L183.1,46.1L184.3,49.5L189.6,43.5L192,50L196.4,56.8L202,60.5L205.3,57.4L210.5,30.2L213.3,26.3L216.5,31.7L222.2,17.1L225,20.8L227,25.4",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 24.8,
+       "anchor": "start",
+       "label": "Mar 2025"
+      },
+      {
+       "x": 227,
+       "anchor": "end",
+       "label": "Oct 2026"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 235,
+       "y": 98.9,
+       "label": "20"
+      },
+      {
+       "x": 235,
+       "y": 76.4,
+       "label": "40"
+      },
+      {
+       "x": 235,
+       "y": 53.8,
+       "label": "60"
+      },
+      {
+       "x": 235,
+       "y": 31.3,
+       "label": "80"
+      },
+      {
+       "x": 235,
+       "y": 8.7,
+       "label": "100"
+      }
+     ],
+     "grid": {
+      "y": [
+       98.9,
+       76.4,
+       53.8,
+       31.3,
+       8.7,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       227
+      ]
+     }
+    }
+   },
+   "candles": {
+    "1D": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      225,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 39.6,
+       "anchor": "start",
+       "label": "Oct 7, 10:40 PM"
+      },
+      {
+       "x": 220.7,
+       "anchor": "end",
+       "label": "Oct 8, 10:40 PM"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 79.6,
+       "label": "86"
+      },
+      {
+       "x": 237,
+       "y": 36.3,
+       "label": "88"
+      }
+     ],
+     "grid": {
+      "y": [
+       79.6,
+       36.3,
+       8,
+       112
+      ],
+      "x": [
+       -0.7,
+       225.1,
+       4,
+       229
+      ]
+     },
+     "bars": [
+      [
+       4,
+       24.2,
+       4,
+       9.3,
+       1
+      ],
+      [
+       4,
+       24.2,
+       4,
+       1,
+       0
+      ],
+      [
+       9.8,
+       24.7,
+       4,
+       9.3,
+       0
+      ],
+      [
+       16.1,
+       32.7,
+       4,
+       1.1,
+       1
+      ],
+      [
+       22.4,
+       32.8,
+       4,
+       17.8,
+       0
+      ],
+      [
+       28.6,
+       48,
+       4,
+       2.4,
+       1
+      ],
+      [
+       34.9,
+       30.6,
+       4,
+       17.4,
+       1
+      ],
+      [
+       41.2,
+       30.6,
+       4,
+       22.2,
+       0
+      ],
+      [
+       47.5,
+       41.6,
+       4,
+       11.3,
+       1
+      ],
+      [
+       53.7,
+       36.9,
+       4,
+       4.7,
+       1
+      ],
+      [
+       60,
+       36.8,
+       4,
+       12.5,
+       0
+      ],
+      [
+       66.3,
+       38.2,
+       4,
+       11.1,
+       1
+      ],
+      [
+       72.5,
+       31.5,
+       4,
+       6.6,
+       1
+      ],
+      [
+       78.8,
+       26.2,
+       4,
+       5.3,
+       1
+      ],
+      [
+       85.1,
+       26.2,
+       4,
+       6.7,
+       0
+      ],
+      [
+       91.4,
+       21.9,
+       4,
+       11,
+       1
+      ],
+      [
+       97.6,
+       21.9,
+       4,
+       13.3,
+       0
+      ],
+      [
+       103.9,
+       29.9,
+       4,
+       5.3,
+       1
+      ],
+      [
+       110.2,
+       29.8,
+       4,
+       14.4,
+       0
+      ],
+      [
+       116.5,
+       42.8,
+       4,
+       1.3,
+       1
+      ],
+      [
+       122.7,
+       42.5,
+       4,
+       14.3,
+       0
+      ],
+      [
+       129,
+       51.6,
+       4,
+       5.2,
+       1
+      ],
+      [
+       135.3,
+       51.6,
+       4,
+       4.1,
+       0
+      ],
+      [
+       141.5,
+       56.2,
+       4,
+       1,
+       0
+      ],
+      [
+       147.8,
+       47.9,
+       4,
+       9.4,
+       1
+      ],
+      [
+       154.1,
+       47.9,
+       4,
+       5.7,
+       0
+      ],
+      [
+       160.4,
+       53.6,
+       4,
+       6.3,
+       0
+      ],
+      [
+       166.6,
+       60.4,
+       4,
+       3,
+       0
+      ],
+      [
+       172.9,
+       54.7,
+       4,
+       8.8,
+       1
+      ],
+      [
+       179.2,
+       55.2,
+       4,
+       9.2,
+       0
+      ],
+      [
+       185.4,
+       64.3,
+       4,
+       15.9,
+       0
+      ],
+      [
+       191.7,
+       80.2,
+       4,
+       14.2,
+       0
+      ],
+      [
+       198,
+       94.4,
+       4,
+       3.1,
+       0
+      ],
+      [
+       204.3,
+       83.8,
+       4,
+       13.7,
+       1
+      ],
+      [
+       210.5,
+       83.9,
+       4,
+       6.6,
+       0
+      ],
+      [
+       216.8,
+       82.7,
+       4,
+       8,
+       1
+      ],
+      [
+       223.1,
+       82.8,
+       4,
+       13.9,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       16.6,
+       33.6,
+       1
+      ],
+      [
+       6,
+       19.8,
+       29.6,
+       0
+      ],
+      [
+       11.8,
+       12.7,
+       34.8,
+       0
+      ],
+      [
+       18.1,
+       28.4,
+       42.2,
+       1
+      ],
+      [
+       24.4,
+       31.1,
+       57.3,
+       0
+      ],
+      [
+       30.6,
+       41.3,
+       53.6,
+       1
+      ],
+      [
+       36.9,
+       30.4,
+       50,
+       1
+      ],
+      [
+       43.2,
+       24.5,
+       54.8,
+       0
+      ],
+      [
+       49.5,
+       31.1,
+       54.3,
+       1
+      ],
+      [
+       55.7,
+       32.3,
+       44.3,
+       1
+      ],
+      [
+       62,
+       34.2,
+       53.6,
+       0
+      ],
+      [
+       68.3,
+       36.5,
+       49.3,
+       1
+      ],
+      [
+       74.5,
+       31,
+       40.6,
+       1
+      ],
+      [
+       80.8,
+       25.7,
+       33.3,
+       1
+      ],
+      [
+       87.1,
+       24.4,
+       34.5,
+       0
+      ],
+      [
+       93.4,
+       17.6,
+       33,
+       1
+      ],
+      [
+       99.6,
+       19.3,
+       35.7,
+       0
+      ],
+      [
+       105.9,
+       29,
+       37.5,
+       1
+      ],
+      [
+       112.2,
+       26,
+       45.3,
+       0
+      ],
+      [
+       118.5,
+       36.8,
+       46.8,
+       1
+      ],
+      [
+       124.7,
+       41.4,
+       67.6,
+       0
+      ],
+      [
+       131,
+       50.6,
+       67.2,
+       1
+      ],
+      [
+       137.3,
+       43.1,
+       57.5,
+       0
+      ],
+      [
+       143.5,
+       46.6,
+       62.7,
+       0
+      ],
+      [
+       149.8,
+       47.7,
+       61.7,
+       1
+      ],
+      [
+       156.1,
+       43.1,
+       53.7,
+       0
+      ],
+      [
+       162.4,
+       50.2,
+       64.8,
+       0
+      ],
+      [
+       168.6,
+       56.3,
+       67.3,
+       0
+      ],
+      [
+       174.9,
+       51.1,
+       65.2,
+       1
+      ],
+      [
+       181.2,
+       53.1,
+       66.3,
+       0
+      ],
+      [
+       187.4,
+       63,
+       83.4,
+       0
+      ],
+      [
+       193.7,
+       73.8,
+       95,
+       0
+      ],
+      [
+       200,
+       93.6,
+       100.9,
+       0
+      ],
+      [
+       206.3,
+       82.1,
+       102.8,
+       1
+      ],
+      [
+       212.5,
+       81.1,
+       107.3,
+       0
+      ],
+      [
+       218.8,
+       71.8,
+       91.3,
+       1
+      ],
+      [
+       225.1,
+       79.8,
+       96.7,
+       0
+      ]
+     ]
+    },
+    "1W": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      225,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 12.9,
+       "anchor": "start",
+       "label": "Oct 1"
+      },
+      {
+       "x": 92.9,
+       "anchor": "middle",
+       "label": "Oct 4"
+      },
+      {
+       "x": 227.7,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 104.8,
+       "label": "85"
+      },
+      {
+       "x": 237,
+       "y": 60.3,
+       "label": "90"
+      },
+      {
+       "x": 237,
+       "y": 15.7,
+       "label": "95"
+      }
+     ],
+     "grid": {
+      "y": [
+       104.8,
+       60.3,
+       15.7,
+       8,
+       112
+      ],
+      "x": [
+       -1.4,
+       92.9,
+       227.7,
+       4,
+       229
+      ]
+     },
+     "bars": [
+      [
+       4,
+       83.6,
+       4,
+       4.3,
+       0
+      ],
+      [
+       4,
+       88.1,
+       4,
+       4.2,
+       0
+      ],
+      [
+       9.9,
+       72.6,
+       4,
+       19.8,
+       1
+      ],
+      [
+       16.6,
+       62.6,
+       4,
+       10,
+       1
+      ],
+      [
+       23.4,
+       52.1,
+       4,
+       10.5,
+       1
+      ],
+      [
+       30.1,
+       52.2,
+       4,
+       18.6,
+       0
+      ],
+      [
+       36.8,
+       71,
+       4,
+       7.8,
+       0
+      ],
+      [
+       43.6,
+       76,
+       4,
+       2.8,
+       1
+      ],
+      [
+       50.3,
+       76.1,
+       4,
+       4.2,
+       0
+      ],
+      [
+       57,
+       73.6,
+       4,
+       6.8,
+       1
+      ],
+      [
+       63.8,
+       68.2,
+       4,
+       5.4,
+       1
+      ],
+      [
+       70.5,
+       66.7,
+       4,
+       1.5,
+       1
+      ],
+      [
+       77.3,
+       62.5,
+       4,
+       4.2,
+       1
+      ],
+      [
+       84,
+       54.7,
+       4,
+       7.8,
+       1
+      ],
+      [
+       90.7,
+       54.7,
+       4,
+       5.6,
+       0
+      ],
+      [
+       97.5,
+       57.7,
+       4,
+       2.6,
+       1
+      ],
+      [
+       104.2,
+       57.4,
+       4,
+       1,
+       1
+      ],
+      [
+       110.9,
+       50.1,
+       4,
+       7.3,
+       1
+      ],
+      [
+       117.7,
+       31.7,
+       4,
+       18.5,
+       1
+      ],
+      [
+       124.4,
+       31.7,
+       4,
+       5,
+       0
+      ],
+      [
+       131.1,
+       17.5,
+       4,
+       19.1,
+       1
+      ],
+      [
+       137.9,
+       17.5,
+       4,
+       4.4,
+       0
+      ],
+      [
+       144.6,
+       21.7,
+       4,
+       9.8,
+       0
+      ],
+      [
+       151.4,
+       26.9,
+       4,
+       4.5,
+       1
+      ],
+      [
+       158.1,
+       26.9,
+       4,
+       18.4,
+       0
+      ],
+      [
+       164.8,
+       45.3,
+       4,
+       1,
+       0
+      ],
+      [
+       171.6,
+       46.2,
+       4,
+       7.4,
+       0
+      ],
+      [
+       178.3,
+       53.4,
+       4,
+       1,
+       1
+      ],
+      [
+       185,
+       53.4,
+       4,
+       15.4,
+       0
+      ],
+      [
+       191.8,
+       68.8,
+       4,
+       15.2,
+       0
+      ],
+      [
+       198.5,
+       78,
+       4,
+       5.9,
+       1
+      ],
+      [
+       205.2,
+       77.9,
+       4,
+       2.8,
+       0
+      ],
+      [
+       212,
+       80.6,
+       4,
+       8,
+       0
+      ],
+      [
+       218.7,
+       88.7,
+       4,
+       11.7,
+       0
+      ],
+      [
+       225,
+       100.5,
+       4,
+       2.4,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       80.2,
+       90.6,
+       0
+      ],
+      [
+       6,
+       74,
+       92.5,
+       0
+      ],
+      [
+       11.9,
+       71.9,
+       92.3,
+       1
+      ],
+      [
+       18.6,
+       52.4,
+       74.3,
+       1
+      ],
+      [
+       25.4,
+       47,
+       63,
+       1
+      ],
+      [
+       32.1,
+       46.5,
+       75.7,
+       0
+      ],
+      [
+       38.8,
+       68.6,
+       95.6,
+       0
+      ],
+      [
+       45.6,
+       60.4,
+       81.7,
+       1
+      ],
+      [
+       52.3,
+       71.1,
+       80.9,
+       0
+      ],
+      [
+       59,
+       69.9,
+       80.9,
+       1
+      ],
+      [
+       65.8,
+       66.5,
+       76.6,
+       1
+      ],
+      [
+       72.5,
+       62.7,
+       71.3,
+       1
+      ],
+      [
+       79.3,
+       58.4,
+       66.9,
+       1
+      ],
+      [
+       86,
+       53.6,
+       63.6,
+       1
+      ],
+      [
+       92.7,
+       51.8,
+       62,
+       0
+      ],
+      [
+       99.5,
+       56.2,
+       63.3,
+       1
+      ],
+      [
+       106.2,
+       49.2,
+       58.8,
+       1
+      ],
+      [
+       112.9,
+       49.4,
+       61.2,
+       1
+      ],
+      [
+       119.7,
+       26.2,
+       50.3,
+       1
+      ],
+      [
+       126.4,
+       27.7,
+       42.3,
+       0
+      ],
+      [
+       133.1,
+       16.3,
+       40.9,
+       1
+      ],
+      [
+       139.9,
+       12.7,
+       26.4,
+       0
+      ],
+      [
+       146.6,
+       21.3,
+       37.5,
+       0
+      ],
+      [
+       153.4,
+       25,
+       37.6,
+       1
+      ],
+      [
+       160.1,
+       26.1,
+       47.1,
+       0
+      ],
+      [
+       166.8,
+       38.8,
+       49.5,
+       0
+      ],
+      [
+       173.6,
+       40.7,
+       67,
+       0
+      ],
+      [
+       180.3,
+       48.5,
+       59.8,
+       1
+      ],
+      [
+       187,
+       51.1,
+       71.5,
+       0
+      ],
+      [
+       193.8,
+       65.6,
+       86.7,
+       0
+      ],
+      [
+       200.5,
+       73.3,
+       85.7,
+       1
+      ],
+      [
+       207.2,
+       70.4,
+       82.4,
+       0
+      ],
+      [
+       214,
+       80.2,
+       91,
+       0
+      ],
+      [
+       220.7,
+       84.2,
+       107.3,
+       0
+      ],
+      [
+       227,
+       92.7,
+       102.9,
+       0
+      ]
+     ]
+    },
+    "1M": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      225,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 14.9,
+       "anchor": "start",
+       "label": "Sep 8"
+      },
+      {
+       "x": 107.1,
+       "anchor": "middle",
+       "label": "Sep 22"
+      },
+      {
+       "x": 226.5,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 87.2,
+       "label": "80"
+      },
+      {
+       "x": 237,
+       "y": 45.8,
+       "label": "90"
+      }
+     ],
+     "grid": {
+      "y": [
+       87.2,
+       45.8,
+       8,
+       112
+      ],
+      "x": [
+       0.2,
+       107.1,
+       226.5,
+       4,
+       229
+      ]
+     },
+     "bars": [
+      [
+       4,
+       66,
+       4,
+       5,
+       1
+      ],
+      [
+       4.5,
+       66,
+       4,
+       1.4,
+       0
+      ],
+      [
+       10.8,
+       67.5,
+       4,
+       17.1,
+       0
+      ],
+      [
+       17.1,
+       84.6,
+       4,
+       5.9,
+       0
+      ],
+      [
+       23.4,
+       90.4,
+       4,
+       1,
+       0
+      ],
+      [
+       29.6,
+       91.1,
+       4,
+       1,
+       0
+      ],
+      [
+       35.9,
+       91.4,
+       4,
+       7.2,
+       0
+      ],
+      [
+       42.2,
+       82,
+       4,
+       16.5,
+       1
+      ],
+      [
+       48.5,
+       82,
+       4,
+       16.7,
+       0
+      ],
+      [
+       54.8,
+       90.2,
+       4,
+       8.4,
+       1
+      ],
+      [
+       61.1,
+       89,
+       4,
+       1.1,
+       1
+      ],
+      [
+       67.3,
+       58.6,
+       4,
+       30.5,
+       1
+      ],
+      [
+       73.6,
+       35,
+       4,
+       23.6,
+       1
+      ],
+      [
+       79.9,
+       35,
+       4,
+       1.8,
+       0
+      ],
+      [
+       86.2,
+       36.8,
+       4,
+       1,
+       0
+      ],
+      [
+       92.5,
+       23.2,
+       4,
+       14.3,
+       1
+      ],
+      [
+       98.8,
+       23,
+       4,
+       3.2,
+       0
+      ],
+      [
+       105.1,
+       17.2,
+       4,
+       9,
+       1
+      ],
+      [
+       111.3,
+       17.2,
+       4,
+       11.7,
+       0
+      ],
+      [
+       117.6,
+       27.3,
+       4,
+       1.6,
+       1
+      ],
+      [
+       123.9,
+       27.3,
+       4,
+       15.1,
+       0
+      ],
+      [
+       130.2,
+       36.9,
+       4,
+       5.5,
+       1
+      ],
+      [
+       136.5,
+       31.8,
+       4,
+       5.1,
+       1
+      ],
+      [
+       142.8,
+       31.8,
+       4,
+       16.1,
+       0
+      ],
+      [
+       149.1,
+       47.9,
+       4,
+       8.4,
+       0
+      ],
+      [
+       155.3,
+       56.3,
+       4,
+       10.2,
+       0
+      ],
+      [
+       161.6,
+       55.3,
+       4,
+       11.1,
+       1
+      ],
+      [
+       167.9,
+       44.7,
+       4,
+       10.7,
+       1
+      ],
+      [
+       174.2,
+       44.7,
+       4,
+       2.2,
+       0
+      ],
+      [
+       180.5,
+       46.9,
+       4,
+       6.2,
+       0
+      ],
+      [
+       186.8,
+       48.8,
+       4,
+       4.4,
+       1
+      ],
+      [
+       193,
+       44.6,
+       4,
+       4.2,
+       1
+      ],
+      [
+       199.3,
+       34.9,
+       4,
+       9.7,
+       1
+      ],
+      [
+       205.6,
+       30.3,
+       4,
+       4.5,
+       1
+      ],
+      [
+       211.9,
+       30.3,
+       4,
+       12.3,
+       0
+      ],
+      [
+       218.2,
+       42.6,
+       4,
+       12.7,
+       0
+      ],
+      [
+       224.5,
+       55.3,
+       4,
+       10.3,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       66,
+       72.7,
+       1
+      ],
+      [
+       6.5,
+       58.1,
+       71.6,
+       0
+      ],
+      [
+       12.8,
+       64.3,
+       87.1,
+       0
+      ],
+      [
+       19.1,
+       83.2,
+       95.1,
+       0
+      ],
+      [
+       25.4,
+       71.6,
+       94.1,
+       0
+      ],
+      [
+       31.6,
+       84,
+       91.6,
+       0
+      ],
+      [
+       37.9,
+       89.4,
+       101.3,
+       0
+      ],
+      [
+       44.2,
+       78.7,
+       100,
+       1
+      ],
+      [
+       50.5,
+       76.9,
+       102.2,
+       0
+      ],
+      [
+       56.8,
+       88.6,
+       107.3,
+       1
+      ],
+      [
+       63.1,
+       85.7,
+       99.5,
+       1
+      ],
+      [
+       69.3,
+       57.7,
+       90,
+       1
+      ],
+      [
+       75.6,
+       32.7,
+       62.2,
+       1
+      ],
+      [
+       81.9,
+       26.8,
+       39.9,
+       0
+      ],
+      [
+       88.2,
+       35,
+       47.5,
+       0
+      ],
+      [
+       94.5,
+       20.4,
+       37.8,
+       1
+      ],
+      [
+       100.8,
+       20.7,
+       37.6,
+       0
+      ],
+      [
+       107.1,
+       13.5,
+       30.4,
+       1
+      ],
+      [
+       113.3,
+       12.7,
+       37.8,
+       0
+      ],
+      [
+       119.6,
+       25.1,
+       46.8,
+       1
+      ],
+      [
+       125.9,
+       26.5,
+       44.8,
+       0
+      ],
+      [
+       132.2,
+       34.2,
+       43,
+       1
+      ],
+      [
+       138.5,
+       29.3,
+       41.6,
+       1
+      ],
+      [
+       144.8,
+       30.4,
+       49.9,
+       0
+      ],
+      [
+       151.1,
+       43.5,
+       61.3,
+       0
+      ],
+      [
+       157.3,
+       49.8,
+       67,
+       0
+      ],
+      [
+       163.6,
+       54.9,
+       68.4,
+       1
+      ],
+      [
+       169.9,
+       37.9,
+       55.7,
+       1
+      ],
+      [
+       176.2,
+       42.2,
+       60.8,
+       0
+      ],
+      [
+       182.5,
+       39.4,
+       62.2,
+       0
+      ],
+      [
+       188.8,
+       46.9,
+       55.4,
+       1
+      ],
+      [
+       195,
+       41.9,
+       48.9,
+       1
+      ],
+      [
+       201.3,
+       30,
+       46.2,
+       1
+      ],
+      [
+       207.6,
+       23.7,
+       36.8,
+       1
+      ],
+      [
+       213.9,
+       29.9,
+       48.9,
+       0
+      ],
+      [
+       220.2,
+       41.6,
+       58.1,
+       0
+      ],
+      [
+       226.5,
+       55.1,
+       67.7,
+       0
+      ]
+     ]
+    },
+    "ALL": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      225,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 24.8,
+       "anchor": "start",
+       "label": "Mar 2025"
+      },
+      {
+       "x": 223.4,
+       "anchor": "end",
+       "label": "Sep 2026"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 90.5,
+       "label": "25"
+      },
+      {
+       "x": 237,
+       "y": 63.9,
+       "label": "50"
+      },
+      {
+       "x": 237,
+       "y": 37.2,
+       "label": "75"
+      },
+      {
+       "x": 237,
+       "y": 10.6,
+       "label": "100"
+      }
+     ],
+     "grid": {
+      "y": [
+       90.5,
+       63.9,
+       37.2,
+       10.6,
+       8,
+       112
+      ],
+      "x": [
+       0,
+       223.4,
+       4,
+       229
+      ]
+     },
+     "bars": [
+      [
+       4,
+       100.6,
+       4,
+       2.3,
+       0
+      ],
+      [
+       4.3,
+       100.8,
+       4,
+       2.1,
+       1
+      ],
+      [
+       10.7,
+       97.3,
+       4,
+       3.4,
+       1
+      ],
+      [
+       17.1,
+       89.3,
+       4,
+       8,
+       1
+      ],
+      [
+       23.5,
+       82.3,
+       4,
+       7,
+       1
+      ],
+      [
+       29.9,
+       72.5,
+       4,
+       9.8,
+       1
+      ],
+      [
+       36.3,
+       72.5,
+       4,
+       2.1,
+       0
+      ],
+      [
+       42.6,
+       69.9,
+       4,
+       4.8,
+       1
+      ],
+      [
+       49,
+       69.9,
+       4,
+       6.6,
+       0
+      ],
+      [
+       55.4,
+       73.2,
+       4,
+       3.3,
+       1
+      ],
+      [
+       61.8,
+       68.9,
+       4,
+       4.3,
+       1
+      ],
+      [
+       68.2,
+       59.4,
+       4,
+       9.5,
+       1
+      ],
+      [
+       74.6,
+       59.4,
+       4,
+       7.4,
+       0
+      ],
+      [
+       80.9,
+       66.8,
+       4,
+       11.8,
+       0
+      ],
+      [
+       87.3,
+       72.2,
+       4,
+       6.3,
+       1
+      ],
+      [
+       93.7,
+       72.2,
+       4,
+       11,
+       0
+      ],
+      [
+       100.1,
+       83.2,
+       4,
+       4.2,
+       0
+      ],
+      [
+       106.5,
+       87.4,
+       4,
+       3.7,
+       0
+      ],
+      [
+       112.9,
+       91.2,
+       4,
+       1,
+       0
+      ],
+      [
+       119.2,
+       90.6,
+       4,
+       1,
+       1
+      ],
+      [
+       125.6,
+       85.9,
+       4,
+       4.7,
+       1
+      ],
+      [
+       132,
+       85.9,
+       4,
+       2.2,
+       0
+      ],
+      [
+       138.4,
+       77.5,
+       4,
+       10.6,
+       1
+      ],
+      [
+       144.8,
+       77.5,
+       4,
+       1,
+       0
+      ],
+      [
+       151.1,
+       70.5,
+       4,
+       7.7,
+       1
+      ],
+      [
+       157.5,
+       70.5,
+       4,
+       2.7,
+       0
+      ],
+      [
+       163.9,
+       66.3,
+       4,
+       6.9,
+       1
+      ],
+      [
+       170.3,
+       37.7,
+       4,
+       28.6,
+       1
+      ],
+      [
+       176.7,
+       37.7,
+       4,
+       4.6,
+       0
+      ],
+      [
+       183.1,
+       41.2,
+       4,
+       1.1,
+       1
+      ],
+      [
+       189.4,
+       41.2,
+       4,
+       11.2,
+       0
+      ],
+      [
+       195.8,
+       52.3,
+       4,
+       5,
+       0
+      ],
+      [
+       202.2,
+       32.5,
+       4,
+       24.8,
+       1
+      ],
+      [
+       208.6,
+       26.4,
+       4,
+       6.1,
+       1
+      ],
+      [
+       215,
+       16.9,
+       4,
+       9.5,
+       1
+      ],
+      [
+       221.4,
+       16.9,
+       4,
+       9.5,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       98.7,
+       103.9,
+       0
+      ],
+      [
+       6.3,
+       99.2,
+       107.3,
+       1
+      ],
+      [
+       12.7,
+       96.6,
+       101.6,
+       1
+      ],
+      [
+       19.1,
+       88.9,
+       98.4,
+       1
+      ],
+      [
+       25.5,
+       74.6,
+       90.5,
+       1
+      ],
+      [
+       31.9,
+       68.3,
+       83.6,
+       1
+      ],
+      [
+       38.3,
+       70.8,
+       84.9,
+       0
+      ],
+      [
+       44.6,
+       64,
+       77.7,
+       1
+      ],
+      [
+       51,
+       66.2,
+       79.4,
+       0
+      ],
+      [
+       57.4,
+       64.3,
+       77.8,
+       1
+      ],
+      [
+       63.8,
+       62.6,
+       74.1,
+       1
+      ],
+      [
+       70.2,
+       53.8,
+       69.2,
+       1
+      ],
+      [
+       76.6,
+       59.2,
+       75,
+       0
+      ],
+      [
+       82.9,
+       66.2,
+       83.4,
+       0
+      ],
+      [
+       89.3,
+       63.7,
+       79.6,
+       1
+      ],
+      [
+       95.7,
+       71.1,
+       85.9,
+       0
+      ],
+      [
+       102.1,
+       77.9,
+       87.9,
+       0
+      ],
+      [
+       108.5,
+       84.9,
+       93.5,
+       0
+      ],
+      [
+       114.9,
+       86.9,
+       91.8,
+       0
+      ],
+      [
+       121.2,
+       88.5,
+       95.4,
+       1
+      ],
+      [
+       127.6,
+       76.2,
+       90.6,
+       1
+      ],
+      [
+       134,
+       82.7,
+       89.9,
+       0
+      ],
+      [
+       140.4,
+       75.8,
+       89.4,
+       1
+      ],
+      [
+       146.8,
+       70.5,
+       79.2,
+       0
+      ],
+      [
+       153.1,
+       68.4,
+       80.5,
+       1
+      ],
+      [
+       159.5,
+       68.7,
+       75.9,
+       0
+      ],
+      [
+       165.9,
+       66,
+       76.5,
+       1
+      ],
+      [
+       172.3,
+       36.4,
+       67.3,
+       1
+      ],
+      [
+       178.7,
+       35.1,
+       61.1,
+       0
+      ],
+      [
+       185.1,
+       40.4,
+       55,
+       1
+      ],
+      [
+       191.4,
+       39.5,
+       55.1,
+       0
+      ],
+      [
+       197.8,
+       52,
+       62.8,
+       0
+      ],
+      [
+       204.2,
+       29.2,
+       60.2,
+       1
+      ],
+      [
+       210.6,
+       21.7,
+       35.6,
+       1
+      ],
+      [
+       217,
+       12.7,
+       37.1,
+       1
+      ],
+      [
+       223.4,
+       15.6,
+       27.1,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "Oil",
+   "symbol": "xyz:CL",
+   "title": "CL Perp",
+   "openInterest": "$140.25M",
+   "funding": -0.01313964,
+   "markIndex": [
+    "$92.50",
+    "$92.73"
+   ],
+   "basis": [
+    "-$0.2259",
+    "(-0.24%)"
+   ],
+   "logo": "https://app.hyperliquid.xyz/coins/xyz%3ACL.svg",
+   "logoKind": "commodity",
+   "coin": "CL",
+   "fundingLabel": "-0.01313964%",
+   "basisSign": -0.2259999999999991,
+   "quote": "92.559",
+   "line": {
+    "1D": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      229,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,75.4L1.6,78.1L6.4,86.9L11.2,95.3L12,91.8L17.6,96.9L19.9,105.5L25.5,106.7L29.5,106.3L33.5,102.3L38.3,92.6L41.5,93L45.5,91.9L48.7,89L53.5,92.2L55.9,93.2L62.2,93.3L63.8,93.5L69.4,93.7L73.4,94.1L78.2,95.6L80.6,96.1L86.2,92.4L90.2,90.8L94.2,88.1L95.7,83.9L100.5,83.2L104.5,80.8L106.9,79.6L113.3,75.8L116.5,75.2L120.5,76.8L124.5,74.5L126.9,74.8L131.7,73.4L138,69.1L140.4,65.6L144.4,63.6L147.6,58.3L151.6,46.6L155.6,45.5L158.8,39.2L162,44.3L168.4,38.1L172.3,36.9L175.5,38.2L177.9,34.3L183.5,29.8L186.7,20.4L192.3,21.2L195.5,23.7L199.5,27.9L203.5,23.8L208.3,25.8L212.2,38.9L216.2,31.4L220.2,29.7L223.4,35.8L227.4,19.4L229,15.1",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 36.9,
+       "anchor": "start",
+       "label": "Oct 7, 11:10 PM"
+      },
+      {
+       "x": 222.1,
+       "anchor": "end",
+       "label": "Oct 8, 11:05 PM"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 107.6,
+       "label": "88"
+      },
+      {
+       "x": 237,
+       "y": 67,
+       "label": "90"
+      },
+      {
+       "x": 237,
+       "y": 26.4,
+       "label": "92"
+      }
+     ],
+     "grid": {
+      "y": [
+       107.6,
+       67,
+       26.4,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       229
+      ]
+     }
+    },
+    "1W": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      229,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,33.3L2.7,22.5L4.1,16.5L8.2,19.7L13.7,26.5L17.8,28.2L21.9,74.3L24.7,73.6L30.2,70.4L32.9,41.6L38.4,46.4L41.1,46.1L45.3,51.5L49.4,51.9L54.9,48.6L59,48L61.7,49.8L65.8,50L68.6,48.5L74,47.2L78.2,49.2L82.3,49.4L86.4,49.2L89.1,47.5L93.2,46L97.4,47.4L100.1,41.6L105.6,38.5L108.3,52.9L112.4,65.1L117.9,64L120.7,55.9L126.2,62.8L130.3,61.5L131.6,60.8L135.8,75.8L139.9,76.4L144,71.6L146.7,68.7L152.2,86.4L155,100.7L161.8,97L164.6,73.9L167.3,71.3L171.4,68.5L175.5,64.6L178.3,63.8L182.4,64.8L189.2,66.8L192,64.5L194.7,73L200.2,89.2L204.3,83.1L207.1,82.8L211.2,71L215.3,62.8L219.4,40.6L224.9,34.3L227.6,29.7L229,26.5",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 13.7,
+       "anchor": "start",
+       "label": "Oct 2"
+      },
+      {
+       "x": 93.2,
+       "anchor": "middle",
+       "label": "Oct 4"
+      },
+      {
+       "x": 229,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 93.7,
+       "label": "88"
+      },
+      {
+       "x": 237,
+       "y": 64.3,
+       "label": "90"
+      },
+      {
+       "x": 237,
+       "y": 34.8,
+       "label": "92"
+      }
+     ],
+     "grid": {
+      "y": [
+       93.7,
+       64.3,
+       34.8,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       93.2,
+       229
+      ]
+     }
+    },
+    "1M": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      227,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,79L2.5,78.3L6.3,68.8L11.4,72L14,47.6L17.8,43.2L21.6,61.2L25.4,65.4L27.9,66.5L34.2,63.9L38,58.1L40.6,49.1L46.9,56.3L48.2,52.6L54.5,42.4L57.1,47L60.9,58.9L67.2,63.7L71,62.2L73.6,63.9L78.6,64.8L81.2,64.1L86.2,59.5L90,57.6L95.1,74.1L97.6,83.4L101.5,80L104,95.4L110.3,97.6L115.4,84.3L117.9,80.7L121.7,68.7L124.3,79.5L130.6,81.6L134.4,73.1L138.2,72.8L140.8,73.4L144.6,77.4L150.9,69.8L152.2,78.9L157.3,89.1L159.8,99.5L164.9,92L168.7,95L173.7,81.8L177.5,82.1L181.3,90.4L186.4,89.9L187.7,89.4L194,89.8L196.6,89.2L200.4,95.5L205.4,98.9L209.2,102.6L213.1,96.8L218.1,96.4L220.7,101.2L224.5,87.9L227,82",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 21.7,
+       "anchor": "start",
+       "label": "Sep 9"
+      },
+      {
+       "x": 110.3,
+       "anchor": "middle",
+       "label": "Sep 23"
+      },
+      {
+       "x": 227,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 235,
+       "y": 95,
+       "label": "90"
+      },
+      {
+       "x": 235,
+       "y": 69.7,
+       "label": "95"
+      },
+      {
+       "x": 235,
+       "y": 44.4,
+       "label": "100"
+      },
+      {
+       "x": 235,
+       "y": 19.2,
+       "label": "105"
+      }
+     ],
+     "grid": {
+      "y": [
+       95,
+       69.7,
+       44.4,
+       19.2,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       110.3,
+       227
+      ]
+     }
+    },
+    "ALL": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      227,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,109.5L1.7,107L5,104.8L9.1,104.9L15.7,102.5L18.2,98.8L23.1,98.1L27.2,99.5L28.9,97.5L32.2,99.3L36.3,93.9L40.4,94.6L46.2,79.2L48.7,56.5L53.7,47.3L57.8,47.6L60.3,45.8L66.9,38.7L69.3,37.7L72.6,20.5L76.8,47.6L81.7,59.7L85,58.1L90.8,46.2L94.9,35.5L96.6,37.2L99.9,46.6L104,41.9L109,36.3L114.7,54.5L118,58.2L123,51.5L123.8,54.2L129.6,68.6L132.9,78.7L137.9,81.4L141.2,87.4L146.9,90.2L149.4,90.1L153.5,82.7L156.8,72.7L160.1,65.8L165.1,61.1L168.4,65.3L175,75.4L177.5,74.4L181.6,69.5L185.7,65.2L189,62.5L193.2,67.2L196.5,55L201.4,52.3L204.7,45.9L208.8,44.8L213,52.4L217.9,50.8L222.9,54.3L225.3,56.3L227,51.9",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 24.8,
+       "anchor": "start",
+       "label": "Jan 2026"
+      },
+      {
+       "x": 227,
+       "anchor": "end",
+       "label": "Oct 2026"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 235,
+       "y": 104.3,
+       "label": "60"
+      },
+      {
+       "x": 235,
+       "y": 72.1,
+       "label": "80"
+      },
+      {
+       "x": 235,
+       "y": 39.9,
+       "label": "100"
+      },
+      {
+       "x": 235,
+       "y": 7.8,
+       "label": "120"
+      }
+     ],
+     "grid": {
+      "y": [
+       104.3,
+       72.1,
+       39.9,
+       7.8,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       227
+      ]
+     }
+    }
+   },
+   "candles": {
+    "1D": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      225,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 39.6,
+       "anchor": "start",
+       "label": "Oct 7, 10:40 PM"
+      },
+      {
+       "x": 220.7,
+       "anchor": "end",
+       "label": "Oct 8, 10:40 PM"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 104.1,
+       "label": "88"
+      },
+      {
+       "x": 237,
+       "y": 65.7,
+       "label": "90"
+      },
+      {
+       "x": 237,
+       "y": 27.3,
+       "label": "92"
+      }
+     ],
+     "grid": {
+      "y": [
+       104.1,
+       65.7,
+       27.3,
+       8,
+       112
+      ],
+      "x": [
+       -0.7,
+       225.1,
+       4,
+       229
+      ]
+     },
+     "bars": [
+      [
+       4,
+       71.9,
+       4,
+       5.8,
+       1
+      ],
+      [
+       4,
+       71.9,
+       4,
+       15.7,
+       0
+      ],
+      [
+       9.8,
+       87.1,
+       4,
+       1.2,
+       0
+      ],
+      [
+       16.1,
+       88.3,
+       4,
+       13.8,
+       0
+      ],
+      [
+       22.4,
+       102.4,
+       4,
+       1,
+       0
+      ],
+      [
+       28.6,
+       100.1,
+       4,
+       2.4,
+       1
+      ],
+      [
+       34.9,
+       90.6,
+       4,
+       9.6,
+       1
+      ],
+      [
+       41.2,
+       89.2,
+       4,
+       2.2,
+       1
+      ],
+      [
+       47.5,
+       87.6,
+       4,
+       1.8,
+       1
+      ],
+      [
+       53.7,
+       87.4,
+       4,
+       3.1,
+       0
+      ],
+      [
+       60,
+       90.1,
+       4,
+       1,
+       0
+      ],
+      [
+       66.3,
+       88.7,
+       4,
+       1.9,
+       1
+      ],
+      [
+       72.5,
+       88.7,
+       4,
+       3.2,
+       0
+      ],
+      [
+       78.8,
+       89.8,
+       4,
+       2.2,
+       1
+      ],
+      [
+       85.1,
+       88.2,
+       4,
+       1.6,
+       1
+      ],
+      [
+       91.4,
+       80.5,
+       4,
+       7.7,
+       1
+      ],
+      [
+       97.6,
+       77.6,
+       4,
+       2.8,
+       1
+      ],
+      [
+       103.9,
+       76.7,
+       4,
+       1,
+       1
+      ],
+      [
+       110.2,
+       72.7,
+       4,
+       3.9,
+       1
+      ],
+      [
+       116.5,
+       72.7,
+       4,
+       1,
+       0
+      ],
+      [
+       122.7,
+       72.6,
+       4,
+       1,
+       1
+      ],
+      [
+       129,
+       69.2,
+       4,
+       3.6,
+       1
+      ],
+      [
+       135.3,
+       63.8,
+       4,
+       5.2,
+       1
+      ],
+      [
+       141.5,
+       57.4,
+       4,
+       6,
+       1
+      ],
+      [
+       147.8,
+       47.4,
+       4,
+       10.1,
+       1
+      ],
+      [
+       154.1,
+       38.7,
+       4,
+       9,
+       1
+      ],
+      [
+       160.4,
+       38.8,
+       4,
+       1.4,
+       1
+      ],
+      [
+       166.6,
+       35.5,
+       4,
+       3.9,
+       1
+      ],
+      [
+       172.9,
+       34.8,
+       4,
+       1,
+       1
+      ],
+      [
+       179.2,
+       20.6,
+       4,
+       14.8,
+       1
+      ],
+      [
+       185.4,
+       20.6,
+       4,
+       1.8,
+       0
+      ],
+      [
+       191.7,
+       22.4,
+       4,
+       6.1,
+       0
+      ],
+      [
+       198,
+       27.8,
+       4,
+       1,
+       1
+      ],
+      [
+       204.3,
+       27.7,
+       4,
+       12,
+       0
+      ],
+      [
+       210.5,
+       32.4,
+       4,
+       8,
+       1
+      ],
+      [
+       216.8,
+       29.9,
+       4,
+       2.9,
+       1
+      ],
+      [
+       223.1,
+       16.6,
+       4,
+       13.3,
+       1
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       71.6,
+       79.6,
+       1
+      ],
+      [
+       6,
+       71.8,
+       88.4,
+       0
+      ],
+      [
+       11.8,
+       81.1,
+       98.3,
+       0
+      ],
+      [
+       18.1,
+       87,
+       102.8,
+       0
+      ],
+      [
+       24.4,
+       99.8,
+       107.3,
+       0
+      ],
+      [
+       30.6,
+       96.4,
+       105,
+       1
+      ],
+      [
+       36.9,
+       83,
+       100.5,
+       1
+      ],
+      [
+       43.2,
+       86.7,
+       93.6,
+       1
+      ],
+      [
+       49.5,
+       83.8,
+       91.4,
+       1
+      ],
+      [
+       55.7,
+       87.4,
+       91.9,
+       0
+      ],
+      [
+       62,
+       88.4,
+       91.7,
+       0
+      ],
+      [
+       68.3,
+       88.6,
+       92.5,
+       1
+      ],
+      [
+       74.5,
+       88.7,
+       94,
+       0
+      ],
+      [
+       80.8,
+       89.8,
+       94.2,
+       1
+      ],
+      [
+       87.1,
+       86.6,
+       90.6,
+       1
+      ],
+      [
+       93.4,
+       79.7,
+       93.9,
+       1
+      ],
+      [
+       99.6,
+       77.4,
+       85.9,
+       1
+      ],
+      [
+       105.9,
+       75.9,
+       80.6,
+       1
+      ],
+      [
+       112.2,
+       70.8,
+       77.5,
+       1
+      ],
+      [
+       118.5,
+       72.5,
+       77.4,
+       0
+      ],
+      [
+       124.7,
+       70.6,
+       74.9,
+       1
+      ],
+      [
+       131,
+       69,
+       75.1,
+       1
+      ],
+      [
+       137.3,
+       63.3,
+       69.6,
+       1
+      ],
+      [
+       143.5,
+       57.2,
+       65.2,
+       1
+      ],
+      [
+       149.8,
+       44,
+       58.3,
+       1
+      ],
+      [
+       156.1,
+       37.7,
+       48.8,
+       1
+      ],
+      [
+       162.4,
+       37.6,
+       48.8,
+       1
+      ],
+      [
+       168.6,
+       33.3,
+       41.1,
+       1
+      ],
+      [
+       174.9,
+       34,
+       41.7,
+       1
+      ],
+      [
+       181.2,
+       19.6,
+       37.2,
+       1
+      ],
+      [
+       187.4,
+       19,
+       24.6,
+       0
+      ],
+      [
+       193.7,
+       22.1,
+       32.6,
+       0
+      ],
+      [
+       200,
+       21.3,
+       31.3,
+       1
+      ],
+      [
+       206.3,
+       24.5,
+       41.3,
+       0
+      ],
+      [
+       212.5,
+       29.5,
+       43.1,
+       1
+      ],
+      [
+       218.8,
+       28.5,
+       41.3,
+       1
+      ],
+      [
+       225.1,
+       12.7,
+       31.1,
+       1
+      ]
+     ]
+    },
+    "1W": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      225,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 12.9,
+       "anchor": "start",
+       "label": "Oct 1"
+      },
+      {
+       "x": 92.9,
+       "anchor": "middle",
+       "label": "Oct 4"
+      },
+      {
+       "x": 227.7,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 237,
+       "y": 91,
+       "label": "88"
+      },
+      {
+       "x": 237,
+       "y": 63.1,
+       "label": "90"
+      },
+      {
+       "x": 237,
+       "y": 35.2,
+       "label": "92"
+      }
+     ],
+     "grid": {
+      "y": [
+       91,
+       63.1,
+       35.2,
+       8,
+       112
+      ],
+      "x": [
+       -1.4,
+       92.9,
+       227.7,
+       4,
+       229
+      ]
+     },
+     "bars": [
+      [
+       4,
+       26.8,
+       4,
+       7.1,
+       0
+      ],
+      [
+       4,
+       17,
+       4,
+       16.6,
+       1
+      ],
+      [
+       9.9,
+       16.4,
+       4,
+       11,
+       0
+      ],
+      [
+       16.6,
+       27.2,
+       4,
+       33.1,
+       0
+      ],
+      [
+       23.4,
+       60.6,
+       4,
+       12.4,
+       0
+      ],
+      [
+       30.1,
+       43.5,
+       4,
+       30.9,
+       1
+      ],
+      [
+       36.8,
+       43.8,
+       4,
+       2.1,
+       0
+      ],
+      [
+       43.6,
+       46,
+       4,
+       6.9,
+       0
+      ],
+      [
+       50.3,
+       48.2,
+       4,
+       4.6,
+       1
+      ],
+      [
+       57,
+       48.3,
+       4,
+       1.1,
+       0
+      ],
+      [
+       63.8,
+       48.2,
+       4,
+       1.3,
+       1
+      ],
+      [
+       70.5,
+       48.3,
+       4,
+       1,
+       0
+      ],
+      [
+       77.3,
+       48.5,
+       4,
+       1,
+       0
+      ],
+      [
+       84,
+       47.3,
+       4,
+       1.8,
+       1
+      ],
+      [
+       90.7,
+       47.3,
+       4,
+       1,
+       0
+      ],
+      [
+       97.5,
+       38.4,
+       4,
+       9,
+       1
+      ],
+      [
+       104.2,
+       38.4,
+       4,
+       20.4,
+       0
+      ],
+      [
+       110.9,
+       59.4,
+       4,
+       5.8,
+       0
+      ],
+      [
+       117.7,
+       59.6,
+       4,
+       5.6,
+       1
+      ],
+      [
+       124.4,
+       59.8,
+       4,
+       1,
+       0
+      ],
+      [
+       131.1,
+       60.8,
+       4,
+       12.5,
+       0
+      ],
+      [
+       137.9,
+       70.1,
+       4,
+       3.3,
+       1
+      ],
+      [
+       144.6,
+       69.8,
+       4,
+       11.8,
+       0
+      ],
+      [
+       151.4,
+       81.7,
+       4,
+       20.9,
+       0
+      ],
+      [
+       158.1,
+       72.2,
+       4,
+       30.3,
+       1
+      ],
+      [
+       164.8,
+       67.1,
+       4,
+       5.5,
+       1
+      ],
+      [
+       171.6,
+       62.6,
+       4,
+       4.5,
+       1
+      ],
+      [
+       178.3,
+       62.6,
+       4,
+       7,
+       0
+      ],
+      [
+       185,
+       63.3,
+       4,
+       6.5,
+       1
+      ],
+      [
+       191.8,
+       63.8,
+       4,
+       26.1,
+       0
+      ],
+      [
+       198.5,
+       82,
+       4,
+       7.9,
+       1
+      ],
+      [
+       205.2,
+       68.4,
+       4,
+       13.5,
+       1
+      ],
+      [
+       212,
+       40.7,
+       4,
+       28,
+       1
+      ],
+      [
+       218.7,
+       38.9,
+       4,
+       1.7,
+       1
+      ],
+      [
+       225,
+       27.4,
+       4,
+       11.8,
+       1
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       26.6,
+       40.1,
+       0
+      ],
+      [
+       6,
+       12.7,
+       41.3,
+       1
+      ],
+      [
+       11.9,
+       15.8,
+       27.4,
+       0
+      ],
+      [
+       18.6,
+       24.9,
+       61.7,
+       0
+      ],
+      [
+       25.4,
+       57.1,
+       79.2,
+       0
+      ],
+      [
+       32.1,
+       37.1,
+       87.9,
+       1
+      ],
+      [
+       38.8,
+       35.8,
+       51,
+       0
+      ],
+      [
+       45.6,
+       44.9,
+       54.9,
+       0
+      ],
+      [
+       52.3,
+       44.3,
+       53.4,
+       1
+      ],
+      [
+       59,
+       46.1,
+       53,
+       0
+      ],
+      [
+       65.8,
+       45.4,
+       51.8,
+       1
+      ],
+      [
+       72.5,
+       46.1,
+       48.9,
+       0
+      ],
+      [
+       79.3,
+       47.8,
+       50.7,
+       0
+      ],
+      [
+       86,
+       47.1,
+       50.1,
+       1
+      ],
+      [
+       92.7,
+       43.9,
+       48.2,
+       0
+      ],
+      [
+       99.5,
+       36.9,
+       47.8,
+       1
+      ],
+      [
+       106.2,
+       36.9,
+       59.4,
+       0
+      ],
+      [
+       112.9,
+       54,
+       68,
+       0
+      ],
+      [
+       119.7,
+       46.8,
+       73.1,
+       1
+      ],
+      [
+       126.4,
+       45.9,
+       75.5,
+       0
+      ],
+      [
+       133.1,
+       58.1,
+       80.7,
+       0
+      ],
+      [
+       139.9,
+       69.2,
+       84.4,
+       1
+      ],
+      [
+       146.6,
+       63.5,
+       86.2,
+       0
+      ],
+      [
+       153.4,
+       77.4,
+       103.4,
+       0
+      ],
+      [
+       160.1,
+       68.2,
+       107.3,
+       1
+      ],
+      [
+       166.8,
+       64.1,
+       77.5,
+       1
+      ],
+      [
+       173.6,
+       57.2,
+       69.8,
+       1
+      ],
+      [
+       180.3,
+       59.5,
+       70,
+       0
+      ],
+      [
+       187,
+       58.2,
+       73.8,
+       1
+      ],
+      [
+       193.8,
+       51.7,
+       93.3,
+       0
+      ],
+      [
+       200.5,
+       75.6,
+       91.7,
+       1
+      ],
+      [
+       207.2,
+       66.8,
+       83.8,
+       1
+      ],
+      [
+       214,
+       39.7,
+       69.9,
+       1
+      ],
+      [
+       220.7,
+       29.2,
+       46.7,
+       1
+      ],
+      [
+       227,
+       24.6,
+       45.4,
+       1
+      ]
+     ]
+    },
+    "1M": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      223,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 14.9,
+       "anchor": "start",
+       "label": "Sep 8"
+      },
+      {
+       "x": 106.2,
+       "anchor": "middle",
+       "label": "Sep 22"
+      },
+      {
+       "x": 224.5,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 235,
+       "y": 92.1,
+       "label": "90"
+      },
+      {
+       "x": 235,
+       "y": 44.4,
+       "label": "100"
+      }
+     ],
+     "grid": {
+      "y": [
+       92.1,
+       44.4,
+       8,
+       112
+      ],
+      "x": [
+       0.3,
+       106.2,
+       224.5,
+       4,
+       227
+      ]
+     },
+     "bars": [
+      [
+       4,
+       74.2,
+       3.2,
+       8.8,
+       1
+      ],
+      [
+       4.4,
+       67.3,
+       3.2,
+       7.1,
+       1
+      ],
+      [
+       10.6,
+       47.3,
+       3.2,
+       20,
+       1
+      ],
+      [
+       16.9,
+       47.3,
+       3.2,
+       14.4,
+       0
+      ],
+      [
+       23.1,
+       61.8,
+       3.2,
+       5,
+       0
+      ],
+      [
+       29.3,
+       64.6,
+       3.2,
+       2.2,
+       1
+      ],
+      [
+       35.5,
+       50.1,
+       3.2,
+       14.5,
+       1
+      ],
+      [
+       41.8,
+       50.1,
+       3.2,
+       6.1,
+       0
+      ],
+      [
+       48,
+       44.2,
+       3.2,
+       12,
+       1
+      ],
+      [
+       54.2,
+       44.3,
+       3.2,
+       7.1,
+       0
+      ],
+      [
+       60.5,
+       51.3,
+       3.2,
+       8.7,
+       0
+      ],
+      [
+       66.7,
+       60.1,
+       3.2,
+       1.1,
+       0
+      ],
+      [
+       72.9,
+       61.1,
+       3.2,
+       2.1,
+       0
+      ],
+      [
+       79.1,
+       63.2,
+       3.2,
+       4,
+       0
+      ],
+      [
+       85.4,
+       56.8,
+       3.2,
+       10.4,
+       1
+      ],
+      [
+       91.6,
+       56.8,
+       3.2,
+       18.9,
+       0
+      ],
+      [
+       97.8,
+       75.6,
+       3.2,
+       1.2,
+       0
+      ],
+      [
+       104.1,
+       76.9,
+       3.2,
+       18.5,
+       0
+      ],
+      [
+       110.3,
+       82,
+       3.2,
+       13.3,
+       1
+      ],
+      [
+       116.5,
+       67.3,
+       3.2,
+       14.7,
+       1
+      ],
+      [
+       122.8,
+       67.3,
+       3.2,
+       11.5,
+       0
+      ],
+      [
+       129,
+       71.4,
+       3.2,
+       7.4,
+       1
+      ],
+      [
+       135.2,
+       71.4,
+       3.2,
+       1,
+       0
+      ],
+      [
+       141.4,
+       71.7,
+       3.2,
+       1.3,
+       0
+      ],
+      [
+       147.7,
+       73,
+       3.2,
+       4.2,
+       0
+      ],
+      [
+       153.9,
+       77.3,
+       3.2,
+       19.1,
+       0
+      ],
+      [
+       160.1,
+       86.7,
+       3.2,
+       9.6,
+       1
+      ],
+      [
+       166.4,
+       84.2,
+       3.2,
+       2.6,
+       1
+      ],
+      [
+       172.6,
+       84.3,
+       3.2,
+       6.9,
+       0
+      ],
+      [
+       178.8,
+       88.6,
+       3.2,
+       2.7,
+       1
+      ],
+      [
+       185,
+       87.1,
+       3.2,
+       1.5,
+       1
+      ],
+      [
+       191.3,
+       83.7,
+       3.2,
+       3.4,
+       1
+      ],
+      [
+       197.5,
+       83.7,
+       3.2,
+       7.5,
+       0
+      ],
+      [
+       203.7,
+       91.3,
+       3.2,
+       14.3,
+       0
+      ],
+      [
+       210,
+       94.4,
+       3.2,
+       11.3,
+       1
+      ],
+      [
+       216.2,
+       94,
+       3.2,
+       1,
+       1
+      ],
+      [
+       222.4,
+       79.9,
+       3.2,
+       14.2,
+       1
+      ]
+     ],
+     "wicks": [
+      [
+       5.6,
+       73.5,
+       86.2,
+       1
+      ],
+      [
+       6,
+       66.6,
+       78.6,
+       1
+      ],
+      [
+       12.2,
+       47.2,
+       74.6,
+       1
+      ],
+      [
+       18.5,
+       12.7,
+       63.9,
+       0
+      ],
+      [
+       24.7,
+       57.6,
+       67.6,
+       0
+      ],
+      [
+       30.9,
+       63,
+       67.5,
+       1
+      ],
+      [
+       37.1,
+       46.5,
+       64.8,
+       1
+      ],
+      [
+       43.4,
+       42.2,
+       61.9,
+       0
+      ],
+      [
+       49.6,
+       43.8,
+       58.8,
+       1
+      ],
+      [
+       55.8,
+       36.8,
+       52.2,
+       0
+      ],
+      [
+       62.1,
+       48.4,
+       64.1,
+       0
+      ],
+      [
+       68.3,
+       56.7,
+       70.3,
+       0
+      ],
+      [
+       74.5,
+       53.9,
+       69.2,
+       0
+      ],
+      [
+       80.7,
+       62.2,
+       68.4,
+       0
+      ],
+      [
+       87,
+       55.8,
+       67.5,
+       1
+      ],
+      [
+       93.2,
+       55.2,
+       79.4,
+       0
+      ],
+      [
+       99.4,
+       73.9,
+       86.6,
+       0
+      ],
+      [
+       105.7,
+       76.8,
+       98.4,
+       0
+      ],
+      [
+       111.9,
+       77.8,
+       98.4,
+       1
+      ],
+      [
+       118.1,
+       60.1,
+       86.3,
+       1
+      ],
+      [
+       124.4,
+       66,
+       82.4,
+       0
+      ],
+      [
+       130.6,
+       60.1,
+       85.1,
+       1
+      ],
+      [
+       136.8,
+       69.1,
+       74.5,
+       0
+      ],
+      [
+       143,
+       70.5,
+       79.4,
+       0
+      ],
+      [
+       149.3,
+       61.2,
+       86.4,
+       0
+      ],
+      [
+       155.5,
+       69.8,
+       96.6,
+       0
+      ],
+      [
+       161.7,
+       83,
+       99.1,
+       1
+      ],
+      [
+       168,
+       78.5,
+       97.9,
+       1
+      ],
+      [
+       174.2,
+       74.9,
+       91.7,
+       0
+      ],
+      [
+       180.4,
+       82.8,
+       100.6,
+       1
+      ],
+      [
+       186.6,
+       85.7,
+       88.8,
+       1
+      ],
+      [
+       192.9,
+       83.1,
+       87.9,
+       1
+      ],
+      [
+       199.1,
+       83.1,
+       96.4,
+       0
+      ],
+      [
+       205.3,
+       90.4,
+       105.9,
+       0
+      ],
+      [
+       211.6,
+       90.1,
+       107.3,
+       1
+      ],
+      [
+       217.8,
+       88.2,
+       102.5,
+       1
+      ],
+      [
+       224,
+       78.9,
+       94.5,
+       1
+      ]
+     ]
+    },
+    "ALL": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      223,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 24.8,
+       "anchor": "start",
+       "label": "Jan 2026"
+      },
+      {
+       "x": 124.8,
+       "anchor": "middle",
+       "label": "Jun 2026"
+      },
+      {
+       "x": 222.1,
+       "anchor": "end",
+       "label": "Oct 2026"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 235,
+       "y": 100.9,
+       "label": "60"
+      },
+      {
+       "x": 235,
+       "y": 70.5,
+       "label": "80"
+      },
+      {
+       "x": 235,
+       "y": 40.1,
+       "label": "100"
+      },
+      {
+       "x": 235,
+       "y": 9.7,
+       "label": "120"
+      }
+     ],
+     "grid": {
+      "y": [
+       100.9,
+       70.5,
+       40.1,
+       9.7,
+       8,
+       112
+      ],
+      "x": [
+       1.6,
+       124.8,
+       222.1,
+       4,
+       227
+      ]
+     },
+     "bars": [
+      [
+       4,
+       102.7,
+       4,
+       1,
+       1
+      ],
+      [
+       6,
+       102.3,
+       4,
+       1,
+       1
+      ],
+      [
+       12.4,
+       99.7,
+       4,
+       2.7,
+       1
+      ],
+      [
+       18.9,
+       95.1,
+       4,
+       4.6,
+       1
+      ],
+      [
+       25.4,
+       93.6,
+       4,
+       1.5,
+       1
+      ],
+      [
+       31.9,
+       91.1,
+       4,
+       2.5,
+       1
+      ],
+      [
+       38.4,
+       87.8,
+       4,
+       3.2,
+       1
+      ],
+      [
+       44.9,
+       48.7,
+       4,
+       39.3,
+       1
+      ],
+      [
+       51.4,
+       44.8,
+       4,
+       3.9,
+       1
+      ],
+      [
+       57.9,
+       44.8,
+       4,
+       11.3,
+       0
+      ],
+      [
+       64.3,
+       38,
+       4,
+       18.1,
+       1
+      ],
+      [
+       70.8,
+       38,
+       4,
+       9.2,
+       0
+      ],
+      [
+       77.3,
+       47.2,
+       4,
+       8,
+       0
+      ],
+      [
+       83.8,
+       48.1,
+       4,
+       7.2,
+       1
+      ],
+      [
+       90.3,
+       37,
+       4,
+       11.1,
+       1
+      ],
+      [
+       96.8,
+       37,
+       4,
+       7.5,
+       0
+      ],
+      [
+       103.3,
+       36.7,
+       4,
+       7.8,
+       1
+      ],
+      [
+       109.8,
+       36.6,
+       4,
+       13.8,
+       0
+      ],
+      [
+       116.2,
+       47.2,
+       4,
+       3.1,
+       1
+      ],
+      [
+       122.7,
+       47.2,
+       4,
+       16.2,
+       0
+      ],
+      [
+       129.2,
+       63.4,
+       4,
+       11.8,
+       0
+      ],
+      [
+       135.7,
+       75.2,
+       4,
+       8.1,
+       0
+      ],
+      [
+       142.2,
+       83.3,
+       4,
+       5,
+       0
+      ],
+      [
+       148.7,
+       72.4,
+       4,
+       15.9,
+       1
+      ],
+      [
+       155.2,
+       63.2,
+       4,
+       9.2,
+       1
+      ],
+      [
+       161.7,
+       63.2,
+       4,
+       1,
+       0
+      ],
+      [
+       168.1,
+       64,
+       4,
+       9.6,
+       0
+      ],
+      [
+       174.6,
+       68,
+       4,
+       5.6,
+       1
+      ],
+      [
+       181.1,
+       60.5,
+       4,
+       7.5,
+       1
+      ],
+      [
+       187.6,
+       60.5,
+       4,
+       2.9,
+       0
+      ],
+      [
+       194.1,
+       51.8,
+       4,
+       11.5,
+       1
+      ],
+      [
+       200.6,
+       39.5,
+       4,
+       12.3,
+       1
+      ],
+      [
+       207.1,
+       39.5,
+       4,
+       12.6,
+       0
+      ],
+      [
+       213.6,
+       50.8,
+       4,
+       1.3,
+       1
+      ],
+      [
+       220,
+       50.8,
+       4,
+       1,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       101,
+       107.3,
+       1
+      ],
+      [
+       8,
+       97.2,
+       103.4,
+       1
+      ],
+      [
+       14.4,
+       97,
+       104.7,
+       1
+      ],
+      [
+       20.9,
+       90.8,
+       100.7,
+       1
+      ],
+      [
+       27.4,
+       92.3,
+       98.4,
+       1
+      ],
+      [
+       33.9,
+       90.5,
+       98.5,
+       1
+      ],
+      [
+       40.4,
+       84.7,
+       95.4,
+       1
+      ],
+      [
+       46.9,
+       47.4,
+       88.6,
+       1
+      ],
+      [
+       53.4,
+       12.7,
+       75.7,
+       1
+      ],
+      [
+       59.9,
+       37.6,
+       66.7,
+       0
+      ],
+      [
+       66.3,
+       30,
+       61,
+       1
+      ],
+      [
+       72.8,
+       14.8,
+       54.5,
+       0
+      ],
+      [
+       79.3,
+       40.2,
+       63.6,
+       0
+      ],
+      [
+       85.8,
+       42.6,
+       72,
+       1
+      ],
+      [
+       92.3,
+       23.6,
+       48.2,
+       1
+      ],
+      [
+       98.8,
+       28.6,
+       57.3,
+       0
+      ],
+      [
+       105.3,
+       32.4,
+       48.7,
+       1
+      ],
+      [
+       111.8,
+       32.8,
+       58.5,
+       0
+      ],
+      [
+       118.2,
+       44.8,
+       61.2,
+       1
+      ],
+      [
+       124.7,
+       46.8,
+       64.8,
+       0
+      ],
+      [
+       131.2,
+       61.9,
+       81.4,
+       0
+      ],
+      [
+       137.7,
+       70.8,
+       87.8,
+       0
+      ],
+      [
+       144.2,
+       81.8,
+       90.2,
+       0
+      ],
+      [
+       150.7,
+       71.5,
+       89,
+       1
+      ],
+      [
+       157.2,
+       62.9,
+       74.6,
+       1
+      ],
+      [
+       163.7,
+       50.1,
+       73.9,
+       0
+      ],
+      [
+       170.1,
+       57.8,
+       79.3,
+       0
+      ],
+      [
+       176.6,
+       64.5,
+       76.2,
+       1
+      ],
+      [
+       183.1,
+       58.9,
+       71.1,
+       1
+      ],
+      [
+       189.6,
+       60.3,
+       71,
+       0
+      ],
+      [
+       196.1,
+       50.6,
+       64.3,
+       1
+      ],
+      [
+       202.6,
+       30,
+       53.4,
+       1
+      ],
+      [
+       209.1,
+       39.4,
+       57.3,
+       0
+      ],
+      [
+       215.6,
+       45.1,
+       57.5,
+       1
+      ],
+      [
+       222,
+       50.5,
+       60.1,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "Gold",
+   "symbol": "xyz:GOLD",
+   "title": "GOLD Perp",
+   "openInterest": "$300.29M",
+   "funding": 0.000625,
+   "markIndex": [
+    "$4,121.20",
+    "$4,119.70"
+   ],
+   "basis": [
+    "+$1.50",
+    "(+0.04%)"
+   ],
+   "logo": "https://app.hyperliquid.xyz/coins/xyz%3AGOLD.svg",
+   "logoKind": "commodity",
+   "coin": "GOLD",
+   "fundingLabel": "+0.000625%",
+   "basisSign": 1.5,
+   "quote": "4,121",
+   "line": {
+    "1D": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      217,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,94.6L2.3,99.9L5.3,92.7L8.3,80.1L15.1,85.6L18.1,63.2L21.9,77.7L27.2,76.2L28.7,81.4L31.8,82.9L36.3,89.9L41.6,97.1L45.4,88.8L50.7,82L52.9,79L56,75.2L59.7,75L65,90.3L68.8,92.9L71.1,84.1L75.6,81.6L82.4,83.1L83.9,88.4L90.7,60L93,46.4L96.8,36.2L99.8,25.7L103.6,20.4L110.4,35.9L113.4,27.4L118,26.6L119.5,34.9L124.8,34.9L130,41.9L132.3,50.7L134.6,65.6L139.9,68.4L144.4,54.3L149,61.3L151.2,61.3L156.5,48.7L159.5,54.7L165.6,54.5L168.6,62.4L170.1,58.1L175.4,77.5L181.5,71.6L183.7,60.3L186,54.7L189.8,54.1L195.1,65.6L201.1,56.8L204.1,51.3L207.2,52.6L210.2,34L215.5,53.6L217,63.8",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 36.9,
+       "anchor": "start",
+       "label": "Oct 7, 11:10 PM"
+      },
+      {
+       "x": 217,
+       "anchor": "end",
+       "label": "Oct 8, 11:05 PM"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 225,
+       "y": 109.1,
+       "label": "4,100"
+      },
+      {
+       "x": 225,
+       "y": 66.4,
+       "label": "4,120"
+      },
+      {
+       "x": 225,
+       "y": 23.8,
+       "label": "4,140"
+      }
+     ],
+     "grid": {
+      "y": [
+       109.1,
+       66.4,
+       23.8,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       217
+      ]
+     }
+    },
+    "1W": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      216,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,50.9L1.3,47L7.8,41.4L10.3,56.3L14.2,41.3L16.8,35.9L22,36.4L27.2,33.1L31,65.4L34.9,61.8L37.5,64.6L41.4,63.2L44,64L47.9,65L53,66.3L56.9,64.5L62.1,65.5L64.7,65.6L67.3,65.1L72.4,65L77.6,64.8L80.2,65L85.4,65.1L88,64.8L91.8,65.8L95.7,66.7L98.3,66.1L103.5,54.6L109.9,68.7L112.5,51.6L115.1,53.5L121.6,61.3L125.5,68.7L129.3,64L130.6,64.8L135.8,71.1L139.7,77.2L143.6,65.5L147.4,53.7L152.6,54.8L156.5,50.6L159.1,47.3L164.3,48.8L166.9,61L170.7,68L173.3,70.8L177.2,78.1L182.4,91.6L187.5,85.2L188.8,84.8L195.3,85L197.9,70.4L201.8,69.4L204.4,77L208.2,76.6L216,78.3",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 13.7,
+       "anchor": "start",
+       "label": "Oct 2"
+      },
+      {
+       "x": 91.8,
+       "anchor": "middle",
+       "label": "Oct 4"
+      },
+      {
+       "x": 216,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 92.1,
+       "label": "4,100"
+      },
+      {
+       "x": 224,
+       "y": 59.5,
+       "label": "4,150"
+      },
+      {
+       "x": 224,
+       "y": 26.9,
+       "label": "4,200"
+      }
+     ],
+     "grid": {
+      "y": [
+       92.1,
+       59.5,
+       26.9,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       91.8,
+       216
+      ]
+     }
+    },
+    "1M": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      216,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,31.8L2.4,27.1L7.2,20.1L9.7,17.8L14.5,40.9L19.3,38.2L22.9,33.9L25.3,33.6L29,33.5L33.8,34.6L37.4,38.9L42.2,50.4L43.4,51.6L49.5,50.2L53.1,40.3L55.5,35.8L61.5,40.6L65.2,34.8L70,26L73.6,26.9L78.4,27L80.8,27.1L84.5,28.8L88.1,28.3L92.9,35.1L96.5,36.4L100.2,39.3L103.8,35.6L108.6,51.8L112.2,53.5L117.1,57.5L119.5,53.6L121.9,51.3L127.9,53.1L130.3,53.4L135.2,53.3L140,76.3L143.6,95.9L147.2,93.3L150.8,87.2L156.9,79.2L158.1,87.4L161.7,82.4L166.5,82L168.9,81.7L175,90.7L179.8,91.9L182.2,91.5L187,92L190.7,90.4L195.5,91.7L196.7,93.4L203.9,84.8L206.3,93.6L208.8,101.1L214.8,96.1L216,97.2",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 21.7,
+       "anchor": "start",
+       "label": "Sep 9"
+      },
+      {
+       "x": 112.2,
+       "anchor": "middle",
+       "label": "Sep 24"
+      },
+      {
+       "x": 216,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 103.1,
+       "label": "4,100"
+      },
+      {
+       "x": 224,
+       "y": 75.6,
+       "label": "4,200"
+      },
+      {
+       "x": 224,
+       "y": 48.2,
+       "label": "4,300"
+      },
+      {
+       "x": 224,
+       "y": 20.7,
+       "label": "4,400"
+      }
+     ],
+     "grid": {
+      "y": [
+       103.1,
+       75.6,
+       48.2,
+       20.7,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       112.2,
+       216
+      ]
+     }
+    },
+    "ALL": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      216,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,79.8L2.2,78L5.2,86.8L9.7,85.3L14.2,75.5L19.4,71.1L21.6,60.7L25.3,44.7L29,52.6L34.3,49.8L35.8,45.2L41,45.8L45.4,39.9L49.2,36.1L53.6,37.5L57.4,38.9L61.1,46.6L64.8,68.7L67,79.4L70.8,77.7L76,67.7L81.9,62.5L85.7,59.9L87.9,62.2L90.9,65.7L97.6,71L100.6,65.6L105,64.3L107.3,75.1L111.7,75.5L117.7,74.8L119.9,78.4L122.9,88.2L127.4,94.4L131.8,91L134.8,99.2L140,103.9L144.5,97.2L149,100.6L152.7,104.3L156.4,107.1L160.1,104.3L161.6,103.5L167.6,103.3L170.6,86.6L176.5,85.3L178.8,77L181.7,70L185.5,79.8L190.7,81.8L195.9,86.6L198.1,90.3L202.6,85.3L207.1,90.7L210,98.4L212.3,99.3L216,100.5",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 25.1,
+       "anchor": "start",
+       "label": "Dec 2025"
+      },
+      {
+       "x": 216,
+       "anchor": "end",
+       "label": "Oct 2026"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 107.9,
+       "label": "4,000"
+      },
+      {
+       "x": 224,
+       "y": 77.6,
+       "label": "4,500"
+      },
+      {
+       "x": 224,
+       "y": 47.3,
+       "label": "5,000"
+      },
+      {
+       "x": 224,
+       "y": 17.1,
+       "label": "5,500"
+      }
+     ],
+     "grid": {
+      "y": [
+       107.9,
+       77.6,
+       47.3,
+       17.1,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       216
+      ]
+     }
+    }
+   },
+   "candles": {
+    "1D": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      213,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 38.3,
+       "anchor": "start",
+       "label": "Oct 7, 11:00 PM"
+      },
+      {
+       "x": 216.3,
+       "anchor": "end",
+       "label": "Oct 8, 11:00 PM"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 225,
+       "y": 105.5,
+       "label": "4,100"
+      },
+      {
+       "x": 225,
+       "y": 65.1,
+       "label": "4,120"
+      },
+      {
+       "x": 225,
+       "y": 24.8,
+       "label": "4,140"
+      }
+     ],
+     "grid": {
+      "y": [
+       105.5,
+       65.1,
+       24.8,
+       8,
+       112
+      ],
+      "x": [
+       2.5,
+       216.3,
+       4,
+       217
+      ]
+     },
+     "bars": [
+      [
+       4,
+       85.3,
+       4,
+       8.7,
+       1
+      ],
+      [
+       7,
+       74.2,
+       4,
+       11.1,
+       1
+      ],
+      [
+       13.7,
+       62.1,
+       4,
+       12.1,
+       1
+      ],
+      [
+       20.4,
+       62.1,
+       4,
+       22,
+       0
+      ],
+      [
+       27.1,
+       80.7,
+       4,
+       3.2,
+       1
+      ],
+      [
+       33.7,
+       81.1,
+       4,
+       6.9,
+       0
+      ],
+      [
+       40.4,
+       86.3,
+       4,
+       1.6,
+       1
+      ],
+      [
+       47.1,
+       77,
+       4,
+       9.3,
+       1
+      ],
+      [
+       53.8,
+       71.2,
+       4,
+       5.8,
+       1
+      ],
+      [
+       60.5,
+       71.2,
+       4,
+       18.9,
+       0
+      ],
+      [
+       67.1,
+       82.3,
+       4,
+       7.9,
+       1
+      ],
+      [
+       73.8,
+       82.3,
+       4,
+       1.2,
+       0
+      ],
+      [
+       80.5,
+       83.5,
+       4,
+       4.8,
+       0
+      ],
+      [
+       87.2,
+       46.2,
+       4,
+       42.1,
+       1
+      ],
+      [
+       93.9,
+       26.6,
+       4,
+       19.6,
+       1
+      ],
+      [
+       100.5,
+       26.6,
+       4,
+       9.7,
+       0
+      ],
+      [
+       107.2,
+       28.2,
+       4,
+       8.3,
+       1
+      ],
+      [
+       113.9,
+       28.2,
+       4,
+       3.8,
+       0
+      ],
+      [
+       120.6,
+       32.3,
+       4,
+       5.6,
+       0
+      ],
+      [
+       127.3,
+       37.9,
+       4,
+       28.8,
+       0
+      ],
+      [
+       133.9,
+       53.2,
+       4,
+       11.7,
+       1
+      ],
+      [
+       140.6,
+       50.8,
+       4,
+       1.4,
+       0
+      ],
+      [
+       147.3,
+       49.8,
+       4,
+       2.4,
+       1
+      ],
+      [
+       154,
+       49.8,
+       4,
+       1.4,
+       0
+      ],
+      [
+       160.7,
+       51.2,
+       4,
+       12.3,
+       0
+      ],
+      [
+       167.3,
+       63.7,
+       4,
+       3.2,
+       0
+      ],
+      [
+       174,
+       67,
+       4,
+       3,
+       0
+      ],
+      [
+       180.7,
+       54.5,
+       4,
+       15.5,
+       1
+      ],
+      [
+       187.4,
+       54.5,
+       4,
+       9.9,
+       0
+      ],
+      [
+       194,
+       56.5,
+       4,
+       7.9,
+       1
+      ],
+      [
+       200.7,
+       54.3,
+       4,
+       1,
+       0
+      ],
+      [
+       207.4,
+       53,
+       4,
+       2.4,
+       1
+      ],
+      [
+       213,
+       53.2,
+       4,
+       9.4,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       78,
+       103.6,
+       1
+      ],
+      [
+       9,
+       73.8,
+       96,
+       1
+      ],
+      [
+       15.7,
+       50.6,
+       85.9,
+       1
+      ],
+      [
+       22.4,
+       55.7,
+       84.1,
+       0
+      ],
+      [
+       29.1,
+       62.7,
+       86.1,
+       1
+      ],
+      [
+       35.7,
+       77.4,
+       95.4,
+       0
+      ],
+      [
+       42.4,
+       86.1,
+       99,
+       1
+      ],
+      [
+       49.1,
+       73,
+       86.5,
+       1
+      ],
+      [
+       55.8,
+       69,
+       81.1,
+       1
+      ],
+      [
+       62.5,
+       69.2,
+       92.2,
+       0
+      ],
+      [
+       69.1,
+       81.9,
+       92.6,
+       1
+      ],
+      [
+       75.8,
+       74.6,
+       84.5,
+       0
+      ],
+      [
+       82.5,
+       78.4,
+       89.3,
+       0
+      ],
+      [
+       89.2,
+       35.9,
+       89.1,
+       1
+      ],
+      [
+       95.9,
+       25.2,
+       47.8,
+       1
+      ],
+      [
+       102.5,
+       16.4,
+       38.3,
+       0
+      ],
+      [
+       109.2,
+       26,
+       44.8,
+       1
+      ],
+      [
+       115.9,
+       19.2,
+       38.3,
+       0
+      ],
+      [
+       122.6,
+       32.1,
+       41.2,
+       0
+      ],
+      [
+       129.3,
+       37.1,
+       68.4,
+       0
+      ],
+      [
+       135.9,
+       53.2,
+       72.4,
+       1
+      ],
+      [
+       142.6,
+       43,
+       64.1,
+       0
+      ],
+      [
+       149.3,
+       44.8,
+       68,
+       1
+      ],
+      [
+       156,
+       41.6,
+       69,
+       0
+      ],
+      [
+       162.7,
+       44.8,
+       63.7,
+       0
+      ],
+      [
+       169.3,
+       52.8,
+       70.8,
+       0
+      ],
+      [
+       176,
+       60.1,
+       87.3,
+       0
+      ],
+      [
+       182.7,
+       45.8,
+       70,
+       1
+      ],
+      [
+       189.4,
+       38.7,
+       64.3,
+       0
+      ],
+      [
+       196,
+       45,
+       73.4,
+       1
+      ],
+      [
+       202.7,
+       35.5,
+       61.3,
+       0
+      ],
+      [
+       209.4,
+       22.4,
+       55.7,
+       1
+      ],
+      [
+       215,
+       53,
+       62.7,
+       0
+      ]
+     ]
+    },
+    "1W": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      212,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 12.9,
+       "anchor": "start",
+       "label": "Oct 1"
+      },
+      {
+       "x": 94.1,
+       "anchor": "middle",
+       "label": "Oct 4"
+      },
+      {
+       "x": 214.7,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 89.4,
+       "label": "4,100"
+      },
+      {
+       "x": 224,
+       "y": 58.6,
+       "label": "4,150"
+      },
+      {
+       "x": 224,
+       "y": 27.8,
+       "label": "4,200"
+      }
+     ],
+     "grid": {
+      "y": [
+       89.4,
+       58.6,
+       27.8,
+       8,
+       112
+      ],
+      "x": [
+       -1.1,
+       94.1,
+       214.7,
+       4,
+       216
+      ]
+     },
+     "bars": [
+      [
+       4,
+       46.4,
+       4,
+       4.1,
+       0
+      ],
+      [
+       4,
+       41.2,
+       4,
+       9.3,
+       1
+      ],
+      [
+       9.6,
+       41.2,
+       4,
+       7.2,
+       0
+      ],
+      [
+       15.9,
+       35.6,
+       4,
+       12.8,
+       1
+      ],
+      [
+       22.3,
+       16.7,
+       4,
+       19.4,
+       1
+      ],
+      [
+       28.6,
+       16.5,
+       4,
+       49.2,
+       0
+      ],
+      [
+       35,
+       61.7,
+       4,
+       3.9,
+       1
+      ],
+      [
+       41.3,
+       61.6,
+       4,
+       1,
+       0
+      ],
+      [
+       47.7,
+       62.4,
+       4,
+       3.6,
+       0
+      ],
+      [
+       54,
+       65,
+       4,
+       1,
+       1
+      ],
+      [
+       60.4,
+       64.3,
+       4,
+       1,
+       1
+      ],
+      [
+       66.7,
+       63.5,
+       4,
+       1,
+       1
+      ],
+      [
+       73.1,
+       63.5,
+       4,
+       1,
+       0
+      ],
+      [
+       79.4,
+       63.5,
+       4,
+       1,
+       0
+      ],
+      [
+       85.7,
+       63.5,
+       4,
+       1,
+       1
+      ],
+      [
+       92.1,
+       63.6,
+       4,
+       1.2,
+       0
+      ],
+      [
+       98.4,
+       54,
+       4,
+       10.8,
+       1
+      ],
+      [
+       104.8,
+       54.5,
+       4,
+       12.8,
+       0
+      ],
+      [
+       111.1,
+       50.7,
+       4,
+       16.7,
+       1
+      ],
+      [
+       117.5,
+       50.8,
+       4,
+       15.3,
+       0
+      ],
+      [
+       123.8,
+       62.9,
+       4,
+       3.3,
+       1
+      ],
+      [
+       130.2,
+       62.8,
+       4,
+       6.7,
+       0
+      ],
+      [
+       136.5,
+       69.5,
+       4,
+       1,
+       0
+      ],
+      [
+       142.9,
+       44.8,
+       4,
+       25,
+       1
+      ],
+      [
+       149.2,
+       44.8,
+       4,
+       10,
+       0
+      ],
+      [
+       155.6,
+       48.3,
+       4,
+       6.3,
+       1
+      ],
+      [
+       161.9,
+       48.3,
+       4,
+       14.8,
+       0
+      ],
+      [
+       168.3,
+       63.3,
+       4,
+       4.9,
+       0
+      ],
+      [
+       174.6,
+       68.2,
+       4,
+       27.1,
+       0
+      ],
+      [
+       181,
+       82.9,
+       4,
+       12.3,
+       1
+      ],
+      [
+       187.3,
+       82.9,
+       4,
+       1.4,
+       0
+      ],
+      [
+       193.6,
+       66.3,
+       4,
+       17.9,
+       1
+      ],
+      [
+       200,
+       66.2,
+       4,
+       6.7,
+       0
+      ],
+      [
+       206.3,
+       69.5,
+       4,
+       3.3,
+       1
+      ],
+      [
+       212,
+       70.1,
+       4,
+       6.2,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       42.6,
+       51.3,
+       0
+      ],
+      [
+       6,
+       36.7,
+       50.5,
+       1
+      ],
+      [
+       11.6,
+       37.5,
+       67.1,
+       0
+      ],
+      [
+       17.9,
+       30.2,
+       48.4,
+       1
+      ],
+      [
+       24.3,
+       13,
+       47.4,
+       1
+      ],
+      [
+       30.6,
+       12.7,
+       70.9,
+       0
+      ],
+      [
+       37,
+       59,
+       66.1,
+       1
+      ],
+      [
+       43.3,
+       61.6,
+       64.9,
+       0
+      ],
+      [
+       49.7,
+       62.4,
+       66.6,
+       0
+      ],
+      [
+       56,
+       62.1,
+       66,
+       1
+      ],
+      [
+       62.4,
+       63.3,
+       65.9,
+       1
+      ],
+      [
+       68.7,
+       63.5,
+       64.6,
+       1
+      ],
+      [
+       75.1,
+       62.6,
+       64.9,
+       0
+      ],
+      [
+       81.4,
+       63,
+       64.4,
+       0
+      ],
+      [
+       87.7,
+       62.6,
+       64.3,
+       1
+      ],
+      [
+       94.1,
+       63.4,
+       65.5,
+       0
+      ],
+      [
+       100.4,
+       53.4,
+       67.7,
+       1
+      ],
+      [
+       106.8,
+       50.4,
+       73,
+       0
+      ],
+      [
+       113.1,
+       46.6,
+       67.3,
+       1
+      ],
+      [
+       119.5,
+       47.8,
+       73.7,
+       0
+      ],
+      [
+       125.8,
+       61.9,
+       72.2,
+       1
+      ],
+      [
+       132.2,
+       57.4,
+       69.8,
+       0
+      ],
+      [
+       138.5,
+       65.2,
+       84.1,
+       0
+      ],
+      [
+       144.9,
+       44,
+       70.9,
+       1
+      ],
+      [
+       151.2,
+       40.8,
+       62.2,
+       0
+      ],
+      [
+       157.6,
+       38.4,
+       54.6,
+       1
+      ],
+      [
+       163.9,
+       46.8,
+       64.8,
+       0
+      ],
+      [
+       170.3,
+       54.6,
+       71.6,
+       0
+      ],
+      [
+       176.6,
+       66.3,
+       107.3,
+       0
+      ],
+      [
+       183,
+       72.7,
+       98,
+       1
+      ],
+      [
+       189.3,
+       76.4,
+       87.5,
+       0
+      ],
+      [
+       195.6,
+       62.2,
+       84.5,
+       1
+      ],
+      [
+       202,
+       63.1,
+       79.3,
+       0
+      ],
+      [
+       208.3,
+       68,
+       83.9,
+       1
+      ],
+      [
+       214,
+       64,
+       76.4,
+       0
+      ]
+     ]
+    },
+    "1M": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      212,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 14.9,
+       "anchor": "start",
+       "label": "Sep 8"
+      },
+      {
+       "x": 105.9,
+       "anchor": "middle",
+       "label": "Sep 23"
+      },
+      {
+       "x": 212.4,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 73.8,
+       "label": "4,200"
+      },
+      {
+       "x": 224,
+       "y": 21.9,
+       "label": "4,400"
+      }
+     ],
+     "grid": {
+      "y": [
+       73.8,
+       21.9,
+       8,
+       112
+      ],
+      "x": [
+       -0.7,
+       105.9,
+       212.4,
+       4,
+       216
+      ]
+     },
+     "bars": [
+      [
+       4,
+       23.4,
+       4,
+       11.1,
+       0
+      ],
+      [
+       4,
+       22.8,
+       4,
+       11.7,
+       1
+      ],
+      [
+       11.1,
+       22.8,
+       4,
+       21,
+       0
+      ],
+      [
+       18.2,
+       34.4,
+       4,
+       9.1,
+       1
+      ],
+      [
+       25.3,
+       34.4,
+       4,
+       1,
+       0
+      ],
+      [
+       32.5,
+       34.5,
+       4,
+       4.7,
+       0
+      ],
+      [
+       39.6,
+       39.1,
+       4,
+       11.3,
+       0
+      ],
+      [
+       46.7,
+       50.5,
+       4,
+       1.1,
+       0
+      ],
+      [
+       53.8,
+       51.4,
+       4,
+       3.3,
+       0
+      ],
+      [
+       60.9,
+       35.5,
+       4,
+       19.2,
+       1
+      ],
+      [
+       68,
+       27.8,
+       4,
+       7.7,
+       1
+      ],
+      [
+       75.1,
+       27.7,
+       4,
+       1,
+       0
+      ],
+      [
+       82.2,
+       28,
+       4,
+       1.1,
+       0
+      ],
+      [
+       89.3,
+       29.1,
+       4,
+       1,
+       0
+      ],
+      [
+       96.4,
+       29.9,
+       4,
+       1,
+       0
+      ],
+      [
+       103.5,
+       30.9,
+       4,
+       19.3,
+       0
+      ],
+      [
+       110.6,
+       50.3,
+       4,
+       6.4,
+       0
+      ],
+      [
+       117.7,
+       51,
+       4,
+       5.8,
+       1
+      ],
+      [
+       124.8,
+       50.9,
+       4,
+       1.3,
+       0
+      ],
+      [
+       131.9,
+       52.2,
+       4,
+       6,
+       0
+      ],
+      [
+       139,
+       58.3,
+       4,
+       33.9,
+       0
+      ],
+      [
+       146.1,
+       77.7,
+       4,
+       14.5,
+       1
+      ],
+      [
+       153.3,
+       77.7,
+       4,
+       7.4,
+       0
+      ],
+      [
+       160.4,
+       78,
+       4,
+       7,
+       1
+      ],
+      [
+       167.5,
+       78,
+       4,
+       10.1,
+       0
+      ],
+      [
+       174.6,
+       88.1,
+       4,
+       1,
+       0
+      ],
+      [
+       181.7,
+       88.3,
+       4,
+       1,
+       1
+      ],
+      [
+       188.8,
+       88.3,
+       4,
+       2.4,
+       0
+      ],
+      [
+       195.9,
+       82.5,
+       4,
+       8.2,
+       1
+      ],
+      [
+       203,
+       82.5,
+       4,
+       14.4,
+       0
+      ],
+      [
+       210.1,
+       94.3,
+       4,
+       2.7,
+       1
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       21.1,
+       34.9,
+       0
+      ],
+      [
+       6,
+       12.9,
+       36.2,
+       1
+      ],
+      [
+       13.1,
+       12.7,
+       44.3,
+       0
+      ],
+      [
+       20.2,
+       21.1,
+       48.7,
+       1
+      ],
+      [
+       27.3,
+       33.1,
+       35.2,
+       0
+      ],
+      [
+       34.5,
+       32.5,
+       40.6,
+       0
+      ],
+      [
+       41.6,
+       33.1,
+       58.8,
+       0
+      ],
+      [
+       48.7,
+       43,
+       57.1,
+       0
+      ],
+      [
+       55.8,
+       30.6,
+       63.5,
+       0
+      ],
+      [
+       62.9,
+       26.5,
+       55.9,
+       1
+      ],
+      [
+       70,
+       21.9,
+       38.2,
+       1
+      ],
+      [
+       77.1,
+       27.1,
+       29,
+       0
+      ],
+      [
+       84.2,
+       26.5,
+       31,
+       0
+      ],
+      [
+       91.3,
+       25.7,
+       41.6,
+       0
+      ],
+      [
+       98.4,
+       28.1,
+       49.7,
+       0
+      ],
+      [
+       105.5,
+       29.9,
+       53.4,
+       0
+      ],
+      [
+       112.6,
+       46.6,
+       61.5,
+       0
+      ],
+      [
+       119.7,
+       44.5,
+       59.5,
+       1
+      ],
+      [
+       126.8,
+       50.9,
+       54.4,
+       0
+      ],
+      [
+       133.9,
+       52.2,
+       58.8,
+       0
+      ],
+      [
+       141,
+       58.3,
+       96.3,
+       0
+      ],
+      [
+       148.1,
+       77.3,
+       95.6,
+       1
+      ],
+      [
+       155.3,
+       69.1,
+       86.8,
+       0
+      ],
+      [
+       162.4,
+       75.9,
+       89.4,
+       1
+      ],
+      [
+       169.5,
+       67.5,
+       92,
+       0
+      ],
+      [
+       176.6,
+       88.1,
+       90.2,
+       0
+      ],
+      [
+       183.7,
+       87.1,
+       90.6,
+       1
+      ],
+      [
+       190.8,
+       81.7,
+       93.1,
+       0
+      ],
+      [
+       197.9,
+       78.3,
+       97.5,
+       1
+      ],
+      [
+       205,
+       82,
+       107.3,
+       0
+      ],
+      [
+       212.1,
+       88.3,
+       97.7,
+       1
+      ]
+     ]
+    },
+    "ALL": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      212,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 25.1,
+       "anchor": "start",
+       "label": "Dec 2025"
+      },
+      {
+       "x": 210.9,
+       "anchor": "end",
+       "label": "Oct 2026"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 104.3,
+       "label": "4,000"
+      },
+      {
+       "x": 224,
+       "y": 75.7,
+       "label": "4,500"
+      },
+      {
+       "x": 224,
+       "y": 47.1,
+       "label": "5,000"
+      },
+      {
+       "x": 224,
+       "y": 18.5,
+       "label": "5,500"
+      }
+     ],
+     "grid": {
+      "y": [
+       104.3,
+       75.7,
+       47.1,
+       18.5,
+       8,
+       112
+      ],
+      "x": [
+       0.3,
+       210.9,
+       4,
+       216
+      ]
+     },
+     "bars": [
+      [
+       4,
+       76.1,
+       4,
+       4.2,
+       1
+      ],
+      [
+       4.8,
+       76.1,
+       4,
+       8.1,
+       0
+      ],
+      [
+       11.4,
+       70,
+       4,
+       14.4,
+       1
+      ],
+      [
+       18,
+       59.6,
+       4,
+       10.3,
+       1
+      ],
+      [
+       24.5,
+       52.1,
+       4,
+       7.5,
+       1
+      ],
+      [
+       31.1,
+       45,
+       4,
+       7.1,
+       1
+      ],
+      [
+       37.7,
+       45,
+       4,
+       10,
+       0
+      ],
+      [
+       44.3,
+       36.4,
+       4,
+       18.6,
+       1
+      ],
+      [
+       50.8,
+       36.4,
+       4,
+       1.1,
+       0
+      ],
+      [
+       57.4,
+       37.5,
+       4,
+       9,
+       0
+      ],
+      [
+       64,
+       46.5,
+       4,
+       29.4,
+       0
+      ],
+      [
+       70.6,
+       66.4,
+       4,
+       9.6,
+       1
+      ],
+      [
+       77.2,
+       66,
+       4,
+       1,
+       1
+      ],
+      [
+       83.7,
+       62,
+       4,
+       3.9,
+       1
+      ],
+      [
+       90.3,
+       62,
+       4,
+       6.3,
+       0
+      ],
+      [
+       96.9,
+       62.8,
+       4,
+       5.5,
+       1
+      ],
+      [
+       103.5,
+       62.8,
+       4,
+       8.2,
+       0
+      ],
+      [
+       110.1,
+       70.8,
+       4,
+       7.8,
+       0
+      ],
+      [
+       116.6,
+       78.7,
+       4,
+       7,
+       0
+      ],
+      [
+       123.2,
+       85.7,
+       4,
+       1.6,
+       0
+      ],
+      [
+       129.8,
+       87.3,
+       4,
+       11.3,
+       0
+      ],
+      [
+       136.4,
+       96.9,
+       4,
+       2,
+       1
+      ],
+      [
+       143,
+       96.9,
+       4,
+       1.1,
+       0
+      ],
+      [
+       149.5,
+       98,
+       4,
+       5.6,
+       0
+      ],
+      [
+       156.1,
+       99.3,
+       4,
+       4.3,
+       1
+      ],
+      [
+       162.7,
+       83.9,
+       4,
+       15.4,
+       1
+      ],
+      [
+       169.3,
+       83,
+       4,
+       1,
+       1
+      ],
+      [
+       175.9,
+       66.9,
+       4,
+       16.1,
+       1
+      ],
+      [
+       182.4,
+       66.9,
+       4,
+       10.1,
+       0
+      ],
+      [
+       189,
+       76.9,
+       4,
+       7.2,
+       0
+      ],
+      [
+       195.6,
+       83.2,
+       4,
+       1,
+       1
+      ],
+      [
+       202.2,
+       83.2,
+       4,
+       12.2,
+       0
+      ],
+      [
+       208.8,
+       95.4,
+       4,
+       2,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       69.6,
+       81.6,
+       1
+      ],
+      [
+       6.8,
+       71,
+       88.9,
+       0
+      ],
+      [
+       13.4,
+       64.2,
+       85.3,
+       1
+      ],
+      [
+       20,
+       53.7,
+       73.5,
+       1
+      ],
+      [
+       26.5,
+       12.7,
+       64.3,
+       1
+      ],
+      [
+       33.1,
+       41.6,
+       78.1,
+       1
+      ],
+      [
+       39.7,
+       39.9,
+       56.2,
+       0
+      ],
+      [
+       46.3,
+       32.5,
+       55.1,
+       1
+      ],
+      [
+       52.8,
+       20.5,
+       47.3,
+       0
+      ],
+      [
+       59.4,
+       33.6,
+       49.2,
+       0
+      ],
+      [
+       66,
+       44.7,
+       97.3,
+       0
+      ],
+      [
+       72.6,
+       57.7,
+       84,
+       1
+      ],
+      [
+       79.2,
+       55.3,
+       70,
+       1
+      ],
+      [
+       85.7,
+       53.3,
+       66.3,
+       1
+      ],
+      [
+       92.3,
+       60,
+       75,
+       0
+      ],
+      [
+       98.9,
+       60.4,
+       75.5,
+       1
+      ],
+      [
+       105.5,
+       59.9,
+       83.8,
+       0
+      ],
+      [
+       112.1,
+       70.6,
+       81.2,
+       0
+      ],
+      [
+       118.6,
+       70.3,
+       86.3,
+       0
+      ],
+      [
+       125.2,
+       83.4,
+       102.8,
+       0
+      ],
+      [
+       131.8,
+       82.2,
+       99.6,
+       0
+      ],
+      [
+       138.4,
+       96,
+       107.3,
+       1
+      ],
+      [
+       145,
+       92.6,
+       103,
+       0
+      ],
+      [
+       151.5,
+       98,
+       106.4,
+       0
+      ],
+      [
+       158.1,
+       94.7,
+       104.4,
+       1
+      ],
+      [
+       164.7,
+       83.2,
+       103,
+       1
+      ],
+      [
+       171.3,
+       78.6,
+       86.4,
+       1
+      ],
+      [
+       177.9,
+       64.4,
+       85.6,
+       1
+      ],
+      [
+       184.4,
+       66,
+       88.2,
+       0
+      ],
+      [
+       191,
+       76.3,
+       87.3,
+       0
+      ],
+      [
+       197.6,
+       81.4,
+       90.6,
+       1
+      ],
+      [
+       204.2,
+       82.8,
+       97.8,
+       0
+      ],
+      [
+       210.8,
+       91.5,
+       100.2,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "label": "Anthropic",
+   "symbol": "io:ANTH",
+   "title": "ANTH Perp",
+   "openInterest": "$40.85M",
+   "funding": 0.00143602,
+   "markIndex": [
+    "$2,106.70",
+    "$2,103.70"
+   ],
+   "basis": [
+    "+$3.00",
+    "(+0.14%)"
+   ],
+   "logo": "https://app.hyperliquid.xyz/coins/io%3AANTH.svg",
+   "logoKind": "equity",
+   "coin": "ANTH",
+   "fundingLabel": "+0.00143602%",
+   "basisSign": 3,
+   "quote": "2,106",
+   "line": {
+    "1D": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      218,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,84.5L2.3,75.8L5.3,48.3L8.4,23.8L13.7,23.8L18.2,55.5L21.3,58.8L25.8,51.6L28.9,46.2L34.9,49.2L39.5,54.3L41.8,58.2L45.6,65.6L50.9,63.5L52.4,70.1L57.7,69.2L61.5,70.1L66.8,66.2L69.9,67.7L72.2,70.7L76.7,67.4L82.8,66.8L85.1,66.2L91.2,64.1L94.9,63.2L97.2,66.5L102.5,69.5L105.6,68.9L108.6,70.7L114.7,68L118.5,71L122.3,66.2L123.8,68.9L126.9,71.3L134.4,73.7L137.5,74.6L140.5,84.8L142.8,87.8L148.9,94.4L152.7,95.9L158,95.9L160.3,95.9L166.3,97.6L170.1,97.1L173.9,96.8L176.2,99.7L181.5,100.6L186.1,106L189.1,107.8L192.2,99.1L196,100.3L201.3,81.8L202.8,79.1L208.1,75.8L211.2,92.3L214.2,91.4L218,95.4",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 36.9,
+       "anchor": "start",
+       "label": "Oct 7, 11:10 PM"
+      },
+      {
+       "x": 218,
+       "anchor": "end",
+       "label": "Oct 8, 11:05 PM"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 226,
+       "y": 113.8,
+       "label": "2,100"
+      },
+      {
+       "x": 226,
+       "y": 83.9,
+       "label": "2,110"
+      },
+      {
+       "x": 226,
+       "y": 54,
+       "label": "2,120"
+      },
+      {
+       "x": 226,
+       "y": 24.1,
+       "label": "2,130"
+      }
+     ],
+     "grid": {
+      "y": [
+       113.8,
+       83.9,
+       54,
+       24.1,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       218
+      ]
+     }
+    },
+    "1W": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      216,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,89.5L5.2,87.7L9.1,89.6L15.5,93.4L18.1,93.9L23.3,91.8L25.9,90.5L29.7,95.4L32.3,98.6L38.8,101.2L40.1,102.6L46.6,102L49.2,96.8L53,96.1L56.9,94.2L60.8,87.4L64.7,91L68.6,96.3L73.7,97.2L77.6,97.1L78.9,93.8L85.4,96.6L89.2,92.8L91.8,91L95.7,91.6L99.6,96.4L104.8,94.4L108.6,90.9L111.2,88.9L115.1,88.7L120.3,86.3L122.9,87.7L129.3,89L133.2,88.4L134.5,88L139.7,80.9L142.3,85.9L147.4,80L152.6,79L155.2,60.6L160.4,44.6L161.7,47L168.1,55.7L170.7,59.4L173.3,57.9L177.2,70.4L183.7,70.1L185,48L190.1,56.5L194,59.4L197.9,59.2L200.5,59.8L205.7,69L209.5,71.2L214.7,67.4L216,68.8",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 13.7,
+       "anchor": "start",
+       "label": "Oct 2"
+      },
+      {
+       "x": 91.8,
+       "anchor": "middle",
+       "label": "Oct 4"
+      },
+      {
+       "x": 216,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 98,
+       "label": "2,080"
+      },
+      {
+       "x": 224,
+       "y": 75.7,
+       "label": "2,100"
+      },
+      {
+       "x": 224,
+       "y": 53.4,
+       "label": "2,120"
+      },
+      {
+       "x": 224,
+       "y": 31.1,
+       "label": "2,140"
+      },
+      {
+       "x": 224,
+       "y": 8.8,
+       "label": "2,160"
+      }
+     ],
+     "grid": {
+      "y": [
+       98,
+       75.7,
+       53.4,
+       31.1,
+       8.8,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       91.8,
+       216
+      ]
+     }
+    },
+    "1M": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      216,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,73.1L2.4,47.8L6,32.1L10.9,42.6L14.5,68.3L16.9,78.9L20.5,79.2L25.3,66.6L31.4,87.9L32.6,97.9L38.6,71.9L41,73.8L43.4,69.6L48.3,69.3L53.1,65.5L56.7,63.4L59.1,69.5L66.4,74.2L68.8,75.1L72.4,66.9L78.4,75.5L82.1,75.9L85.7,77.8L89.3,77.7L94.1,66.9L97.7,74.7L100.2,73.9L105,64.4L109.8,71.4L111,73.9L115.8,89.3L120.7,94L125.5,93.3L127.9,99.5L131.5,101.9L135.2,99.4L138.8,86.5L144.8,99.4L148.4,104.5L149.6,102.3L154.5,108.3L160.5,96.6L161.7,96L165.3,95.1L171.4,96.2L176.2,98.6L177.4,97.2L183.4,97.3L188.2,96.4L190.7,95.7L194.3,94.8L197.9,94.1L200.3,90.1L206.3,86L210,86.1L213.6,89.6L216,89.5",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 21.7,
+       "anchor": "start",
+       "label": "Sep 9"
+      },
+      {
+       "x": 109.8,
+       "anchor": "middle",
+       "label": "Sep 24"
+      },
+      {
+       "x": 216,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 91.5,
+       "label": "2,100"
+      },
+      {
+       "x": 224,
+       "y": 60.4,
+       "label": "2,200"
+      },
+      {
+       "x": 224,
+       "y": 29.4,
+       "label": "2,300"
+      }
+     ],
+     "grid": {
+      "y": [
+       91.5,
+       60.4,
+       29.4,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       109.8,
+       216
+      ]
+     }
+    },
+    "ALL": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      0,
+      6,
+      216,
+      110
+     ],
+     "xBase": 132,
+     "line": {
+      "d": "M0,105.3L4.3,100.7L8.6,91.9L13,89.7L17.3,86.7L21.6,78L25.9,70.6L30.2,73.9L34.6,79.9L38.9,81L43.2,86.4L47.5,92.6L51.8,82L56.2,77.4L60.5,77.2L64.8,78.1L69.1,80.3L73.4,75.2L77.8,74.6L82.1,67.8L86.4,39.4L90.7,24.5L95,45.8L99.4,41.6L103.7,54.2L108,47.7L112.3,37.1L116.6,40.6L121,42.9L125.3,45.4L129.6,43L133.9,45.6L138.2,47.5L142.6,43.7L146.9,39.7L151.2,43.9L155.5,56.1L159.8,56.1L164.2,60.5L168.5,52.1L172.8,58.7L177.1,65.4L181.4,57.7L185.8,57L190.1,58.9L194.4,58.8L198.7,57.6L203,56.8L207.4,48.4L211.7,52.2L216,53.8",
+      "color": "var(--color-graphs-line-green)"
+     },
+     "xTicks": [
+      {
+       "x": 25.3,
+       "anchor": "start",
+       "label": "Aug 2026"
+      },
+      {
+       "x": 216,
+       "anchor": "end",
+       "label": "Oct 2026"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 105.6,
+       "label": "1,800"
+      },
+      {
+       "x": 224,
+       "y": 71.8,
+       "label": "2,000"
+      },
+      {
+       "x": 224,
+       "y": 37.9,
+       "label": "2,200"
+      }
+     ],
+     "grid": {
+      "y": [
+       105.6,
+       71.8,
+       37.9,
+       6,
+       116
+      ],
+      "x": [
+       0,
+       216
+      ]
+     }
+    }
+   },
+   "candles": {
+    "1D": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      214,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 38.3,
+       "anchor": "start",
+       "label": "Oct 7, 11:00 PM"
+      },
+      {
+       "x": 217.3,
+       "anchor": "end",
+       "label": "Oct 8, 11:00 PM"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 226,
+       "y": 109.9,
+       "label": "2,100"
+      },
+      {
+       "x": 226,
+       "y": 81.6,
+       "label": "2,110"
+      },
+      {
+       "x": 226,
+       "y": 53.4,
+       "label": "2,120"
+      },
+      {
+       "x": 226,
+       "y": 25.1,
+       "label": "2,130"
+      }
+     ],
+     "grid": {
+      "y": [
+       109.9,
+       81.6,
+       53.4,
+       25.1,
+       8,
+       112
+      ],
+      "x": [
+       2.5,
+       217.3,
+       4,
+       218
+      ]
+     },
+     "bars": [
+      [
+       4,
+       54.2,
+       4,
+       39.3,
+       1
+      ],
+      [
+       7,
+       47.4,
+       4,
+       5.9,
+       1
+      ],
+      [
+       13.7,
+       48.8,
+       4,
+       5.9,
+       0
+      ],
+      [
+       20.5,
+       53.4,
+       4,
+       1.7,
+       1
+      ],
+      [
+       27.2,
+       49.4,
+       4,
+       4,
+       1
+      ],
+      [
+       33.9,
+       49.7,
+       4,
+       3.1,
+       0
+      ],
+      [
+       40.6,
+       53.1,
+       4,
+       11.3,
+       0
+      ],
+      [
+       47.3,
+       64.4,
+       4,
+       4.2,
+       0
+      ],
+      [
+       54,
+       68.6,
+       4,
+       1,
+       1
+      ],
+      [
+       60.7,
+       64.7,
+       4,
+       3.7,
+       1
+      ],
+      [
+       67.4,
+       64.9,
+       4,
+       4.8,
+       0
+      ],
+      [
+       74.1,
+       66.4,
+       4,
+       3.4,
+       1
+      ],
+      [
+       80.9,
+       65.5,
+       4,
+       2,
+       1
+      ],
+      [
+       87.6,
+       61.3,
+       4,
+       4.2,
+       1
+      ],
+      [
+       94.3,
+       61.6,
+       4,
+       6.5,
+       0
+      ],
+      [
+       101,
+       68.3,
+       4,
+       1.1,
+       0
+      ],
+      [
+       107.7,
+       66.6,
+       4,
+       2.8,
+       1
+      ],
+      [
+       114.4,
+       55.9,
+       4,
+       10.5,
+       1
+      ],
+      [
+       121.1,
+       55.9,
+       4,
+       13.6,
+       0
+      ],
+      [
+       127.8,
+       69.5,
+       4,
+       2.5,
+       0
+      ],
+      [
+       134.5,
+       72,
+       4,
+       12.2,
+       0
+      ],
+      [
+       141.3,
+       85,
+       4,
+       2.5,
+       0
+      ],
+      [
+       148,
+       87.3,
+       4,
+       5.7,
+       0
+      ],
+      [
+       154.7,
+       93.2,
+       4,
+       1,
+       0
+      ],
+      [
+       161.4,
+       93.5,
+       4,
+       1,
+       1
+      ],
+      [
+       168.1,
+       93.5,
+       4,
+       1.7,
+       0
+      ],
+      [
+       174.8,
+       95.2,
+       4,
+       1.1,
+       0
+      ],
+      [
+       181.5,
+       96.3,
+       4,
+       7.9,
+       0
+      ],
+      [
+       188.2,
+       97.2,
+       4,
+       7.1,
+       1
+      ],
+      [
+       194.9,
+       77.1,
+       4,
+       20.1,
+       1
+      ],
+      [
+       201.6,
+       76.8,
+       4,
+       9.1,
+       0
+      ],
+      [
+       208.4,
+       85.6,
+       4,
+       3.4,
+       0
+      ],
+      [
+       214,
+       89.3,
+       4,
+       3.3,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       53.4,
+       94.9,
+       1
+      ],
+      [
+       9,
+       14,
+       56.2,
+       1
+      ],
+      [
+       15.7,
+       15.5,
+       63.3,
+       0
+      ],
+      [
+       22.5,
+       42.6,
+       62.7,
+       1
+      ],
+      [
+       29.2,
+       42.6,
+       53.6,
+       1
+      ],
+      [
+       35.9,
+       44.9,
+       59,
+       0
+      ],
+      [
+       42.6,
+       50.2,
+       66.1,
+       0
+      ],
+      [
+       49.3,
+       48.8,
+       71.7,
+       0
+      ],
+      [
+       56,
+       61.3,
+       71.7,
+       1
+      ],
+      [
+       62.7,
+       61.3,
+       68.9,
+       1
+      ],
+      [
+       69.4,
+       64.7,
+       69.8,
+       0
+      ],
+      [
+       76.1,
+       64.9,
+       69.8,
+       1
+      ],
+      [
+       82.9,
+       63.3,
+       68.9,
+       1
+      ],
+      [
+       89.6,
+       61.3,
+       69.2,
+       1
+      ],
+      [
+       96.3,
+       61.3,
+       69.8,
+       0
+      ],
+      [
+       103,
+       63.3,
+       69.8,
+       0
+      ],
+      [
+       109.7,
+       64.1,
+       69.8,
+       1
+      ],
+      [
+       116.4,
+       54.8,
+       69.8,
+       1
+      ],
+      [
+       123.1,
+       53.9,
+       69.8,
+       0
+      ],
+      [
+       129.8,
+       66.4,
+       73.2,
+       0
+      ],
+      [
+       136.5,
+       71.7,
+       85.9,
+       0
+      ],
+      [
+       143.3,
+       81.4,
+       88.1,
+       0
+      ],
+      [
+       150,
+       86.4,
+       94.4,
+       0
+      ],
+      [
+       156.7,
+       92.4,
+       94.9,
+       0
+      ],
+      [
+       163.4,
+       93.2,
+       98.6,
+       1
+      ],
+      [
+       170.1,
+       90.4,
+       95.8,
+       0
+      ],
+      [
+       176.8,
+       93,
+       102.3,
+       0
+      ],
+      [
+       183.5,
+       96.3,
+       106,
+       0
+      ],
+      [
+       190.2,
+       86.7,
+       106,
+       1
+      ],
+      [
+       196.9,
+       76.8,
+       97.5,
+       1
+      ],
+      [
+       203.6,
+       70.3,
+       89.3,
+       0
+      ],
+      [
+       210.4,
+       83.3,
+       92.1,
+       0
+      ],
+      [
+       216,
+       89,
+       94.1,
+       0
+      ]
+     ]
+    },
+    "1W": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      213,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 12.9,
+       "anchor": "start",
+       "label": "Oct 1"
+      },
+      {
+       "x": 88.2,
+       "anchor": "middle",
+       "label": "Oct 4"
+      },
+      {
+       "x": 215.7,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 225,
+       "y": 100.2,
+       "label": "2,075"
+      },
+      {
+       "x": 225,
+       "y": 73.9,
+       "label": "2,100"
+      },
+      {
+       "x": 225,
+       "y": 47.5,
+       "label": "2,125"
+      },
+      {
+       "x": 225,
+       "y": 21.2,
+       "label": "2,150"
+      }
+     ],
+     "grid": {
+      "y": [
+       100.2,
+       73.9,
+       47.5,
+       21.2,
+       8,
+       112
+      ],
+      "x": [
+       -1.1,
+       88.2,
+       215.7,
+       4,
+       217
+      ]
+     },
+     "bars": [
+      [
+       4,
+       86.3,
+       4,
+       1,
+       0
+      ],
+      [
+       4,
+       84.3,
+       4,
+       2.7,
+       1
+      ],
+      [
+       9.6,
+       84.5,
+       4,
+       4.1,
+       0
+      ],
+      [
+       16,
+       88.6,
+       4,
+       1,
+       0
+      ],
+      [
+       22.4,
+       87.9,
+       4,
+       1.6,
+       1
+      ],
+      [
+       28.7,
+       87.9,
+       4,
+       7.7,
+       0
+      ],
+      [
+       35.1,
+       95.6,
+       4,
+       2.4,
+       0
+      ],
+      [
+       41.5,
+       98,
+       4,
+       1,
+       1
+      ],
+      [
+       47.9,
+       94.5,
+       4,
+       3.5,
+       1
+      ],
+      [
+       54.2,
+       88.8,
+       4,
+       5.6,
+       1
+      ],
+      [
+       60.6,
+       88.4,
+       4,
+       1,
+       1
+      ],
+      [
+       67,
+       88.5,
+       4,
+       9.9,
+       0
+      ],
+      [
+       73.4,
+       94.1,
+       4,
+       4.3,
+       1
+      ],
+      [
+       79.8,
+       93.3,
+       4,
+       1,
+       1
+      ],
+      [
+       86.1,
+       90.6,
+       4,
+       3.1,
+       1
+      ],
+      [
+       92.5,
+       90.6,
+       4,
+       1,
+       1
+      ],
+      [
+       98.9,
+       90.5,
+       4,
+       1.5,
+       0
+      ],
+      [
+       105.3,
+       86.9,
+       4,
+       4.8,
+       1
+      ],
+      [
+       111.6,
+       86.9,
+       4,
+       1,
+       0
+      ],
+      [
+       118,
+       85.2,
+       4,
+       2.4,
+       1
+      ],
+      [
+       124.4,
+       85.1,
+       4,
+       1.4,
+       0
+      ],
+      [
+       130.8,
+       84.7,
+       4,
+       2.1,
+       1
+      ],
+      [
+       137.1,
+       83.6,
+       4,
+       1.1,
+       1
+      ],
+      [
+       143.5,
+       69.1,
+       4,
+       14.4,
+       1
+      ],
+      [
+       149.9,
+       59.6,
+       4,
+       9.5,
+       1
+      ],
+      [
+       156.3,
+       46.8,
+       4,
+       13,
+       1
+      ],
+      [
+       162.7,
+       46.8,
+       4,
+       8.2,
+       0
+      ],
+      [
+       169,
+       55.1,
+       4,
+       1,
+       0
+      ],
+      [
+       175.4,
+       55.4,
+       4,
+       16.4,
+       0
+      ],
+      [
+       181.8,
+       52.8,
+       4,
+       19.5,
+       1
+      ],
+      [
+       188.2,
+       52.8,
+       4,
+       5.7,
+       0
+      ],
+      [
+       194.5,
+       58.6,
+       4,
+       1,
+       0
+      ],
+      [
+       200.9,
+       58.9,
+       4,
+       9.1,
+       0
+      ],
+      [
+       207.3,
+       60.3,
+       4,
+       7.7,
+       1
+      ],
+      [
+       213,
+       60.4,
+       4,
+       7,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       84.5,
+       87.6,
+       0
+      ],
+      [
+       6,
+       64.1,
+       94.3,
+       1
+      ],
+      [
+       11.6,
+       80.8,
+       90.3,
+       0
+      ],
+      [
+       18,
+       85.3,
+       92.8,
+       0
+      ],
+      [
+       24.4,
+       82.5,
+       92.6,
+       1
+      ],
+      [
+       30.7,
+       83,
+       101.6,
+       0
+      ],
+      [
+       37.1,
+       63.2,
+       107.3,
+       0
+      ],
+      [
+       43.5,
+       94.8,
+       103.1,
+       1
+      ],
+      [
+       49.9,
+       92.5,
+       100.9,
+       1
+      ],
+      [
+       56.2,
+       87.5,
+       97.7,
+       1
+      ],
+      [
+       62.6,
+       78.4,
+       90.7,
+       1
+      ],
+      [
+       69,
+       87.2,
+       101.3,
+       0
+      ],
+      [
+       75.4,
+       92.3,
+       98.8,
+       1
+      ],
+      [
+       81.8,
+       86.5,
+       96.8,
+       1
+      ],
+      [
+       88.1,
+       83.8,
+       98.9,
+       1
+      ],
+      [
+       94.5,
+       85,
+       92.2,
+       1
+      ],
+      [
+       100.9,
+       89.5,
+       101.7,
+       0
+      ],
+      [
+       107.3,
+       86.2,
+       92.9,
+       1
+      ],
+      [
+       113.6,
+       84.9,
+       89.8,
+       0
+      ],
+      [
+       120,
+       81.7,
+       88.6,
+       1
+      ],
+      [
+       126.4,
+       74.8,
+       94.4,
+       0
+      ],
+      [
+       132.8,
+       82.5,
+       89.1,
+       1
+      ],
+      [
+       139.1,
+       77.2,
+       89.9,
+       1
+      ],
+      [
+       145.5,
+       68.3,
+       84.8,
+       1
+      ],
+      [
+       151.9,
+       59.1,
+       80.9,
+       1
+      ],
+      [
+       158.3,
+       12.7,
+       74.7,
+       1
+      ],
+      [
+       164.7,
+       25.8,
+       66.1,
+       0
+      ],
+      [
+       171,
+       45.5,
+       61.2,
+       0
+      ],
+      [
+       177.4,
+       53,
+       75.1,
+       0
+      ],
+      [
+       183.8,
+       38.1,
+       72.7,
+       1
+      ],
+      [
+       190.2,
+       48.8,
+       59.6,
+       0
+      ],
+      [
+       196.5,
+       55.7,
+       58.9,
+       0
+      ],
+      [
+       202.9,
+       53,
+       68.3,
+       0
+      ],
+      [
+       209.3,
+       59.5,
+       72.4,
+       1
+      ],
+      [
+       215,
+       59.1,
+       68.1,
+       0
+      ]
+     ]
+    },
+    "1M": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      212,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 14.9,
+       "anchor": "start",
+       "label": "Sep 8"
+      },
+      {
+       "x": 105.9,
+       "anchor": "middle",
+       "label": "Sep 23"
+      },
+      {
+       "x": 212.4,
+       "anchor": "end",
+       "label": "Oct 8"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 88.8,
+       "label": "2,100"
+      },
+      {
+       "x": 224,
+       "y": 59.5,
+       "label": "2,200"
+      },
+      {
+       "x": 224,
+       "y": 30.1,
+       "label": "2,300"
+      }
+     ],
+     "grid": {
+      "y": [
+       88.8,
+       59.5,
+       30.1,
+       8,
+       112
+      ],
+      "x": [
+       -0.7,
+       105.9,
+       212.4,
+       4,
+       216
+      ]
+     },
+     "bars": [
+      [
+       4,
+       62,
+       4,
+       11.6,
+       1
+      ],
+      [
+       4,
+       36.1,
+       4,
+       25.9,
+       1
+      ],
+      [
+       11.1,
+       36.1,
+       4,
+       36.9,
+       0
+      ],
+      [
+       18.2,
+       65.8,
+       4,
+       7.4,
+       1
+      ],
+      [
+       25.3,
+       65.9,
+       4,
+       21.8,
+       0
+      ],
+      [
+       32.5,
+       76.3,
+       4,
+       11.3,
+       1
+      ],
+      [
+       39.6,
+       58,
+       4,
+       18.2,
+       1
+      ],
+      [
+       46.7,
+       58,
+       4,
+       6,
+       0
+      ],
+      [
+       53.8,
+       63.9,
+       4,
+       4.1,
+       0
+      ],
+      [
+       60.9,
+       68.1,
+       4,
+       4.4,
+       0
+      ],
+      [
+       68,
+       68.2,
+       4,
+       4.3,
+       1
+      ],
+      [
+       75.1,
+       68.3,
+       4,
+       4.5,
+       0
+      ],
+      [
+       82.2,
+       72.7,
+       4,
+       3.3,
+       0
+      ],
+      [
+       89.3,
+       69.4,
+       4,
+       6.5,
+       1
+      ],
+      [
+       96.4,
+       62.5,
+       4,
+       6.7,
+       1
+      ],
+      [
+       103.5,
+       62.5,
+       4,
+       7.3,
+       0
+      ],
+      [
+       110.6,
+       69.8,
+       4,
+       21.1,
+       0
+      ],
+      [
+       117.7,
+       91,
+       4,
+       1,
+       0
+      ],
+      [
+       124.8,
+       91.1,
+       4,
+       7.6,
+       0
+      ],
+      [
+       131.9,
+       84.1,
+       4,
+       14.5,
+       1
+      ],
+      [
+       139,
+       84.1,
+       4,
+       11.4,
+       0
+      ],
+      [
+       146.1,
+       95.3,
+       4,
+       11.8,
+       0
+      ],
+      [
+       153.3,
+       93.7,
+       4,
+       13.5,
+       1
+      ],
+      [
+       160.4,
+       92.5,
+       4,
+       1.1,
+       1
+      ],
+      [
+       167.5,
+       92.4,
+       4,
+       3.5,
+       0
+      ],
+      [
+       174.6,
+       95.6,
+       4,
+       1,
+       1
+      ],
+      [
+       181.7,
+       93.6,
+       4,
+       2.1,
+       1
+      ],
+      [
+       188.8,
+       92.1,
+       4,
+       1.5,
+       1
+      ],
+      [
+       195.9,
+       77.5,
+       4,
+       14.6,
+       1
+      ],
+      [
+       203,
+       77.4,
+       4,
+       6.9,
+       0
+      ],
+      [
+       210.1,
+       84.4,
+       4,
+       2.6,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6,
+       50,
+       75,
+       1
+      ],
+      [
+       6,
+       12.7,
+       62.2,
+       1
+      ],
+      [
+       13.1,
+       32.9,
+       80.8,
+       0
+      ],
+      [
+       20.2,
+       64.8,
+       83.7,
+       1
+      ],
+      [
+       27.3,
+       62.7,
+       91.7,
+       0
+      ],
+      [
+       34.5,
+       61.7,
+       104.4,
+       1
+      ],
+      [
+       41.6,
+       56.6,
+       80.5,
+       1
+      ],
+      [
+       48.7,
+       57.7,
+       75.1,
+       0
+      ],
+      [
+       55.8,
+       57.2,
+       70,
+       0
+      ],
+      [
+       62.9,
+       65.8,
+       74.7,
+       0
+      ],
+      [
+       70,
+       61.9,
+       74.4,
+       1
+      ],
+      [
+       77.1,
+       65.5,
+       76.4,
+       0
+      ],
+      [
+       84.2,
+       70.7,
+       77.3,
+       0
+      ],
+      [
+       91.3,
+       59.8,
+       77.4,
+       1
+      ],
+      [
+       98.4,
+       61,
+       75.2,
+       1
+      ],
+      [
+       105.5,
+       61.9,
+       73.4,
+       0
+      ],
+      [
+       112.6,
+       68.9,
+       93,
+       0
+      ],
+      [
+       119.7,
+       84.1,
+       96.6,
+       0
+      ],
+      [
+       126.8,
+       89.8,
+       104.6,
+       0
+      ],
+      [
+       133.9,
+       78.2,
+       99.6,
+       1
+      ],
+      [
+       141,
+       82,
+       97.6,
+       0
+      ],
+      [
+       148.1,
+       92.2,
+       107.3,
+       0
+      ],
+      [
+       155.3,
+       81.3,
+       107.3,
+       1
+      ],
+      [
+       162.4,
+       86.1,
+       95.6,
+       1
+      ],
+      [
+       169.5,
+       85.8,
+       98.1,
+       0
+      ],
+      [
+       176.6,
+       90.1,
+       96.9,
+       1
+      ],
+      [
+       183.7,
+       91.5,
+       96.5,
+       1
+      ],
+      [
+       190.8,
+       89.1,
+       94.5,
+       1
+      ],
+      [
+       197.9,
+       71.8,
+       93.3,
+       1
+      ],
+      [
+       205,
+       76.4,
+       89.1,
+       0
+      ],
+      [
+       212.1,
+       83,
+       88.4,
+       0
+      ]
+     ]
+    },
+    "ALL": {
+     "w": 261,
+     "h": 140,
+     "plot": [
+      4,
+      8,
+      212,
+      104
+     ],
+     "xBase": 128,
+     "xTicks": [
+      {
+       "x": 25.3,
+       "anchor": "start",
+       "label": "Aug 2026"
+      },
+      {
+       "x": 216,
+       "anchor": "end",
+       "label": "Oct 2026"
+      }
+     ],
+     "yTicks": [
+      {
+       "x": 224,
+       "y": 102.1,
+       "label": "1,800"
+      },
+      {
+       "x": 224,
+       "y": 70.2,
+       "label": "2,000"
+      },
+      {
+       "x": 224,
+       "y": 38.2,
+       "label": "2,200"
+      }
+     ],
+     "grid": {
+      "y": [
+       102.1,
+       70.2,
+       38.2,
+       8,
+       112
+      ],
+      "x": [
+       4,
+       216
+      ]
+     },
+     "bars": [
+      [
+       4,
+       97.5,
+       4.8,
+       5.2,
+       1
+      ],
+      [
+       9.7,
+       87.1,
+       4.8,
+       10.4,
+       1
+      ],
+      [
+       18.2,
+       76.1,
+       4.8,
+       11,
+       1
+      ],
+      [
+       26.6,
+       72.2,
+       4.8,
+       3.9,
+       1
+      ],
+      [
+       35.1,
+       72.2,
+       4.8,
+       6.7,
+       0
+      ],
+      [
+       43.6,
+       78.9,
+       4.8,
+       10.9,
+       0
+      ],
+      [
+       52.1,
+       75.5,
+       4.8,
+       14.3,
+       1
+      ],
+      [
+       60.6,
+       75.4,
+       4.8,
+       1,
+       0
+      ],
+      [
+       69,
+       73.4,
+       4.8,
+       2.8,
+       1
+      ],
+      [
+       77.5,
+       66.4,
+       4.8,
+       7,
+       1
+      ],
+      [
+       86,
+       25.5,
+       4.8,
+       41,
+       1
+      ],
+      [
+       94.5,
+       25.5,
+       4.8,
+       16.2,
+       0
+      ],
+      [
+       103,
+       41.7,
+       4.8,
+       5.7,
+       0
+      ],
+      [
+       111.4,
+       40.7,
+       4.8,
+       6.6,
+       1
+      ],
+      [
+       119.9,
+       40.6,
+       4.8,
+       4.7,
+       0
+      ],
+      [
+       128.4,
+       45.3,
+       4.8,
+       1,
+       0
+      ],
+      [
+       136.9,
+       43.6,
+       4.8,
+       1.8,
+       1
+      ],
+      [
+       145.4,
+       43.5,
+       4.8,
+       1,
+       0
+      ],
+      [
+       153.8,
+       43.9,
+       4.8,
+       11.5,
+       0
+      ],
+      [
+       162.3,
+       51.6,
+       4.8,
+       3.8,
+       1
+      ],
+      [
+       170.8,
+       51.6,
+       4.8,
+       12.6,
+       0
+      ],
+      [
+       179.3,
+       56.2,
+       4.8,
+       8,
+       1
+      ],
+      [
+       187.8,
+       56.2,
+       4.8,
+       1.7,
+       0
+      ],
+      [
+       196.2,
+       56,
+       4.8,
+       1.9,
+       1
+      ],
+      [
+       204.7,
+       51.7,
+       4.8,
+       4.3,
+       1
+      ],
+      [
+       211.2,
+       51.8,
+       4.8,
+       1.4,
+       0
+      ]
+     ],
+     "wicks": [
+      [
+       6.4,
+       94.2,
+       107.3,
+       1
+      ],
+      [
+       12.1,
+       83,
+       98.2,
+       1
+      ],
+      [
+       20.6,
+       74.5,
+       89.2,
+       1
+      ],
+      [
+       29,
+       66.7,
+       76.9,
+       1
+      ],
+      [
+       37.5,
+       68.8,
+       79.6,
+       0
+      ],
+      [
+       46,
+       77.2,
+       90.8,
+       0
+      ],
+      [
+       54.5,
+       74.6,
+       90.2,
+       1
+      ],
+      [
+       63,
+       72.3,
+       81.6,
+       0
+      ],
+      [
+       71.4,
+       72.2,
+       82.5,
+       1
+      ],
+      [
+       79.9,
+       65.5,
+       76.1,
+       1
+      ],
+      [
+       88.4,
+       12.7,
+       68.3,
+       1
+      ],
+      [
+       96.9,
+       23.7,
+       51.4,
+       0
+      ],
+      [
+       105.4,
+       39.4,
+       62.7,
+       0
+      ],
+      [
+       113.8,
+       36.6,
+       49.6,
+       1
+      ],
+      [
+       122.3,
+       37,
+       46.5,
+       0
+      ],
+      [
+       130.8,
+       39.5,
+       47.4,
+       0
+      ],
+      [
+       139.3,
+       38.4,
+       48,
+       1
+      ],
+      [
+       147.8,
+       39,
+       46.7,
+       0
+      ],
+      [
+       156.2,
+       43.3,
+       58.4,
+       0
+      ],
+      [
+       164.7,
+       48.4,
+       62.8,
+       1
+      ],
+      [
+       173.2,
+       50.5,
+       64.3,
+       0
+      ],
+      [
+       181.7,
+       50.1,
+       64.3,
+       1
+      ],
+      [
+       190.2,
+       52.6,
+       59.2,
+       0
+      ],
+      [
+       198.6,
+       54.3,
+       58.4,
+       1
+      ],
+      [
+       207.1,
+       44.9,
+       56.6,
+       1
+      ],
+      [
+       213.6,
+       51,
+       54,
+       0
+      ]
+     ]
+    }
+   }
+  }
+ ],
+ "fearGreed": {
+  "value": 63,
+  "charts": {
+   "1M": {
+    "w": 293,
+    "h": 112,
+    "plot": [
+     0,
+     8,
+     263,
+     74
+    ],
+    "xBase": 98,
+    "line": {
+     "d": "M0,32.4C3,31.3,6,30.2,9.1,30.2C12.1,30.2,15.1,39.8,18.1,39.8C21.2,39.8,24.2,36.1,27.2,36.1C30.2,36.1,33.3,36.9,36.3,37.6C39.3,38.3,42.3,40.6,45.3,40.6C48.4,40.6,51.4,31.7,54.4,31.7C57.4,31.7,60.5,43,63.5,43.5C66.5,44,69.5,44.3,72.6,44.3C75.6,44.3,78.6,42.3,81.6,39.8C84.6,37.4,87.7,30,90.7,29.5C93.7,29,96.7,28.7,99.8,28.7C102.8,28.7,105.8,29.5,108.8,29.5C111.9,29.5,114.9,23.5,117.9,23.5C120.9,23.5,123.9,30.2,127,30.2C130,30.2,133,28.7,136,28.7C139.1,28.7,142.1,28.7,145.1,28.7C148.1,28.7,151.1,26.5,154.2,26.5C157.2,26.5,160.2,30.9,163.2,30.9C166.3,30.9,169.3,26.5,172.3,26.5C175.3,26.5,178.4,26.9,181.4,27.2C184.4,27.6,187.4,28.7,190.4,28.7C193.5,28.7,196.5,28,199.5,28C202.5,28,205.6,28.8,208.6,29.5C211.6,30.1,214.6,30.8,217.7,31.7C220.7,32.5,223.7,34.6,226.7,34.6C229.7,34.6,232.8,30.7,235.8,29.5C238.8,28.2,241.8,27.2,244.9,27.2C247.9,27.2,250.9,28.8,253.9,30.2C257,31.6,260,33.5,263,35.4",
+     "color": "var(--color-text-accent-green)"
+    },
+    "xTicks": [
+     {
+      "x": 21.7,
+      "anchor": "start",
+      "label": "Sep 9"
+     },
+     {
+      "x": 117.9,
+      "anchor": "middle",
+      "label": "Sep 22"
+     },
+     {
+      "x": 263,
+      "anchor": "end",
+      "label": "Oct 8"
+     }
+    ],
+    "yTicks": [
+     {
+      "x": 271,
+      "y": 82,
+      "label": "0"
+     },
+     {
+      "x": 271,
+      "y": 45,
+      "label": "50"
+     },
+     {
+      "x": 271,
+      "y": 8,
+      "label": "100"
+     }
+    ]
+   },
+   "3M": {
+    "w": 293,
+    "h": 112,
+    "plot": [
+     0,
+     8,
+     263,
+     74
+    ],
+    "xBase": 98,
+    "line": {
+     "d": "M0,63.5C1,63.5,2,63.5,3,63.5C3.9,63.5,4.9,62,5.9,62C6.9,62,7.9,66.5,8.9,66.5C9.9,66.5,10.8,62.8,11.8,62.8C12.8,62.8,13.8,62.8,14.8,62.8C15.8,62.8,16.7,61.3,17.7,61.3C18.7,61.3,19.7,64.2,20.7,64.2C21.7,64.2,22.7,61,23.6,60.5C24.6,60,25.6,59.8,26.6,59.8C27.6,59.8,28.6,62.8,29.6,62.8C30.5,62.8,31.5,56.8,32.5,56.8C33.5,56.8,34.5,58.9,35.5,59.8C36.4,60.7,37.4,61.5,38.4,62C39.4,62.5,40.4,62.8,41.4,62.8C42.4,62.8,43.3,62.4,44.3,62C45.3,61.7,46.3,60.5,47.3,60.5C48.3,60.5,49.3,61.3,50.2,61.3C51.2,61.3,52.2,61.3,53.2,61.3C54.2,61.3,55.2,61.5,56.1,62C57.1,62.5,58.1,64.2,59.1,64.2C60.1,64.2,61.1,63.3,62.1,62.8C63,62.3,64,61.3,65,61.3C66,61.3,67,61.8,68,62C69,62.3,69.9,62.8,70.9,62.8C71.9,62.8,72.9,61.3,73.9,61.3C74.9,61.3,75.8,62.8,76.8,62.8C77.8,62.8,78.8,60.3,79.8,59.8C80.8,59.3,81.8,59.3,82.7,59.1C83.7,58.8,84.7,58.3,85.7,58.3C86.7,58.3,87.7,58.6,88.7,59.1C89.6,59.6,90.6,60.7,91.6,61.3C92.6,61.9,93.6,62.8,94.6,62.8C95.5,62.8,96.5,59.8,97.5,59.8C98.5,59.8,99.5,59.8,100.5,59.8C101.5,59.8,102.4,56.1,103.4,56.1C104.4,56.1,105.4,56.1,106.4,56.1C107.4,56.1,108.4,59.8,109.3,59.8C110.3,59.8,111.3,54.5,112.3,52.4C113.3,50.3,114.3,49.8,115.2,47.2C116.2,44.6,117.2,39.8,118.2,36.9C119.2,33.9,120.2,29.5,121.2,29.5C122.1,29.5,123.1,29.7,124.1,30.2C125.1,30.7,126.1,32.4,127.1,32.4C128.1,32.4,129,27.2,130,27.2C131,27.2,132,27.5,133,28C134,28.5,134.9,34.6,135.9,34.6C136.9,34.6,137.9,31.2,138.9,30.2C139.9,29.2,140.9,28.7,141.8,28.7C142.8,28.7,143.8,32.4,144.8,32.4C145.8,32.4,146.8,31.7,147.8,31.7C148.7,31.7,149.7,36.9,150.7,36.9C151.7,36.9,152.7,30.2,153.7,30.2C154.6,30.2,155.6,36.1,156.6,36.1C157.6,36.1,158.6,35.6,159.6,34.6C160.6,33.7,161.5,28,162.5,28C163.5,28,164.5,28.7,165.5,28.7C166.5,28.7,167.5,27.2,168.4,27.2C169.4,27.2,170.4,30.2,171.4,30.2C172.4,30.2,173.4,30.2,174.3,30.2C175.3,30.2,176.3,32.4,177.3,32.4C178.3,32.4,179.3,30.2,180.3,30.2C181.2,30.2,182.2,39.8,183.2,39.8C184.2,39.8,185.2,36.1,186.2,36.1C187.2,36.1,188.1,36.9,189.1,37.6C190.1,38.3,191.1,40.6,192.1,40.6C193.1,40.6,194,31.7,195,31.7C196,31.7,197,43,198,43.5C199,44,200,44.3,200.9,44.3C201.9,44.3,202.9,42.3,203.9,39.8C204.9,37.4,205.9,30,206.9,29.5C207.8,29,208.8,28.7,209.8,28.7C210.8,28.7,211.8,29.5,212.8,29.5C213.7,29.5,214.7,23.5,215.7,23.5C216.7,23.5,217.7,30.2,218.7,30.2C219.7,30.2,220.6,28.7,221.6,28.7C222.6,28.7,223.6,28.7,224.6,28.7C225.6,28.7,226.6,26.5,227.5,26.5C228.5,26.5,229.5,30.9,230.5,30.9C231.5,30.9,232.5,26.5,233.4,26.5C234.4,26.5,235.4,26.9,236.4,27.2C237.4,27.6,238.4,28.7,239.4,28.7C240.3,28.7,241.3,28,242.3,28C243.3,28,244.3,28.8,245.3,29.5C246.3,30.1,247.2,30.8,248.2,31.7C249.2,32.5,250.2,34.6,251.2,34.6C252.2,34.6,253.2,30.7,254.1,29.5C255.1,28.2,256.1,27.2,257.1,27.2C258.1,27.2,259.1,28.8,260,30.2C261,31.6,262,33.5,263,35.4",
+     "color": "var(--color-text-accent-green)"
+    },
+    "xTicks": [
+     {
+      "x": 14,
+      "anchor": "start",
+      "label": "Jul 11"
+     },
+     {
+      "x": 94.6,
+      "anchor": "middle",
+      "label": "Aug 12"
+     },
+     {
+      "x": 263,
+      "anchor": "end",
+      "label": "Oct 8"
+     }
+    ],
+    "yTicks": [
+     {
+      "x": 271,
+      "y": 82,
+      "label": "0"
+     },
+     {
+      "x": 271,
+      "y": 45,
+      "label": "50"
+     },
+     {
+      "x": 271,
+      "y": 8,
+      "label": "100"
+     }
+    ]
+   },
+   "1Y": {
+    "w": 293,
+    "h": 112,
+    "plot": [
+     0,
+     8,
+     263,
+     74
+    ],
+    "xBase": 98,
+    "line": {
+     "d": "M0,47C1.7,53.2,3.4,59.3,5.1,59.3C6.7,59.3,8.4,59.1,10.1,58.8C11.8,58.6,13.5,52.4,15.2,52.4C16.9,52.4,18.5,59.9,20.2,62.5C21.9,65.2,23.6,66.7,25.3,68.4C27,70,28.7,72.5,30.3,72.5C32,72.5,33.7,66.1,35.4,65.3C37.1,64.5,38.8,64.1,40.5,64.1C42.1,64.1,43.8,64.2,45.5,64.3C47.2,64.5,48.9,69.9,50.6,69.9C52.3,69.9,53.9,65.2,55.6,64.7C57.3,64.2,59,64.4,60.7,63.9C62.4,63.4,64.1,60.8,65.8,58.3C67.4,55.9,69.1,49.3,70.8,49.3C72.5,49.3,74.2,58.7,75.9,61.4C77.6,64.1,79.2,63.5,80.9,65.6C82.6,67.7,84.3,73.3,86,74C87.7,74.7,89.4,74.9,91,75C92.7,75.2,94.4,75.2,96.1,75.2C97.8,75.2,99.5,75.1,101.2,74.7C102.8,74.4,104.5,71.5,106.2,71.5C107.9,71.5,109.6,72,111.3,72C113,72,114.6,68,116.3,68C118,68,119.7,73.5,121.4,74C123.1,74.4,124.8,74.6,126.4,74.6C128.1,74.6,129.8,72.3,131.5,70.9C133.2,69.5,134.9,68.3,136.6,65.9C138.2,63.6,139.9,57.1,141.6,56.6C143.3,56.2,145,56.4,146.7,56C148.4,55.6,150,49.5,151.7,49.5C153.4,49.5,155.1,51.3,156.8,53.4C158.5,55.4,160.2,61.8,161.8,62C163.5,62.2,165.2,62.1,166.9,62.3C168.6,62.5,170.3,68.8,172,70.4C173.6,72,175.3,72.8,177,72.8C178.7,72.8,180.4,67.7,182.1,67.7C183.8,67.7,185.4,69.4,187.1,69.4C188.8,69.4,190.5,69.3,192.2,69.1C193.9,68.9,195.6,66,197.3,65C198.9,63.9,200.6,63.6,202.3,62.9C204,62.2,205.7,60.9,207.4,60.9C209.1,60.9,210.7,61.9,212.4,61.9C214.1,61.9,215.8,61.3,217.5,60.9C219.2,60.4,220.9,60.3,222.5,59.3C224.2,58.2,225.9,46,227.6,41.2C229.3,36.4,231,30.4,232.7,30.4C234.3,30.4,236,31.1,237.7,31.7C239.4,32.2,241.1,32.9,242.8,33.8C244.5,34.7,246.1,36.9,247.8,36.9C249.5,36.9,251.2,28.3,252.9,28.3C254.6,28.3,256.3,29.1,257.9,29.5C259.6,29.8,261.3,30.2,263,30.6",
+     "color": "var(--color-text-accent-green)"
+    },
+    "xTicks": [
+     {
+      "x": 29.5,
+      "anchor": "start",
+      "label": "Oct 6, 2025"
+     },
+     {
+      "x": 141.6,
+      "anchor": "middle",
+      "label": "Apr 20, 2026"
+     },
+     {
+      "x": 263,
+      "anchor": "end",
+      "label": "Oct 5, 2026"
+     }
+    ],
+    "yTicks": [
+     {
+      "x": 271,
+      "y": 82,
+      "label": "0"
+     },
+     {
+      "x": 271,
+      "y": 45,
+      "label": "50"
+     },
+     {
+      "x": 271,
+      "y": 8,
+      "label": "100"
+     }
+    ]
+   },
+   "ALL": {
+    "w": 293,
+    "h": 112,
+    "plot": [
+     0,
+     8,
+     263,
+     74
+    ],
+    "xBase": 98,
+    "line": {
+     "d": "M0,50.4C0.8,52.4,1.7,54.4,2.5,56C3.4,57.5,4.2,59.9,5.1,59.9C5.9,59.9,6.7,52.3,7.6,52.3C8.4,52.3,9.3,62.6,10.1,62.6C11,62.6,11.8,52.4,12.6,52.4C13.5,52.4,14.3,65.2,15.2,65.2C16,65.2,16.9,63.4,17.7,62.9C18.5,62.4,19.4,62.6,20.2,62.1C21.1,61.5,21.9,59.1,22.8,59.1C23.6,59.1,24.4,67.4,25.3,67.4C26.1,67.4,27,62.1,27.8,59.4C28.7,56.6,29.5,53.5,30.3,51.1C31.2,48.6,32,46.5,32.9,44.5C33.7,42.5,34.6,41.3,35.4,39.2C36.2,37,37.1,31.8,37.9,31.7C38.8,31.6,39.6,31.5,40.5,31.5C41.3,31.5,42.1,42.9,43,46.6C43.8,50.4,44.7,52.5,45.5,53.8C46.4,55.1,47.2,55.8,48,55.8C48.9,55.8,49.7,53.2,50.6,53.2C51.4,53.2,52.3,53.7,53.1,54.5C53.9,55.3,54.8,61.9,55.6,61.9C56.5,61.9,57.3,49.2,58.2,46.9C59,44.6,59.8,43.5,60.7,43.5C61.5,43.5,62.4,68.2,63.2,68.3C64.1,68.5,64.9,68.6,65.8,68.6C66.6,68.6,67.4,49.3,68.3,49.1C69.1,48.9,70,49,70.8,48.8C71.7,48.7,72.5,47.9,73.3,45.9C74.2,44,75,24.7,75.9,24.7C76.7,24.7,77.6,47.3,78.4,47.3C79.2,47.3,80.1,44.6,80.9,39.7C81.8,34.9,82.6,21.1,83.5,18.2C84.3,15.3,85.1,13.9,86,13.9C86.8,13.9,87.7,21.7,88.5,21.7C89.4,21.7,90.2,19.6,91,19.6C91.9,19.6,92.7,26.9,93.6,29.1C94.4,31.4,95.3,30.4,96.1,33.1C96.9,35.7,97.8,48.9,98.6,54.3C99.5,59.7,100.3,65.2,101.2,65.2C102,65.2,102.8,64.3,103.7,62.5C104.5,60.7,105.4,31.4,106.2,31.4C107.1,31.4,107.9,48.5,108.7,48.5C109.6,48.5,110.4,30.3,111.3,30.3C112.1,30.3,113,33.9,113.8,39C114.6,44,115.5,56.8,116.3,60.7C117.2,64.6,118,66.6,118.9,66.6C119.7,66.6,120.5,56.4,121.4,56.4C122.2,56.4,123.1,56.6,123.9,56.8C124.8,57.1,125.6,57.5,126.4,58.9C127.3,60.2,128.1,69.3,129,71C129.8,72.8,130.7,73.7,131.5,73.7C132.3,73.7,133.2,66.8,134,64.1C134.9,61.5,135.7,57.8,136.6,57.8C137.4,57.8,138.2,64.9,139.1,64.9C139.9,64.9,140.8,64.3,141.6,64C142.5,63.6,143.3,63.3,144.1,62.9C145,62.6,145.8,62.5,146.7,61.7C147.5,60.9,148.4,54.9,149.2,51.4C150,48,150.9,41.1,151.7,41.1C152.6,41.1,153.4,42.2,154.3,42.2C155.1,42.2,155.9,36.9,156.8,36.9C157.6,36.9,158.5,42.2,159.3,42.6C160.2,43,161,43.2,161.8,43.2C162.7,43.2,163.5,40.8,164.4,40.8C165.2,40.8,166.1,42.1,166.9,43.7C167.7,45.2,168.6,50,169.4,50C170.3,50,171.1,44.7,172,41.5C172.8,38.4,173.6,32.4,174.5,31.2C175.3,30,176.2,29.4,177,29.4C177.9,29.4,178.7,36.3,179.5,36.3C180.4,36.3,181.2,31.5,182.1,29.3C182.9,27.1,183.8,23.1,184.6,23.1C185.4,23.1,186.3,27.3,187.1,28.8C188,30.4,188.8,31.4,189.7,32.4C190.5,33.4,191.3,33.3,192.2,35C193,36.7,193.9,39.8,194.7,43.3C195.6,46.8,196.4,56,197.3,56C198.1,56,198.9,54,199.8,51C200.6,48,201.5,42.6,202.3,37.9C203.2,33.2,204,22.8,204.8,22.8C205.7,22.8,206.5,24.5,207.4,25.5C208.2,26.5,209.1,26.7,209.9,29C210.7,31.3,211.6,43.2,212.4,48C213.3,52.9,214.1,57.9,215,57.9C215.8,57.9,216.6,55.9,217.5,51.9C218.3,47.9,219.2,32.4,220,32.4C220.9,32.4,221.7,43.8,222.5,43.8C223.4,43.8,224.2,29.3,225.1,29.3C225.9,29.3,226.8,36.1,227.6,39C228.4,41.9,229.3,44.8,230.1,46.6C231,48.3,231.8,47.6,232.7,49.7C233.5,51.8,234.3,66.5,235.2,66.5C236,66.5,236.9,66.2,237.7,65.5C238.6,64.9,239.4,58.8,240.2,58.8C241.1,58.8,241.9,74.6,242.8,74.6C243.6,74.6,244.5,73.1,245.3,71.6C246.1,70,247,67.7,247.8,65.2C248.7,62.7,249.5,56.6,250.4,56.6C251.2,56.6,252,70.2,252.9,70.2C253.7,70.2,254.6,67.2,255.4,63.5C256.3,59.9,257.1,53.7,257.9,48.5C258.8,43.2,259.6,32.8,260.5,32C261.3,31.2,262.2,31,263,30.8",
+     "color": "var(--color-text-accent-green)"
+    },
+    "xTicks": [
+     {
+      "x": 28.3,
+      "anchor": "start",
+      "label": "Feb 1, 2018"
+     },
+     {
+      "x": 134,
+      "anchor": "middle",
+      "label": "Jul 1, 2022"
+     },
+     {
+      "x": 263,
+      "anchor": "end",
+      "label": "Oct 1, 2026"
+     }
+    ],
+    "yTicks": [
+     {
+      "x": 271,
+      "y": 82,
+      "label": "0"
+     },
+     {
+      "x": 271,
+      "y": 45,
+      "label": "50"
+     },
+     {
+      "x": 271,
+      "y": 8,
+      "label": "100"
+     }
+    ]
+   }
+  }
+ },
+ "posts": [
+  {
+   "id": "1599668808285028353",
+   "text": "ChatGPT launched on wednesday. today it crossed 1 million users!",
+   "createdAt": "2022-12-05T07:35:38Z",
+   "date": "Dec 5, 3:35 PM",
+   "name": "Sam Altman",
+   "username": "sama",
+   "image": "https://pbs.twimg.com/profile_images/2046764873200394240/r7BxVezs_200x200.jpg",
+   "likes": 47115,
+   "replies": 1001,
+   "reposts": 2936
+  },
+  {
+   "id": "2054353595999645946",
+   "text": "Starship launch next week!",
+   "createdAt": "2026-05-13T00:10:39Z",
+   "date": "May 13, 8:10 AM",
+   "name": "Elon Musk",
+   "username": "elonmusk",
+   "image": "https://pbs.twimg.com/profile_images/2103567689515954176/aR-Kjpp4_200x200.jpg",
+   "likes": 106315,
+   "replies": 5375,
+   "reposts": 12395
+  },
+  {
+   "id": "2041347780640227789",
+   "text": "US to raise Medicare Advantage payments to insurers by 2.48% in 2027, insurance stocks surge http://reut.rs/4dyqVj2 http://reut.rs/4dyqVj2",
+   "createdAt": "2026-04-07T02:50:11Z",
+   "date": "Apr 7, 10:50 AM",
+   "name": "Reuters",
+   "username": "Reuters",
+   "image": "https://pbs.twimg.com/profile_images/1874154135869616128/nJDmubGJ_200x200.jpg",
+   "likes": 15,
+   "replies": 3,
+   "reposts": 3
+  }
+ ],
+ "etf": {
+  "symbol": "BTC",
+  "flow30d": 1714400000,
+  "chart": {
+   "w": 293,
+   "h": 120,
+   "plot": [
+    0,
+    2,
+    240,
+    88
+   ],
+   "xBase": 106,
+   "line": {
+    "d": "M1.3,35.5C2.2,37.8,3.1,40.1,4,42C4.9,43.9,5.8,47,6.7,47C7.6,47,8.4,47,9.3,47C10.2,47,11.1,50.3,12,51.1C12.9,51.8,13.8,51.9,14.7,52.2C15.6,52.6,16.4,52.6,17.3,53.2C18.2,53.8,19.1,55.7,20,55.9C20.9,56.1,21.8,56.2,22.7,56.2C23.6,56.2,24.4,55.1,25.3,55.1C26.2,55.1,27.1,55.9,28,55.9C28.9,55.9,29.8,55.8,30.7,55.8C31.6,55.8,32.4,56.5,33.3,56.8C34.2,57.2,35.1,57.6,36,58C36.9,58.3,37.8,58.5,38.7,58.8C39.6,59.2,40.4,59.3,41.3,60.3C42.2,61.2,43.1,63.7,44,66.2C44.9,68.6,45.8,72.5,46.7,74.9C47.6,77.3,48.4,79.1,49.3,80.5C50.2,81.9,51.1,82.5,52,83.4C52.9,84.4,53.8,85.1,54.7,86.2C55.6,87.3,56.4,90,57.3,90C58.2,90,59.1,88.2,60,87.1C60.9,86.1,61.8,84,62.7,83.8C63.6,83.6,64.4,83.5,65.3,83.5C66.2,83.5,67.1,84.2,68,84.6C68.9,85,69.8,85.8,70.7,85.8C71.6,85.8,72.4,84.6,73.3,84.6C74.2,84.6,75.1,90,76,90C76.9,90,77.8,88.3,78.7,87.7C79.6,87.1,80.4,86.8,81.3,86.4C82.2,86,83.1,85.8,84,85.4C84.9,84.9,85.8,84.4,86.7,83.7C87.6,82.9,88.4,81.7,89.3,80.8C90.2,79.9,91.1,78.8,92,78.3C92.9,77.7,93.8,77.4,94.7,77.4C95.6,77.4,96.4,79.3,97.3,80.2C98.2,81.2,99.1,83.2,100,83.3C100.9,83.4,101.8,83.3,102.7,83.4C103.6,83.5,104.4,84,105.3,84C106.2,84,107.1,83.9,108,83.6C108.9,83.4,109.8,80.7,110.7,80.7C111.6,80.7,112.4,84,113.3,84C114.2,84,115.1,82.7,116,81.9C116.9,81.1,117.8,80.2,118.7,79.2C119.6,78.3,120.4,77,121.3,76.2C122.2,75.3,123.1,74.9,124,74.4C124.9,73.9,125.8,73.1,126.7,73.1C127.6,73.1,128.4,75,129.3,75C130.2,75,131.1,74.9,132,74.9C132.9,74.9,133.8,75.2,134.7,75.6C135.6,76,136.4,76.9,137.3,77.3C138.2,77.7,139.1,78,140,78C140.9,78,141.8,75.3,142.7,74.2C143.6,73.2,144.4,73.3,145.3,71.9C146.2,70.4,147.1,67.7,148,65.3C148.9,63,149.8,59.6,150.7,57.7C151.6,55.8,152.4,55.2,153.3,53.8C154.2,52.5,155.1,50.9,156,49.6C156.9,48.2,157.8,46.7,158.7,45.6C159.6,44.5,160.4,43.7,161.3,42.7C162.2,41.7,163.1,39.6,164,39.6C164.9,39.6,165.8,42.2,166.7,42.2C167.6,42.2,168.4,39.4,169.3,39.4C170.2,39.4,171.1,42.4,172,42.4C172.9,42.4,173.8,42,174.7,41.1C175.6,40.3,176.4,33.4,177.3,31.9C178.2,30.5,179.1,29.7,180,29.7C180.9,29.7,181.8,30,182.7,30.3C183.6,30.7,184.4,31,185.3,31.8C186.2,32.7,187.1,35.3,188,35.4C188.9,35.5,189.8,35.6,190.7,35.6C191.6,35.6,192.4,33.5,193.3,33.5C194.2,33.5,195.1,37.7,196,39.2C196.9,40.8,197.8,42.9,198.7,42.9C199.6,42.9,200.4,42.2,201.3,40.9C202.2,39.7,203.1,38.5,204,35.5C204.9,32.5,205.8,26.5,206.7,22.9C207.6,19.3,208.4,16.1,209.3,13.9C210.2,11.6,211.1,10.6,212,9.5C212.9,8.4,213.8,7.8,214.7,7.1C215.6,6.4,216.4,5.7,217.3,5.4C218.2,5.1,219.1,5.2,220,5C220.9,4.8,221.8,4.2,222.7,4.2C223.6,4.2,224.4,6.1,225.3,6.1C226.2,6.1,227.1,5.4,228,4.8C228.9,4.1,229.8,2.4,230.7,2.4C231.6,2.4,232.4,3.5,233.3,3.5C234.2,3.5,235.1,2,236,2C236.9,2,237.8,5.1,238.7,8.1",
+    "color": "var(--color-data-yellow)"
+   },
+   "xTicks": [
+    {
+     "x": 13.9,
+     "anchor": "start",
+     "label": "Jun 1"
+    },
+    {
+     "x": 92,
+     "anchor": "middle",
+     "label": "Jul 21"
+    },
+    {
+     "x": 238.7,
+     "anchor": "end",
+     "label": "Oct 7"
+    }
+   ],
+   "yTicks": [
+    {
+     "x": 248,
+     "y": 80,
+     "label": "-$500M"
+    },
+    {
+     "x": 248,
+     "y": 54,
+     "label": "$0"
+    },
+    {
+     "x": 248,
+     "y": 28,
+     "label": "$500M"
+    }
+   ],
+   "columns": [
+    {
+     "d": "M0.3,78.2A 1,1,0,0,0,1.3,79.2L 1.3,79.2A 1,1,0,0,0, 2.3,78.2L 2.3,54L 0.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M2.9,80A 1,1,0,0,0,3.9,81L 3.9,81A 1,1,0,0,0, 4.9,80L 4.9,54L 2.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M5.6,73.6A 1,1,0,0,0,6.6,74.6L 6.6,74.6A 1,1,0,0,0, 7.6,73.6L 7.6,54L 5.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M8.3,53.9A 0.1,0.1,0,0,1,8.3,53.8L 10.2,53.8A 0.1,0.1,0,0,1, 10.3,53.9L 10.3,54L 8.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M10.9,69.9A 1,1,0,0,0,11.9,70.9L 11.9,70.9A 1,1,0,0,0, 12.9,69.9L 12.9,54L 10.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M13.6,57.8A 1,1,0,0,0,14.6,58.8L 14.6,58.8A 1,1,0,0,0, 15.6,57.8L 15.6,54L 13.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M16.3,57A 1,1,0,0,0,17.3,58L 17.3,58A 1,1,0,0,0, 18.3,57L 18.3,54L 16.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M18.9,64.1A 1,1,0,0,0,19.9,65.1L 19.9,65.1A 1,1,0,0,0, 20.9,64.1L 20.9,54L 18.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M21.6,54.6A 0.6,0.6,0,0,0,22.2,55.2L 23,55.2A 0.6,0.6,0,0,0, 23.6,54.6L 23.6,54L 21.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M24.3,50.5A 1,1,0,0,1,25.3,49.5L 25.3,49.5A 1,1,0,0,1, 26.3,50.5L 26.3,54L 24.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M26.9,56.4A 1,1,0,0,0,27.9,57.4L 27.9,57.4A 1,1,0,0,0, 28.9,56.4L 28.9,54L 26.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M29.6,53.7A 0.3,0.3,0,0,1,29.9,53.5L 31.3,53.5A 0.3,0.3,0,0,1, 31.6,53.7L 31.6,54L 29.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M32.3,57.3A 1,1,0,0,0,33.3,58.3L 33.3,58.3A 1,1,0,0,0, 34.3,57.3L 34.3,54L 32.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M34.9,57.7A 1,1,0,0,0,35.9,58.7L 35.9,58.7A 1,1,0,0,0, 36.9,57.7L 36.9,54L 34.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M37.6,56.6A 1,1,0,0,0,38.6,57.6L 38.6,57.6A 1,1,0,0,0, 39.6,56.6L 39.6,54L 37.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M40.3,58.9A 1,1,0,0,0,41.3,59.9L 41.3,59.9A 1,1,0,0,0, 42.3,58.9L 42.3,54L 40.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M42.9,77.4A 1,1,0,0,0,43.9,78.4L 43.9,78.4A 1,1,0,0,0, 44.9,77.4L 44.9,54L 42.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M45.6,89A 1,1,0,0,0,46.6,90L 46.6,90A 1,1,0,0,0, 47.6,89L 47.6,54L 45.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M48.3,76.1A 1,1,0,0,0,49.3,77.1L 49.3,77.1A 1,1,0,0,0, 50.3,76.1L 50.3,54L 48.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M50.9,65A 1,1,0,0,0,51.9,66L 51.9,66A 1,1,0,0,0, 52.9,65L 52.9,54L 50.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M53.6,64.6A 1,1,0,0,0,54.6,65.6L 54.6,65.6A 1,1,0,0,0, 55.6,64.6L 55.6,54L 53.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M56.3,68.4A 1,1,0,0,0,57.3,69.4L 57.3,69.4A 1,1,0,0,0, 58.3,68.4L 58.3,54L 56.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M58.9,43.4A 1,1,0,0,1,59.9,42.4L 59.9,42.4A 1,1,0,0,1, 60.9,43.4L 60.9,54L 58.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M61.6,41.2A 1,1,0,0,1,62.6,40.2L 62.6,40.2A 1,1,0,0,1, 63.6,41.2L 63.6,54L 61.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M64.3,53.4A 0.6,0.6,0,0,1,64.8,52.9L 65.7,52.9A 0.6,0.6,0,0,1, 66.3,53.4L 66.3,54L 64.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M66.9,57.4A 1,1,0,0,0,67.9,58.4L 67.9,58.4A 1,1,0,0,0, 68.9,57.4L 68.9,54L 66.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M69.6,58A 1,1,0,0,0,70.6,59L 70.6,59A 1,1,0,0,0, 71.6,58L 71.6,54L 69.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M72.3,50.3A 1,1,0,0,1,73.3,49.3L 73.3,49.3A 1,1,0,0,1, 74.3,50.3L 74.3,54L 72.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M74.9,75.1A 1,1,0,0,0,75.9,76.1L 75.9,76.1A 1,1,0,0,0, 76.9,75.1L 76.9,54L 74.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M77.6,45.6A 1,1,0,0,1,78.6,44.6L 78.6,44.6A 1,1,0,0,1, 79.6,45.6L 79.6,54L 77.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M80.3,49.4A 1,1,0,0,1,81.3,48.4L 81.3,48.4A 1,1,0,0,1, 82.3,49.4L 82.3,54L 80.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M82.9,50.9A 1,1,0,0,1,83.9,49.9L 83.9,49.9A 1,1,0,0,1, 84.9,50.9L 84.9,54L 82.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M85.6,48.1A 1,1,0,0,1,86.6,47.1L 86.6,47.1A 1,1,0,0,1, 87.6,48.1L 87.6,54L 85.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M88.3,43.2A 1,1,0,0,1,89.3,42.2L 89.3,42.2A 1,1,0,0,1, 90.3,43.2L 90.3,54L 88.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M90.9,44.4A 1,1,0,0,1,91.9,43.4L 91.9,43.4A 1,1,0,0,1, 92.9,44.4L 92.9,54L 90.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M93.6,51.4A 1,1,0,0,1,94.6,50.4L 94.6,50.4A 1,1,0,0,1, 95.6,51.4L 95.6,54L 93.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M96.3,64.7A 1,1,0,0,0,97.3,65.7L 97.3,65.7A 1,1,0,0,0, 98.3,64.7L 98.3,54L 96.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M98.9,65.5A 1,1,0,0,0,99.9,66.5L 99.9,66.5A 1,1,0,0,0, 100.9,65.5L 100.9,54L 98.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M101.6,54.3A 0.3,0.3,0,0,0,101.9,54.6L 103.3,54.6A 0.3,0.3,0,0,0, 103.6,54.3L 103.6,54L 101.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M104.3,55.6A 1,1,0,0,0,105.3,56.6L 105.3,56.6A 1,1,0,0,0, 106.3,55.6L 106.3,54L 104.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M106.9,53.2A 0.8,0.8,0,0,1,107.8,52.3L 108.1,52.3A 0.8,0.8,0,0,1, 108.9,53.2L 108.9,54L 106.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M109.6,42.9A 1,1,0,0,1,110.6,41.9L 110.6,41.9A 1,1,0,0,1, 111.6,42.9L 111.6,54L 109.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M112.3,66.8A 1,1,0,0,0,113.3,67.8L 113.3,67.8A 1,1,0,0,0, 114.3,66.8L 114.3,54L 112.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M114.9,46.1A 1,1,0,0,1,115.9,45.1L 115.9,45.1A 1,1,0,0,1, 116.9,46.1L 116.9,54L 114.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M117.6,44A 1,1,0,0,1,118.6,43L 118.6,43A 1,1,0,0,1, 119.6,44L 119.6,54L 117.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M120.3,42.3A 1,1,0,0,1,121.3,41.3L 121.3,41.3A 1,1,0,0,1, 122.3,42.3L 122.3,54L 120.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M122.9,47.8A 1,1,0,0,1,123.9,46.8L 123.9,46.8A 1,1,0,0,1, 124.9,47.8L 124.9,54L 122.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M125.6,49.7A 1,1,0,0,1,126.6,48.7L 126.6,48.7A 1,1,0,0,1, 127.6,49.7L 127.6,54L 125.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M128.3,60.5A 1,1,0,0,0,129.3,61.5L 129.3,61.5A 1,1,0,0,0, 130.3,60.5L 130.3,54L 128.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M130.9,53.8A 0.2,0.2,0,0,1,131.1,53.6L 132.7,53.6A 0.2,0.2,0,0,1, 132.9,53.8L 132.9,54L 130.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M133.6,56.2A 1,1,0,0,0,134.6,57.2L 134.6,57.2A 1,1,0,0,0, 135.6,56.2L 135.6,54L 133.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M136.3,59.8A 1,1,0,0,0,137.3,60.8L 137.3,60.8A 1,1,0,0,0, 138.3,59.8L 138.3,54L 136.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M138.9,55.9A 1,1,0,0,0,139.9,56.9L 139.9,56.9A 1,1,0,0,0, 140.9,55.9L 140.9,54L 138.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M141.6,39.5A 1,1,0,0,1,142.6,38.5L 142.6,38.5A 1,1,0,0,1, 143.6,39.5L 143.6,54L 141.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M144.3,45.1A 1,1,0,0,1,145.3,44.1L 145.3,44.1A 1,1,0,0,1, 146.3,45.1L 146.3,54L 144.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M146.9,28.1A 1,1,0,0,1,147.9,27.1L 147.9,27.1A 1,1,0,0,1, 148.9,28.1L 148.9,54L 146.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M149.6,23.4A 1,1,0,0,1,150.6,22.4L 150.6,22.4A 1,1,0,0,1, 151.6,23.4L 151.6,54L 149.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M152.3,39A 1,1,0,0,1,153.3,38L 153.3,38A 1,1,0,0,1, 154.3,39L 154.3,54L 152.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M154.9,37.4A 1,1,0,0,1,155.9,36.4L 155.9,36.4A 1,1,0,0,1, 156.9,37.4L 156.9,54L 154.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M157.6,38.6A 1,1,0,0,1,158.6,37.6L 158.6,37.6A 1,1,0,0,1, 159.6,38.6L 159.6,54L 157.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M160.3,42.9A 1,1,0,0,1,161.3,41.9L 161.3,41.9A 1,1,0,0,1, 162.3,42.9L 162.3,54L 160.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M162.9,42.4A 1,1,0,0,1,163.9,41.4L 163.9,41.4A 1,1,0,0,1, 164.9,42.4L 164.9,54L 162.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M165.6,63.5A 1,1,0,0,0,166.6,64.5L 166.6,64.5A 1,1,0,0,0, 167.6,63.5L 167.6,54L 165.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M168.3,43.7A 1,1,0,0,1,169.3,42.7L 169.3,42.7A 1,1,0,0,1, 170.3,43.7L 170.3,54L 168.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M170.9,65.3A 1,1,0,0,0,171.9,66.3L 171.9,66.3A 1,1,0,0,0, 172.9,65.3L 172.9,54L 170.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M173.6,49.7A 1,1,0,0,1,174.6,48.7L 174.6,48.7A 1,1,0,0,1, 175.6,49.7L 175.6,54L 173.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M176.3,17A 1,1,0,0,1,177.3,16L 177.3,16A 1,1,0,0,1, 178.3,17L 178.3,54L 176.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M178.9,45.9A 1,1,0,0,1,179.9,44.9L 179.9,44.9A 1,1,0,0,1, 180.9,45.9L 180.9,54L 178.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M181.6,55.4A 1,1,0,0,0,182.6,56.4L 182.6,56.4A 1,1,0,0,0, 183.6,55.4L 183.6,54L 181.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M184.3,59.3A 1,1,0,0,0,185.3,60.3L 185.3,60.3A 1,1,0,0,0, 186.3,59.3L 186.3,54L 184.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M186.9,67.7A 1,1,0,0,0,187.9,68.7L 187.9,68.7A 1,1,0,0,0, 188.9,67.7L 188.9,54L 186.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M189.6,54.3A 0.3,0.3,0,0,0,189.9,54.7L 191.3,54.7A 0.3,0.3,0,0,0, 191.6,54.3L 191.6,54L 189.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M192.3,46.7A 1,1,0,0,1,193.3,45.7L 193.3,45.7A 1,1,0,0,1, 194.3,46.7L 194.3,54L 192.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M194.9,76.4A 1,1,0,0,0,195.9,77.4L 195.9,77.4A 1,1,0,0,0, 196.9,76.4L 196.9,54L 194.9,54Z",
+     "up": false
+    },
+    {
+     "d": "M197.6,68.4A 1,1,0,0,0,198.6,69.4L 198.6,69.4A 1,1,0,0,0, 199.6,68.4L 199.6,54L 197.6,54Z",
+     "up": false
+    },
+    {
+     "d": "M200.3,46.7A 1,1,0,0,1,201.3,45.7L 201.3,45.7A 1,1,0,0,1, 202.3,46.7L 202.3,54L 200.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M202.9,32.5A 1,1,0,0,1,203.9,31.5L 203.9,31.5A 1,1,0,0,1, 204.9,32.5L 204.9,54L 202.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M205.6,3A 1,1,0,0,1,206.6,2L 206.6,2A 1,1,0,0,1, 207.6,3L 207.6,54L 205.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M208.3,17.8A 1,1,0,0,1,209.3,16.8L 209.3,16.8A 1,1,0,0,1, 210.3,17.8L 210.3,54L 208.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M210.9,36.9A 1,1,0,0,1,211.9,35.9L 211.9,35.9A 1,1,0,0,1, 212.9,36.9L 212.9,54L 210.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M213.6,45.1A 1,1,0,0,1,214.6,44.1L 214.6,44.1A 1,1,0,0,1, 215.6,45.1L 215.6,54L 213.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M216.3,48A 1,1,0,0,1,217.3,47L 217.3,47A 1,1,0,0,1, 218.3,48L 218.3,54L 216.3,54Z",
+     "up": true
+    },
+    {
+     "d": "M218.9,53.2A 0.8,0.8,0,0,1,219.7,52.4L 220.1,52.4A 0.8,0.8,0,0,1, 220.9,53.2L 220.9,54L 218.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M221.6,51.6A 1,1,0,0,1,222.6,50.6L 222.6,50.6A 1,1,0,0,1, 223.6,51.6L 223.6,54L 221.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M224.3,60.7A 1,1,0,0,0,225.3,61.7L 225.3,61.7A 1,1,0,0,0, 226.3,60.7L 226.3,54L 224.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M226.9,49.7A 1,1,0,0,1,227.9,48.7L 227.9,48.7A 1,1,0,0,1, 228.9,49.7L 228.9,54L 226.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M229.6,45.1A 1,1,0,0,1,230.6,44.1L 230.6,44.1A 1,1,0,0,1, 231.6,45.1L 231.6,54L 229.6,54Z",
+     "up": true
+    },
+    {
+     "d": "M232.3,57.7A 1,1,0,0,0,233.3,58.7L 233.3,58.7A 1,1,0,0,0, 234.3,57.7L 234.3,54L 232.3,54Z",
+     "up": false
+    },
+    {
+     "d": "M234.9,48.8A 1,1,0,0,1,235.9,47.8L 235.9,47.8A 1,1,0,0,1, 236.9,48.8L 236.9,54L 234.9,54Z",
+     "up": true
+    },
+    {
+     "d": "M237.6,78.2A 1,1,0,0,0,238.6,79.2L 238.6,79.2A 1,1,0,0,0, 239.6,78.2L 239.6,54L 237.6,54Z",
+     "up": false
+    }
+   ]
+  },
+  "issuers": [
+   {
+    "ticker": "IBIT",
+    "issuer": "Blackrock",
+    "flow": -207700000,
+    "aum": 67060465664,
+    "url": "https://www.blackrock.com/us/individual/products/333011/ishares-bitcoin-trust"
+   },
+   {
+    "ticker": "FBTC",
+    "issuer": "Fidelity",
+    "flow": -105100000,
+    "aum": 15454059520,
+    "url": "https://digital.fidelity.com/prgw/digital/research/quote/dashboard/summary?symbol=FBTC"
+   },
+   {
+    "ticker": "GBTC",
+    "issuer": "Grayscale",
+    "flow": -39300000,
+    "aum": 10610214912,
+    "url": "https://etfs.grayscale.com/gbtc"
+   },
+   {
+    "ticker": "BTC",
+    "issuer": "Grayscale",
+    "flow": 0,
+    "aum": 5271132160,
+    "url": "https://etfs.grayscale.com/btc"
+   },
+   {
+    "ticker": "BITB",
+    "issuer": "Bitwise",
+    "flow": -27600000,
+    "aum": 3188367616,
+    "url": "https://bitbetf.com/"
+   },
+   {
+    "ticker": "ARKB",
+    "issuer": "Ark/21 Shares",
+    "flow": -101700000,
+    "aum": 2895059968,
+    "url": "https://ark-funds.com/funds/arkb/"
+   },
+   {
+    "ticker": "HODL",
+    "issuer": "VanEck",
+    "flow": -3500000,
+    "aum": 1232712448,
+    "url": "https://www.vaneck.com/us/en/investments/bitcoin-trust-hodl/overview/"
+   },
+   {
+    "ticker": "MSBT",
+    "issuer": "Morgan Stanley",
+    "flow": 0,
+    "aum": 873276608,
+    "url": "https://www.morganstanley.com/im/en-us/financial-advisor/products-and-performance/etfs/msbt.html"
+   },
+   {
+    "ticker": "BRRR",
+    "issuer": "Valkyrie",
+    "flow": 0,
+    "aum": 477585632,
+    "url": "https://valkyrieinvest.com/brrr/"
+   },
+   {
+    "ticker": "EZBC",
+    "issuer": "Franklin Templeton",
+    "flow": 0,
+    "aum": 469074880,
+    "url": "https://www.franklintempleton.com/investments/options/exchange-traded-funds/products/39639/SINGLCLASS/franklin-bitcoin-etf/EZBC"
+   },
+   {
+    "ticker": "BTCO",
+    "issuer": "Invesco/Galaxy",
+    "flow": 0,
+    "aum": 426250112,
+    "url": "https://www.invesco.com/us/financial-products/etfs/product-detail?ticker=BTCO"
+   },
+   {
+    "ticker": "BTCW",
+    "issuer": "WisdomTree",
+    "flow": 0,
+    "aum": 171992608,
+    "url": "https://www.wisdomtree.com/investments/etfs/crypto/btcw"
+   }
+  ]
+ },
+ "news": {
+  "world news": [
+   {
+    "id": "23c0e47c-fc52-53e8-9143-3682dfb00647",
+    "title": "Ambassadors, diplomats attend UN event marking three years since October 7 | The Jerusalem Post",
+    "source": "The Jerusalem Post",
+    "url": "https://www.jpost.com/international/article-910921",
+    "domain": "jpost.com",
+    "pubDate": "2026-10-07T15:05:15Z",
+    "date": "Oct 7"
+   },
+   {
+    "id": "53cea86b-72d2-4e53-a9f0-5fd8946bfef6",
+    "title": "British Jewish groups hold London vigil for victims of 7 October attacks",
+    "source": "The Guardian",
+    "url": "https://www.theguardian.com/uk-news/2026/oct/07/british-jewish-groups-london-vigil-7-october-attacks",
+    "domain": "theguardian.com",
+    "pubDate": "2026-10-07T17:41:59Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "9459ff77-1551-43a8-b245-654a684d83d9",
+    "title": "Trump urged Xi to talk to Takaichi and lift export curbs on Japan, sources say",
+    "source": "South China Morning Post",
+    "url": "https://www.scmp.com/news/china/diplomacy/article/3370064/trump-urged-xi-talk-takaichi-and-lift-export-curbs-japan-sources-say",
+    "domain": "scmp.com",
+    "pubDate": "2026-10-07T22:00:11Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "24fd1a6d-c777-4cbb-afeb-25b717314fae",
+    "title": "Putin backs mediation efforts on Middle East war, tells Iran Moscow ready to help as US-Iran talks hit impasse",
+    "source": "Economic Times",
+    "url": "https://economictimes.indiatimes.com/news/international/world-news/putin-backs-mediation-efforts-on-middle-east-war-tells-iran-moscow-ready-to-help-as-us-iran-talks-hit-impasse/articleshow/134770406.cms",
+    "domain": "economictimes.indiatimes.com",
+    "pubDate": "2026-10-07T16:53:00Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "71f10085-0c50-4a9e-8078-3f3837ccd3d8",
+    "title": "Workers allegedly exploited while building US consulate in Milan sign deals for record payout",
+    "source": "AP NEWS",
+    "url": "https://apnews.com/article/italy-us-consulate-labor-abuse-milan-98ac9be7cb7a704d9e13a2a8d1c22b82",
+    "domain": "apnews.com",
+    "pubDate": "2026-10-07T21:34:55Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "107d4dad-7648-4304-8bb6-e5d14e5d2274",
+    "title": "China nominates health official to lead WHO",
+    "source": "AP NEWS",
+    "url": "https://apnews.com/article/china-who-nominee-song-un-c9d278ec529a5560ebef465be561a985",
+    "domain": "apnews.com",
+    "pubDate": "2026-10-08T10:59:29Z",
+    "date": "Oct 8"
+   }
+  ],
+  "sports": [
+   {
+    "id": "914c038d-64a1-425e-a6ed-7955443f8d6a",
+    "title": "The Low Block, week 7: Going for broke",
+    "source": "Yahoo Sports",
+    "url": "https://sports.yahoo.com/articles/low-block-week-7-going-162606407.html",
+    "domain": "sports.yahoo.com",
+    "pubDate": "2026-10-07T16:26:06Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "33d12aed-15f4-4aff-ae0c-92aaf93ea606",
+    "title": "Oregon basketball head coach Dana Altman retires",
+    "source": "Yahoo Sports",
+    "url": "https://sports.yahoo.com/articles/oregon-basketball-head-coach-dana-173011026.html",
+    "domain": "sports.yahoo.com",
+    "pubDate": "2026-10-07T17:30:11Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "b1d061b0-9429-492c-931f-e2baac66dbe3",
+    "title": "Aces' depth crisis deepens as Jewell Loyd is 'doubtful' and Stephanie Talbot remains 'questionable' for Game 2",
+    "source": "The Times of India",
+    "url": "https://timesofindia.indiatimes.com/sports/international-sports/aces-depth-crisis-deepens-as-jewell-loyd-is-doubtful-and-stephanie-talbot-remains-questionable-for-game-2/articleshow/134774318.cms",
+    "domain": "timesofindia.indiatimes.com",
+    "pubDate": "2026-10-07T20:30:00Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "c23dc626-48c3-4cfa-9733-d814c470e549",
+    "title": "N.H. field hockey: Winnacunnet knocks off Pinkerton in DI showdown",
+    "source": "Yahoo Sports",
+    "url": "https://sports.yahoo.com/articles/n-h-field-hockey-winnacunnet-221115768.html",
+    "domain": "sports.yahoo.com",
+    "pubDate": "2026-10-07T22:11:15Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "a0f47f9c-1277-4508-87d3-ce13564d20d5",
+    "title": "Kentucky's Ousmane N'Diaye gets eligibility ruling",
+    "source": "Yahoo Sports",
+    "url": "https://sports.yahoo.com/articles/kentuckys-ousmane-ndiaye-gets-eligibility-215245284.html",
+    "domain": "sports.yahoo.com",
+    "pubDate": "2026-10-07T21:52:45Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "32282833-0910-46a8-a384-e5740e0d2a78",
+    "title": "Jackson Huffman joins Team USA basketball minicamp",
+    "source": "Yahoo Sports",
+    "url": "https://sports.yahoo.com/articles/jackson-huffman-joins-team-usa-195353551.html",
+    "domain": "sports.yahoo.com",
+    "pubDate": "2026-10-07T19:53:53Z",
+    "date": "Oct 8"
+   }
+  ],
+  "entertainment pop culture": [
+   {
+    "id": "dcf0b464-a382-4a15-b343-723544bcc922",
+    "title": "10 Billboard Hot 100 Hits Named After Movie Stars, From ADÉLA's 'Nicole Kidman' to Taylor Swift's 'Elizabeth Taylor'",
+    "source": "Billboard",
+    "url": "https://www.billboard.com/lists/best-songs-named-after-movie-stars-adela-nicole-kidman/",
+    "domain": "billboard.com",
+    "pubDate": "2026-10-07T19:09:06Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "72636464-1ab3-41fa-8cb7-1b72f45178a9",
+    "title": "Movie Review: Chris Rock's 'Misty Green' with astonishing Rosalind Eleazar nicely skewers Hollywood",
+    "source": "AP NEWS",
+    "url": "https://apnews.com/article/misty-green-movie-review-5eac1efbc034f8d2ba5333797321895f",
+    "domain": "apnews.com",
+    "pubDate": "2026-10-07T16:11:38Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "c9697705-535e-446c-aefc-8e0bad94f1fa",
+    "title": "Ben Affleck Explains Why He Thinks Ex-Wife Jennifer Lopez Gets \"Overlooked",
+    "source": "Yahoo News",
+    "url": "https://sg.news.yahoo.com/ben-affleck-explains-why-thinks-185320050.html",
+    "domain": "sg.news.yahoo.com",
+    "pubDate": "2026-10-07T18:53:20Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "fc00b21f-ddc2-4e38-b9ea-c465adebaafc",
+    "title": "10 Shows Like 'Carrie' You Should Watch Next",
+    "source": "Lifehacker",
+    "url": "https://lifehacker.com/entertainment/best-shows-like-carrie",
+    "domain": "lifehacker.com",
+    "pubDate": "2026-10-07T18:30:05Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "feb3fbe1-6e06-5f9b-89e9-a65f85370823",
+    "title": "14 celebrities that were born, raised or lived in Louisiana - AOL",
+    "source": "aol.com",
+    "url": "https://www.aol.com/articles/14-celebrities-were-born-raised-172817000.html",
+    "domain": "aol.com",
+    "pubDate": "2026-10-06T17:28:17Z",
+    "date": "Oct 7"
+   },
+   {
+    "id": "aec182f7-ec96-4266-b7b0-58e6d0c0520c",
+    "title": "Ben Affleck's Batman v Superman Comments Revive Age-Old Questions About Superhero Audiences",
+    "source": "Yahoo News",
+    "url": "https://sg.news.yahoo.com/ben-affleck-batman-v-superman-190000041.html",
+    "domain": "sg.news.yahoo.com",
+    "pubDate": "2026-10-07T19:00:00Z",
+    "date": "Oct 8"
+   }
+  ],
+  "bitcoin": [
+   {
+    "id": "f9c039cd-1c13-485d-94b6-f82bd623a9cc",
+    "title": "Is the Bitcoin Bottom Already In at $57,000? - AOL",
+    "source": "Aol",
+    "url": "https://www.aol.com/articles/bitcoin-bottom-already-57-000-123038000.html",
+    "domain": "aol.com",
+    "pubDate": "2026-10-08T12:30:38Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "9e83ffec-ad21-4d4f-8367-8d2d7904fadf",
+    "title": "How 12-year-old Erik Finman turned a $1,000 Bitcoin (BTC USD) investment in 2011 into $1.09 million by age 18",
+    "source": "Economic Times",
+    "url": "https://economictimes.indiatimes.com/world/business/how-12-year-old-erik-finman-turned-a-1000-bitcoin-btc-usd-investment-in-2011-into-1-09-million-by-age-18/articleshow/134774418.cms",
+    "domain": "economictimes.indiatimes.com",
+    "pubDate": "2026-10-07T21:11:00Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "6eace4fa-d838-420d-b3b3-dccceca91ab4",
+    "title": "Bitcoin Drops Below $84,000: What Lies Ahead? - AOL",
+    "source": "Aol",
+    "url": "https://www.aol.com/articles/bitcoin-drops-below-84-000-130026000.html",
+    "domain": "aol.com",
+    "pubDate": "2026-10-08T13:00:26Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "bc293797-85a1-442c-93ab-fc07de82bb62",
+    "title": "10x Research Forecast Bitcoin Could Fall to $46,000, but What Really Happened? - AOL",
+    "source": "Aol",
+    "url": "https://www.aol.com/articles/10x-research-forecast-bitcoin-could-215922000.html",
+    "domain": "aol.com",
+    "pubDate": "2026-10-07T21:59:22Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "cdb4186d-8d47-4c9a-9b94-527f49f1f75a",
+    "title": "Bitcoin price today: Why BTC USD fell below $83,000 as $714 million in crypto positions were liquidated",
+    "source": "Economic Times",
+    "url": "https://economictimes.indiatimes.com/news/international/us/bitcoin-price-today-why-btc-usd-fell-below-83000-as-714-million-in-crypto-positions-were-liquidated/articleshow/134774259.cms",
+    "domain": "economictimes.indiatimes.com",
+    "pubDate": "2026-10-07T20:29:00Z",
+    "date": "Oct 8"
+   },
+   {
+    "id": "ac867ef9-3871-4c76-b251-96b7991abb67",
+    "title": "Here's What $1,000 in Each of These 6 Cryptocurrencies Could Be Worth by 2030",
+    "source": "The Motley Fool",
+    "url": "https://www.fool.com/investing/2026/10/07/heres-what-1000-in-each-of-these-6-cryptocurrencie/",
+    "domain": "fool.com",
+    "pubDate": "2026-10-07T00:00:00Z",
+    "date": "Oct 7"
+   }
+  ]
+ }
+}

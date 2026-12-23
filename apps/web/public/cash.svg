@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44" fill="none" role="img">
+  <title>Cash</title>
+  <circle cx="22" cy="22" r="22" fill="#DCFCE7"/>
+  <rect x="6" y="11" width="32" height="22" rx="4" fill="#15803D"/>
+  <path d="M12 14h20a3 3 0 0 0 3 3v10a3 3 0 0 0-3 3H12a3 3 0 0 0-3-3V17a3 3 0 0 0 3-3Z" stroke="#86EFAC" stroke-width="1.5"/>
+  <ellipse cx="22" cy="22" rx="4" ry="6" fill="#DCFCE7"/>
+  <path d="M14 22h1m14 0h1" stroke="#DCFCE7" stroke-width="2" stroke-linecap="round"/>
+</svg>

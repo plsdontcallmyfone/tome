@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TomeFace } from "@tome/ui-chat";
 import { MIN_PASSWORD_LENGTH, makeMnemonic } from "@tome/vault";
-import "@/app/onboarding.css";
+import "@/app/(app)/onboarding.css";
 
 const KEY = "tome-onboarding";
 export type Draft = { step: number; name: string; email: string };

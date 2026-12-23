@@ -1,0 +1,699 @@
+/* Shared keyframes and component helpers. */
+@supports (color: color-mix(in lab, red, red)) {
+  :is(
+    .light [data-widget-surface="node"],
+    [data-widget-surface="node"].light
+  ):not(.dark, .light .dark *),
+  :is(
+    [data-theme="light"] [data-widget-surface="node"],
+    [data-widget-surface="node"][data-theme="light"]
+  ):not(.dark, [data-theme="dark"], [data-theme="light"] .dark *) {
+    --color-data-orange-ink: color-mix(
+      in oklab,
+      var(--color-data-orange),
+      black 15%
+    );
+  }
+}
+@container widget not (min-width:28rem) {
+  .text-widget-body {
+    font-size: var(--text-widget-caption);
+    line-height: var(--tw-leading, var(--text-widget-caption--line-height));
+  }
+  .text-widget-caption {
+    font-size: var(--text-widget-axis);
+    line-height: var(--tw-leading, var(--text-widget-axis--line-height));
+  }
+  .text-widget-axis {
+    font-size: 0.625rem;
+    line-height: var(--tw-leading, 0.875rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .js-plotly-plot .pielayer .slice,
+  .js-plotly-plot .legend .traces {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes marquee-loop {
+    0%,
+    to {
+      transform: translate(0);
+    }
+  }
+}
+@property --scroll-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --scroll-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0;
+}
+.scroll-fade {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: calc(100% - var(--scroll-fade-gutter, 12px)) 100%;
+  -webkit-mask-size: calc(100% - var(--scroll-fade-gutter, 12px)) 100%;
+  -webkit-mask-size: calc(100% - var(--scroll-fade-gutter, 12px)) 100%;
+  -webkit-mask-size: calc(100% - var(--scroll-fade-gutter, 12px)) 100%;
+  mask-size: calc(100% - var(--scroll-fade-gutter, 12px)) 100%;
+}
+.scroll-fade.hide-scrollbar,
+.scroll-fade-x.hide-scrollbar,
+.research-card .scroll-fade,
+.research-card .scroll-fade-x {
+  --scroll-fade-gutter: 0px;
+}
+.scroll-fade-x {
+  --pin-fade-start: var(--scroll-fade-top);
+  --pin-fade-end: var(--scroll-fade-bottom);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    black calc(100% - var(--scroll-fade, 40px)),
+    transparent
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% calc(100% - var(--scroll-fade-gutter, 12px));
+  -webkit-mask-size: 100% calc(100% - var(--scroll-fade-gutter, 12px));
+  -webkit-mask-size: 100% calc(100% - var(--scroll-fade-gutter, 12px));
+  -webkit-mask-size: 100% calc(100% - var(--scroll-fade-gutter, 12px));
+  mask-size: 100% calc(100% - var(--scroll-fade-gutter, 12px));
+}
+@supports not (animation-timeline: scroll()) {
+  .scroll-fade-progressive {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-fade {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+  }
+  .scroll-fade-x {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--scroll-fade-top),
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+  }
+  .scroll-fade,
+  .scroll-fade-x {
+    animation:
+      linear both scroll-fade-top,
+      linear both scroll-fade-bottom;
+    animation-range:
+      0 var(--scroll-fade, 40px),
+      calc(100% - var(--scroll-fade, 40px)) 100%;
+  }
+  .scroll-fade {
+    animation-timeline: scroll(self), scroll(self);
+  }
+  .scroll-fade-x {
+    animation-timeline: scroll(self inline), scroll(self inline);
+  }
+  .scroll-fade.scroll-fade-bottom-only {
+    animation: linear both scroll-fade-bottom;
+    animation-range: calc(100% - var(--scroll-fade, 40px)) 100%;
+    animation-timeline: scroll(self);
+  }
+}
+@keyframes scroll-fade-top {
+  0% {
+    --scroll-fade-top: 0px;
+  }
+  to {
+    --scroll-fade-top: var(--scroll-fade, 40px);
+  }
+}
+@keyframes scroll-fade-bottom {
+  0% {
+    --scroll-fade-bottom: var(--scroll-fade, 40px);
+  }
+  to {
+    --scroll-fade-bottom: 0px;
+  }
+}
+.edge-fade-x {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--edge-fade),
+    black calc(100% - var(--edge-fade)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--edge-fade),
+    black calc(100% - var(--edge-fade)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--edge-fade),
+    black calc(100% - var(--edge-fade)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--edge-fade),
+    black calc(100% - var(--edge-fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--edge-fade),
+    black calc(100% - var(--edge-fade)),
+    transparent
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .shelf-focus {
+      transform-origin: 50% 100%;
+      animation: linear both shelf-focus;
+      animation-timeline: view(inline);
+      animation-range: cover;
+    }
+    @media (min-width: 48rem) {
+      .shelf-focus {
+        animation:
+          linear both shelf-open,
+          linear forwards shelf-close;
+        animation-timeline:
+          view(inline 40px calc(100% - 472px)),
+          view(inline -182px calc(100% - 40px));
+        animation-range:
+          entry exit-crossing 0%,
+          entry exit-crossing 0%;
+      }
+      [role="listitem"]:first-child > .shelf-focus {
+        animation-timeline:
+          view(inline 40px calc(100% - 472px)), view(inline -182px 100%);
+      }
+      [role="listitem"]:nth-child(2) > .shelf-focus {
+        animation-timeline:
+          view(inline 40px calc(100% - 432px)),
+          view(inline -182px calc(100% - 40px));
+      }
+    }
+  }
+}
+@keyframes shelf-open {
+  0% {
+    filter: brightness(0.6) saturate(0.8);
+    width: 210px;
+  }
+  to {
+    filter: none;
+    width: 420px;
+  }
+}
+@keyframes shelf-close {
+  0% {
+    filter: none;
+    width: 420px;
+  }
+  to {
+    filter: brightness(0.6) saturate(0.8);
+    width: 210px;
+  }
+}
+@keyframes shelf-focus {
+  0%,
+  to {
+    filter: brightness(0.6) saturate(0.8);
+    scale: 0.88;
+  }
+  50% {
+    filter: none;
+    scale: 1;
+  }
+}
+@keyframes detail-in {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+@keyframes grow-in {
+  0% {
+    opacity: 0;
+    grid-template-rows: 0fr;
+  }
+}
+@keyframes shrink-out {
+  to {
+    opacity: 0;
+    grid-template-rows: 0fr;
+  }
+}
+@keyframes bar-fill {
+  0% {
+    transform: scaleX(0);
+  }
+}
+@keyframes stagger-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.stagger-in > * {
+  animation: var(--animate-stagger-in);
+}
+.stagger-in > :first-child {
+  animation-delay: 0s;
+}
+.stagger-in > :nth-child(2) {
+  animation-delay: 45ms;
+}
+.stagger-in > :nth-child(3) {
+  animation-delay: 90ms;
+}
+.stagger-in > :nth-child(4) {
+  animation-delay: 0.135s;
+}
+.stagger-in > :nth-child(n + 5) {
+  animation-delay: 0.18s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stagger-in > * {
+    animation: none;
+  }
+}
+@keyframes tooltip-panel-in {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes tooltip-panel-out {
+  to {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes tooltip-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(105%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes icon-pop {
+  0% {
+    transform: scale(0.55);
+  }
+  55% {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes status-breathe {
+  50% {
+    transform: scale(1.35);
+  }
+}
+.status-dots {
+  grid-template-rows: repeat(3, 2px);
+  grid-template-columns: repeat(3, 2px);
+  gap: 2px;
+  width: 10px;
+  height: 10px;
+  display: grid;
+}
+.status-dot {
+  background: currentColor;
+  border-radius: 999px;
+  width: 2px;
+  height: 2px;
+}
+.status-dot-ripple {
+  animation-name: var(--status-dot-animation, status-dot-ripple);
+  --status-dot-floor: var(--status-dot-base, 0.06);
+  --status-dot-resting-opacity: calc(
+    var(--status-dot-floor) + (1 - var(--status-dot-ring, 0)/2) *
+      (0.88 - var(--status-dot-floor))
+  );
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+.status-dot-pulse {
+  animation: var(--status-dot-animation, status-dot-pulse) 1.15s
+    cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+.light,
+[data-theme="light"] {
+  --status-dot-base: 0.25;
+  --status-dot-mid: 0.5;
+}
+@keyframes status-dot-ripple {
+  0%,
+  to {
+    opacity: var(--status-dot-base, 0.0375);
+  }
+  34% {
+    opacity: 1;
+  }
+  60% {
+    opacity: var(--status-dot-mid, 0.19);
+  }
+}
+@keyframes status-dot-pulse {
+  0%,
+  to {
+    opacity: 0.06;
+  }
+  3% {
+    opacity: 0.221;
+  }
+  6% {
+    opacity: 0.558;
+  }
+  10% {
+    opacity: 1;
+  }
+  14% {
+    opacity: 0.558;
+  }
+  17% {
+    opacity: 0.221;
+  }
+  20% {
+    opacity: 0.06;
+  }
+}
+.status-dots-still {
+  --status-dot-animation: none;
+}
+.status-dots-still .status-dot-ripple {
+  opacity: var(--status-dot-resting-opacity);
+}
+.frozen-workflow,
+.frozen-workflow:before,
+.frozen-workflow:after,
+.frozen-workflow *,
+.frozen-workflow :before,
+.frozen-workflow :after {
+  transition: none !important;
+  animation: none !important;
+}
+@keyframes workflow-thumbnail-pulse {
+  0%,
+  to {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+.workflow-thumbnail-pulse {
+  animation: 1.6s ease-in-out infinite workflow-thumbnail-pulse;
+}
+@keyframes workflow-thumbnail-reveal {
+  0% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.workflow-thumbnail-reveal {
+  animation: 0.16s ease-out both workflow-thumbnail-reveal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workflow-thumbnail-pulse {
+    opacity: 0.6;
+    animation: none;
+  }
+  .workflow-thumbnail-reveal {
+    animation-duration: 0s;
+  }
+  .status-dot-ripple,
+  .status-dot-pulse {
+    --status-dot-animation: none;
+  }
+  .status-dot-ripple {
+    opacity: var(--status-dot-resting-opacity);
+  }
+}
+@keyframes sparkline-draw {
+  0% {
+    stroke-dashoffset: 1px;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sparkline-appear {
+  0% {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.sparkline-animated {
+  --sparkline-draw-ms: 0.26s;
+}
+.sparkline-animated .sparkline-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1px;
+  animation: sparkline-draw var(--sparkline-draw-ms) ease-out forwards;
+}
+.sparkline-animated .sparkline-fill {
+  opacity: 0;
+  animation: sparkline-appear calc(var(--sparkline-draw-ms) * 0.6) ease-out
+    calc(var(--sparkline-draw-ms) * 0.3) forwards;
+}
+.sparkline-animated .sparkline-tip {
+  opacity: 0;
+  animation: sparkline-appear 0.12s ease-out
+    calc(var(--sparkline-draw-ms) * 0.85) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sparkline-animated .sparkline-line,
+  .sparkline-animated .sparkline-fill,
+  .sparkline-animated .sparkline-tip {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    animation: none;
+  }
+}
+@keyframes shelf-card-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0)
+      scale(var(--shelf-card-from-scale, 0.98));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.shelf-card-in {
+  --shelf-card-from-scale: calc(0.98 - var(--shelf-index, 0) * 0.025);
+  animation: shelf-card-in 0.42s var(--ease-out-quint) both;
+  animation-delay: calc(var(--shelf-index, 0) * 70ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-card-in {
+    animation-name: shelf-card-fade;
+    animation-duration: 0.18s;
+    animation-timing-function: ease;
+  }
+}
+@keyframes shelf-card-fade {
+  0% {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes shelf-pill-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.shelf-pills > * {
+  animation: shelf-pill-in 0.38s var(--ease-out-quint) both;
+}
+.shelf-pills > :first-child {
+  animation-delay: calc(var(--shelf-index, 0) * 70ms + 0.42s);
+}
+.shelf-pills > :nth-child(2) {
+  animation-delay: calc(var(--shelf-index, 0) * 70ms + 0.5s);
+}
+.shelf-pills > :nth-child(3) {
+  animation-delay: calc(var(--shelf-index, 0) * 70ms + 0.58s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-pills > *,
+  .shelf-pills > :first-child,
+  .shelf-pills > :nth-child(2),
+  .shelf-pills > :nth-child(3) {
+    animation-name: shelf-card-fade;
+    animation-duration: 0.16s;
+    animation-timing-function: ease;
+    animation-delay: 0s;
+  }
+}
+@keyframes arrive {
+  45% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    background-color: #0000;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-strategy-navigation]::view-transition-group(*) {
+    animation: none;
+  }
+  :root[data-strategy-navigation]::view-transition-old(*) {
+    animation: none;
+  }
+  :root[data-strategy-navigation]::view-transition-new(*) {
+    animation: none;
+  }
+}
+@keyframes cm-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}

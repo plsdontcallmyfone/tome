@@ -2,7 +2,7 @@
 // Builds site/, the copy of tome that lives off the server (GitHub Pages, owner's choice 2026-12-20):
 //   site/tome.json      the pointer every store build of the extension reads (TOME_CONFIG_URL). Hand-edited,
 //                       never generated: moving servers = deploy the new box, edit this file, push.
-//   site/privacy/ and site/terms/  static renders of apps/web/app/{privacy,terms}/page.tsx, so the store
+//   site/privacy/ and site/terms/  static renders of apps/web/app/(app)/{privacy,terms}/page.tsx, so the store
 //                       listing's policy links keep working while the server is down or moving.
 // Run: node scripts/build-site.mjs   (after pnpm install at the repo root). Commit the output.
 import { createRequire } from 'node:module';
@@ -29,7 +29,7 @@ mkdirSync(tmp, { recursive: true });
 const entry = join(tmp, 'entry.jsx');
 writeFileSync(entry, `
 import { renderToStaticMarkup } from 'react-dom/server';
-${pages.map((p, i) => `import P${i} from ${JSON.stringify(join(web, 'app', p.name, 'page.tsx'))};`).join('\n')}
+${pages.map((p, i) => `import P${i} from ${JSON.stringify(join(web, 'app', '(app)', p.name, 'page.tsx'))};`).join('\n')}
 export const html = { ${pages.map((p, i) => `${JSON.stringify(p.name)}: renderToStaticMarkup(<P${i} />)`).join(', ')} };
 `);
 
@@ -52,9 +52,9 @@ const { html } = await import(pathToFileURL(join(tmp, 'render.mjs')).href + `?t=
 // The same styles the web page uses: shared tokens, the web layout, the Verify bar, the legal text.
 const css = [
   join(root, 'packages/ui-chat/src/styles.css'),
-  join(web, 'app/globals.css'),
-  join(web, 'app/data.css'),
-  join(web, 'app/legal.css'),
+  join(web, 'app/(app)/globals.css'),
+  join(web, 'app/(app)/data.css'),
+  join(web, 'app/(app)/legal.css'),
 ].map((f) => readFileSync(f, 'utf8')).join('\n').replaceAll('url("/fonts/', 'url("../fonts/');
 mkdirSync(join(out, 'fonts'), { recursive: true });
 copyFileSync(join(web, 'public/fonts/bdo-grotesk.woff2'), join(out, 'fonts/bdo-grotesk.woff2'));
