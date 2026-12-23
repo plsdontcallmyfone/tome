@@ -180,7 +180,9 @@ function PrivyGate({ children, extensionUrl }: { children: (who: string, out: ()
   const { generateSiweMessage, loginWithSiwe } = useLoginWithSiwe();
   const [, rerender] = useState(0);
   const named = useRef(false);
-  useEffect(() => { setTokenGetter(authenticated ? () => getAccessToken() : null); }, [authenticated, getAccessToken]);
+  // Set during render, not in an effect: a page's own effects run before this component's, so a page's first
+  // request (the extension's /connect asks at once) would otherwise go out without the token and read "sign in first".
+  setTokenGetter(ready && authenticated ? getAccessToken : null);
   useEffect(() => {
     if (!authenticated || !user) return;
     api("/api/me/wallets", { body: { evm: evmOf(user), sol: solOf(user) } }).catch(() => {});
