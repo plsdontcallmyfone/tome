@@ -128,7 +128,7 @@ function Said({ lines }: { lines: Line[] }) {
 function Page({ children, foot, onBack }: { children: React.ReactNode; foot: React.ReactNode; onBack?: () => void }) {
   return (
     <div className="ob-page">
-      {onBack ? <button type="button" className="ob-back" onClick={onBack}>Back</button> : null}
+      {onBack ? <button type="button" className="ob-back" onClick={onBack}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M19 12H5" /><path d="m11 18-6-6 6-6" /></svg>Back</button> : null}
       <div className="ob-body">
         <TomeFace size={64} zoom={3.4} className="ob-face" />
         {children}

@@ -6,7 +6,7 @@
 .ob-bar span { display: block; height: 100%; border-radius: inherit; background: var(--ob-text); transition: width 0.45s cubic-bezier(0.4, 0, 0.2, 1); }
 .ob-form { display: contents; }
 .ob-page { flex: 1; min-height: 0; display: flex; flex-direction: column; width: min(100% - 48px, 560px); margin: 0 auto; padding: 72px 0 40px; }
-.ob-back { align-self: flex-start; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 15px; color: var(--ob-dim); cursor: pointer; }
+.ob-back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 15px; color: var(--ob-dim); cursor: pointer; }
 .ob-back:hover { color: var(--ob-text); }
 .ob-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 32px 0; }
 .ob-face { color: var(--ob-text); margin: 0 0 6px -10px; }
