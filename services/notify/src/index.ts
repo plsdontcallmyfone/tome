@@ -44,6 +44,9 @@ export function describe(e: Record<string, unknown>): Notice | null {
     }
     case "error":
       return { kind: "error", title: "Something went wrong", body: detail };
+    case "ops_alert":
+      // sent to admins only (chat-errors.ts in the API): something on tome's side needs the operator
+      return { kind: "error", title: typeof e.title === "string" && e.title ? e.title : "tome needs attention", body: detail };
     default:
       return null;
   }

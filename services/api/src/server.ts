@@ -11,6 +11,7 @@ import { startOutcomeSettleLoop } from "@tome/executor";
 import { authenticate, PRIVY_APP_ID, type Caller } from "./auth.ts";
 import { accessRoutes, accessPublic } from "./access-routes.ts";
 import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
+import { chatError } from "./chat-errors.ts";
 import { hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { solRoutes } from "./sol-routes.ts";
@@ -74,16 +75,6 @@ function sse(res: http.ServerResponse) {
 
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse, c: Caller, m: RegExpMatchArray) => Promise<void>;
 
-/** A failed chat turn in one short sentence for the chat; the full error goes to the log only. */
-function chatError(e: unknown): string {
-  const m = String((e as Error)?.message ?? e);
-  console.error(`[chat] ${m.slice(0, 2000)}`);
-  if (/\b402\b|billing_error|payment_required|more credits/i.test(m)) return "tome's model account is out of credits. Add credits on OpenRouter, then try again.";
-  if (/\b429\b|rate.?limit|overloaded/i.test(m)) return "The model is busy right now. Try again in a minute.";
-  if (/\b401\b|authentication_error|invalid.{0,10}key/i.test(m)) return "tome's model key was refused. Check the key in providers.env.";
-  return m.length > 240 ? m.slice(0, 240) + "..." : m;
-}
-
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/me$/, async (_q, res, c) => {
     const u = await one("select id, username, display_name, evm_address, sol_address, training_opt_in, is_admin from users where id = $1", [c.userId]);
@@ -117,13 +108,13 @@ const routes: [string, RegExp, Handler][] = [
   }],
   ["POST", /^\/api\/chat$/, async (req, res, c) => {
     // clientTools: the extension's side panel, which can run the browser tools
-    const b = z.object({ chatId: z.string().uuid().optional(), message: z.string().min(1).max(8000), clientTools: z.boolean().optional(), strategyId: z.string().uuid().optional() }).parse(await body(req));
+    const b = z.object({ chatId: z.string().uuid().optional(), message: z.string().min(1).max(8000), clientTools: z.boolean().optional(), strategyId: z.string().uuid().optional(), retry: z.boolean().optional() }).parse(await body(req));
     const chatId = await ensureChat(c.userId, b.chatId);
     if (!b.chatId) await q("update chats set title = $2 where id = $1", [chatId, b.message.slice(0, 80)]);
     const emit = sse(res);
     emit("chat", { chatId });
-    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, signal: abortOnClose(res), strategyId: b.strategyId }); }
-    catch (e) { emit("error", chatError(e)); }
+    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, signal: abortOnClose(res), strategyId: b.strategyId, retry: b.retry }); }
+    catch (e) { emit("error", chatError(e, notify)); }
     res.end();
   }],
   ["POST", /^\/api\/chat\/([0-9a-f-]{36})\/tool-results$/, async (req, res, c, m) => {
@@ -132,7 +123,7 @@ const routes: [string, RegExp, Handler][] = [
     const emit = sse(res);
     emit("chat", { chatId: m[1] });
     try { await resumeTurn(c.userId, m[1]!, b, emit as any, { client: true, signal: abortOnClose(res) }); }
-    catch (e) { emit("error", chatError(e)); }
+    catch (e) { emit("error", chatError(e, notify)); }
     res.end();
   }],
   // price history for the chart on market cards: closes only, straight from Hyperliquid's candles
