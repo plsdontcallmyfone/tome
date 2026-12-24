@@ -28,6 +28,7 @@
   .sl-search { flex-basis: 100%; }
   .sl-sel { flex: 1; min-width: 0; }
   .sl-sel select { width: 100%; }
+  .sl-graph { height: 190px; }
 }
 
 .sl-card { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 10px 10px; border-radius: 12px; background: var(--side); box-shadow: 0 0 0 1px var(--line-soft); color: inherit; text-decoration: none; }

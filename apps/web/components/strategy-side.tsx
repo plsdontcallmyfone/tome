@@ -105,8 +105,9 @@ export function StrategySide({ id, live, pending, cashUsd }: { id: string; live:
     return pnl.points.filter(([t]) => t >= from);
   }, [pnl, range]);
   const fees = pnl && typeof pnl.feesUsd === "number" && Number.isFinite(pnl.feesUsd) ? pnl.feesUsd : null;
-  // after fees when the API says what they were; else the result before fees, and the screen says so
-  const total = pnl ? (typeof pnl.netUsd === "number" && Number.isFinite(pnl.netUsd) ? pnl.netUsd : pnl.realisedUsd + (pnl.unrealisedUsd ?? 0) - (fees ?? 0)) : null;
+  // after fees when the API knows them (netUsd); null netUsd means fees unknown (live), so the result is before fees and says so
+  const net = pnl && typeof pnl.netUsd === "number" && Number.isFinite(pnl.netUsd) ? pnl.netUsd : null;
+  const total = pnl ? net ?? pnl.realisedUsd + (pnl.unrealisedUsd ?? 0) : null;
   const open = (live?.positions ?? []).filter((p: any) => !p.closed_at && p.mode === m);
   const exposure = open.map((p: any) => ({ market: p.market as string, usd: Math.abs(Number(p.size) * Number(p.entry_px)) }));
   const expTotal = exposure.reduce((a: number, e: { usd: number }) => a + e.usd, 0);
@@ -127,12 +128,12 @@ export function StrategySide({ id, live, pending, cashUsd }: { id: string; live:
             <>
               <div className="ss-total">
                 <span className={`num ${total! > 0 ? "pos" : total! < 0 ? "neg" : ""}`}>{total === 0 ? usd(0) : signed(total!)}</span>
-                <span className="faint small">{m === "practice" ? "practice USDC" : "testnet"}{fees !== null ? ", after fees" : ", before fees"}</span>
+                <span className="faint small">{m === "practice" ? "practice USDC" : "testnet"}{net !== null ? ", after fees" : ", before fees"}</span>
               </div>
               <dl className="kv">
                 <dt>Closed trades</dt><dd>{signed(pnl.realisedUsd)} over {pnl.closed}</dd>
                 <dt>Open now</dt><dd>{pnl.open === 0 ? "nothing open" : pnl.unrealisedUsd === null ? `${pnl.open} open, no live price` : `${signed(pnl.unrealisedUsd)} on ${pnl.open}`}</dd>
-                <dt>Fees</dt><dd>{fees !== null ? (fees === 0 ? usd(0) : `-${usd(Math.abs(fees))}`) : <span className="faint">not reported yet</span>}</dd>
+                <dt>Fees</dt><dd>{fees !== null && net !== null ? (fees === 0 ? usd(0) : `-${usd(Math.abs(fees))}`) : <span className="faint">{m === "live" ? "not known for live trades yet" : "not reported"}</span>}</dd>
               </dl>
               {pnl.points.length === 0 ? <div className="ss-none faint small">No closed trades in {m === "practice" ? "practice" : "live"} yet, so there is no line to draw.</div> : (
                 <>

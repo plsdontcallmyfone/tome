@@ -3,7 +3,7 @@
 // it holds now and what it made. Figures come from the list route when it carries them (description,
 // assets, holdingsUsd, pnlUsd, pnlPct: docs/WORKFLOW-POLISH.md "Strategies list"); otherwise each card works
 // them out from the strategy's own positions and P&L route, and says "No figure" when it cannot.
-// Search, status and sort run here on the loaded list (at most 100 rows).
+// Search, status and sort go to the server (q, status, sort on GET /api/strategies).
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -16,7 +16,7 @@ type Row = {
   description?: string | null; assets?: string[] | null; holdingsUsd?: number | null; pnlUsd?: number | null; pnlPct?: number | null;
 };
 type Sort = "newest" | "oldest" | "pnl" | "holdings";
-const STATUSES = [["all", "All statuses"], ["running", "Running"], ["draft", "Drafts"], ["stopped", "Stopped"], ["done", "Finished"], ["error", "Errors"]] as const;
+const STATUSES = [["all", "All statuses"], ["running", "Running"], ["draft", "Drafts"], ["stopped", "Paused"], ["done", "Finished"], ["error", "Errors"]] as const;
 const SORTS: [Sort, string][] = [["newest", "Newest first"], ["oldest", "Oldest first"], ["pnl", "Best PnL"], ["holdings", "Largest holdings"]];
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -74,8 +74,8 @@ function Card({ r, onFigures }: { r: Row; onFigures: (id: string, f: { holdingsU
   const pnlPct = fin(r.pnlPct) ? r.pnlPct : fin(pnlUsd) && basis > 0 ? (pnlUsd / basis) * 100 : null;
   useEffect(() => { if (holdings !== undefined || pnlUsd !== undefined) onFigures(r.id, { holdingsUsd: holdings ?? null, pnlUsd: pnlUsd ?? null }); }, [holdings, pnlUsd]);
   const assets = r.assets?.length ? r.assets : [...new Set<string>((r.draft?.actions ?? []).map((a: any) => marketName(a.market)))];
-  const paused = r.status === "stopped" || r.status === "done" || r.status === "error";
-  const statusText = r.status === "running" ? `Running in ${r.mode === "alerts" ? "alerts only" : r.mode}` : r.status === "draft" ? "Draft" : r.status === "stopped" ? "Stopped" : r.status === "done" ? "Finished" : "Stopped on an error";
+  const paused = r.status === "stopped";
+  const statusText = r.status === "running" ? `Running in ${r.mode === "alerts" ? "alerts only" : r.mode}` : r.status === "draft" ? "Draft" : r.status === "stopped" ? "Paused" : r.status === "done" ? "Finished" : "Stopped on an error";
   return (
     <article className="sl-card">
       <div className="sl-head">
@@ -112,20 +112,21 @@ export default function StrategiesPage() {
   const [status, setStatus] = useState<string>("all");
   const [sort, setSort] = useState<Sort>("newest");
   const [figs, setFigs] = useState<Record<string, { holdingsUsd: number | null; pnlUsd: number | null }>>({});
-  const load = () => api<Row[]>("/api/strategies").then((r) => { setRows(r); setErr(null); }).catch((e) => setErr(e.message));
-  useEffect(() => { void load(); const t = setInterval(load, 15_000); return () => clearInterval(t); }, []);
+  // the server searches, filters and sorts; typing waits a moment before asking again
+  const [q, setQ] = useState("");
+  useEffect(() => { const t = setTimeout(() => setQ(qs.trim()), 250); return () => clearTimeout(t); }, [qs]);
+  const path = `/api/strategies?${new URLSearchParams({ ...(q ? { q } : {}), status, sort }).toString()}`;
+  const load = () => api<Row[]>(path).then((r) => { setRows(r); setErr(null); }).catch((e) => setErr(e.message));
+  useEffect(() => { void load(); const t = setInterval(load, 15_000); return () => clearInterval(t); }, [path]);
   const shown = useMemo(() => {
     if (!rows) return null;
-    const words = qs.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const val = (r: Row, k: "pnlUsd" | "holdingsUsd") => (fin(r[k]) ? r[k] as number : figs[r.id]?.[k] ?? -Infinity);
-    return rows
-      .filter((r) => status === "all" || r.status === status)
-      .filter((r) => { const hay = `${r.draft?.name ?? ""} ${r.description ?? r.draft?.thesis ?? ""} ${(r.draft?.actions ?? []).map((a: any) => a.market).join(" ")}`.toLowerCase(); return words.every((w) => hay.includes(w)); })
-      .sort((a, b) => sort === "oldest" ? Date.parse(a.created_at) - Date.parse(b.created_at)
-        : sort === "pnl" ? val(b, "pnlUsd") - val(a, "pnlUsd")
-        : sort === "holdings" ? val(b, "holdingsUsd") - val(a, "holdingsUsd")
-        : Date.parse(b.created_at) - Date.parse(a.created_at));
-  }, [rows, qs, status, sort, figs]);
+    // an older API ignores sort by figures: order by what the cards worked out
+    if ((sort === "pnl" || sort === "holdings") && !rows.some((r) => fin(r.pnlUsd) || fin(r.holdingsUsd))) {
+      const k = sort === "pnl" ? "pnlUsd" : "holdingsUsd";
+      return [...rows].sort((a, b) => (figs[b.id]?.[k] ?? -Infinity) - (figs[a.id]?.[k] ?? -Infinity));
+    }
+    return rows;
+  }, [rows, sort, figs]);
   const filtered = qs.trim() !== "" || status !== "all" || sort !== "newest";
   return (
     <div className="slp">
@@ -142,8 +143,8 @@ export default function StrategiesPage() {
         </div>
         {err && <div className="sl-err" role="alert"><span>{err}</span><button className="btn small" onClick={() => void load()}>Try again</button></div>}
         {!rows && !err && <div className="sl-grid" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="sl-card sl-skel"><span /><span /><span /></div>)}</div>}
-        {rows && rows.length === 0 && <div className="sl-empty">No strategies yet. Describe a trade idea in <Link href="/">Chat</Link> and tome drafts one for you to read and start.</div>}
-        {shown && rows && rows.length > 0 && shown.length === 0 && <div className="sl-empty">Nothing matches. <button className="btn small" onClick={() => { setQs(""); setStatus("all"); }}>Show all</button></div>}
+        {rows && rows.length === 0 && !filtered && <div className="sl-empty">No strategies yet. Describe a trade idea in <Link href="/">Chat</Link> and tome drafts one for you to read and start.</div>}
+        {rows && rows.length === 0 && filtered && <div className="sl-empty">Nothing matches. <button className="btn small" onClick={() => { setQs(""); setStatus("all"); }}>Show all</button></div>}
         {shown && shown.length > 0 && (
           <div className="sl-grid">
             {shown.map((r) => <Card key={r.id} r={r} onFigures={(id, f) => setFigs((cur) => (cur[id]?.holdingsUsd === f.holdingsUsd && cur[id]?.pnlUsd === f.pnlUsd ? cur : { ...cur, [id]: f }))} />)}

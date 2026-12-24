@@ -25,8 +25,8 @@ function when(t: number, range: ChartRange, full = false) {
 }
 
 /** One read of the history. A short range the API does not serve is cut from the day's five-minute closes. */
-async function history(coin: string, range: ChartRange, full: boolean): Promise<any[]> {
-  const get = (r: string) => api<{ points: any[] }>(`/api/market/candles?coin=${encodeURIComponent(coin)}&range=${r}${full ? "&full=1" : ""}`).then((x) => x.points ?? []);
+async function history(coin: string, range: ChartRange, full: boolean, network?: string): Promise<any[]> {
+  const get = (r: string) => api<{ points: any[] }>(`/api/market/candles?coin=${encodeURIComponent(coin)}&range=${r}${full ? "&full=1" : ""}${network === "mainnet" ? "&network=mainnet" : ""}`).then((x) => x.points ?? []);
   const outcome = /^outcome:(\d+):(\w+)$/.exec(coin);
   const read = async (r: string) => {
     try { return await get(r); } catch (e) {
@@ -44,8 +44,10 @@ async function history(coin: string, range: ChartRange, full: boolean): Promise<
   }
 }
 
-export function PriceChart({ coin, initial, compact = false, unit = "usd", now, prev }: {
+export function PriceChart({ coin, initial, compact = false, unit = "usd", now, prev, network }: {
   coin: string; initial?: ChartRange; compact?: boolean;
+  /** a prediction market side reads its own network ("mainnet"); testnet otherwise */
+  network?: string;
   /** "cents" for a prediction market side */
   unit?: "usd" | "cents";
   /** the caller's current price, shown when there is no history to read one from */
@@ -77,7 +79,7 @@ export function PriceChart({ coin, initial, compact = false, unit = "usd", now, 
     let live = true;
     setErr(null);
     const full = kind === "candles";
-    const load = () => history(coin, range, full)
+    const load = () => history(coin, range, full, network)
       .then((points) => {
         if (!live) return;
         // candles come as [t, o, h, l, c]; the line and the readout use the closes
@@ -88,7 +90,7 @@ export function PriceChart({ coin, initial, compact = false, unit = "usd", now, 
     load();
     const t = setInterval(load, range === "1D" || range === "1H" || range === "6H" ? 30_000 : 120_000);
     return () => { live = false; clearInterval(t); };
-  }, [coin, range, kind]);
+  }, [coin, range, kind, network]);
 
   const g = useMemo(() => {
     if (!pts || pts.length < 2) return null;

@@ -46,7 +46,9 @@ const news = {
   limits: { budgetUsd: 60, maxPerTradeUsd: 20, maxLeverage: 5, maxRuns: 3 }, checkEverySecs: 60, citedIdeas: [],
 };
 const s1 = await insert(news, "running");
-const post = (min: number, match: boolean, sentiment: string, title: string) => ({ title, by: "The Associated Press", handle: "AP", source: "x", url: "https://x.com/AP", at: new Date(Date.now() - min * 60e3).toISOString(), match, sentiment });
+const post = (min: number, match: boolean, sentiment: string, title: string) => ({ id: `seed-${min}`, title, by: "@AP", name: "The Associated Press", handle: "AP", source: "x", url: "https://x.com/AP", at: new Date(Date.now() - min * 60e3).toISOString(), match, sentiment });
+// what Claude read that check, per sentiment trigger (the engine stores it as met._sentiment)
+const tally = (positive: number, negative: number, neutral: number) => ({ positive, negative, neutral, unclassified: 0, subject: "Anthropic", reason: null });
 const rows: [number, Record<string, boolean>, boolean, any][] = [
   [300, { good: false, bad: false }, false, null],
   [240, { good: false, bad: false }, false, null],
@@ -57,7 +59,7 @@ const rows: [number, Record<string, boolean>, boolean, any][] = [
 ];
 for (const [min, met, fired, detail] of rows) {
   await q(`insert into evaluations (strategy_id, at, "values", met, fired, detail) values ($1, now() - ($2 || ' minutes')::interval, $3, $4, $5, $6)`,
-    [s1, String(min), JSON.stringify({ ap: fired ? 1 : 0 }), JSON.stringify({ ...met, _missing: {} }), fired, detail ? JSON.stringify(detail) : null]);
+    [s1, String(min), JSON.stringify({ ap: fired ? 1 : 0 }), JSON.stringify({ ...met, _missing: {}, _sentiment: fired ? { good: tally(0, 1, 1), bad: tally(0, 1, 1) } : { good: tally(0, 0, 0), bad: tally(0, 0, 0) } }), fired, detail ? JSON.stringify(detail) : null]);
 }
 await q("update strategies set last_eval_at = now() - interval '2 minutes' where id = $1", [s1]);
 const shortReq = await requestTrade({ userId, source: "strategy", strategyId: s1, mode: "practice", action: news.actions[1] as any, limits: news.limits as any, plan: `Your strategy "${news.name}" fired: Bad news for Anthropic?`, meta: { name: news.name, fire: `${s1}:seed` } } as any);
@@ -81,6 +83,9 @@ const waitReq = await requestTrade({ userId, source: "strategy", strategyId: s2,
 
 // a request normally expires in trade.approval_ttl_secs; this one waits an hour so the look check can see it
 await q("update trade_requests set expires_at = now() + interval '1 hour' where id = $1", [waitReq.id]);
+
+// the first branch was refused once for cash (what the engine records on a PracticeCashError; held until the next fill or edit)
+await q("update strategies set refusal = $2 where id = $1", [s1, JSON.stringify({ actionId: "buy-yes", reason: "cash", message: "Not enough practice USDC for this buy and its fee.", cashUsd: 3.2, neededUsd: 5.01, at: new Date(Date.now() - 50 * 60e3).toISOString() })]);
 
 // 3. a draft with two triggers joined by "and"
 const draft3 = {

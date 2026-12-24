@@ -76,3 +76,5 @@
 /* the approval card in the narrow right column: two columns, like on a phone */
 .wfp-side .trade-kv { grid-template-columns: auto minmax(0, 1fr); }
 .wfp-side .card-h { flex-wrap: wrap; }
+.wfp.narrow .wfp-mode-say { flex-basis: 100%; }
+.wfp.narrow .wfp-mode-say::before { content: none; }

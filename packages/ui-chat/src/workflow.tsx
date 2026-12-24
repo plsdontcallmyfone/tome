@@ -10,9 +10,11 @@ import { fmtValue, TradeRequest, UNIT } from "./cards";
 import { PriceChart } from "./price-chart";
 
 export type SignalItem = {
-  title: string; by?: string; url?: string; at: string;
+  id?: string; title: string; by?: string; url?: string; at: string;
   /** reader kind: "x", "news", ... (only when the reader says) */
-  source?: string; handle?: string; avatar?: string;
+  source?: string;
+  /** bare handle; name is the X display name; avatar only from the reader (the page may not load it) */
+  handle?: string; name?: string; avatar?: string;
   /** the item that satisfied the trigger */
   match?: boolean;
   sentiment?: "positive" | "negative" | "neutral";
@@ -21,7 +23,9 @@ export type SignalDetail = { items?: SignalItem[]; question?: string; url?: stri
 type Eval = { at?: string; values: Record<string, number>; met: Record<string, any>; fired?: boolean; detail?: Record<string, SignalDetail> | null } | null;
 export type PendingRef = { id: string; actionId?: string | null };
 export type StrategySpend = { budgetUsd: number | null; perTradeUsd: number | null; maxRuns: number | null; runs: number | null; dailyLossUsd: number | null; expiresAt: string | null; checkEverySecs: number | null; usedUsd: number | null };
-export type StrategyRefusal = { actionId: string; reason: "cash" | "limit"; message: string; cashUsd?: number; neededUsd?: number } | null;
+export type StrategyRefusal = { actionId: string; reason: "cash" | "limit"; message: string; cashUsd?: number; neededUsd?: number; at?: string } | null;
+/** lastEval.met._sentiment[triggerId]: what Claude read this check for a sentiment trigger */
+export type SentimentTally = { positive: number; negative: number; neutral: number; unclassified: number; subject?: string | null; reason: null | "cap" | "no_classifier" | "error" };
 export type StrategyLive = {
   strategy: any; lastEval: Eval; positions: any[]; orders: any[];
   pending?: PendingRef[];
@@ -45,7 +49,7 @@ export function useStrategyLive(id: string) {
         try {
           await getStream("/api/events", (ev, d) => {
             if (ev !== "engine" || !d || d.strategyId !== id) return;
-            if (d.type === "evaluation") setS((cur) => cur ? { ...cur, lastCheckedAt: new Date().toISOString(), lastEval: { at: new Date().toISOString(), values: d.values ?? {}, met: { ...(d.met ?? {}), _missing: d.missing ?? d.met?._missing ?? {} }, fired: d.fired, detail: d.detail ?? cur.lastEval?.detail ?? null } } : cur);
+            if (d.type === "evaluation") setS((cur) => cur ? { ...cur, lastCheckedAt: new Date().toISOString(), lastEval: { at: new Date().toISOString(), values: d.values ?? {}, met: { ...(d.met ?? {}), _missing: d.missing ?? d.met?._missing ?? {}, ...(d.sentiment ? { _sentiment: d.sentiment } : {}) }, fired: d.fired, detail: d.detail ?? cur.lastEval?.detail ?? null } } : cur);
             else void load();
           }, ac.signal);
         } catch { /* dropped: retried below */ }
@@ -138,7 +142,7 @@ function SourceMark({ kind, source }: { kind: string; source?: string }) {
 /** Initials for a byline when there is no picture (or the page may not load one). */
 function Avatar({ by, src }: { by?: string; src?: string }) {
   const [bad, setBad] = useState(false);
-  const letters = (by ?? "?").replace(/^the\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+  const letters = (by ?? "?").replace(/^@/, "").replace(/^the\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
   if (src && !bad) return <img className="wf-av" src={src} alt="" onError={() => setBad(true)} />;
   return <span className="wf-av" aria-hidden>{letters}</span>;
 }
@@ -160,13 +164,16 @@ function Spark({ rows, id }: { rows: { at: string; values: Record<string, number
 /** A post or headline as a card: byline, handle, time, Match, the text, a link out. */
 function Post({ it, match, more }: { it: SignalItem; match: boolean; more: number }) {
   const news = it.source === "news";
+  // X items: name is the display name, by is "@handle"; news items: by is the outlet
+  const handle = (it.handle ?? (it.by?.startsWith("@") ? it.by : ""))?.replace(/^@/, "") || null;
+  const who = it.name ?? (it.by && !it.by.startsWith("@") ? it.by : handle ? `@${handle}` : undefined);
   return (
     <div className="wf-post">
       <div className="wf-post-h">
-        <Avatar by={it.by} src={it.avatar} />
+        <Avatar by={who} src={it.avatar} />
         <div className="wf-post-who">
-          {it.by && <b>{it.by}</b>}
-          {it.handle && <span className="faint">@{it.handle.replace(/^@/, "")}</span>}
+          {who && <b>{who}</b>}
+          {handle && <span className="faint">@{handle}</span>}
         </div>
         <span className="faint wf-post-at">{stamp(it.at)}</span>
       </div>
@@ -224,26 +231,28 @@ function Editable({ value, suffix = "", prefix = "", onSave, label }: { value: n
 // ------------------------------------------------------------------------- prediction market reads
 const outcomeReads = new Map<string, Promise<any>>();
 /** One prediction market (question, both sides' prices), read once per page. */
-function useOutcome(market: string | null) {
+function useOutcome(market: string | null, network?: string) {
   const m = market ? /^outcome:(\d+):(\w+)$/.exec(market) : null;
   const [o, setO] = useState<any | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!m) return;
-    const id = m[1]!;
+    const id = m[1]!, key = `${id}:${network ?? ""}`;
     let on = true;
-    let p = outcomeReads.get(id);
-    if (!p) { p = api(`/api/outcomes/${id}`); outcomeReads.set(id, p); p.catch(() => outcomeReads.delete(id)); }
+    let p = outcomeReads.get(key);
+    if (!p) { p = api(`/api/outcomes/${id}${network === "mainnet" ? "?network=mainnet" : ""}`); outcomeReads.set(key, p); p.catch(() => outcomeReads.delete(key)); }
     p.then((r) => { if (on) setO(r); }).catch((e) => { if (on) setErr((e as Error).message); });
     return () => { on = false; };
-  }, [market]);
+  }, [market, network]);
   if (!m) return null;
   const side = o?.sides?.find((s: any) => s.side === m[2]) ?? null;
   return { id: m[1]!, side: m[2]!, market: o, sideRow: side, err };
 }
 
 // ------------------------------------------------------------------------------------------- nodes
-type NodeShell = { kind: "signal" | "trigger" | "action"; title: React.ReactNode; chip?: React.ReactNode; open: boolean; onToggle: () => void; className?: string; style?: React.CSSProperties; refEl?: (el: HTMLDivElement | null) => void; children: React.ReactNode; label: string };
+/** where a node sits on the canvas (left out in the vertical steps) */
+type Pos = { left: number; top: number; width: number };
+type NodeShell = { kind: "signal" | "trigger" | "action"; title: React.ReactNode; chip?: React.ReactNode; open: boolean; onToggle: () => void; className?: string; style?: Pos; refEl?: (el: HTMLDivElement | null) => void; children: React.ReactNode; label: string };
 function Node({ kind, title, chip, open, onToggle, className = "", style, refEl, children, label }: NodeShell) {
   const bodyId = useId();
   return (
@@ -474,7 +483,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
   });
 
   // ---------------------------------------------------------------------------- node renderers
-  const signalNode = (sig: any, style?: React.CSSProperties) => {
+  const signalNode = (sig: any, style?: Pos) => {
     const v = ev?.values?.[sig.id];
     // a price chart only for a price signal: an indicator or funding reading is not the market's price
     const coin = sig.kind === "price" && (sig.params?.venue ?? "hyperliquid") === "hyperliquid" && typeof sig.params?.market === "string" ? sig.params.market : null;
@@ -497,10 +506,12 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
     );
   };
 
-  const triggerNode = (t: any, style?: React.CSSProperties) => {
+  const triggerNode = (t: any, style?: Pos) => {
     const m = metNow(t.id), sig = sigOf.get(t.signal), v = ev?.values?.[t.signal];
-    const none = Boolean(missing[t.signal]);
     const s = sentimentOf(t);
+    const tally: SentimentTally | undefined = ev?.met?._sentiment?.[t.id];
+    // a sentiment trigger with met === null had nothing it could read (past the cap, no classifier, an error)
+    const none = Boolean(missing[t.signal]) || (s !== null && m === null && ev !== null);
     const k = "t:" + t.id;
     const chip = m === true ? <span className="chip good"><IcoCheck />Met</span> : none ? <span className="chip warn">No reading</span> : m === false ? <span className="chip">Not met</span> : running ? <span className="chip warn">Checking</span> : null;
     return (
@@ -518,12 +529,21 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
             </div>
           </>
         )}
-        {s && none && <div className="wf-note faint">Past today's reading limit: new posts are read again tomorrow.</div>}
+        {s && tally && (
+          <div className="wf-tally">
+            <span><b className="num">{tally.positive}</b> positive</span>
+            <span><b className="num">{tally.negative}</b> negative</span>
+            <span><b className="num">{tally.neutral}</b> neutral</span>
+            {tally.unclassified > 0 && <span className="faint">{tally.unclassified} not read</span>}
+          </div>
+        )}
+        {s && Number(t.value ?? 1) > 1 && <div className="wf-note faint">Needs at least {t.value} {s} posts in one check.</div>}
+        {s && tally?.reason && <div className="wf-note warn">{tally.reason === "cap" ? "Past today's reading limit: new posts are read again tomorrow." : tally.reason === "no_classifier" ? "No model is set up to read posts, so this trigger cannot hold." : "Reading the posts failed this check. It tries again on the next one."}</div>}
       </Node>
     );
   };
 
-  const actionNode = (a: any, style?: React.CSSProperties) => {
+  const actionNode = (a: any, style?: Pos) => {
     const k = "a:" + a.id;
     const due = whenOf(a).every((t: string) => metNow(t) === true);
     const ran = ranOf(a);
@@ -603,7 +623,7 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
   a: any; ran: number; trigOf: Map<string, any>; whenOf: (a: any) => string[]; edit?: (e: WorkflowEdit) => void; embedded: boolean; maxRuns: number;
   reqs: PendingRef[]; refusal: StrategyRefusal; positions: any[]; requestsInNodes: boolean; cashUsd?: number | null; steps: boolean; quiet?: boolean;
 }) {
-  const out = useOutcome(typeof a.market === "string" && a.market.startsWith("outcome:") ? a.market : null);
+  const out = useOutcome(typeof a.market === "string" && a.market.startsWith("outcome:") ? a.market : null, a.network);
   const usdSize: number | undefined = "usd" in a.size ? a.size.usd : undefined;
   const ts = whenOf(a).map((x) => trigOf.get(x)).filter(Boolean);
   const lead = ts.length === 1 ? (sentimentOf(ts[0]) ? <>If <TriggerChip t={ts[0]} /> says yes, </> : <>When <TriggerChip t={ts[0]} />, </>) : ts.length > 1 ? <>When all {ts.length} triggers hold, </> : null;
@@ -632,7 +652,7 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
         </div>
       )}
       {embedded ? null
-        : out ? <PriceChart coin={a.market} compact unit="cents" now={out.sideRow?.mid ?? null} prev={out.sideRow?.prevDayPx ?? null} />
+        : out ? <PriceChart coin={a.market} network={a.network} compact unit="cents" now={out.sideRow?.mid ?? null} prev={out.sideRow?.prevDayPx ?? null} />
         : a.venue === "hyperliquid" ? <PriceChart coin={a.market} compact />
         : null}
       <div className="wf-foot">
@@ -654,8 +674,8 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
       </div>
       {refusal && (
         <div className="wf-refusal" role="status">
-          <b>{refusal.reason === "cash" ? "Not enough practice USDC" : "Held by a limit"}</b>
-          <span>{refusal.message}</span>
+          <b>{refusal.reason === "cash" ? "Not enough practice USDC" : "Held by a limit"}{refusal.at ? <span className="faint">, {stamp(refusal.at)}</span> : null}</b>
+          {!/^not enough practice usdc\.?$/i.test(refusal.message.trim()) && <span>{refusal.message}</span>}
           {typeof refusal.cashUsd === "number" && typeof refusal.neededUsd === "number" && <span className="faint">You have {usd(refusal.cashUsd)}; this needs {usd(refusal.neededUsd)}.</span>}
         </div>
       )}
