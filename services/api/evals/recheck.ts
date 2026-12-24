@@ -6,7 +6,7 @@ const chats = await q<{ id: string }>("select id from chats where user_id = $1 o
 let pass = 0;
 for (const c of chats) {
   const msgs = await q<{ role: string; content: any[] }>("select role, content from messages where chat_id = $1 order by id", [c.id]);
-  const prompt = msgs[0]!.content.map((b: any) => b.text).join("");
+  const prompt = msgs[0]!.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
   const toolText = msgs.filter((x) => x.role === "tool").flatMap((x) => x.content.map((b: any) => (typeof b.content === "string" ? b.content : JSON.stringify(b.content)))).join("\n");
   const answer = msgs.filter((x) => x.role === "assistant").flatMap((x) => x.content.filter((b: any) => b.type === "text").map((b: any) => b.text)).join("\n");
   const inputs = JSON.stringify(msgs.filter((x) => x.role === "assistant").flatMap((x) => x.content.filter((b: any) => b.type === "tool_use").map((b: any) => b.input)));
