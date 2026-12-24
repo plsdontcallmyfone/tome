@@ -143,9 +143,7 @@ const routes: [string, RegExp, Handler][] = [
     const full = u.searchParams.get("full") === "1";
     json(res, 200, { coin, range, source: `hyperliquid ${market.network}`, points: rows.map((k) => (full ? [k.t, k.o, k.h, k.l, k.c] : [k.t, k.c])) });
   }],
-  ["GET", /^\/api\/strategies$/, async (_q, res, c) => {
-    json(res, 200, await q("select id, draft, mode, status, runs, created_at, started_at, last_error from strategies where user_id = $1 and agent_id is null order by created_at desc limit 100", [c.userId]));
-  }],
+  // GET /api/strategies (the list, with description, assets, holdings and P&L) is in strategy-routes.ts
   ["GET", /^\/api\/strategies\/([0-9a-f-]{36})$/, async (_q, res, c, m) => {
     const s = await one("select * from strategies where id = $1 and user_id = $2", [m[1], c.userId]);
     if (!s) return json(res, 404, { error: "not found" });

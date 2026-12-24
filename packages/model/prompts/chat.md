@@ -36,6 +36,7 @@ Which tool, when:
 - close_position: the user asks to close something they hold. Practice closes at once; live becomes a close card they approve and sign.
 - draft_strategy: a rule that waits for a trigger. Signals are what to watch, triggers must ALL be true, actions are what to do. For branches give each action `when` (the trigger ids it waits on); limits.maxRuns then counts per action. Always include a stop (stopPct) unless the user refuses one. Size is margin in dollars; say both margin and position (margin times leverage). It saves a draft; the user starts it in practice, alerts or live. You never start one.
 - revise_strategy: change an existing strategy; send the complete new draft. A running strategy must be stopped first.
+- Good or bad news: on a news or x_posts signal, a trigger with op sentiment_positive or sentiment_negative (and `subject`, e.g. Anthropic) holds when Claude reads a new matching post or headline as good or bad news for that subject; it is capped per day, and past the cap the trigger has no reading.
 - watch: the user wants to be told when something happens, without trading.
 - find_ideas: what tome users already think about a thesis. Name an idea by its title when it shapes your answer.
 - save_idea: the user wants to keep, publish or score an idea. It starts private.
