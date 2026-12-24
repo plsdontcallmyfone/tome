@@ -358,7 +358,10 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
     const el = view.current; if (!el || !lay) return;
     // embedded: fit the width and let the box take the height it needs; a page or a mini: fit both
     const pad = mini ? 16 : 28;
-    const k = embedded ? Math.min(1, (el.clientWidth - 32) / WORLD_W) : Math.min(1, (el.clientWidth - pad) / WORLD_W, (el.clientHeight - (mini ? 16 : 96)) / lay.height);
+    const kw = (el.clientWidth - (embedded ? 32 : pad)) / WORLD_W, kh = (el.clientHeight - (mini ? 16 : 96)) / lay.height;
+    // a page keeps the cards readable: a graph much taller than the box (a request open in a node) is fitted
+    // to the width and starts at the top, and the rest is a pan or a scroll away
+    const k = embedded ? Math.min(1, kw) : mini ? Math.min(kw, kh) : Math.min(1, kw, Math.max(kh, kw * 0.92));
     const kk = mini ? k : Math.max(0.35, k);
     setTf({ k: kk, x: (el.clientWidth - WORLD_W * kk) / 2, y: embedded ? 28 : Math.max(mini ? 8 : 36, (el.clientHeight - lay.height * kk) / 2) });
   }, [lay, embedded, mini]);
@@ -538,7 +541,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
         title={<span>{verb} {marketName(a.market)}</span>}>
         <ActionBody a={a} ran={ran} trigOf={trigOf} whenOf={whenOf} edit={edit} embedded={embedded} maxRuns={maxRuns}
           reqs={placed.byAction.get(a.id) ?? []} refusal={refusal && refusal.actionId === a.id ? refusal : null}
-          positions={old ? [] : live?.positions ?? []} requestsInNodes={requestsInNodes && !mini} cashUsd={cashUsd} steps={steps} />
+          positions={old ? [] : live?.positions ?? []} requestsInNodes={requestsInNodes && !mini} cashUsd={cashUsd} steps={steps} quiet={mini} />
       </Node>
     );
   };
@@ -596,9 +599,9 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
 }
 
 /** The inside of an action node: the sentence, the market, its chart, the footer, a refusal, a waiting request. */
-function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, refusal, positions, requestsInNodes, cashUsd, steps }: {
+function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, refusal, positions, requestsInNodes, cashUsd, steps, quiet = false }: {
   a: any; ran: number; trigOf: Map<string, any>; whenOf: (a: any) => string[]; edit?: (e: WorkflowEdit) => void; embedded: boolean; maxRuns: number;
-  reqs: PendingRef[]; refusal: StrategyRefusal; positions: any[]; requestsInNodes: boolean; cashUsd?: number | null; steps: boolean;
+  reqs: PendingRef[]; refusal: StrategyRefusal; positions: any[]; requestsInNodes: boolean; cashUsd?: number | null; steps: boolean; quiet?: boolean;
 }) {
   const out = useOutcome(typeof a.market === "string" && a.market.startsWith("outcome:") ? a.market : null);
   const usdSize: number | undefined = "usd" in a.size ? a.size.usd : undefined;
@@ -656,7 +659,7 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
           {typeof refusal.cashUsd === "number" && typeof refusal.neededUsd === "number" && <span className="faint">You have {usd(refusal.cashUsd)}; this needs {usd(refusal.neededUsd)}.</span>}
         </div>
       )}
-      {reqs.length > 0 && (requestsInNodes
+      {reqs.length > 0 && !quiet && (requestsInNodes
         ? <div className="wf-req">{reqs.map((p) => <TradeRequest key={p.id} id={p.id} cashUsd={typeof cashUsd === "number" && Number.isFinite(cashUsd) ? cashUsd : null} />)}</div>
         : <div className="wf-note warn">tome is asking to place this trade. {steps ? "Answer it above." : "Approve or reject it in the column on the right."}</div>)}
     </>

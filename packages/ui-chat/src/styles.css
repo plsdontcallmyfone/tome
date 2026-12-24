@@ -416,7 +416,7 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .wf-post-h { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .wf-av { flex: none; width: 26px; height: 26px; border-radius: 6px; background: var(--text); color: var(--page); display: grid; place-items: center; font-size: 10.5px; font-weight: 700; letter-spacing: -0.02em; object-fit: cover; }
 .wf-post-who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; font-size: 12px; }
-.wf-post-who b { font-weight: 550; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-post-who b { font-weight: 550; color: var(--text); overflow-wrap: anywhere; }
 .wf-post-who span { font-size: 11.5px; }
 .wf-post-at { flex: none; font-size: 11px; }
 .wf-post-tags { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -474,7 +474,7 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .wf-skel { position: absolute; border-radius: 10px; background: var(--panel); box-shadow: 0 0 0 1px var(--line-soft); }
 
 /* a list card's picture of the graph */
-.wf-view.mini { min-height: 0; cursor: default; border-radius: 8px; pointer-events: none; }
+.wf-view.mini { min-height: 0; cursor: default; border-radius: 8px; pointer-events: none; background-size: 12px 12px !important; background-position: 0 0 !important; }
 
 /* narrow pages: the same cards as vertical steps */
 .wf-steps { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 30px 12px 76px; position: relative; background-color: var(--page); background-image: radial-gradient(color-mix(in srgb, var(--line) 90%, transparent) 1px, transparent 1.2px); background-size: 16px 16px; border-radius: var(--radius); min-width: 0; }
