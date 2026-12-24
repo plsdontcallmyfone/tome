@@ -143,7 +143,7 @@ function SourceMark({ kind, source }: { kind: string; source?: string }) {
 function Avatar({ by, src }: { by?: string; src?: string }) {
   const [bad, setBad] = useState(false);
   const letters = (by ?? "?").replace(/^@/, "").replace(/^the\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
-  if (src && !bad) return <img className="wf-av" src={src} alt="" onError={() => setBad(true)} />;
+  if (src && !bad) return <img className="wf-av" src={src} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setBad(true)} />;
   return <span className="wf-av" aria-hidden>{letters}</span>;
 }
 
