@@ -2,32 +2,42 @@
 // estimated spend is kept in signal_spend, and the reader refuses once the daily budget is reached.
 // One fetch per query is shared by every strategy for signals.x_ttl_secs.
 import { cached, NotReady } from "../cache.ts";
-import { countNew, type ReadCtx } from "../deps.ts";
+import { freshIds, type ReadCtx } from "../deps.ts";
 import { no, ok, type Item, type Reader, type Reading } from "./types.ts";
 
-export interface Tweet { id: string; handle: string; text: string; createdAt: number | null }
+export interface Tweet { id: string; handle: string; text: string; createdAt: number | null; name?: string; avatar?: string }
 const ACTOR = "https://api.apify.com/v2/acts/apidojo~tweet-scraper/run-sync-get-dataset-items";
 
 export function toTweet(t: any): Tweet | null {
   const id = t?.id ?? t?.id_str;
   if (!id || typeof (t.text ?? t.fullText) !== "string") return null; // the actor pads empty searches with placeholder rows
   const at = Date.parse(t.createdAt ?? "");
-  return { id: String(id), handle: String(t.author?.userName ?? t.user?.screen_name ?? ""), text: String(t.text ?? t.fullText), createdAt: Number.isFinite(at) ? at : null };
+  const name = t.author?.name ?? t.user?.name;
+  const avatar = t.author?.profilePicture ?? t.user?.profile_image_url_https;
+  return {
+    id: String(id), handle: String(t.author?.userName ?? t.user?.screen_name ?? ""), text: String(t.text ?? t.fullText), createdAt: Number.isFinite(at) ? at : null,
+    ...(typeof name === "string" && name ? { name: name.slice(0, 80) } : {}),
+    // only an https picture from X's own image host is passed on to the page
+    ...(typeof avatar === "string" && /^https:\/\/pbs\.twimg\.com\//.test(avatar) ? { avatar } : {}),
+  };
 }
 
 class OverBudget extends Error {}
 
 /** A post as an item: its text, who posted it and its link. Null when the source gave no time. */
-export function tweetItem(t: Tweet, fallbackHandle = ""): Item | null {
+export function tweetItem(t: Tweet, fallbackHandle = "", counted?: Set<string>): Item | null {
   if (t.createdAt === null) return null;
   const h = (t.handle || fallbackHandle).replace(/^@/, "");
-  return { title: t.text, ...(h ? { by: `@${h}`, url: `https://x.com/${h}/status/${t.id}` } : {}), at: new Date(t.createdAt).toISOString() };
+  return {
+    title: t.text, ...(h ? { by: `@${h}`, url: `https://x.com/${h}/status/${t.id}`, handle: h } : {}), at: new Date(t.createdAt).toISOString(),
+    id: t.id, source: "x", ...(t.name ? { name: t.name } : {}), ...(t.avatar ? { avatar: t.avatar } : {}), ...(counted ? { match: counted.has(t.id) } : {}),
+  };
 }
 
-/** The newest `max` of these posts as items, newest first. */
-export function newestPosts(tweets: Tweet[], max: number, fallbackHandle = ""): Item[] {
+/** The newest `max` of these posts as items, newest first. `counted`: the ids the signal counted this check (sets `match`). */
+export function newestPosts(tweets: Tweet[], max: number, fallbackHandle = "", counted?: Set<string>): Item[] {
   return tweets.filter((t) => t.createdAt !== null).sort((a, b) => b.createdAt! - a.createdAt!).slice(0, Math.max(0, max))
-    .map((t) => tweetItem(t, fallbackHandle)).filter((x): x is Item => x !== null);
+    .map((t) => tweetItem(t, fallbackHandle, counted)).filter((x): x is Item => x !== null);
 }
 
 export const X_HANDLE = /^[A-Za-z0-9_]{1,15}$/;
@@ -84,12 +94,16 @@ async function count(ctx: ReadCtx, query: string, mode: "new" | "window", window
   const src = `x via apify (latest ${max} posts per check)`;
   const keep = await ctx.deps.cfg<number>("detail_max_items");
   if (mode === "new") {
-    const n = await countNew(ctx, hits.map((t) => t.id));
-    if (n !== null) return ok(ctx, n, "count", src, { items: newestPosts(hits, keep, handle) });
+    const fresh = await freshIds(ctx, hits.map((t) => t.id));
+    // the new posts come first, so the ones that made the count are the ones shown (and judged for sentiment)
+    if (fresh !== null) {
+      const set = new Set(fresh);
+      return ok(ctx, fresh.length, "count", src, { items: [...newestPosts(hits.filter((t) => set.has(t.id)), keep, handle, set), ...newestPosts(hits.filter((t) => !set.has(t.id)), keep, handle, set)].slice(0, keep) });
+    }
   }
   const since = ctx.deps.now() - windowMins * 60_000;
   const inWindow = hits.filter((t) => t.createdAt !== null && t.createdAt >= since);
-  return ok(ctx, inWindow.length, "count", src, { items: newestPosts(inWindow, keep, handle) });
+  return ok(ctx, inWindow.length, "count", src, { items: newestPosts(inWindow, keep, handle, new Set(inWindow.map((t) => t.id))) });
 }
 
 const COST = "Paid: about $0.0004 per post fetched, capped per run and per day in config; refuses when the day's budget is used up. Counts are capped at the posts fetched per check.";

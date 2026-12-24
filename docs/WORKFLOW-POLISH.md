@@ -74,3 +74,23 @@ Lane W1 owns backend and data; Lane W2 owns UI. W2 builds against these shapes a
 ## Rules
 
 No em or en dashes anywhere. Geist sans, no monospace, no tiny uppercase eyebrows, no hover-lift or fade-up. Every number from data. Every cap is a config row.
+
+## Strategies list (owner 2026-12-24)
+
+Target: `docs/refs/strategies-list-target-2026-12-24.png`. Page title "Strategies." with the subtitle "Track holdings, review activity, and compare performance."
+- A toolbar with search, a status filter ("All statuses") and a sort ("Newest first").
+- A 3-column grid of cards (2 on tablets, 1 on phones). Each card has:
+  - the name;
+  - a one-sentence description;
+  - the asset icons, overlapping, top right;
+  - a live miniature of the strategy's graph (the Workflow component in a compact, non-interactive mode with real charts);
+  - two tiles: Holdings (current value in USD) and All-time PnL (USD and %, green or red).
+- A paused strategy shows a pause icon in place of the gear.
+
+Contract (Lane W1): `GET /api/strategies` items gain:
+- `description` (one plain sentence from the draft; generated deterministically from signals, triggers and actions, no model call);
+- `assets[]` (tickers or market ids for icons);
+- `holdingsUsd` (open positions at live mark, practice or live per the strategy's mode, null if unpriced);
+- `pnlUsd` (all-time, after fees) and `pnlPct` (pnlUsd divided by the cost basis of all its positions, null when there is none).
+
+Add query params `q`, `status`, `sort` (newest, oldest, pnl, holdings), or filter on the client if the list is small. Say which.

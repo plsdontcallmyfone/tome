@@ -280,7 +280,7 @@ describe("detail: what a reading was made of (docs/WIDGETS.md part D)", () => {
     const p = await readSignal(sig("polymarket", { market: "will-it-happen" }), { deps: d });
     expect(p).toMatchObject({ ok: true, value: 40, detail: { question: "Will it happen?", url: "https://polymarket.com/market/will-it-happen" } });
   });
-  test("news: the counted headlines, newest first, capped by config, headline + feed + link only", async () => {
+  test("news: the counted headlines, newest first, capped by config, headline + feed + link (plus id, source, match) only", async () => {
     const d = fakeDeps();
     const r = await readSignal(sig("news", { query: "bitcoin", windowMins: 1440 }), { deps: d });
     if (!r.ok) throw new Error(r.reason);
@@ -288,7 +288,8 @@ describe("detail: what a reading was made of (docs/WIDGETS.md part D)", () => {
     expect(items.length).toBe(Math.min(5, r.value));
     expect(items.length).toBeGreaterThan(0);
     for (const i of items) {
-      expect(Object.keys(i).sort()).toEqual(["at", "by", "title", "url"]);
+      expect(Object.keys(i).sort()).toEqual(["at", "by", "id", "match", "source", "title", "url"]);
+      expect(i).toMatchObject({ source: "news", match: true });
       expect(i.at).toMatch(ISO);
       expect(i.url).toMatch(/^https?:\/\//);
       expect(i.title.toLowerCase() + " ").toBeTruthy();

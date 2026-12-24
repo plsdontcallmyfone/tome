@@ -8,3 +8,4 @@ export * from "./embed.ts";
 export * from "./retrieve.ts";
 export * from "./distill.ts";
 export * from "./judge.ts";
+export * from "./sentiment.ts";
