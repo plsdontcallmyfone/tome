@@ -91,7 +91,7 @@ describe("news", () => {
     expect(data.query).toBeNull();
     expect(data.items).toHaveLength(8);
     for (const i of data.items) {
-      expect(Object.keys(i).sort()).toEqual(["at", "by", "title", "url"]);
+      expect(Object.keys(i).sort()).toEqual(["at", "by", "id", "source", "title", "url"]);
       expect(i.at).toMatch(ISO);
     }
     const t = data.items.map((i: any) => Date.parse(i.at));

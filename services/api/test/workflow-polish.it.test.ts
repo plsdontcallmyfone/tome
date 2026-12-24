@@ -189,6 +189,8 @@ test("the registered classifier: the configured model, version from packages/mod
   const model = (await one<{ value: unknown }>("select value from config where key = 'signals.sentiment_model'"))!.value;
   expect(r).toEqual({ sentiment: "negative", model: `${model}#abc` });
   expect(seen[0]).toMatchObject({ subject: "Anthropic", text: "Anthropic loses", by: "@AP", model });
-  await new Promise((res) => setTimeout(res, 200));
-  expect(await one("select calls from llm_usage where user_id = $1 and purpose = 'sentiment'", [userId])).toMatchObject({ calls: 1 });
-});
+  // the ledger write is not awaited by the classifier (it first looks up the model's price)
+  let row: any = null;
+  for (let i = 0; i < 60 && !row; i++) { await new Promise((res) => setTimeout(res, 250)); row = await one("select calls from llm_usage where user_id = $1 and purpose = 'sentiment'", [userId]); }
+  expect(row).toMatchObject({ calls: 1 });
+}, 30_000);
