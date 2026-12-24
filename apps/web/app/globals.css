@@ -132,5 +132,5 @@
 }
 
 /* portfolio: practice USDC */
-.pc-tiles { padding: 12px 16px; }
-@media (max-width: 760px) { .pc-tiles { grid-template-columns: minmax(0, 1fr); } }
+.tiles.three.pc-tiles { padding: 12px 16px; }
+@media (max-width: 760px) { .tiles.three.pc-tiles { grid-template-columns: minmax(0, 1fr); } }

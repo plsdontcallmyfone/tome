@@ -77,7 +77,7 @@ function AccountCard({ data }: { data: any }) {
       {waiting.length > 0 ? (
         <div className="card-b brief-sec">
           <div className="brief-k">Waiting for you</div>
-          {waiting.map((w) => <div key={w.id} className="row small"><span className="grow">{w.summary}</span><span className="chip warn">{w.awaitingSignature ? "Needs a signature" : w.mode === "live" ? "Live" : "Practice"}</span></div>)}
+          {waiting.map((w) => <div key={w.id} className="row small"><span className="grow">{w.summary}</span><span className={`chip ${w.awaitingSignature ? "warn" : ""}`}>{w.awaitingSignature ? "Needs a signature" : w.mode === "live" ? "Live" : "Practice"}</span></div>)}
         </div>
       ) : null}
       <div className="card-b brief-sec">

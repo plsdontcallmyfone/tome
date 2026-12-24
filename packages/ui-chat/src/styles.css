@@ -488,7 +488,7 @@ a.btn { text-decoration: none; }
 .cash-pill:hover { background: var(--hover); }
 .cash-pill-k { color: var(--faint); }
 .cash-pill .num { font-weight: 550; font-variant-numeric: tabular-nums; }
-.account-tiles { padding: 12px 16px; }
+.tiles.three.account-tiles { padding: 12px 16px; }
 .account-row { gap: 8px; }
 .choices-b { display: flex; flex-direction: column; gap: 10px; }
 .choices-q { font-weight: 550; }
