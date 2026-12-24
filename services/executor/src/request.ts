@@ -24,7 +24,7 @@ import { exitPrices, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill, us
 import { assertDevnet, markFor, poolFor, solLiveAccount, solPracticeAccount, solUsd } from "./sol.ts";
 import { KeyError, signRefusal } from "./live-account.ts";
 import { pluginFor, pluginNamed } from "./venues.ts";
-import { practiceFeeUsd } from "./practice-cash.ts";
+import { practiceFeeUsd, PracticeCashError } from "./practice-cash.ts";
 import { checkMainnetGate } from "./mainnet.ts";
 import { hlVenue, prepareClose, prepareOpen, submitClose, submitOpen, verifySubmission, SubmitError, type HlVenue, type Prepared, type SignPayload, type SubmitBody } from "./sign.ts";
 
@@ -478,6 +478,10 @@ export async function approveTrade(id: string, userId: string, deps: TradeDeps =
 async function failWith(row: any, e: unknown, notify?: TradeNotify): Promise<any> {
   const why = (e as Error).message, o = row.order as Record<string, any>;
   const done = await fail(row, why, notify);
+  // the balance ran short between the ask and the approve: the page shows it on the action, like a refused firing
+  if (e instanceof PracticeCashError && row.strategy_id && row.kind === "open") {
+    await setRefusal(row.strategy_id, { actionId: String(o.action?.id ?? ""), reason: "cash", message: why, cashUsd: e.haveUsd, neededUsd: e.needUsd });
+  }
   if (e instanceof LimitError) {
     notify?.(row.user_id, { type: "limit", scope: e.scope, breach: e.breach, strategyId: row.strategy_id, name: row.meta?.name, actionId: o.action?.id, detail: why });
     const killed = (e as LimitError & { killed?: KillResult }).killed;
@@ -540,8 +544,21 @@ export async function submitTrade(id: string, userId: string, body: SubmitBody, 
   }
 }
 
+/** A strategy's latest refused firing, for the workflow page (strategies.refusal, migration 0035). */
+export interface Refusal { actionId: string; reason: "cash" | "limit"; message: string; cashUsd?: number; neededUsd?: number; at?: string }
+
+/** Keep the latest refused firing of a strategy; it is held until the next fill, an edit or a start. */
+export async function setRefusal(strategyId: string, r: Refusal): Promise<void> {
+  await q("update strategies set refusal = $2 where id = $1", [strategyId, JSON.stringify({ ...r, at: r.at ?? new Date().toISOString() })]);
+}
+export async function clearRefusal(strategyId: string): Promise<void> {
+  await q("update strategies set refusal = null where id = $1 and refusal is not null", [strategyId]);
+}
+
 /** What an executed open means for where it came from: a strategy's run is counted now, an agent's citations are stored. */
 async function afterOpen(row: any, r: ExecResult): Promise<void> {
+  // a fill ends whatever refusal the page was showing
+  if (row.strategy_id) await clearRefusal(row.strategy_id);
   if (row.source === "strategy" && row.strategy_id) await countRun(row);
   if (row.source === "agent" && row.strategy_id) {
     for (const c of (row.meta?.cites ?? []) as { ideaId: string; w: number }[]) {

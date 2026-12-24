@@ -6,7 +6,7 @@ import http from "node:http";
 import { StrategyDraft } from "@tome/core";
 import { db, q, one, config } from "@tome/db";
 import { market } from "@tome/signals";
-import { markFor, pnlUsd } from "@tome/executor";
+import { budgetUsed, cashOf, markFor, pnlUsd, practiceFeeUsd, usdOf } from "@tome/executor";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 export type RevisionSource = "chat" | "edit" | "restore" | "created";
@@ -68,7 +68,8 @@ export async function saveRevision(userId: string, strategyId: string, draftInpu
     const n = Math.max(last, Number(s.revision)) + 1;
     const json = JSON.stringify(checked.draft);
     await c.query("insert into strategy_revisions (strategy_id, n, draft, note, source) values ($1,$2,$3,$4,$5)", [strategyId, n, json, note, opts.source]);
-    await c.query("update strategies set draft = $2, revision = $3, status = case when status in ('stopped', 'done', 'error') then 'draft' else status end where id = $1", [strategyId, json, n]);
+    // an edit ends whatever refusal the page was showing (strategies.refusal)
+    await c.query("update strategies set draft = $2, revision = $3, refusal = null, status = case when status in ('stopped', 'done', 'error') then 'draft' else status end where id = $1", [strategyId, json, n]);
     await c.query("commit");
     return { revision: n, draft: checked.draft };
   } catch (e) {
@@ -81,11 +82,58 @@ export async function saveRevision(userId: string, strategyId: string, draftInpu
 
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
+/** What a strategy may spend and has spent, for the Spends strip (GET /api/strategies/:id `spend`). Null where unset. */
+export async function spendOf(s: { id: string; runs: number; draft: any }) {
+  const d = s.draft ?? {}, L = d.limits ?? {};
+  return {
+    budgetUsd: num(L.budgetUsd), perTradeUsd: num(L.maxPerTradeUsd), maxRuns: num(L.maxRuns ?? 1), runs: Number(s.runs ?? 0),
+    dailyLossUsd: num(L.dailyLossUsd), expiresAt: (L.expiresAt as string | undefined) ?? null, checkEverySecs: num(d.checkEverySecs ?? 30),
+    // margin (or spend) at work in its open positions now: what the budget is measured against
+    usedUsd: await budgetUsed(s.id),
+  };
+}
+
+/**
+ * Practice: the first open (or buy) of the draft must be payable from practice USDC, its margin plus the fee the
+ * venue charges on it (the same fee rows a fill pays). Null when it is, or when there is no open to pay for.
+ */
+export async function startCashRefusal(userId: string, draft: StrategyDraft): Promise<{ error: string; cashUsd: number; neededUsd: number } | null> {
+  const a = draft.actions.find((x) => x.kind === "open" || x.kind === "buy");
+  if (!a) return null;
+  let usd: number;
+  try { usd = usdOf(a, draft.limits); } catch { return null; } // a size above the per-trade limit is refused when it fires, with its own reason
+  let fee = 0;
+  if (a.venue === "hyperliquid") fee = a.market.startsWith("outcome:") ? 0 : await practiceFeeUsd("hl_perp", usd * Math.min(a.leverage ?? 1, draft.limits.maxLeverage));
+  else if (a.venue === "solana") fee = await practiceFeeUsd(a.network === "mainnet" ? "jupiter" : "sol_devnet", usd);
+  else if (a.venue === "evm") fee = await practiceFeeUsd("evm", usd);
+  const neededUsd = Math.round((usd + fee) * 1e6) / 1e6;
+  const cashUsd = await cashOf(userId);
+  if (cashUsd + 1e-9 >= neededUsd) return null;
+  return { error: `Not enough practice USDC to start: you have $${cashUsd.toFixed(2)} and its first trade needs $${neededUsd.toFixed(2)} (margin plus fee). Lower the size or reset practice USDC.`, cashUsd, neededUsd };
+}
+
 /** `?limit=` within the configured bounds; anything unreadable falls back to the default. */
 async function limitOf(u: URL, defKey: string, maxKey: string): Promise<number> {
   const [def, max] = [Number(await config<number>(defKey)), Number(await config<number>(maxKey))];
   const asked = Number(u.searchParams.get("limit"));
   return Math.min(max, Number.isInteger(asked) && asked > 0 ? asked : def);
+}
+
+/**
+ * Fees a strategy's positions paid, in USD (positive). Practice: the practice ledger's `fee` rows of its positions
+ * (open and close fees, migration 0033). Live: only what was recorded on its orders (orders.fee_builder, tome's
+ * builder fee); Hyperliquid's own fee is not recorded, so with nothing recorded the answer is null, never a guess.
+ */
+export async function feesOf(strategyId: string, mode: "practice" | "live"): Promise<number | null> {
+  if (mode === "practice") {
+    const r = await one<{ s: string | null }>(
+      "select -sum(l.amount_usd) as s from practice_ledger l join positions p on p.id = l.position_id where p.strategy_id = $1 and p.mode = 'practice' and l.kind = 'fee'",
+      [strategyId],
+    );
+    return Number(r?.s ?? 0);
+  }
+  const r = await one<{ s: string | null; n: number }>("select sum(fee_builder) as s, count(fee_builder)::int as n from orders where strategy_id = $1 and mode = 'live'", [strategyId]);
+  return r && r.n > 0 ? Number(r.s) : null;
 }
 
 export function strategyRoutes(json: Json, body: (req: http.IncomingMessage) => Promise<any>) {
@@ -151,7 +199,10 @@ export function strategyRoutes(json: Json, body: (req: http.IncomingMessage) => 
         try { unrealised = (unrealised as number) + pnlUsd(p.side, Number(p.entry_px), await markFor(p), Number(p.size)); }
         catch { unrealised = null; break; }
       }
-      json(res, 200, { mode, points, realisedUsd: sum, unrealisedUsd: unrealised, closed: closed.length, open: open.length });
+      const fees = await feesOf(s.id, mode);
+      // after fees: realised plus unrealised less every fee paid; null when the open part cannot be priced or no fee was recorded (live)
+      const netUsd = fees === null || (unrealised === null && open.length > 0) ? null : sum + (unrealised ?? 0) - fees;
+      json(res, 200, { mode, points, realisedUsd: sum, unrealisedUsd: unrealised, closed: closed.length, open: open.length, feesUsd: fees, netUsd });
     }],
     ["GET", /^\/api\/strategies\/([0-9a-f-]{36})\/activity$/, async (req, res, c, m) => {
       const s = await mine(m[1]!, c.userId);

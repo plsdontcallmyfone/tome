@@ -9,10 +9,10 @@
 //   records what the exchange did (reconcilePositions).
 // - live Solana, and a live Hyperliquid position whose exits are not on the exchange: when a stop or
 //   target hits, the engine raises an urgent close request, because only a device can sign the close.
-import { StrategyDraft, hasBranches, type Action } from "@tome/core";
+import { StrategyDraft, hasBranches, isSentimentOp, type Action } from "@tome/core";
 import { q, one } from "@tome/db";
-import { evaluate, readSignal, type Detail, type History, type Reading } from "@tome/signals";
-import { execute, closePosition, closeOrAsk, exitHit, markFor, liquidatePractice, LimitError, dayPnl, getAccountLimits, killAll, requestTrade, requestClose, strategyHold, runsUsed, expireTrades, cancelRequests, reconcileHl, reconcileHlDue, type KillResult, type ReconcileDeps } from "@tome/executor";
+import { evaluate, judgeSentiment, readSignal, type Detail, type History, type Reading } from "@tome/signals";
+import { execute, closePosition, closeOrAsk, exitHit, markFor, liquidatePractice, LimitError, dayPnl, getAccountLimits, killAll, requestTrade, requestClose, strategyHold, runsUsed, expireTrades, cancelRequests, reconcileHl, reconcileHlDue, setRefusal, PracticeCashError, type KillResult, type ReconcileDeps } from "@tome/executor";
 
 export type Notify = (userId: string, event: Record<string, unknown>) => void;
 
@@ -51,12 +51,16 @@ export async function tickStrategy(s: any, notify: Notify, read: typeof readSign
   await Promise.all(draft.signals.map(async (sig) => { readings[sig.id] = await read(sig, { strategyId: s.id }); }));
   const prevRow = await one<{ at: Date; values: Record<string, number> }>("select at, values from evaluations where strategy_id = $1 order by at desc limit 1", [s.id]);
   const prev = prevRow ? { values: prevRow.values, at: new Date(prevRow.at).getTime() } : null;
-  const e = evaluate(draft, readings, prev, await historyFor(s.id));
+  // sentiment triggers: Claude reads the items each signal counted this check (cached, capped per day; sentiment.ts)
+  const sentiment = await judgeSentiment(draft, readings, { scope: s.id, userId: s.user_id }).catch(() => ({}));
+  const e = evaluate(draft, readings, prev, await historyFor(s.id), sentiment);
   // the readers already keep only the newest few items per signal (config signals.detail_max_items)
   const detail = detailOf(readings);
-  await q("insert into evaluations (strategy_id, values, met, fired, detail) values ($1,$2,$3,$4,$5)", [s.id, JSON.stringify(e.values), JSON.stringify({ ...e.met, _missing: e.missing }), e.fired, detail ? JSON.stringify(detail) : null]);
+  // met keeps, next to each trigger, what is missing (_missing, by signal id) and the sentiment tallies (_sentiment, by trigger id)
+  const metRow = { ...e.met, _missing: e.missing, ...(Object.keys(sentiment).length ? { _sentiment: sentiment } : {}) };
+  await q("insert into evaluations (strategy_id, values, met, fired, detail) values ($1,$2,$3,$4,$5)", [s.id, JSON.stringify(e.values), JSON.stringify(metRow), e.fired, detail ? JSON.stringify(detail) : null]);
   await q("update strategies set last_eval_at = now(), last_error = null where id = $1", [s.id]);
-  notify(s.user_id, { type: "evaluation", strategyId: s.id, values: e.values, met: e.met, missing: e.missing, fired: e.fired, detail });
+  notify(s.user_id, { type: "evaluation", strategyId: s.id, values: e.values, met: e.met, missing: e.missing, fired: e.fired, detail, ...(Object.keys(sentiment).length ? { sentiment } : {}) });
   if (!e.fired) return;
   // a watch has no actions and never trades, whatever its mode says: it only tells the user
   if (draft.watch) return fireWatch(s, draft, e.values, notify);
@@ -142,7 +146,8 @@ async function tickBranches(s: any, draft: StrategyDraft, due: string[], alerts:
 async function fireWatch(s: any, draft: StrategyDraft, values: Record<string, number>, notify: Notify): Promise<void> {
   const max = draft.limits.maxRuns;
   const t = draft.triggers[0]!;
-  if (s.runs < max && t.op !== "event") {
+  // an event (a new post, a new headline, one read as good or bad news) is new each time it holds
+  if (s.runs < max && t.op !== "event" && !isSentimentOp(t.op)) {
     // the evaluation before this one, since the watch was last started: still holding means already told
     const before = await one<{ met: Record<string, unknown> }>(
       "select met from evaluations where strategy_id = $1 and ($2::timestamptz is null or at >= $2) order by at desc, id desc offset 1 limit 1",
@@ -185,7 +190,19 @@ async function act(s: any, draft: StrategyDraft, action: Action, plan: string, f
     }
   } catch (err) {
     const msg = (err as Error).message;
-    await q("update strategies set last_error = $2 where id = $1", [s.id, msg]);
+    if (err instanceof PracticeCashError) {
+      // treated like a limit: one notice, the page shows the refusal on the action, and the failed row the
+      // request left (recordRefusal) holds the strategy for trade.reask_cooldown_secs, so it does not retry
+      // every evaluation. last_error is not touched (each evaluation clears it, so it would flicker).
+      await setRefusal(s.id, { actionId: action.id, reason: "cash", message: msg, cashUsd: err.haveUsd, neededUsd: err.needUsd });
+      notify(s.user_id, { type: "limit", scope: "strategy", breach: "practice_cash", strategyId: s.id, name: draft.name, actionId: action.id, cashUsd: err.haveUsd, neededUsd: err.needUsd, detail: msg });
+      return false;
+    }
+    if (err instanceof LimitError) {
+      await setRefusal(s.id, { actionId: action.id, reason: "limit", message: msg });
+    } else {
+      await q("update strategies set last_error = $2 where id = $1", [s.id, msg]);
+    }
     if (err instanceof LimitError) {
       // a limit said no: say which one, and when a loss limit or the expiry is already hit, stop the strategy
       notify(s.user_id, { type: "limit", scope: err.scope, breach: err.breach, strategyId: s.id, name: draft.name, actionId: action.id, detail: msg });
@@ -207,7 +224,8 @@ async function finishIfDone(strategyId: string | null): Promise<void> {
   if (!strategyId) return;
   const s = await one<any>("select * from strategies where id = $1", [strategyId]);
   const more = await one("select 1 from positions where strategy_id = $1 and closed_at is null", [strategyId]);
-  if (s && !more && runsUsed(s)) await q("update strategies set status = 'done', stopped_at = now() where id = $1", [strategyId]);
+  // a strategy stopped with its positions kept open stays stopped when they close (killStrategy close: false)
+  if (s && !more && runsUsed(s)) await q("update strategies set status = 'done', stopped_at = now() where id = $1 and status = 'running'", [strategyId]);
 }
 
 export async function watchPositions(notify: Notify): Promise<void> {
@@ -318,12 +336,23 @@ export async function enforceLimits(notify: Notify): Promise<void> {
   }
 }
 
-/** Hold-to-stop: stop the strategy and close what it holds. A live position asks for a device's signature. */
-export async function killStrategy(strategyId: string, userId: string, notify?: Notify): Promise<string> {
+/**
+ * Hold-to-stop: stop the strategy and, by default, close what it holds (a live position asks for a device's
+ * signature). With `close: false` ("Stop watching") it only stops: no new firing, waiting opens cancelled,
+ * and every open position stays open with its stop and target still managed: practice ones by the engine's
+ * position watcher (watchPositions reads every open position, whatever its strategy's status), live
+ * Hyperliquid ones resting on the venue (reconciled as before), other live ones raising an urgent close
+ * when they hit.
+ */
+export async function killStrategy(strategyId: string, userId: string, notify?: Notify, o: { close?: boolean } = {}): Promise<string> {
   const s = await one<any>("select * from strategies where id = $1 and user_id = $2", [strategyId, userId]);
   if (!s) throw new Error("no such strategy");
   await q("update strategies set status = 'stopped', stopped_at = now() where id = $1", [strategyId]);
   await cancelRequests({ strategyId }, "the strategy was stopped by you");
+  if (o.close === false) {
+    const n = (await one<{ n: number }>("select count(*)::int as n from positions where strategy_id = $1 and closed_at is null", [strategyId]))!.n;
+    return n ? `stopped watching; ${n} open ${n === 1 ? "position keeps its" : "positions keep their"} stop and target` : "stopped, nothing was open";
+  }
   const open = await q<any>("select p.*, a.user_id from positions p join accounts a on a.id = p.account_id where p.strategy_id = $1 and p.closed_at is null", [strategyId]);
   const r = await closeOrAsk(open, "stopped by you", { notify });
   return [...r.closed, ...r.failed, ...(r.asked.length ? [needsDevice(r.asked.length).trim()] : [])].join("; ") || "stopped, nothing was open";
