@@ -34,7 +34,7 @@ export function describe(e: Record<string, unknown>): Notice | null {
     case "exit":
       return { kind: "exit", title: e.reason === "stop" ? "Stop hit" : e.reason === "target" ? "Target hit" : e.reason === "liquidation" ? "Practice position liquidated" : "Position closed", body: detail };
     case "limit":
-      return { kind: "limit", title: e.scope === "account" ? "Account limit reached" : "Strategy limit reached", body: `${named}${detail}` };
+      return { kind: "limit", title: e.breach === "practice_cash" ? "Not enough practice USDC" : e.scope === "account" ? "Account limit reached" : "Strategy limit reached", body: `${named}${detail}` };
     case "kill":
       return { kind: "kill", title: "Everything stopped", body: detail };
     case "coach": {

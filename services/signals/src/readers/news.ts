@@ -1,7 +1,7 @@
 // Headlines from keyless RSS feeds (the list is config signals.news_feeds). A query matches when every
 // word of it appears in the title or summary.
 import { cached } from "../cache.ts";
-import { countNew, type Deps } from "../deps.ts";
+import { freshIds, type Deps } from "../deps.ts";
 import { ok, type Item, type Reader } from "./types.ts";
 
 export interface NewsItem { id: string; feed: string; title: string; summary: string; link: string; published: number | null }
@@ -36,15 +36,18 @@ export function matches(i: NewsItem, query: string): boolean {
 interface Feed { name: string; url: string }
 
 /** Headline, feed name and link only (never the summary or the article). Null when the feed gave no time: a time is never made up. */
-export function newsItem(i: NewsItem): Item | null {
+export function newsItem(i: NewsItem, counted?: Set<string>): Item | null {
   if (i.published === null) return null;
-  return { title: i.title, by: i.feed, ...(/^https?:\/\//.test(i.link) ? { url: i.link } : {}), at: new Date(i.published).toISOString() };
+  return {
+    title: i.title, by: i.feed, ...(/^https?:\/\//.test(i.link) ? { url: i.link } : {}), at: new Date(i.published).toISOString(),
+    id: i.id, source: "news", ...(counted ? { match: counted.has(i.id) } : {}),
+  };
 }
 
-/** The newest `max` of these headlines as items, newest first. */
-export function newestItems(hits: NewsItem[], max: number): Item[] {
+/** The newest `max` of these headlines as items, newest first. `counted`: the ids the signal counted this check (sets `match`). */
+export function newestItems(hits: NewsItem[], max: number, counted?: Set<string>): Item[] {
   return hits.filter((h) => h.published !== null).sort((a, b) => b.published! - a.published!).slice(0, Math.max(0, max))
-    .map(newsItem).filter((x): x is Item => x !== null);
+    .map((h) => newsItem(h, counted)).filter((x): x is Item => x !== null);
 }
 
 /** Every configured feed, fetched once per signals.news_ttl_secs and shared by the reader and the news card. */
@@ -76,11 +79,15 @@ export const news: Reader<"news"> = {
     const hits = got.flatMap((g) => g.items).filter((i) => matches(i, p.query));
     const src = `rss: ${live.join(", ")}`;
     if (p.count === "new") {
-      const n = await countNew(ctx, hits.map((h) => h.id));
-      if (n !== null) return ok(ctx, n, "count", src, { items: newestItems(hits, max) });
+      const fresh = await freshIds(ctx, hits.map((h) => h.id));
+      // the new headlines come first, so the ones that made the count are the ones shown (and judged for sentiment)
+      if (fresh !== null) {
+        const set = new Set(fresh);
+        return ok(ctx, fresh.length, "count", src, { items: [...newestItems(hits.filter((h) => set.has(h.id)), max, set), ...newestItems(hits.filter((h) => !set.has(h.id)), max, set)].slice(0, max) });
+      }
     }
     const since = ctx.deps.now() - p.windowMins * 60_000;
     const inWindow = hits.filter((h) => h.published !== null && h.published >= since);
-    return ok(ctx, inWindow.length, "count", src, { items: newestItems(inWindow, max) });
+    return ok(ctx, inWindow.length, "count", src, { items: newestItems(inWindow, max, new Set(inWindow.map((h) => h.id))) });
   },
 };

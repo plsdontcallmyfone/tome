@@ -78,6 +78,11 @@ export interface ReadCtx {
  * reports a window count and no state changes).
  */
 export async function countNew(ctx: ReadCtx, ids: string[]): Promise<number | null> {
+  return (await freshIds(ctx, ids))?.length ?? null;
+}
+
+/** countNew, but the ids themselves: which of `ids` this scope sees for the first time. */
+export async function freshIds(ctx: ReadCtx, ids: string[]): Promise<string[] | null> {
   if (!ctx.scope) return null;
   const cur = await ctx.deps.cursor.get(ctx.scope, ctx.signalId);
   const seen = new Set<string>(cur?.seen ?? []);
@@ -86,5 +91,5 @@ export async function countNew(ctx: ReadCtx, ids: string[]): Promise<number | nu
     const keep = [...new Set([...ids, ...(cur?.seen ?? [])])].slice(0, 500);
     await ctx.deps.cursor.set(ctx.scope, ctx.signalId, { seen: keep, at: ctx.deps.now() });
   }
-  return fresh.length;
+  return fresh;
 }

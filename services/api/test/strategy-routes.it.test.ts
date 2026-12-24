@@ -173,7 +173,7 @@ test("a strategy stored without a revision row still lists and numbers correctly
 test("pnl: one point per closed position, cumulative, practice and live kept apart", async () => {
   const id = await make();
   const empty = await call("GET", `/api/strategies/${id}/pnl?mode=practice`);
-  expect(empty.body).toEqual({ mode: "practice", points: [], realisedUsd: 0, unrealisedUsd: 0, closed: 0, open: 0 });
+  expect(empty.body).toEqual({ mode: "practice", points: [], realisedUsd: 0, unrealisedUsd: 0, closed: 0, open: 0, feesUsd: 0, netUsd: 0 });
   const seed = async (mode: string, pnl: number | null, minsAgo: number | null, market = "ETH") =>
     q(
       `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, opened_at, closed_at, exit_px, pnl_usd)
