@@ -35,7 +35,8 @@ async function headers(): Promise<Record<string, string>> {
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const r = await fetch(API + path, { method: init.method ?? (init.body ? "POST" : "GET"), headers: await headers(), body: init.body ? JSON.stringify(init.body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof j.error === "string" ? j.error : JSON.stringify(j.error ?? r.statusText));
+  // the answer rides along (`body`, `status`) so a caller can read fields beside the message (a refusal's numbers)
+  if (!r.ok) throw Object.assign(new Error(typeof j.error === "string" ? j.error : JSON.stringify(j.error ?? r.statusText)), { body: j, status: r.status });
   return j as T;
 }
 

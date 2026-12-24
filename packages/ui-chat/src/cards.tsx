@@ -583,7 +583,10 @@ const keyShort = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}..${a.slice(-2
  * device ("Signing"), the card posts it back ("Sending"), then shows the fill. With no signer, or one that
  * is not ready, the card says why and never calls approve for a live request.
  */
-export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null }) {
+/** cashAfterUsd: practice USDC left after this request, as the server worked it out. cashUsd: the practice cash
+ *  now, when the host has it and the server gave no figure (a strategy's request): the card then works out the
+ *  same sum the chat tool does (cash minus the margin minus the quoted fee). */
+export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd: givenAfter, cashUsd }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null; cashUsd?: number | null }) {
   const ctxSigner = useContext(SignerContext);
   const signer = signerProp === undefined ? ctxSigner : signerProp;
   const [t, setT] = useState<any>(initial ?? null);
@@ -610,6 +613,8 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
   if (!t) return err ? <div className="card card-b err">{err}</div> : null;
 
   const o = t.order ?? {}, qt = t.quote ?? {}, ex = t.exits ?? {}, res = t.result ?? {};
+  const spend = Number(o.size_usd), fee = Number(qt.est_fee_usd ?? 0);
+  const cashAfterUsd = fin(givenAfter) ? givenAfter : fin(cashUsd) && Number.isFinite(spend) ? cashUsd - spend - (Number.isFinite(fee) ? fee : 0) : null;
   const isClose = t.kind === "close";
   const outcome = String(o.market ?? "").startsWith("outcome:");
   // spot buys and prediction market shares: an amount, no leverage, no position value
