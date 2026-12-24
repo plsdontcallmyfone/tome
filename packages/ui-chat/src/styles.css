@@ -188,7 +188,7 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .file-x:hover { background: var(--hover-2); }
 .file-x svg { width: 14px; height: 14px; }
 .file-x:focus-visible, .att-btn:focus-visible, .msg-photo:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
-.att-err { padding: 6px 12px 0; font-size: 13px; line-height: 18px; color: var(--bad); }
+.att-err { text-align: left; padding: 6px 12px 0; font-size: 13px; line-height: 18px; color: var(--bad); }
 /* in a sent message */
 .msg-files { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin: 2px 0 6px; }
 .msg-files:last-child { margin-bottom: 0; }
