@@ -10,6 +10,7 @@ import { CardView, ErrorCard, type Card } from "./cards";
 import { Md } from "./md";
 import { ExploreWindows, type ExploreLive } from "./explore-windows";
 import { ChatActionsContext, focusComposer, type ChatActions } from "./chat-actions";
+import { AttachRefused, IMAGE, acceptFor, attachLimits, dataUrl, kindLabel, prepare, sizeLabel, sizeOf, type AttachLimits, type Attachment } from "./attach";
 
 export const BROWSER_TOOLS = new Set(["page_read", "find", "screenshot", "click", "type", "key", "scroll", "navigate", "tabs", "explore"]);
 
@@ -20,7 +21,9 @@ export type Part =
   | { t: "card"; card: Card }
   | { t: "status"; text: string }
   | { t: "act"; id: string; name: string; input: any; state: ActState; note?: string; live?: unknown }
-  | { t: "ask"; id: string; title: string; body?: string; choices: Choice[]; answer?: string };
+  | { t: "ask"; id: string; title: string; body?: string; choices: Choice[]; answer?: string }
+  /** a photo or file the user attached (data: base64, or the text of a text file) */
+  | { t: "file"; name: string; mediaType: string; data: string };
 export interface Turn { role: "user" | "assistant"; parts: Part[] }
 
 export interface ToolCall { id: string; name: string; input: any }
@@ -94,7 +97,7 @@ export function fromHistory(rows: any[]): Turn[] {
   const turns: Turn[] = [];
   const uses = new Map<string, { name: string; input: any }>();
   for (const r of rows) {
-    if (r.role === "user") { turns.push({ role: "user", parts: (r.content as any[]).filter((b) => b.type === "text").map((b): Part => ({ t: "text", text: b.text })) }); continue; }
+    if (r.role === "user") { turns.push({ role: "user", parts: (r.content as any[]).map(userPart).filter((p): p is Part => p !== null) }); continue; }
     let cur = turns[turns.length - 1];
     if (!cur || cur.role !== "assistant") { cur = { role: "assistant", parts: [] }; turns.push(cur); }
     for (const b of r.content as any[]) {
@@ -114,6 +117,18 @@ export function fromHistory(rows: any[]): Turn[] {
   return turns;
 }
 
+/** A block of a stored user message as shown: its words, or a photo or file it carried. */
+function userPart(b: any): Part | null {
+  if (b?.type === "text") return { t: "text", text: b.text };
+  const name = String(b?.title ?? "attachment");
+  if (b?.type === "image" && b.source?.type === "base64") return { t: "file", name, mediaType: b.source.media_type, data: b.source.data };
+  if (b?.type === "document" && b.source?.type === "base64") return { t: "file", name, mediaType: b.source.media_type, data: b.source.data };
+  if (b?.type === "document" && b.source?.type === "text") return { t: "file", name, mediaType: "text/plain", data: b.source.data };
+  // an older stored row may hold a short note in place of an attachment
+  return null;
+}
+const textOf = (parts: Part[]) => parts.map((p) => (p.t === "text" ? p.text : "")).join("");
+
 /** A failed turn shows as an error card: one plain sentence and Retry. */
 function errorPart(message: unknown): Part {
   return { t: "card", card: { kind: "error", data: { message: String(message ?? "") || "Something went wrong. Try again." } } };
@@ -124,7 +139,8 @@ export interface UseChat {
   turns: Turn[];
   busy: boolean;
   chatId: string | null;
-  send(msg: string): Promise<void>;
+  /** attachments: photos and files from the composer, already read (attach.ts prepare) */
+  send(msg: string, attachments?: Pick<Attachment, "name" | "mediaType" | "data">[]): Promise<void>;
   /** Send the last message again after a failed turn (the Retry on an error card). */
   retry(): Promise<void>;
   stop(): void;
@@ -167,11 +183,13 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
   }), [edit]);
   const patch = useCallback((id: string, fn: (p: Part) => Part) => edit((parts) => parts.map((p) => ((p.t === "act" || p.t === "ask") && p.id === id ? fn(p) : p))), [edit]);
 
-  const send = useCallback(async (msg: string, retry = false) => {
-    if (!msg.trim() || busy) return;
+  const send = useCallback(async (msg: string, retry = false, atts: Pick<Attachment, "name" | "mediaType" | "data">[] = []) => {
+    if ((!msg.trim() && atts.length === 0) || busy) return;
     setBusy(true);
     tomeFace.thinking();
-    setTurns((t) => [...t, { role: "user", parts: [{ t: "text", text: msg }] }, { role: "assistant", parts: [] }]);
+    const userParts: Part[] = atts.map((a) => ({ t: "file", name: a.name, mediaType: a.mediaType, data: a.data }));
+    if (msg.trim()) userParts.push({ t: "text", text: msg });
+    setTurns((t) => [...t, { role: "user", parts: userParts }, { role: "assistant", parts: [] }]);
     const ac = new AbortController();
     abort.current = ac;
     let calls: ToolCall[] = [];
@@ -184,7 +202,7 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
       if (ev === "tool_request") calls = data.calls ?? [];
     };
     try {
-      await postStream("/api/chat", { chatId: idRef.current ?? undefined, message: msg, clientTools: Boolean(opts.runTool), strategyId: opts.strategyId, retry: retry || undefined }, on, ac.signal);
+      await postStream("/api/chat", { chatId: idRef.current ?? undefined, message: msg, clientTools: Boolean(opts.runTool), strategyId: opts.strategyId, retry: retry || undefined, attachments: atts.length ? atts.map((a) => ({ name: a.name, mediaType: a.mediaType, data: a.data })) : undefined }, on, ac.signal);
       // the server paused on browser tools: run them here, post the results, and keep going until it is done
       while (calls.length > 0 && opts.runTool && !ac.signal.aborted) {
         const results: { tool_use_id: string; content: ToolContent; is_error?: boolean }[] = [];
@@ -248,14 +266,15 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
     let u = t.length - 1;
     while (u >= 0 && t[u]!.role !== "user") u--;
     if (u < 0) return;
-    const text = t[u]!.parts.map((p) => (p.t === "text" ? p.text : "")).join("");
+    const text = textOf(t[u]!.parts);
+    const atts = t[u]!.parts.flatMap((p) => (p.t === "file" ? [{ name: p.name, mediaType: p.mediaType, data: p.data }] : []));
     const after = t.slice(u + 1).flatMap((x) => x.parts);
     const onlyError = after.every((p) => isErrorPart(p) || p.t === "status");
     setTurns(onlyError ? t.slice(0, u) : t.map((x, i) => (i > u ? { ...x, parts: x.parts.filter((p) => !isErrorPart(p)) } : x)));
-    await send(text, true);
+    await send(text, true, atts);
   }, [busy, send]);
 
-  return { turns, busy, chatId, send: (m: string) => send(m), retry, stop, answer, reset };
+  return { turns, busy, chatId, send: (m, a) => send(m, false, a ?? []), retry, stop, answer, reset };
 }
 
 /** What the cards of turn i may do: send as the user, focus the composer; and whether anything was said after it. */
@@ -266,17 +285,21 @@ function actionsFor(chat: UseChat, i: number): ChatActions {
     focusComposer,
     busy: chat.busy,
     latest: i === chat.turns.length - 1,
-    nextUser: next && next.role === "user" ? next.parts.map((p) => (p.t === "text" ? p.text : "")).join("") : null,
+    nextUser: next && next.role === "user" ? textOf(next.parts) : null,
   };
 }
 
 export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinking?: string }) {
   const endRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<{ src: string; name: string } | null>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [chat.turns]);
   return (
     <div className="thread">
       {chat.turns.map((t, i) => t.role === "user" ? (
-        <div key={i} className="msg-u">{t.parts.map((p, j) => (p.t === "text" ? <span key={j}>{p.text}</span> : null))}</div>
+        <div key={i} className="msg-u">
+          <UserFiles parts={t.parts} onOpen={(src, name) => setView({ src, name })} />
+          {t.parts.map((p, j) => (p.t === "text" ? <span key={j}>{p.text}</span> : null))}
+        </div>
       ) : (
         <ChatActionsContext.Provider key={i} value={actionsFor(chat, i)}>
         <div className="msg-a">
@@ -296,6 +319,53 @@ export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinkin
         </ChatActionsContext.Provider>
       ))}
       <div ref={endRef} />
+      {view ? <PhotoView src={view.src} name={view.name} onClose={() => setView(null)} /> : null}
+    </div>
+  );
+}
+
+/** The photos and files a user message carried: thumbnails that open larger, and a chip per file. */
+function UserFiles({ parts, onOpen }: { parts: Part[]; onOpen: (src: string, name: string) => void }) {
+  const files = parts.filter((p): p is Extract<Part, { t: "file" }> => p.t === "file");
+  if (files.length === 0) return null;
+  const photos = files.filter((f) => IMAGE.test(f.mediaType));
+  const docs = files.filter((f) => !IMAGE.test(f.mediaType));
+  return (
+    <div className="msg-files">
+      {photos.length ? (
+        <div className="msg-photos">
+          {photos.map((f, k) => (
+            <button key={k} type="button" className="msg-photo" aria-label={`Open ${f.name}`} title={f.name} onClick={() => onOpen(dataUrl(f), f.name)}>
+              <img src={dataUrl(f)} alt={f.name} />
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {docs.map((f, k) => (
+        <div key={k} className="file-chip in-msg">
+          <span className="file-ico" aria-hidden><FileIcon /></span>
+          <span className="file-name" title={f.name}>{f.name}</span>
+          <span className="file-meta">{kindLabel(f.name, f.mediaType)} · {sizeLabel(sizeOf(f))}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A larger view of an attached photo, over the page. Escape, the close button or a click outside closes it. */
+function PhotoView({ src, name, onClose }: { src: string; name: string; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); before?.focus?.(); };
+  }, [onClose]);
+  return (
+    <div className="photo-view" role="dialog" aria-modal="true" aria-label={name} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <img src={src} alt={name} />
+      <button ref={closeRef} type="button" className="sq photo-close" aria-label="Close" title="Close" onClick={onClose}><XIcon /></button>
     </div>
   );
 }
@@ -347,6 +417,22 @@ const SendIcon = () => (
     <path d="m21.854 2.147-10.94 10.939" />
   </svg>
 );
+// Lucide icons (ISC): paperclip, file-text, x
+const ClipIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551" />
+  </svg>
+);
+const FileIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
+  </svg>
+);
+const XIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+  </svg>
+);
 const StopIcon = () => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="7" y="7" width="10" height="10" rx="1" /></svg>
 );
@@ -364,27 +450,89 @@ export function Hello({ title, children }: { title: string; children?: React.Rea
 
 export function Composer({ chat, placeholder = "Describe your trade idea", above, below, note }: { chat: UseChat; placeholder?: string; above?: React.ReactNode; below?: React.ReactNode; note?: React.ReactNode }) {
   const [text, setText] = useState("");
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [reading, setReading] = useState(0);
+  const [err, setErr] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const [limits, setLimits] = useState<AttachLimits | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  useEffect(() => { attachLimits().then(setLimits).catch(() => setLimits(null)); }, []);
+
+  const add = async (list: File[]) => {
+    if (list.length === 0) return;
+    setErr(null);
+    const l = limits ?? (await attachLimits().catch(() => null));
+    if (!l) { setErr("Attachments are not available right now. Try again in a moment."); return; }
+    const room = l.max - filesRef.current.length;
+    if (room <= 0) { setErr(`You can attach up to ${l.max} files to one message.`); return; }
+    const take = list.slice(0, room);
+    const problems: string[] = list.length > room ? [`You can attach up to ${l.max} files to one message.`] : [];
+    setReading((n) => n + take.length);
+    for (const f of take) {
+      try {
+        const a = await prepare(f, l);
+        setFiles((cur) => (cur.length < l.max ? [...cur, a] : cur));
+      } catch (e) {
+        problems.push(e instanceof AttachRefused ? e.message : `${f.name || "That file"} could not be read.`);
+      } finally { setReading((n) => n - 1); }
+    }
+    if (problems.length) setErr(problems.join(" "));
+  };
+
+  const canSend = (text.trim() !== "" || files.length > 0) && reading === 0;
   const go = () => {
-    if (!text.trim() || chat.busy) return;
+    if (!canSend || chat.busy) return;
     const t = text;
-    const send = () => { setText(""); void chat.send(t); };
+    const atts = files;
+    const send = () => { setText(""); setFiles([]); setErr(null); void chat.send(t, atts); };
     // the first message moves the composer from the middle to its dock: let the browser animate that
     const vt = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
     if (chat.turns.length === 0 && vt && !matchMedia("(prefers-reduced-motion: reduce)").matches) vt.call(document, () => flushSync(send));
     else send();
   };
+  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
   return (
     <div className="composer-wrap">
       {above}
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); go(); }}>
+      <form className={`composer${drag ? " dropping" : ""}`} onSubmit={(e) => { e.preventDefault(); go(); }}
+        onDragEnter={(e) => { if (hasFiles(e)) { e.preventDefault(); setDrag(true); } }}
+        onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
+        onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDrag(false); void add(Array.from(e.dataTransfer.files)); }}>
+        {files.length || reading ? (
+          <ul className="att-list" aria-label="Attachments">
+            {files.map((f) => (
+              <li key={f.id} className="file-chip">
+                {IMAGE.test(f.mediaType)
+                  ? <img className="file-thumb" src={dataUrl(f)} alt="" />
+                  : <span className="file-ico" aria-hidden><FileIcon /></span>}
+                <span className="file-name" title={f.name}>{f.name}</span>
+                <span className="file-meta">{sizeLabel(f.size)}</span>
+                <button type="button" className="file-x" aria-label={`Remove ${f.name}`} title="Remove" onClick={() => { setFiles((cur) => cur.filter((x) => x.id !== f.id)); setErr(null); }}><XIcon /></button>
+              </li>
+            ))}
+            {reading ? <li className="file-chip reading" role="status"><span className="live-dot" aria-hidden />Reading {reading === 1 ? "file" : `${reading} files`}</li> : null}
+          </ul>
+        ) : null}
         <textarea rows={1} value={text} placeholder={placeholder} aria-label="Message"
           onChange={(e) => { setText(e.target.value); tomeFace.typing(); }}
+          onPaste={(e) => {
+            const pasted = Array.from(e.clipboardData?.files ?? []);
+            if (pasted.length) { e.preventDefault(); void add(pasted); }
+          }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }} />
+        {err ? <div className="att-err" role="alert">{err}</div> : null}
         <div className="composer-row">
+          <input ref={inputRef} type="file" multiple hidden tabIndex={-1} accept={limits ? acceptFor(limits.types) : undefined}
+            onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void add(l); }} />
+          <button type="button" className="sq att-btn" aria-label="Attach photos or files" title="Attach photos or files" onClick={() => inputRef.current?.click()}><ClipIcon /></button>
           {chat.busy
             ? <button type="button" className="sq" aria-label="Stop" title="Stop" onClick={() => chat.stop()}><StopIcon /></button>
-            : <button className="sq primary" aria-label="Send" title="Send" disabled={!text.trim()}><SendIcon /></button>}
+            : <button className="sq primary" aria-label="Send" title="Send" disabled={!canSend}><SendIcon /></button>}
         </div>
+        {drag ? <div className="drop-hint" aria-hidden>Drop to attach</div> : null}
       </form>
       {below ? <div className="composer-below">{below}</div> : null}
       {note ? <div className="composer-note">{note}</div> : null}

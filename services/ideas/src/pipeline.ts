@@ -162,6 +162,9 @@ export function transcriptOf(rows: { role: string; content: any[] }[]): string {
   for (const r of rows) {
     for (const b of r.content ?? []) {
       if (b.type === "text" && b.text) out.push(`${r.role === "user" ? "user" : "assistant"}: ${b.text}`);
+      // a photo or file the user attached: its name only, never its content (it may be private, and figures
+      // read off an image are not in the chat's words, so they cannot back an idea)
+      else if (b.type === "image" || b.type === "document") out.push(`user attached ${b.type === "image" ? "a photo" : "a file"}: ${String(b.title ?? "untitled").slice(0, 120)}`);
       else if (b.type === "tool_result") {
         const c = typeof b.content === "string" ? b.content : JSON.stringify(b.content);
         out.push(`tool result: ${c.slice(0, 1500)}`);
