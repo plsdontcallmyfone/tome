@@ -31,7 +31,7 @@ async function closedToday(strategyId: string, pnl: number, mode = "practice") {
 }
 
 beforeAll(() => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 });
 beforeEach(async () => {
   // a fresh user per test, so one test's losses and running strategies never reach another

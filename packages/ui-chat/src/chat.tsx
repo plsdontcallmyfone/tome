@@ -6,10 +6,11 @@ import { TomeFace, tomeFace } from "./face";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, postStream } from "./api";
-import { CardView, type Card } from "./cards";
+import { CardView, ErrorCard, type Card } from "./cards";
 import { SendContext } from "./market-cards";
 import { Md } from "./md";
 import { ExploreWindows, type ExploreLive } from "./explore-windows";
+import { ChatActionsContext, focusComposer, type ChatActions } from "./chat-actions";
 
 export const BROWSER_TOOLS = new Set(["page_read", "find", "screenshot", "click", "type", "key", "scroll", "navigate", "tabs", "explore"]);
 
@@ -47,24 +48,48 @@ export function actLabel(name: string, input: any): string {
   }
 }
 
-/** Rebuild cards from stored tool calls when a past chat is opened. */
+/**
+ * Rebuild cards from stored tool calls when a past chat is opened: the same card each tool showed live,
+ * made from its stored input and result (results keep what the cards need).
+ */
 export function cardFrom(name: string, input: any, result: any): Card | null {
-  if (result?.error) return null;
-  if (name === "market_quote") return { kind: "quotes", data: result.rows };
-  if (name === "rank_expressions") return { kind: "expressions", data: result };
-  if (name === "read_signal") return { kind: "signal", data: { signal: input.signal, reading: result } };
-  if (name === "draft_strategy" && result.strategyId) return { kind: "strategy", data: { id: result.strategyId, draft: input } };
-  if (name === "save_idea" && result.ideaId) return { kind: "idea", data: { id: result.ideaId, title: input.title, status: result.status } };
-  if (name === "set_rules" && result.proposalId) return { kind: "rules", data: result };
-  if (name === "propose_trade" && result.requestId) return { kind: "trade", data: { id: result.requestId } };
-  if (name === "find_outcomes" && Array.isArray(result.markets)) return { kind: "outcomes", data: { network: result.network ?? input?.network ?? "testnet", markets: result.markets.map((m: any) => ({ ...m, sides: (m.sides ?? []).map((s: any) => ({ ...s, mid: s.price, side: String(s.market).endsWith(":yes") ? "yes" : "no" })) })) } };
-  if (name === "fear_greed") return { kind: "fear_greed", data: result };
-  if (name === "news" && Array.isArray(result.items)) return { kind: "news", data: result };
-  if (name === "posts" && Array.isArray(result.items)) return { kind: "posts", data: result };
-  if (name === "top_traders" && Array.isArray(result.rows)) return { kind: "traders", data: result };
-  if (name === "my_portfolio" && result.mode) return { kind: "portfolio", data: { ...result, points: [] } };
-  if (name === "find_ideas") return { kind: "ideas", data: { query: input.query, rows: Array.isArray(result) ? result : [] } };
-  return null;
+  if (!result || typeof result !== "object") return null;
+  const ok = !result.error;
+  switch (name) {
+    case "market_quote": return ok && Array.isArray(result.rows) ? { kind: "quotes", data: result.rows } : null;
+    case "rank_expressions": return ok && Array.isArray(result.rows) ? { kind: "expressions", data: result } : null;
+    case "read_signal": return ok && input?.signal ? { kind: "signal", data: { signal: input.signal, reading: result } } : null;
+    case "draft_strategy": return result.strategyId ? { kind: "strategy", data: { id: result.strategyId, draft: input } } : null;
+    case "revise_strategy": return result.strategyId ? { kind: "strategy", data: { id: result.strategyId, draft: input?.draft, revision: result.revision } } : null;
+    case "save_idea": return result.ideaId ? { kind: "idea", data: { id: result.ideaId, title: input?.title, status: result.status } } : null;
+    case "set_rules": return result.proposalId ? { kind: "rules", data: result } : null;
+    case "propose_trade": return result.requestId ? { kind: "trade", data: { id: result.requestId, cashAfterUsd: typeof result.cashAfterUsd === "number" ? result.cashAfterUsd : null } } : null;
+    case "my_account": return ok && result.practice ? { kind: "account", data: result } : null;
+    case "ask_choice": return ok && Array.isArray(result.options) ? { kind: "choices", data: { question: result.question, options: result.options, allowCustom: Boolean(result.allowCustom) } } : null;
+    case "close_position": return result.requestId ? { kind: "trade", data: { id: result.requestId } } : null;
+    case "find_outcomes": {
+      if (!ok || !Array.isArray(result.markets)) return null;
+      // the network the search ran on: stored with the result since tome-1.2, else the tool's input (testnet when left out)
+      const network = result.network ?? input?.network ?? "testnet";
+      return { kind: "outcomes", data: { network, markets: result.markets.map((m: any) => ({ ...m, sides: (m.sides ?? []).map((s: any) => ({ ...s, mid: s.price, side: String(s.market).endsWith(":yes") ? "yes" : "no" })) })) } };
+    }
+    case "find_ideas": return { kind: "ideas", data: { query: input?.query, rows: Array.isArray(result) ? result : [] } };
+    case "fear_greed": return ok && typeof result.value === "number" ? { kind: "fear_greed", data: result } : null;
+    case "news": return ok && Array.isArray(result.items) ? { kind: "news", data: { query: result.query ?? null, items: result.items } } : null;
+    case "posts": return result.handle || input?.handle ? { kind: "posts", data: { handle: result.handle ?? String(input.handle).replace(/^@/, ""), items: Array.isArray(result.items) ? result.items : [], error: result.error } } : null;
+    case "top_traders": return ok && Array.isArray(result.rows) ? { kind: "traders", data: { venue: result.venue, period: result.period, rows: result.rows, source: result.source } } : null;
+    case "my_portfolio": return ok && result.mode ? { kind: "portfolio", data: { ...result, points: [] } } : null;
+    case "quick_trade": return ok && result.ticket ? { kind: "ticket", data: result.ticket } : null;
+    case "watch": {
+      if (!result.strategyId || !input?.signal || !input?.trigger) return null;
+      // the card reads the saved strategy; until then it shows the watch as asked (watchDraft's shape)
+      const draft = { name: input.name, signals: [input.signal], triggers: [{ id: "t1", signal: input.signal.id, ...input.trigger }], actions: [], limits: { maxRuns: result.maxAlerts ?? 1 }, watch: true };
+      return { kind: "watch", data: { id: result.strategyId, draft } };
+    }
+    case "research": return ok && result.ok ? { kind: "research", data: result } : null;
+    case "my_trading": return ok ? { kind: "trading", data: result } : null;
+    default: return null;
+  }
 }
 
 export function fromHistory(rows: any[]): Turn[] {
@@ -91,11 +116,19 @@ export function fromHistory(rows: any[]): Turn[] {
   return turns;
 }
 
+/** A failed turn shows as an error card: one plain sentence and Retry. */
+function errorPart(message: unknown): Part {
+  return { t: "card", card: { kind: "error", data: { message: String(message ?? "") || "Something went wrong. Try again." } } };
+}
+const isErrorPart = (p: Part) => p.t === "card" && p.card.kind === "error";
+
 export interface UseChat {
   turns: Turn[];
   busy: boolean;
   chatId: string | null;
   send(msg: string): Promise<void>;
+  /** Send the last message again after a failed turn (the Retry on an error card). */
+  retry(): Promise<void>;
   stop(): void;
   answer(askId: string, choice: string): void;
   reset(): void;
@@ -136,7 +169,7 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
   }), [edit]);
   const patch = useCallback((id: string, fn: (p: Part) => Part) => edit((parts) => parts.map((p) => ((p.t === "act" || p.t === "ask") && p.id === id ? fn(p) : p))), [edit]);
 
-  const send = useCallback(async (msg: string) => {
+  const send = useCallback(async (msg: string, retry = false) => {
     if (!msg.trim() || busy) return;
     setBusy(true);
     tomeFace.thinking();
@@ -148,12 +181,12 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
       if (ev === "chat" && data?.chatId && !idRef.current) { idRef.current = data.chatId; shown.current = data.chatId; setChatId(data.chatId); opts.onChatId?.(data.chatId); }
       if (ev === "text") push({ t: "text", text: data });
       if (ev === "card") push({ t: "card", card: data });
-      if (ev === "status") push({ t: "status", text: data });
-      if (ev === "error") push({ t: "status", text: String(data) });
+      if (ev === "status") push({ t: "status", text: String(data) });
+      if (ev === "error") push(errorPart(data));
       if (ev === "tool_request") calls = data.calls ?? [];
     };
     try {
-      await postStream("/api/chat", { chatId: idRef.current ?? undefined, message: msg, clientTools: Boolean(opts.runTool), strategyId: opts.strategyId }, on, ac.signal);
+      await postStream("/api/chat", { chatId: idRef.current ?? undefined, message: msg, clientTools: Boolean(opts.runTool), strategyId: opts.strategyId, retry: retry || undefined }, on, ac.signal);
       // the server paused on browser tools: run them here, post the results, and keep going until it is done
       while (calls.length > 0 && opts.runTool && !ac.signal.aborted) {
         const results: { tool_use_id: string; content: ToolContent; is_error?: boolean }[] = [];
@@ -183,9 +216,10 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
         await postStream(`/api/chat/${idRef.current}/tool-results`, { results }, on, ac.signal);
       }
     } catch (e) {
-      if (!ac.signal.aborted) push({ t: "status", text: (e as Error).message });
+      if (!ac.signal.aborted) push(errorPart((e as Error).message || "tome could not be reached. Check your connection and try again."));
     } finally {
-      edit((parts) => parts.filter((x) => x.t !== "status" || !/\.\.\.$/.test(x.text)));
+      // status lines are live only: what the turn is doing now, never kept
+      edit((parts) => parts.filter((x) => x.t !== "status"));
       abort.current = null;
       setBusy(false);
       tomeFace.reply();
@@ -206,7 +240,36 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
   }, [patch]);
   const reset = useCallback(() => { idRef.current = null; shown.current = null; setChatId(null); setTurns([]); }, []);
 
-  return { turns, busy, chatId, send, stop, answer, reset };
+  // the turn that failed is taken off the screen when it showed nothing else, and sent again as a retry
+  // (the server does not store the message twice when no reply to it was stored)
+  const turnsRef = useRef(turns);
+  turnsRef.current = turns;
+  const retry = useCallback(async () => {
+    if (busy) return;
+    const t = turnsRef.current;
+    let u = t.length - 1;
+    while (u >= 0 && t[u]!.role !== "user") u--;
+    if (u < 0) return;
+    const text = t[u]!.parts.map((p) => (p.t === "text" ? p.text : "")).join("");
+    const after = t.slice(u + 1).flatMap((x) => x.parts);
+    const onlyError = after.every((p) => isErrorPart(p) || p.t === "status");
+    setTurns(onlyError ? t.slice(0, u) : t.map((x, i) => (i > u ? { ...x, parts: x.parts.filter((p) => !isErrorPart(p)) } : x)));
+    await send(text, true);
+  }, [busy, send]);
+
+  return { turns, busy, chatId, send: (m: string) => send(m), retry, stop, answer, reset };
+}
+
+/** What the cards of turn i may do: send as the user, focus the composer; and whether anything was said after it. */
+function actionsFor(chat: UseChat, i: number): ChatActions {
+  const next = chat.turns[i + 1];
+  return {
+    send: (text) => { void chat.send(text); },
+    focusComposer,
+    busy: chat.busy,
+    latest: i === chat.turns.length - 1,
+    nextUser: next && next.role === "user" ? next.parts.map((p) => (p.t === "text" ? p.text : "")).join("") : null,
+  };
 }
 
 export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinking?: string }) {
@@ -219,23 +282,32 @@ export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinkin
       {chat.turns.map((t, i) => t.role === "user" ? (
         <div key={i} className="msg-u">{t.parts.map((p, j) => (p.t === "text" ? <span key={j}>{p.text}</span> : null))}</div>
       ) : (
-        <div key={i} className="msg-a">
+        <ChatActionsContext.Provider key={i} value={actionsFor(chat, i)}>
+        <div className="msg-a">
           <span className="msg-mark">{i === chat.turns.length - 1 ? <TomeFace size={44} zoom={3.3} gaze={0.55} className="msg-face" hero /> : <LogoMark size={28} />}</span>
           <div className="msg-body">
           {group(t.parts).map((g, j) => Array.isArray(g)
             ? <div key={j} className="acts">{g.map((a) => <ActLine key={a.id} a={a} />)}</div>
             : g.t === "text" ? <Md key={j} text={g.text} />
-            : g.t === "card" ? <CardView key={j} card={g.card} />
+            : g.t === "card" ? (g.card.kind === "error"
+              ? <ErrorCard key={j} message={g.card.data?.message} onRetry={i === chat.turns.length - 1 && !chat.busy ? () => void chat.retry() : undefined} />
+              : <CardView key={j} card={g.card} />)
             : g.t === "ask" ? <Ask key={j} a={g} onAnswer={(c) => chat.answer(g.id, c)} />
-            : g.t === "status" ? <div key={j} className="status">{g.text}</div> : null)}
-          {chat.busy && i === chat.turns.length - 1 && t.parts.length === 0 && <div className="status">{thinking}</div>}
+            : g.t === "status" ? <LiveLine key={j} text={g.text} /> : null)}
+          {chat.busy && i === chat.turns.length - 1 && t.parts.length === 0 && <LiveLine text={thinking} />}
           </div>
         </div>
+        </ChatActionsContext.Provider>
       ))}
       <div ref={endRef} />
     </div>
     </SendContext.Provider>
   );
+}
+
+/** The one line that says what tome is doing right now; it goes away when the turn ends. */
+function LiveLine({ text }: { text: string }) {
+  return <div className="status live" role="status" aria-live="polite"><span className="live-dot" aria-hidden />{text}</div>;
 }
 
 type ActPart = Extract<Part, { t: "act" }>;

@@ -43,7 +43,7 @@ async function rpc(port: number, method: string, params: unknown[]) {
 }
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   if (!hasAnvil) return;
   for (const [name, f] of Object.entries(FORKS)) {
     // ports are owned: never take one something else is listening on
@@ -130,7 +130,13 @@ describe.skipIf(!hasAnvil)("EVM through Uniswap v3 on anvil forks", () => {
     const c = await requestClose({ userId, source: "chat", positionIds: [pos.id], reason: "test", plan: "close" });
     const closed = (await approveTrade(c!.id, userId)) as TradeView;
     expect(closed.status).toBe("executed");
-    expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).not.toBeNull();
+    const after = await one<any>("select closed_at, pnl_usd from positions where id = $1", [pos.id]);
+    expect(after.closed_at).not.toBeNull();
+    // practice USDC: $10 out on the open, cost + P&L back on the close; the pool fee is inside the quote, so no fee rows
+    const l = await q<any>("select kind, amount_usd::float8 as amt from practice_ledger where user_id = $1 and position_id = $2 order by id", [userId, pos.id]);
+    expect(l.map((x) => x.kind)).toEqual(["open", "close"]);
+    expect(l[0].amt).toBe(-10);
+    expect(l[1].amt).toBeCloseTo(Math.max(0, 10 + Number(after.pnl_usd)), 5);
   }, 90_000);
 
   for (const network of ["sepolia", "base-sepolia"] as const) {

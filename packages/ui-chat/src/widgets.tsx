@@ -120,7 +120,7 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
   const [target, setTarget] = useState(data.targetPct ? String(data.targetPct) : "");
   const [mode, setMode] = useState<"practice" | "live">(data.mode ?? "practice");
   const [perp, setPerp] = useState<Perp | null>(null);
-  const [info, setInfo] = useState<{ slippageBps: { practice: number; live: number }; userMaxLeverage: number | null; maxPerTradeUsd: number | null } | null>(null);
+  const [info, setInfo] = useState<{ slippageBps: { practice: number; live: number }; userMaxLeverage: number | null; maxExposureUsd: number | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState<{ id: string; request: any } | null>(null);
@@ -146,7 +146,7 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
   const liq = perp && okSize ? liqEstimate(perp.mark, side, lev, perp.maxLeverage) : null;
   const slip = info ? info.slippageBps[mode] / 100 : null;
   // the account limit caps the position's value (margin times leverage), not the margin
-  const over = info?.maxPerTradeUsd != null && okSize && sizeN * lev > info.maxPerTradeUsd;
+  const over = info?.maxExposureUsd != null && okSize && sizeN * lev > info.maxExposureUsd;
 
   if (asked) return (
     <div className="stack">
@@ -197,7 +197,7 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
           <div><span>Max slippage</span><b className="num">{slip === null ? "n/a" : `${slip}%`}</b></div>
           <div title="Estimated with Hyperliquid's formula for an isolated position; fees and funding move it."><span>Est. liquidation</span><b className="num">{liq === null ? "none at this leverage" : price(liq)}</b></div>
         </div>
-        {over && <div className="err">This position would be {usd(sizeN * lev)}, above your limit of {usd(info!.maxPerTradeUsd!)}.</div>}
+        {over && <div className="err">This position would be {usd(sizeN * lev)}, above your limit of {usd(info!.maxExposureUsd!)}.</div>}
         {err && <div className="err">{err}</div>}
         <div className="ticket-go">
           <button type="button" className="btn primary" disabled={busy || !okSize || !perp || over} onClick={ask}>{side === "long" ? "Long" : "Short"} {market} {lev}x</button>

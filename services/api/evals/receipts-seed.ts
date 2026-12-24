@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import { q, one, db } from "@tome/db";
 import { issueReceipt, creditPayment, anchorPending, solanaAnchor, hasConsent, sha256Hex } from "@tome/receipts";
 
-if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 const [mode, file] = process.argv.slice(2);
 const userId = (await one<{ id: string }>("insert into users (username) values ('owner') on conflict (username) do update set username = excluded.username returning id"))!.id;
 

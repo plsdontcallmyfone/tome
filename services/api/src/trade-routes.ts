@@ -46,6 +46,13 @@ export function tradeRoutes(json: Json, body: (req: http.IncomingMessage) => Pro
       try { json(res, 200, await rejectTrade(m[1]!, c.userId, { notify })); }
       catch (e) { json(res, /no such/.test((e as Error).message) ? 404 : 400, { error: (e as Error).message }); }
     }],
+    // one of the user's positions, enough for a card to know whether it is still open (the follow-up chips)
+    ["GET", /^\/api\/positions\/([0-9a-f-]{36})$/, async (_q, res, c, m) => {
+      const p = await one<any>(
+        `select p.id, p.mode, p.venue, p.market, p.side, p.closed_at from positions p join accounts a on a.id = p.account_id where p.id = $1 and a.user_id = $2`, [m[1], c.userId]);
+      if (!p) return json(res, 404, { error: "not found" });
+      json(res, 200, { id: p.id, mode: p.mode, venue: p.venue, market: p.market, side: p.side, open: p.closed_at === null });
+    }],
     // the user closes one position themselves: practice closes at once; live becomes a close request the device signs
     ["POST", /^\/api\/positions\/([0-9a-f-]{36})\/close$/, async (_q, res, c, m) => {
       try { json(res, 200, await closeOwnPosition(m[1]!, c.userId, notify)); }

@@ -36,7 +36,7 @@ async function call(method: string, path: string, payload?: unknown, as = userId
 const exchange: any[] = [];
 const realFetch = globalThis.fetch;
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   process.env.TOME_TELEGRAM_ENV = "/nonexistent/telegram.env";
   vi.stubGlobal("fetch", async (input: any, init?: any) => {
     const url = String(typeof input === "string" ? input : input?.url ?? input);

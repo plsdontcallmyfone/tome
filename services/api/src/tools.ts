@@ -9,11 +9,12 @@ import { market, readSignal } from "@tome/signals";
 import { manifest } from "@tome/model";
 import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
 import { myTrading, flagsFor, proposeRules, SetRulesInput, researchTicker } from "@tome/coach-service";
-import { requestTrade, requestClose, LimitError, findOutcomes } from "@tome/executor";
+import { requestTrade, requestClose, LimitError, findOutcomes, PracticeCashError, cashOf, usd6 } from "@tome/executor";
 import type { Action, Limits } from "@tome/core";
 import { checkDraft, saveRevision, StrategyEditError } from "./strategy-routes.ts";
 import { closeOwnPosition } from "./trade-routes.ts";
 import { q } from "@tome/db";
+import { accountSnapshot } from "./account.ts";
 
 /** Where a trade request made from chat is announced (the server sets its notifier; tests may leave it unset). */
 let toolNotify: ((userId: string, event: Record<string, unknown>) => void) | undefined;
@@ -59,7 +60,7 @@ const TradeInput = z.object({
   network: z.string().optional().describe("Solana: mainnet (real money, small capped swaps through Jupiter) or devnet (the test pool); EVM: sepolia or base-sepolia. Hyperliquid prediction markets: mainnet only for a market find_outcomes found on mainnet, else leave out (testnet). Leave out for Hyperliquid perps"),
   pay: z.enum(["SOL", "USDC"]).optional().describe("Solana mainnet buys only: spend SOL (default) or USDC"),
   side: z.enum(["long", "short"]).describe("perps only; spot buys and prediction market buys use long"),
-  sizeUsd: z.number().positive().describe("margin in USD; the position is this times leverage"),
+  sizeUsd: z.number().positive().describe("dollars the user puts in: margin for a perp (the position is this times leverage), the spend for a buy. In practice this plus the fee is paid from the practice USDC cash and must fit it"),
   leverage: z.number().positive().max(1000).optional().describe("Hyperliquid only, default 1"),
   stopPct: z.number().positive().max(100).optional().describe("loss on the position (margin) that closes it; pre-approved with the trade"),
   targetPct: z.number().positive().optional().describe("gain on the position that closes it; pre-approved with the trade"),
@@ -79,10 +80,16 @@ const CloseInput = z.object({
   mode: z.enum(["practice", "live"]).optional().describe("only when the user holds the market in both modes"),
 });
 
+const ChoiceInput = z.object({
+  question: z.string().min(3).max(200).describe("one short question, e.g. 'How much SOL do you want to buy?'"),
+  options: z.array(z.string().min(1).max(60)).min(2).max(5).describe("2 to 5 short answers the user can tap, each a complete reply in their words, e.g. '$100', '$500', '5% of my cash ($500)'"),
+  allowCustom: z.boolean().optional().describe("true when the user may type an answer that is not in the list"),
+});
+
 // the whole new draft, not a patch: the saved revision is exactly what the user then reads
 const ReviseInput = z.object({
   strategyId: z.string().uuid().describe("the id of the existing strategy to change"),
-  draft: z.unknown().describe("the complete new strategy, same shape as draft_strategy takes"),
+  draft: z.record(z.unknown()).describe("the complete new strategy: exactly the object draft_strategy takes (name, thesis, signals, triggers, actions, limits)"),
   note: z.string().min(1).max(200).describe("what changed, in a few plain words, e.g. 'Stop moved to 5%'"),
 });
 
@@ -96,18 +103,29 @@ import { dataToolDefs, runDataTool } from "./widget-data.ts";
 import { tradeToolDefs, runTradeTool } from "./widget-trade.ts";
 
 /** Every server tool: the ones defined here plus the widget files' own. */
-export const allToolDefs = (): Anthropic.Beta.BetaTool[] => [...TOOL_DEFS, ...dataToolDefs, ...tradeToolDefs];
+export const allToolDefs = (): Anthropic.Beta.BetaTool[] => [...TOOL_DEFS, ...dataToolDefs, ...tradeToolDefs].map((t) => (DESCRIBE[t.name] ? { ...t, description: DESCRIBE[t.name]! } : t));
+
+/**
+ * Descriptions that resolve an overlap between tools of different files, kept in one place so the model
+ * reads one consistent list. Fixed strings: the tool list is part of the cached prompt prefix.
+ */
+const DESCRIBE: Record<string, string> = {
+  quick_trade: "Show a blank Hyperliquid perp trade ticket the user fills in and reviews themselves. Use ONLY when the user wants to set up a trade by hand or asks for a ticket; to trade from chat use propose_trade. Pass only the fields they stated. It places nothing and asks nothing.",
+  my_portfolio: "Show how the user's trading in tome is doing as a card: profit and loss over time, open positions at the live price, what they are made of, and recent activity, for practice or live (never mixed). Use when the user asks for their portfolio, performance, profit and loss or trade history. For how much cash they have, waiting trades or keys use my_account.",
+  fear_greed: "Show the crypto Fear and Greed index (0 to 100, alternative.me, daily) as a card with its history. Use when the user asks about market mood or sentiment. Use read_signal fear_greed only when checking it as a strategy signal.",
+  news: "Show the latest headlines from tome's news feeds as a card, optionally only those matching some words. Use when the user asks what is happening or for news on a topic; it gives headlines and links only, never the articles. For a market briefing with numbers use research.",
+};
 
 export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   {
     name: "market_quote",
-    description: "Live Hyperliquid perp data for markets: price, 24h change, hourly funding, open interest, 24h volume, max leverage. Use before quoting any number.",
+    description: "Live Hyperliquid perp numbers for one or more markets (crypto and xyz: stock perps): price, 24h change, hourly funding, open interest, 24h volume, max leverage, as a table card. Use for prices and comparisons; for a fuller picture of one market use research.",
     input_schema: schema(QuoteInput),
     eager_input_streaming: true,
   },
   {
     name: "read_signal",
-    description: "Read the current value of one signal exactly as the engine would (price, funding, open_interest, indicator rsi/sma, fear_greed, polymarket). Says plainly when a signal kind is not wired yet.",
+    description: "Read one strategy signal exactly as the engine would (indicator rsi/sma, polymarket odds, price, funding, open_interest, fear_greed). Use it to check a signal before drafting a strategy on it, or for an indicator value. For plain prices use market_quote; for the mood index card use fear_greed. Says plainly when a signal kind is not wired yet.",
     input_schema: schema(SignalInput),
     eager_input_streaming: true,
   },
@@ -137,22 +155,32 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: "research",
-    description: "A short briefing on one market: live price, funding and open interest, upcoming FOMC or CPI and how this market moved around past ones, what tome users think (ideas), and the user's own open position and rules for it. Use when the user asks what is going on with a ticker.",
+    description: "A briefing card on one Hyperliquid market: live price, funding and open interest, upcoming FOMC or CPI and how this market moved around past ones, what tome users think, and the user's own position and rules for it. Use when the user asks what is going on with one ticker. For headlines use news; for bare prices use market_quote. Limited per hour.",
     input_schema: schema(z.object({ coin: z.string().min(1).max(20).describe("Hyperliquid market, e.g. ETH, SOL, xyz:NVDA") })),
     eager_input_streaming: true,
   },
   {
     name: "my_trading",
-    description: "The user's own trading on the accounts they linked in tome (Hyperliquid): profile (win rate, payoff, hold times of winners vs losers, average leverage, best and worst markets), recent round trips, and recent coach flags where they broke their own rules. Use when the user asks about their trading, habits, risk or rules. Empty when they linked no account.",
+    description: "A profile card of the user's own trading on the accounts they linked in tome (Hyperliquid): profile (win rate, payoff, hold times of winners vs losers, average leverage, best and worst markets), recent round trips, and recent coach flags where they broke their own rules. Use when the user asks about their trading, habits, risk or rules. Empty when they linked no account.",
     input_schema: schema(z.object({ days: z.number().int().min(1).max(365).optional().describe("look back this many days, default 30") })),
     eager_input_streaming: true,
   },
   {
     name: "propose_trade",
     description:
-      "Ask the user to approve one trade now (not a strategy with triggers). Nothing is placed by this call: the user sees a card with the order, the price, the stop and target and your plan, and presses Approve or Reject. On approve tome places it at once with no further thinking. The request expires if unanswered. Call it once, after you have decided; your turn ends when it returns.",
+      "Ask the user to approve one trade now, on any venue (not a strategy with triggers). This is the way to trade from chat; quick_trade only shows a blank ticket. Nothing is placed by this call: the user sees a card with the order, the price, the stop and target and your plan, and presses Approve or Reject. On approve tome places it at once with no further thinking. The request expires if unanswered. Call it once, after you have decided; your turn ends when it returns.",
     input_schema: schema(TradeInput),
     eager_input_streaming: true,
+  },
+  {
+    name: "my_account",
+    description: "The user's account right now: practice USDC (cash, in positions, equity), open positions with size and P&L, trades waiting for their answer, trading keys switched on and whether live trading is possible. Shows an account card. Use when they ask about their balance, cash, positions or what is waiting, or before sizing when the account block may be out of date.",
+    input_schema: schema(z.object({})),
+  },
+  {
+    name: "ask_choice",
+    description: "Ask the user one short question with 2 to 5 answers they tap (chips), when something you need is missing or ambiguous: a trade size, which of several tickers, practice or live. Each option is the exact reply the user sends when tapping it. Your turn ends when it returns; their tap is their next message. Do not also ask the question in text.",
+    input_schema: schema(ChoiceInput),
   },
   {
     name: "find_outcomes",
@@ -177,7 +205,8 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
     name: "revise_strategy",
     description:
       "Change a strategy that already exists: the user names it, or the chat was opened from its page (its id and current draft are then given to you). Send the complete new draft, not only the changed part; it is validated like draft_strategy and saved as a new revision of the same strategy. As there, an action may carry `when` (the ids of the triggers it waits on) to branch; without it the action waits on all triggers. A running strategy cannot be changed: ask the user to stop it first. Use draft_strategy for a new strategy.",
-    input_schema: schema(z.object({ strategyId: ReviseInput.shape.strategyId, draft: StrategyDraft, note: ReviseInput.shape.note })),
+    // the draft's schema is draft_strategy's, sent once in the tool list; the draft is validated the same way on save
+    input_schema: schema(ReviseInput),
     eager_input_streaming: true,
   },
 ];
@@ -230,13 +259,19 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
     }
     case "research": {
       const coin = String((input as any)?.coin ?? "");
-      return { result: await researchTicker(ctx.userId, coin) };
+      const r = await researchTicker(ctx.userId, coin);
+      if (!r.ok) return { result: r, isError: true };
+      return { result: r, card: { kind: "research", data: r } };
     }
     case "my_trading": {
       const days = typeof (input as any)?.days === "number" ? (input as any).days : 30;
       const [t, flags] = await Promise.all([myTrading(ctx.userId, { days, recent: 10 }), flagsFor(ctx.userId, { limit: 15 })]);
-      if (t.addresses === 0) return { result: { linked: 0, note: "No trading account linked yet. The user can link a Hyperliquid address on the Coach page or let the extension watch them trade." } };
-      return { result: { days, ...t, flags: flags.map((f: any) => ({ kind: f.kind, severity: f.severity, coin: f.coin, line: f.line, at: f.at })) } };
+      if (t.addresses === 0) {
+        const result = { linked: 0, note: "No trading account linked yet. The user can link a Hyperliquid address on the Coach page or let the extension watch them trade." };
+        return { result, card: { kind: "trading", data: result } };
+      }
+      const result = { days, ...t, flags: flags.map((f: any) => ({ kind: f.kind, severity: f.severity, coin: f.coin, line: f.line, at: f.at })) };
+      return { result, card: { kind: "trading", data: result } };
     }
     case "propose_trade": {
       const p = TradeInput.safeParse(input);
@@ -254,13 +289,31 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       const limits: Limits = { budgetUsd: t.sizeUsd, maxPerTradeUsd: t.sizeUsd, maxLeverage: lev, maxRuns: 1 };
       try {
         const req = await requestTrade({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, mode: t.mode, action, limits, plan: t.plan, meta: { name: "tome" } }, { notify: toolNotify });
+        // practice: what the cash will be once this fills (cash now, less the amount, less the quoted fee)
+        const cashAfterUsd = t.mode === "practice" ? await practiceCashAfter(ctx.userId, req) : null;
         return {
-          result: { requested: true, requestId: req.id, status: "pending", expiresAt: req.expiresAt, quotedPrice: req.quote?.px, note: "The user now sees a card with Approve and Reject. NOTHING HAS TRADED. Do not say it was placed, filled or opened. Your turn is over." },
-          card: { kind: "trade", data: { id: req.id, request: req } },
+          result: { requested: true, requestId: req.id, status: "pending", expiresAt: req.expiresAt, quotedPrice: req.quote?.px, cashAfterUsd, note: "The user now sees a card with Approve and Reject. NOTHING HAS TRADED. Do not say it was placed, filled or opened. Your turn is over." },
+          card: { kind: "trade", data: { id: req.id, request: req, cashAfterUsd } },
         };
       } catch (e) {
+        if (e instanceof PracticeCashError) {
+          // the model resizes from these two numbers, or asks the user with ask_choice
+          return { result: { error: e.message, cashUsd: e.haveUsd, neededUsd: e.needUsd, note: "No request was made and nothing traded. The size plus the fee is more than the user's practice USDC. Offer a size that fits the cash (ask_choice with a few sizes), or tell them in one sentence." }, isError: true };
+        }
         return { result: { error: (e as Error).message, limit: e instanceof LimitError ? e.scope : undefined, note: "No request was made and nothing traded. Tell the user why in one sentence." }, isError: true };
       }
+    }
+    case "my_account": {
+      const s = await accountSnapshot(ctx.userId);
+      return { result: s, card: { kind: "account", data: s } };
+    }
+    case "ask_choice": {
+      const p = ChoiceInput.safeParse(input);
+      if (!p.success) return { result: { error: "invalid choices", issues: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, isError: true };
+      const options = [...new Set(p.data.options.map((o) => o.trim()).filter(Boolean))];
+      if (options.length < 2) return { result: { error: "give at least two different options" }, isError: true };
+      const data = { question: p.data.question.trim(), options, allowCustom: p.data.allowCustom ?? false };
+      return { result: { asked: true, ...data, note: "The user sees the question with tappable answers. Your turn is over; their answer comes as their next message." }, card: { kind: "choices", data } };
     }
     case "find_outcomes": {
       const p = FindOutcomesInput.safeParse(input);
@@ -293,7 +346,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       if (held[0].mode === "live" && held.length > 1) {
         // several live positions in the same market and side close with one request, one signature
         const req = await requestClose({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, positionIds: held.map((h) => h.id), reason: "closed by you", plan: "You asked to close this position.", actionId: `close-${held[0].id}` }, { notify: toolNotify }).catch((e) => { out.push((e as Error).message); return null; });
-        if (req) return { result: { requested: true, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card: { kind: "trade", data: { id: req.id, request: req } } };
+        if (req) return { result: { requested: true, requestId: req.id, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card: { kind: "trade", data: { id: req.id, request: req } } };
         return { result: { error: out[0] ?? "the close could not be asked" }, isError: true };
       }
       for (const h of held) {
@@ -304,7 +357,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
         } catch (e) { out.push((e as Error).message); }
       }
       return card
-        ? { result: { requested: true, notes: out, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card }
+        ? { result: { requested: true, requestId: card.data.id, notes: out, note: "The user now sees a close card with Approve and Reject. NOTHING HAS CLOSED YET." }, card }
         : { result: { closed: out } };
     }
     case "draft_strategy": {
@@ -345,6 +398,14 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
  * realized 30-day volatility relative to the first candidate (a beta proxy until the event-study table
  * exists, M3); risk is one daily volatility move; carry is funding over the horizon.
  */
+/** The practice cash once this open fills: cash now, less the amount it spends, less the quoted fee (none quoted counts as zero). */
+export async function practiceCashAfter(userId: string, req: { order?: any; quote?: any }): Promise<number | null> {
+  const spend = Number(req.order?.size_usd);
+  if (!Number.isFinite(spend)) return null;
+  const fee = Number(req.quote?.est_fee_usd ?? 0);
+  return usd6((await cashOf(userId)) - spend - (Number.isFinite(fee) ? fee : 0));
+}
+
 async function rankExpressions(x: z.infer<typeof ExpressInput>) {
   const all = await market.perps();
   const vols: Record<string, number> = {};

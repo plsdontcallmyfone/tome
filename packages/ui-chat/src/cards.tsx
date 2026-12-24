@@ -4,6 +4,8 @@ import { api, compactUsd, pct, price, usd, webLink } from "./api";
 import { FearGreed, News, Outcomes, PortfolioCard, Posts, Quotes, Traders } from "./market-cards";
 import { Detail, Workflow } from "./workflow";
 import { Ticket, Watch } from "./widgets";
+import { useChatActions } from "./chat-actions";
+import { refreshBalance } from "./cash";
 
 export type Card = { kind: string; data: any };
 
@@ -17,7 +19,9 @@ export function CardView({ card }: { card: Card }) {
     case "outcomes": return <Outcomes data={card.data} />;
     case "idea": return <IdeaSaved data={card.data} />;
     case "rules": return <RulesProposal data={card.data} />;
-    case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} />;
+    case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} cashAfterUsd={card.data.cashAfterUsd} />;
+    case "account": return <AccountCard data={card.data} />;
+    case "choices": return <Choices data={card.data} />;
     case "ticket": return <Ticket data={card.data ?? {}} />;
     case "watch": return <Watch data={card.data} />;
     case "fear_greed": return <FearGreed data={card.data} />;
@@ -25,8 +29,211 @@ export function CardView({ card }: { card: Card }) {
     case "posts": return <Posts data={card.data} />;
     case "portfolio": return <PortfolioCard data={card.data} />;
     case "traders": return <Traders data={card.data} />;
+    case "research": return <Briefing data={card.data} />;
+    case "trading": return <TradingProfile data={card.data} />;
+    case "error": return <ErrorCard message={card.data?.message} />;
     default: return null;
   }
+}
+
+/** A failed turn: one plain sentence, and Retry when the host can send the message again. */
+export function ErrorCard({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  return (
+    <div className="card card-b row error-card" role="alert">
+      <span className="dot-bad" aria-hidden />
+      <span className="grow">{message || "Something went wrong. Try again."}</span>
+      {onRetry ? <button type="button" className="btn small" onClick={onRetry}>Retry</button> : null}
+    </div>
+  );
+}
+
+const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** my_account: practice USDC, open positions, waiting trades and keys, every figure from the tool's result. */
+function AccountCard({ data }: { data: any }) {
+  const p = data?.practice ?? {};
+  const positions: any[] = data?.positions ?? [];
+  const waiting: any[] = data?.waiting ?? [];
+  const keys: any[] = data?.keys ?? [];
+  const posName = (x: any) => (String(x.market).startsWith("outcome:") ? String(x.market) : x.venue === "solana" || x.venue === "evm" ? shortAddr(String(x.market)) : String(x.market));
+  return (
+    <div className="card account-card">
+      <div className="card-h"><span className="card-t grow">{data?.name ? `${data.name}'s account` : "Your account"}</span><span className="faint small">Practice USDC</span></div>
+      <div className="tiles three account-tiles">
+        <div><span>Cash</span><b className="num">{fin(p.cashUsd) ? usd(p.cashUsd) : "n/a"}</b></div>
+        <div><span>In positions</span><b className="num">{fin(p.inPositionsUsd) ? usd(p.inPositionsUsd) : "n/a"}</b></div>
+        <div><span>Equity</span><b className="num">{fin(p.equityUsd) ? usd(p.equityUsd) : "n/a"}</b></div>
+      </div>
+      {fin(p.unpriced) && p.unpriced > 0 ? <div className="card-b faint small">{p.unpriced === 1 ? "1 position has" : `${p.unpriced} positions have`} no price right now, so equity is not shown.</div> : null}
+      <div className="card-b brief-sec">
+        <div className="brief-k">Open positions</div>
+        {positions.length === 0 ? <div className="faint small">None.</div> : positions.slice(0, 8).map((x) => (
+          <div key={x.id} className="row small account-row">
+            <span className="grow" style={{ minWidth: 0 }}>{posName(x)} {x.side}<span className="faint"> {x.mode}{fin(x.sizeUsd) ? `, ${usd(x.sizeUsd)}` : ""}</span></span>
+            {fin(x.pnlUsd) ? <span className={`num ${x.pnlUsd >= 0 ? "pos" : "neg"}`}>{x.pnlUsd >= 0 ? "+" : ""}{usd(x.pnlUsd)}</span> : <span className="faint">no price</span>}
+          </div>
+        ))}
+        {positions.length > 8 ? <div className="faint small">and {positions.length - 8} more on the portfolio page.</div> : null}
+      </div>
+      {waiting.length > 0 ? (
+        <div className="card-b brief-sec">
+          <div className="brief-k">Waiting for you</div>
+          {waiting.map((w) => <div key={w.id} className="row small"><span className="grow">{w.summary}</span><span className={`chip ${w.awaitingSignature ? "warn" : ""}`}>{w.awaitingSignature ? "Needs a signature" : w.mode === "live" ? "Live" : "Practice"}</span></div>)}
+        </div>
+      ) : null}
+      <div className="card-b brief-sec">
+        <div className="brief-k">Live trading</div>
+        <div className="small">{data?.live?.possible ? `Keys switched on: ${keys.map((k) => `${k.label} (${k.network})`).join(", ")}.` : <span className="faint">No trading key is switched on, so only practice works.</span>}</div>
+      </div>
+      <div className="actions-row"><a className="btn small" {...webLink("/portfolio")}>Portfolio</a>{!data?.live?.possible ? <a className="btn small" {...webLink("/keys")}>Keys</a> : null}</div>
+    </div>
+  );
+}
+
+/**
+ * ask_choice: a question with answers to tap. A tap sends the answer as the user's next message. The chips
+ * turn off once one was used or anything was said after this card; the answer sent is marked.
+ */
+function Choices({ data }: { data: any }) {
+  const chat = useChatActions();
+  const options: string[] = Array.isArray(data?.options) ? data.options.map(String) : [];
+  const [picked, setPicked] = useState<string | null>(null);
+  const answered = picked ?? chat?.nextUser ?? null;
+  const off = !chat || !chat.latest || chat.busy || picked !== null;
+  return (
+    <div className="card choices" role="group" aria-label={String(data?.question ?? "Choose an answer")}>
+      <div className="card-b choices-b">
+        <div className="choices-q">{String(data?.question ?? "")}</div>
+        <div className="choices-row">
+          {options.map((o) => (
+            <button key={o} type="button" className={`btn small choice${answered === o ? " picked" : ""}`} disabled={off} aria-pressed={answered === o}
+              onClick={() => { if (off) return; setPicked(o); chat!.send(o); }}>{o}</button>
+          ))}
+          {data?.allowCustom ? <button type="button" className="btn small choice ghost" disabled={off} onClick={() => chat?.focusComposer()}>Something else</button> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+const hoursText = (h: number) => (h < 1 ? "within the hour" : h < 48 ? `in ${Math.round(h)} h` : `in ${Math.round(h / 24)} days`);
+const EVENT: Record<string, string> = { macro_print: "CPI-type prints", central_bank: "central bank decisions" };
+
+/** research: the briefing on one market, every figure from the tool's own result. */
+function Briefing({ data }: { data: any }) {
+  const m = data?.market ?? {};
+  const pos = data?.yours?.position;
+  const events: any[] = data?.events ?? [];
+  const moves: any[] = data?.eventMoves ?? [];
+  const ideas: any[] = data?.ideas ?? [];
+  const flags: any[] = data?.yours?.flags ?? [];
+  return (
+    <div className="card">
+      <div className="card-h">
+        <span className="card-t grow">{data.coin}</span>
+        <span className="faint small">Hyperliquid, {data.cached ? "recent" : "live"}</span>
+      </div>
+      <div className="tiles brief-tiles">
+        <div><span>Price</span><b className="num">{fin(m.price) ? price(m.price) : "n/a"}</b></div>
+        <div><span>24h</span><b className={`num ${fin(m.change24hPct) ? (m.change24hPct >= 0 ? "pos" : "neg") : ""}`}>{fin(m.change24hPct) ? pct(m.change24hPct) : "n/a"}</b></div>
+        <div title="Positive means longs pay shorts"><span>Funding / h</span><b className="num">{fin(m.fundingPctPerHour) ? `${m.fundingPctPerHour.toFixed(5)}%` : "n/a"}</b></div>
+        <div><span>Open interest</span><b className="num">{fin(m.openInterestUsd) ? compactUsd(m.openInterestUsd) : "n/a"}</b></div>
+      </div>
+      {data.summary ? <div className="card-b">{data.summary}</div> : null}
+      {events.length > 0 || moves.length > 0 ? (
+        <div className="card-b brief-sec">
+          <div className="brief-k">Coming up</div>
+          {events.length === 0 ? <div className="faint small">No FOMC or CPI in the next two weeks.</div> : events.map((e) => (
+            <div key={`${e.name}${e.at}`} className="row small"><span className="grow">{e.name}</span><span className="faint">{fin(e.inHours) ? hoursText(e.inHours) : ""}</span></div>
+          ))}
+          {moves.map((x) => (
+            <div key={`${x.catalystType}${x.horizonHours}`} className="faint small">
+              After {EVENT[x.catalystType] ?? x.catalystType}, {data.coin} moved {x.eventMovePct}% on average over {x.horizonHours} h, against {x.ordinaryMovePct}% on other days ({x.pastEvents} past events).
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {ideas.length > 0 ? (
+        <div className="brief-sec">
+          <div className="brief-k card-b" style={{ paddingBottom: 0 }}>Ideas from tome users</div>
+          {ideas.map((r) => (
+            <a key={r.id} className="strip-row" {...webLink(`/ideas/${r.id}`)}>
+              <span className="grow" style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 550 }}>{r.title ?? "Untitled"}</span><span className="faint small">{r.author}, {r.direction}</span></span>
+              <strong className="num">{fin(r.score) ? Math.round(r.score) : ""}</strong>
+            </a>
+          ))}
+        </div>
+      ) : null}
+      <div className="card-b brief-sec">
+        <div className="brief-k">You</div>
+        {pos ? (
+          <div className="small">
+            {pos.side === "long" ? "Long" : "Short"} {pos.size} {data.coin}{fin(pos.entryPx) ? ` from ${price(pos.entryPx)}` : ""}
+            {fin(pos.unrealizedPnlUsd) ? <>, <span className={pos.unrealizedPnlUsd >= 0 ? "pos" : "neg"}>{usd(pos.unrealizedPnlUsd)}</span> unrealised</> : null}
+            <span className="faint"> on your linked {pos.network} account</span>
+          </div>
+        ) : <div className="faint small">{data?.yours?.linked ? "No open position here on your linked accounts." : "No linked trading account, so tome cannot see your position."}</div>}
+        {flags.length > 0 ? <div className="faint small">{flags.length === 1 ? "1 recent coach note" : `${flags.length} recent coach notes`} on {data.coin}: {flags[0].line}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+/** my_trading: the user's own record on their linked accounts, only the fields the tool returned. */
+function TradingProfile({ data }: { data: any }) {
+  if (!data || data.linked === 0) {
+    return (
+      <div className="card card-b row">
+        <span className="grow"><span style={{ fontWeight: 550, display: "block" }}>No trading account linked</span><span className="faint small">Link a Hyperliquid address on the Coach page and tome reads your trades from it.</span></span>
+        <a className="btn small" {...webLink("/coach")}>Coach</a>
+      </div>
+    );
+  }
+  const p = data.profile ?? {};
+  const recent: any[] = data.recent ?? [];
+  const flags: any[] = data.flags ?? [];
+  const coins = Object.entries((p.byCoin ?? {}) as Record<string, { trips: number; netPnlUsd: number }>).sort((a, b) => b[1].netPnlUsd - a[1].netPnlUsd);
+  const hold = (h: unknown) => (fin(h) ? (h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`) : "n/a");
+  return (
+    <div className="card">
+      <div className="card-h"><span className="card-t grow">Your trading</span><span className="faint small">last {data.days} days, {p.trips ?? 0} round trips</span></div>
+      {!p.trips ? <div className="card-b faint small">No closed round trips in this window on your linked accounts.</div> : (
+        <>
+          <div className="tiles brief-tiles">
+            <div><span>Net</span><b className={`num ${fin(p.netPnlUsd) ? (p.netPnlUsd >= 0 ? "pos" : "neg") : ""}`}>{fin(p.netPnlUsd) ? usd(p.netPnlUsd) : "n/a"}</b></div>
+            <div><span>Win rate</span><b className="num">{fin(p.winRate) ? `${Math.round(p.winRate * 100)}%` : "n/a"}</b><small>{p.wins} of {p.trips}</small></div>
+            <div title="Average win divided by average loss"><span>Payoff</span><b className="num">{fin(p.payoff) ? p.payoff.toFixed(2) : "n/a"}</b></div>
+            <div><span>Fees</span><b className="num">{fin(p.feesUsd) ? usd(p.feesUsd) : "n/a"}</b></div>
+          </div>
+          <div className="card-b brief-sec">
+            <div className="row small"><span className="grow">Winners held</span><span className="num">{hold(p.avgHoldWinnersH)}</span></div>
+            <div className="row small"><span className="grow">Losers held</span><span className="num">{hold(p.avgHoldLosersH)}</span></div>
+            {fin(p.averagedDownShare) ? <div className="row small"><span className="grow">Added to a loser</span><span className="num">{Math.round(p.averagedDownShare * 100)}% of trips</span></div> : null}
+          </div>
+          {coins.length > 0 ? (
+            <div style={{ overflowX: "auto" }}>
+              <table className="tbl">
+                <thead><tr><th>Market</th><th className="r">Trips</th><th className="r">Net</th></tr></thead>
+                <tbody>{coins.slice(0, 6).map(([c, v]) => (
+                  <tr key={c}><td>{c}</td><td className="r">{v.trips}</td><td className={`r ${v.netPnlUsd >= 0 ? "pos" : "neg"}`}>{usd(v.netPnlUsd)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          ) : null}
+        </>
+      )}
+      {recent.length > 0 && !p.trips ? (
+        <div className="card-b faint small">{recent.length === 1 ? "1 trade" : `${recent.length} trades`} still open or partly closed.</div>
+      ) : null}
+      {flags.length > 0 ? (
+        <div className="card-b brief-sec">
+          <div className="brief-k">Coach notes</div>
+          {flags.slice(0, 3).map((f, i) => (
+            <div key={i} className="row small"><span className={`chip ${f.severity === "high" ? "bad" : f.severity === "warn" ? "warn" : ""}`}>{f.coin ?? "all"}</span><span className="grow">{f.line}</span></div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function Expressions({ data }: { data: any }) {
@@ -319,7 +526,7 @@ const keyShort = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}..${a.slice(-2
  * device ("Signing"), the card posts it back ("Sending"), then shows the fill. With no signer, or one that
  * is not ready, the card says why and never calls approve for a live request.
  */
-export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null }) {
+export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null }) {
   const ctxSigner = useContext(SignerContext);
   const signer = signerProp === undefined ? ctxSigner : signerProp;
   const [t, setT] = useState<any>(initial ?? null);
@@ -341,6 +548,8 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { i
     return () => { clearInterval(p); clearInterval(c); };
   }, [id, open]);
   useEffect(() => { if (status && !open) onSettled?.(status); }, [status, open]);
+  // a fill or a close moves the practice cash: the headers read it again
+  useEffect(() => { if (status === "executed") refreshBalance(); }, [status]);
   if (!t) return err ? <div className="card card-b err">{err}</div> : null;
 
   const o = t.order ?? {}, qt = t.quote ?? {}, ex = t.exits ?? {}, res = t.result ?? {};
@@ -424,6 +633,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { i
         {qt.est_slippage_bps != null && <><dt>Estimated slippage</dt><dd>{bps(Number(qt.est_slippage_bps))}</dd></>}
         {o.max_slippage_bps != null && qt.est_slippage_bps == null && <><dt>Slippage limit</dt><dd>{bps(Number(o.max_slippage_bps))}</dd></>}
         {qt.est_fee_usd != null && <><dt>Estimated fee</dt><dd>{usd(Number(qt.est_fee_usd), 4)}{qt.fee_note ? <span className="faint"> ({qt.fee_note})</span> : null}</dd></>}
+        {!isClose && !live && fin(cashAfterUsd) && (status === "pending" || status === "approved") && <><dt>Cash after</dt><dd>{usd(cashAfterUsd)}<span className="faint"> practice USDC</span></dd></>}
         {qt.route && <><dt>Route</dt><dd>{typeof qt.route === "string" ? qt.route : String(qt.route?.label ?? qt.route?.name ?? "")}</dd></>}
       </dl>
       {checks.length > 0 && (
@@ -480,6 +690,55 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp }: { i
         )}
         {err && <span className="err">{err}</span>}
       </div>
+      {status === "executed" && !isClose && res.positionId ? <FollowUps positionId={String(res.positionId)} name={name} side={sol ? null : (o.side ?? null)} /> : null}
+    </div>
+  );
+}
+
+/**
+ * After a fill: Set stop, Take profit and Close half send a short message as the user (tome then proposes
+ * it); Close closes the position directly (practice at once; live becomes a close request shown here).
+ * Only while the position is still open; the message chips only inside a chat.
+ */
+function FollowUps({ positionId, name, side }: { positionId: string; name: string; side: string | null }) {
+  const chat = useChatActions();
+  const [pos, setPos] = useState<{ open: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [closeReq, setCloseReq] = useState<any>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => api(`/api/positions/${positionId}`).then((p) => { if (live) setPos(p); }).catch(() => { if (live) setPos(null); });
+    load();
+    window.addEventListener("tome:balance", load);
+    return () => { live = false; window.removeEventListener("tome:balance", load); };
+  }, [positionId]);
+  const what = side ? `my ${name} ${side}` : `my ${name}`;
+  const close = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const r: any = await api(`/api/positions/${positionId}/close`, { body: {} });
+      if (r?.trade) setCloseReq(r.trade);
+      else { setDone(typeof r?.closed === "string" ? r.closed : "Closed."); setPos({ open: false }); refreshBalance(); }
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  if (closeReq) return <div className="followups-req"><TradeRequest id={String(closeReq.id)} initial={closeReq} /></div>;
+  if (done) return <div className="followups faint small" role="status">{done}</div>;
+  if (!pos?.open) return null;
+  const say = (text: string) => chat?.send(text);
+  const off = busy || Boolean(chat?.busy);
+  return (
+    <div className="followups" role="group" aria-label="Next steps for this position">
+      {chat ? (
+        <>
+          <button type="button" className="btn small" disabled={off} onClick={() => say(`Set a stop on ${what}`)}>Set stop</button>
+          <button type="button" className="btn small" disabled={off} onClick={() => say(`Set a take profit on ${what}`)}>Take profit</button>
+          <button type="button" className="btn small" disabled={off} onClick={() => say(`Close half of ${what}`)}>Close half</button>
+        </>
+      ) : null}
+      <button type="button" className="btn small" disabled={busy} onClick={close}>{busy ? "Closing" : "Close"}</button>
+      {err ? <span className="err small">{err}</span> : null}
     </div>
   );
 }

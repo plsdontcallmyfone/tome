@@ -6,7 +6,7 @@ import { one } from "@tome/db";
 import { requestTrade } from "@tome/executor";
 import type { Action } from "@tome/core";
 
-if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 const [username, venue, market, network, usdArg, pay] = process.argv.slice(2);
 if (!username || !venue || !market) throw new Error("usage: venue-seed.ts <username> <venue> <market> [network] [usd]");
 const usd = Number(usdArg ?? 20);

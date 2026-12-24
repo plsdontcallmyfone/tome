@@ -15,10 +15,13 @@ import { allToolDefs, runTool, type Card } from "./tools.ts";
 import { CLIENT_TOOL_DEFS, CLIENT_TOOL_NAMES } from "./client-tools.ts";
 import { recordUsage, usageToday } from "./ops.ts";
 import { wiredSignalsText } from "@tome/signals";
+import { stepLabel, STILL_WORKING } from "./step-labels.ts";
+import { accountSummary } from "./account.ts";
 
 export type Emit = (event: "text" | "card" | "status" | "done" | "error" | "tool_request", data: unknown) => void;
 /** strategyId: the chat was opened from that strategy's page, so the model is given its current draft to revise. */
-export interface TurnOpts { client: boolean; signal?: AbortSignal; strategyId?: string }
+/** retry: the user pressed Retry after a failed turn; their message is not stored a second time. */
+export interface TurnOpts { client: boolean; signal?: AbortSignal; strategyId?: string; retry?: boolean }
 
 /** One context line for a chat opened from a strategy's page; null when the strategy is not this user's. */
 export async function strategyContext(userId: string, strategyId: string): Promise<string | null> {
@@ -81,7 +84,10 @@ function orderResults(p: Pending, client: Map<string, ToolResult>): ToolResult[]
 export async function chatTurn(userId: string, chatId: string, text: string, emit: Emit, opts: TurnOpts = { client: false }): Promise<void> {
   await closePending(chatId, "the user sent a new message before this finished");
   const content: unknown[] = [{ type: "text", text }];
-  await save(chatId, "user", content);
+  // a retry of a turn that failed before any reply was stored would otherwise repeat the message
+  const last = opts.retry ? await one<{ role: string; content: any }>("select role, content from messages where chat_id = $1 order by id desc limit 1", [chatId]) : null;
+  const same = last?.role === "user" && Array.isArray(last.content) && last.content.length === 1 && last.content[0]?.type === "text" && last.content[0].text === text;
+  if (!same) await save(chatId, "user", content);
   if (opts.client) await q("update chats set browser = true where id = $1", [chatId]);
   await runLoop(userId, chatId, emit, opts);
 }
@@ -113,6 +119,11 @@ export async function resumeTurn(userId: string, chatId: string, body: z.infer<t
   await runLoop(userId, chatId, emit, opts);
 }
 
+/** Steps a turn may take: more in the extension, where browser work takes many small steps. */
+const MAX_STEPS = { web: 8, extension: 30 };
+/** The last sentence of a turn that used every step it had, so it never ends in silence. */
+export const MAX_STEPS_NOTE = "I stopped here because this took more steps than one reply allows. Say continue and I will pick it up.";
+
 async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpts): Promise<void> {
   const client = anthropic();
   const m = manifest();
@@ -120,23 +131,30 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
   // a chat that ever ran in the extension keeps the browser tools defined, so its history stays valid
   const browser = opts.client || Boolean(chat?.browser);
   const tools = browser ? [...allToolDefs(), ...CLIENT_TOOL_DEFS] : allToolDefs();
-  // the list of signals comes from the reader registry, so the prompt cannot drift from what is wired
+  // The tools and these blocks are the cached prefix: byte for byte the same on every turn of every user.
+  // The list of signals comes from the reader registry, so the prompt cannot drift from what is wired.
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: m.prompts.chat.replace("{{signals}}", wiredSignalsText()) }];
   if (browser) system.push({ type: "text", text: m.prompts.browser });
-  // read once per turn and placed last, so the blocks before it stay cached
-  const about = opts.strategyId ? await strategyContext(userId, opts.strategyId) : null;
+  // a breakpoint on the last fixed block, so per-request blocks after it never break the cache before it
+  system[system.length - 1]!.cache_control = { type: "ephemeral" };
+  // per-request context goes after the breakpoint, read once per turn
+  const [about, account] = await Promise.all([opts.strategyId ? strategyContext(userId, opts.strategyId) : null, accountSummary(userId)]);
+  if (account) system.push({ type: "text", text: account });
   if (about) system.push({ type: "text", text: about });
-  const maxSteps = opts.client ? 30 : 8;
-  let paused = false;
+  const maxSteps = opts.client ? MAX_STEPS.extension : MAX_STEPS.web;
+  const maxTokens = m.claude.maxTokens ?? 32000;
+  // read once; each step appends what it saves, exactly as history() would read it back
+  const messages = await history(chatId);
+  let paused = false, ended = false;
   for (let step = 0; step < maxSteps; step++) {
-    if (opts.signal?.aborted) break;
+    if (opts.signal?.aborted) { ended = true; break; }
     // the daily spend cap (config limits.llm_daily_usd) is checked before every model call
     const spend = await usageToday(userId);
-    if (spend.over) { emit("error", spend.global ? "tome has reached today's usage limit for everyone. It resets at midnight UTC." : `You have reached today's usage limit ($${spend.capUsd}). It resets at midnight UTC.`); break; }
-    const messages = await history(chatId);
+    if (spend.over) { emit("error", spend.global ? "tome has reached today's usage limit for everyone. It resets at midnight UTC." : `You have reached today's usage limit ($${spend.capUsd}). It resets at midnight UTC.`); ended = true; break; }
+    if (step > 0) emit("status", STILL_WORKING);
     const stream = client.beta.messages.stream({
       model: claudeModel(m.claude.model),
-      max_tokens: 32000,
+      max_tokens: maxTokens,
       ...directOnly(),
       cache_control: { type: "ephemeral" },
       output_config: { effort: m.claude.effort },
@@ -144,33 +162,41 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
       tools,
       messages,
     } as any, { signal: opts.signal });
-    stream.on("text", (d: string) => emit("text", d));
+    let streamed = "";
+    stream.on("text", (d: string) => { streamed += d; emit("text", d); });
     let msg: Anthropic.Beta.BetaMessage;
     try {
       msg = await stream.finalMessage();
     } catch (err) {
-      if (opts.signal?.aborted) break; // the user stopped it; nothing half-done is saved
-      // only an unparseable streamed tool input is retried; everything else surfaces
-      if (!(err instanceof SyntaxError) || step >= 2) throw err;
-      emit("status", "re-asking: a tool input did not parse");
+      // only an unparseable streamed tool input is retried (the step is asked again from the same history)
+      const retry = err instanceof SyntaxError && step < 2 && !opts.signal?.aborted;
+      // otherwise what the user already read stays in the chat, so a reload shows the same thing
+      if (!retry && streamed.trim()) await save(chatId, "assistant", [{ type: "text", text: streamed }], m.version);
+      if (opts.signal?.aborted) { ended = true; break; } // the user stopped it
+      if (!retry) throw err;
+      emit("status", STILL_WORKING);
       continue;
     }
     await save(chatId, "assistant", msg.content, m.version);
+    messages.push({ role: "assistant", content: msg.content as any });
     void recordUsage(userId, claudeModel(m.claude.model), "chat", msg.usage).catch((e) => console.error(`[usage] ${(e as Error).message}`));
-    if (msg.stop_reason === "refusal") { emit("error", "The model declined this request."); break; }
+    if (msg.stop_reason === "refusal") { emit("error", "The model declined this request."); ended = true; break; }
     if (msg.stop_reason === "pause_turn") continue;
     const uses = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-    if (uses.length === 0) break;
+    if (uses.length === 0) { ended = true; break; }
     if (msg.stop_reason === "max_tokens") {
       // a cut-off tool call would leave history invalid; answer it with an error
       await save(chatId, "tool", uses.map((u) => ({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: "cut off" }), is_error: true })));
-      emit("error", "The reply was cut off; try a shorter request.");
+      emit("error", "The reply was cut off. Try asking for less at once.");
+      ended = true;
       break;
     }
     const clientUses = uses.filter((u) => CLIENT_TOOL_NAMES.has(u.name));
+    const serverUses = uses.filter((u) => !CLIENT_TOOL_NAMES.has(u.name));
+    // one live line: the label of the first tool of this step (tools of a step run together)
+    if (serverUses.length > 0) emit("status", stepLabel(serverUses[0]!.name, serverUses[0]!.input));
     const server: ToolResult[] = await Promise.all(
-      uses.filter((u) => !CLIENT_TOOL_NAMES.has(u.name)).map(async (u) => {
-        emit("status", `${u.name.replace(/_/g, " ")}...`);
+      serverUses.map(async (u) => {
         try {
           const out = await runTool(u.name, u.input, { userId, chatId });
           if (out.card) emit("card", out.card satisfies Card);
@@ -190,10 +216,19 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
     // outside the extension the browser tools cannot run; say so to the model
     const unavailable: ToolResult[] = clientUses.map((u) => ({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: "browser tools only work in the tome extension's side panel" }), is_error: true }));
     const all = new Map([...server, ...unavailable].map((r) => [r.tool_use_id, r]));
-    await save(chatId, "tool", uses.map((u) => all.get(u.id)!));
+    const results = uses.map((u) => all.get(u.id)!);
+    await save(chatId, "tool", results);
+    messages.push({ role: "user", content: results });
     // a trade request ends the turn: the card carries Approve and Reject, and the model is not called again
     // to think it over (docs/KEYS.md N5). The approve button talks to the API directly.
-    if (uses.some((u) => u.name === "propose_trade" && all.get(u.id)?.is_error === false)) break;
+    if (uses.some((u) => u.name === "propose_trade" && all.get(u.id)?.is_error === false)) { ended = true; break; }
+    // a question with choices ends the turn too: the user answers by tapping a chip (their next message)
+    if (uses.some((u) => u.name === "ask_choice" && all.get(u.id)?.is_error === false)) { ended = true; break; }
+  }
+  if (!paused && !ended) {
+    // every step was used and the last one still wanted tools: end on a sentence, saved so a reload shows it
+    emit("text", MAX_STEPS_NOTE);
+    await save(chatId, "assistant", [{ type: "text", text: MAX_STEPS_NOTE }], m.version);
   }
   emit("done", { chatId, model: m.version, pending: paused });
   // opted-in chats become scored ideas in the background (distillChat checks chats.train)

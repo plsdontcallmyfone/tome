@@ -32,7 +32,7 @@ export function describe(e: Record<string, unknown>): Notice | null {
     case "trade_expired":
       return { kind: "rejected", title: "Trade request expired", body: `${named}${detail}` };
     case "exit":
-      return { kind: "exit", title: e.reason === "stop" ? "Stop hit" : e.reason === "target" ? "Target hit" : "Position closed", body: detail };
+      return { kind: "exit", title: e.reason === "stop" ? "Stop hit" : e.reason === "target" ? "Target hit" : e.reason === "liquidation" ? "Practice position liquidated" : "Position closed", body: detail };
     case "limit":
       return { kind: "limit", title: e.scope === "account" ? "Account limit reached" : "Strategy limit reached", body: `${named}${detail}` };
     case "kill":
@@ -44,6 +44,9 @@ export function describe(e: Record<string, unknown>): Notice | null {
     }
     case "error":
       return { kind: "error", title: "Something went wrong", body: detail };
+    case "ops_alert":
+      // sent to admins only (chat-errors.ts in the API): something on tome's side needs the operator
+      return { kind: "error", title: typeof e.title === "string" && e.title ? e.title : "tome needs attention", body: detail };
     default:
       return null;
   }

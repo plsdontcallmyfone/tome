@@ -30,6 +30,7 @@ import { guardOpenOrKill } from "../guard.ts";
 import { NEEDS_DEVICE, accountWithKey, markKeyUsed, signRefusal } from "../live-account.ts";
 import { SubmitError } from "../sign.ts";
 import { exitPrices, pnlUsd, usdOf } from "../sizing.ts";
+import { chargeOpen, closePracticePosition, inTx, practiceFeeUsd } from "../practice-cash.ts";
 import type { PluginPrepared, PluginSubmit, ResolveInput, VenuePlugin } from "../venues.ts";
 
 export const OUTCOME_EXITS_NOTICE = "Stops and targets on prediction markets only fire while a device holding this key is open.";
@@ -255,23 +256,36 @@ async function executePractice(x: { userId: string; strategyId?: string; action:
   if (!(shares > 0)) return { ok: false, status: "rejected", detail: `$${usd} buys no whole share at ${num(px)}` };
   const { stop, target } = exitPrices(px, "long", 1, a.stopPct, a.targetPct);
   const accountId = await practiceAccount(x.userId);
-  const order = await one<{ id: string }>(
-    `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
-     values ($1,$2,'practice','hyperliquid',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
-    [x.strategyId ?? null, accountId, a.market, shares * px, JSON.stringify({ action: a, priceSource: `Hyperliquid ${net} outcome mid`, question: m.question }), px, shares],
-  );
-  const pos = await one<{ id: string }>(
-    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd, network)
-     values ($1,$2,'practice','hyperliquid',$3,'long',$4,$5,$6,$7,$8,$9) returning id`,
-    [x.strategyId ?? null, accountId, a.market, px, shares, stop, target, shares * px, net],
-  );
-  return { ok: true, status: "practice", detail: `practice buy ${shares} ${label(m, side)} at ${num(px)} ($${(shares * px).toFixed(2)})`, orderId: order!.id, positionId: pos!.id };
+  // the cost is what the whole shares cost at the fill price; Hyperliquid charges no fee on opening an outcome
+  const cost = shares * px;
+  const { order, pos } = await inTx(async (c) => {
+    const order = (await c.query<{ id: string }>(
+      `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
+       values ($1,$2,'practice','hyperliquid',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
+      [x.strategyId ?? null, accountId, a.market, cost, JSON.stringify({ action: a, priceSource: `Hyperliquid ${net} outcome mid`, question: m.question }), px, shares],
+    )).rows[0]!;
+    const pos = (await c.query<{ id: string }>(
+      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd, cost_usd, network)
+       values ($1,$2,'practice','hyperliquid',$3,'long',$4,$5,$6,$7,$8,$8,$9) returning id`,
+      [x.strategyId ?? null, accountId, a.market, px, shares, stop, target, cost, net],
+    )).rows[0]!;
+    await chargeOpen(c, { userId: x.userId, costUsd: cost, feeUsd: 0, positionId: pos.id, orderId: order.id });
+    return { order, pos };
+  });
+  return { ok: true, status: "practice", detail: `practice buy ${shares} ${label(m, side)} at ${num(px)} ($${cost.toFixed(2)})`, orderId: order.id, positionId: pos.id };
 }
 
-/** Close one position at a price (a fill, a practice price or a settlement). */
+/**
+ * Close one position at a price (a fill, a practice price or a settlement). A practice position pays its value
+ * back into practice USDC, less the outcome close fee (Hyperliquid charges outcome fees on closing and settling).
+ */
 async function closeAt(p: any, px: number, reason: string): Promise<string> {
   const pnl = pnlUsd("long", Number(p.entry_px), px, Number(p.size));
-  await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1 and closed_at is null", [p.id, px, pnl]);
+  if (p.mode === "practice") {
+    await closePracticePosition(p, px, pnl, { kind: reason === "settled" ? "settle" : "close", feeUsd: await practiceFeeUsd("hl_outcome_close", px * Number(p.size)) });
+  } else {
+    await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1 and closed_at is null", [p.id, px, pnl]);
+  }
   return `closed ${p.market} (${reason}) at ${num(px)}, ${money(pnl)}`;
 }
 

@@ -81,7 +81,7 @@ async function simulate(b64: string, o: { sigVerify: boolean; replaceRecentBlock
 }
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   // real money is off by default (migration 0031): on in tome_test for this file only, off again after
   await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
 });
@@ -206,8 +206,13 @@ test("practice: fills at the Jupiter quote with no network writes, marks from Pr
   expect(m / Number(pos.entry_px)).toBeLessThan(1.1);
   const note = await closePosition(pos, "test close");
   expect(note).toMatch(/^closed XsDo\.\.\.HzoB \(test close\) at \$[\d.]+, [+-]\$\d+\.\d\d$/);
-  const closed = await one<any>("select closed_at, exit_px from positions where id = $1", [pos.id]);
+  const closed = await one<any>("select closed_at, exit_px, pnl_usd from positions where id = $1", [pos.id]);
   expect(closed.closed_at).not.toBeNull();
+  // practice USDC: the spend went out on the open and cost + P&L came back on the close (no platform fee unless an account collects it)
+  const l = await q<any>("select kind, amount_usd::float8 as amt from practice_ledger where user_id = $1 and position_id = $2 order by id", [userId, pos.id]);
+  expect(l.map((x) => x.kind)).toEqual(["open", "close"]);
+  expect(l[0].amt).toBe(-Number(pos.cost_usd));
+  expect(l[1].amt).toBeCloseTo(Math.max(0, Number(pos.cost_usd) + Number(closed.pnl_usd)), 5);
 }, 120_000);
 
 test("live close: a held position becomes a sell to SOL the device signs; verify accepts the signed copy", async () => {

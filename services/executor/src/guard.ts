@@ -11,6 +11,7 @@ import { one, q, config } from "@tome/db";
 import { closeOrAsk, type TradeNotify } from "./request.ts";
 import { pnlUsd } from "./sizing.ts";
 import { markFor } from "./sol.ts";
+import { checkCash } from "./practice-cash.ts";
 
 export type Mode = "practice" | "live";
 
@@ -114,7 +115,7 @@ export async function budgetUsed(strategyId: string): Promise<number> {
   return Number(r?.s ?? 0);
 }
 
-export interface OpenCheck { strategyId?: string; userId: string; mode: Mode; limits: Limits; usd: number; leverage: number; notify?: TradeNotify }
+export interface OpenCheck { strategyId?: string; userId: string; mode: Mode; limits: Limits; usd: number; leverage: number; /** practice: the venue fee the open will also pay from practice USDC */ feeUsd?: number; notify?: TradeNotify }
 
 /** Throws a LimitError when opening `usd` of margin at `leverage` would break a strategy or account limit. */
 export async function guardOpen(x: OpenCheck): Promise<void> {
@@ -132,6 +133,8 @@ export async function guardOpen(x: OpenCheck): Promise<void> {
     const n = await runningStrategies(x.userId);
     if (n > A.maxRunningStrategies) throw new LimitError(`you have ${n} strategies running, above your limit of ${A.maxRunningStrategies}`, "account");
   }
+  // practice opens are paid from the practice USDC balance: refuse one it cannot cover before anything is asked or filled
+  if (x.mode === "practice") await checkCash(x.userId, x.usd + (x.feeUsd ?? 0));
   if (A.dailyLossUsd === null && A.maxExposureUsd === null) return;
   const d = await dayPnl({ userId: x.userId, mode: x.mode });
   if (A.dailyLossUsd !== null && d.totalUsd <= -A.dailyLossUsd) throw new LimitError(`your ${x.mode} account is down ${money(d.totalUsd)} today, at your daily loss limit of ${money(A.dailyLossUsd)}`, "account", "account_daily_loss");

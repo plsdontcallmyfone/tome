@@ -14,6 +14,7 @@ import { market, type PerpCtx } from "@tome/signals";
 import { requestTrade, LimitError, getAccountLimits, markFor, pnlUsd, type TradeSource, type TradeView } from "@tome/executor";
 import { rulesFor } from "@tome/coach-service";
 import { checkDraft } from "./strategy-routes.ts";
+import { practiceBalance } from "./practice-routes.ts";
 import type { ToolCtx, ToolOutput } from "./tools.ts";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
@@ -117,18 +118,24 @@ export async function placeTicket(userId: string, input: unknown, deps: { notify
 
 /** GET /api/trades/ticket-info: what the ticket needs to show before the user presses Review. Unset is null. */
 export async function ticketInfo(userId: string) {
-  const [practice, live, acct, rules] = await Promise.all([
+  const [practice, live, acct, rules, bal, takerBps] = await Promise.all([
     config<number>("hl.practice_slippage_bps").then(num, () => null),
     config<number>("hl.max_slippage_bps").then(num, () => null),
     getAccountLimits(userId).then((v) => v.limits, () => null),
     rulesFor(userId).catch(() => ({}) as Awaited<ReturnType<typeof rulesFor>>),
+    practiceBalance(userId).catch(() => null),
+    config<number>("fees.practice_hl_taker_bps").then(num, () => null),
   ]);
   return {
     slippageBps: { practice, live },
     // the user's own rule (set_rules, Coach page); null when they set none
     userMaxLeverage: fin(rules.maxLeverage),
     // the user's account limit on open position value (Limits page, else its config default); null when there is none
-    maxPerTradeUsd: acct?.maxExposureUsd ?? null,
+    maxExposureUsd: acct?.maxExposureUsd ?? null,
+    // practice USDC: the cash a practice open is paid from, the equity at live marks, and the taker fee a practice perp pays
+    cashUsd: bal?.cashUsd ?? null,
+    equityUsd: bal?.equityUsd ?? null,
+    practiceFeeBps: takerBps,
   };
 }
 
@@ -298,7 +305,7 @@ export async function portfolio(userId: string, mode: "practice" | "live", limit
   let sum = 0;
   const points = closed.map((p) => [Number(p.ms), (sum += Number(p.pnl_usd))] as [number, number]);
   const held = await q<any>(
-    `select p.id, p.strategy_id, s.draft->>'name' as strategy_name, p.venue, p.market, p.side, p.size, p.entry_px, p.stop_px, p.target_px, p.opened_at
+    `select p.id, p.strategy_id, s.draft->>'name' as strategy_name, p.venue, coalesce(p.network, a.network) as network, p.market, p.side, p.size, p.entry_px, p.stop_px, p.target_px, p.opened_at
        from positions p join accounts a on a.id = p.account_id left join strategies s on s.id = p.strategy_id
       where a.user_id = $1 and p.mode = $2 and p.closed_at is null order by p.opened_at desc, p.id`,
     [userId, mode],
@@ -340,7 +347,9 @@ export async function portfolio(userId: string, mode: "practice" | "live", limit
       at: t.created_at as Date, strategyId: t.strategy_id ?? null, strategyName: t.strategy_name ?? null,
     })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
-  return { mode, realisedUsd: sum, unrealisedUsd: unrealised, closed: closed.length, points, open, activity };
+  // practice: the one practice USDC balance (cash, and cash plus the open positions at live marks); live has none here
+  const bal = mode === "practice" ? await practiceBalance(userId) : null;
+  return { mode, realisedUsd: sum, unrealisedUsd: unrealised, closed: closed.length, points, open, activity, cashUsd: bal?.cashUsd ?? null, equityUsd: bal?.equityUsd ?? null };
 }
 
 // ---- routes

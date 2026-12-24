@@ -1,5 +1,8 @@
 import pg from "pg";
 
+/** A pooled connection, for work that runs in one transaction. */
+export type DbClient = pg.PoolClient;
+
 export const DATABASE_URL = process.env.TOME_DATABASE_URL ?? "postgres:///tome";
 
 let pool: pg.Pool | null = null;

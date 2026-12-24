@@ -11,7 +11,7 @@ const notify = (_u: string, e: any) => events.push(e);
 let userId = "";
 
 beforeAll(async () => {
-  if (!process.env.TOME_DATABASE_URL?.endsWith("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`w${Date.now()}`]))!.id;
 });
 
