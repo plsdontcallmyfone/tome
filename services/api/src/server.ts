@@ -37,7 +37,7 @@ import { coachRoutes } from "./coach-routes.ts";
 import { opsRoutes, allow, requestLimits, applyAdminEnv } from "./ops.ts";
 import { startCoachLoops, coachExtraRoutes } from "@tome/coach-service";
 import { market, setSentimentClassifier } from "@tome/signals";
-import { outcomeCoin, parseOutcomeMarket } from "@tome/hl";
+import { InfoClient, outcomeCoin, parseOutcomeMarket } from "@tome/hl";
 import { sentimentClassifier } from "./sentiment.ts";
 import { startIdeaLoops } from "@tome/ideas";
 import { startReceiptLoops } from "@tome/receipts";
@@ -136,12 +136,23 @@ const routes: [string, RegExp, Handler][] = [
     const range = u.searchParams.get("range") ?? "1D";
     const R: Record<string, [string, number]> = { "1H": ["1m", 3600e3], "6H": ["5m", 6 * 3600e3], "1D": ["5m", 86400e3], "1W": ["1h", 7 * 86400e3], "1M": ["4h", 30 * 86400e3], "ALL": ["1d", 1500 * 86400e3] };
     if (!/^[A-Za-z0-9:_-]{1,32}$/.test(coin) || !R[range]) return json(res, 400, { error: "coin and range (1H, 6H, 1D, 1W, 1M, ALL) are required" });
-    // a prediction market side ("outcome:<id>:yes|no") has Hyperliquid candles under its book coin "#<enc>" (checked on testnet 2026-12-24)
+    // A prediction market side ("outcome:<id>:yes|no") has Hyperliquid candles under its book coin "#<enc>" (candleSnapshot
+    // answers for it, checked on testnet 2026-12-24). Outcomes live on their own network (testnet unless ?network=mainnet,
+    // read only), not on the perp market data network, so they are read there.
     const oc = parseOutcomeMarket(coin);
-    const rows = await market.candles(oc ? outcomeCoin(oc.outcome, oc.side) : coin, R[range]![0], R[range]![1]);
+    let rows: { t: number; o: number; h: number; l: number; c: number }[], source = `hyperliquid ${market.network}`;
+    if (oc) {
+      const net = u.searchParams.get("network") === "mainnet" ? "mainnet" : "testnet";
+      const end = Date.now();
+      const got: any[] = await InfoClient.forNetwork(net).post({ type: "candleSnapshot", req: { coin: outcomeCoin(oc.outcome, oc.side), interval: R[range]![0], startTime: end - R[range]![1], endTime: end } });
+      rows = (Array.isArray(got) ? got : []).map((r) => ({ t: r.t, o: +r.o, h: +r.h, l: +r.l, c: +r.c }));
+      source = `hyperliquid ${net}`;
+    } else {
+      rows = await market.candles(coin, R[range]![0], R[range]![1]);
+    }
     // full=1: open, high, low, close per candle (the ticket's chart); without it, closes as before
     const full = u.searchParams.get("full") === "1";
-    json(res, 200, { coin, range, source: `hyperliquid ${market.network}`, points: rows.map((k) => (full ? [k.t, k.o, k.h, k.l, k.c] : [k.t, k.c])) });
+    json(res, 200, { coin, range, source, points: rows.map((k) => (full ? [k.t, k.o, k.h, k.l, k.c] : [k.t, k.c])) });
   }],
   // GET /api/strategies (the list, with description, assets, holdings and P&L) is in strategy-routes.ts
   ["GET", /^\/api\/strategies\/([0-9a-f-]{36})$/, async (_q, res, c, m) => {
