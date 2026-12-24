@@ -3,7 +3,7 @@
 import { registerVenue } from "./venues.ts";
 // 2a Hyperliquid outcome markets
 import { hlOutcomes } from "./venues/hl-outcomes.ts"; registerVenue(hlOutcomes);
-export { findOutcomes, outcomeDetail, settleOutcomePositions, startOutcomeSettleLoop, OUTCOME_EXITS_NOTICE, type OutcomeCard, type OutcomeDetail, type SettledPosition } from "./venues/hl-outcomes.ts";
+export { findOutcomes, outcomeDetail, outcomeHistory, OUTCOME_RANGES, settleOutcomePositions, startOutcomeSettleLoop, OUTCOME_EXITS_NOTICE, type OutcomeCard, type OutcomeDetail, type SettledPosition } from "./venues/hl-outcomes.ts";
 // 2b Solana mainnet through Jupiter
 import { jupiter } from "./venues/jupiter.ts"; registerVenue(jupiter);
 export { searchTokens, tokenSafety, jupQuote, mainnetCaps, checkMainnetCaps, jupiterDeps, payOf, fillFromTx, type JupQuote, type JupiterDeps, type PayToken } from "./venues/jupiter.ts";

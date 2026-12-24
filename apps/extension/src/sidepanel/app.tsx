@@ -63,6 +63,7 @@ type View = 'chat' | 'settings';
 const CHAT_KEY = 'tome:panel-chat';
 
 const EXAMPLES = [
+  'What are prediction markets saying about the next Fed decision?',
   'What is this page saying, and is there a trade in it?',
   'Turn what I selected into an idea and save it',
   'What is the fastest way to trade what this page is about?',

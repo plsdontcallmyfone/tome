@@ -1,9 +1,9 @@
 // Live cards the assistant answers with. Every number here comes from a tool result or the API.
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd, webLink } from "./api";
-import { PriceChart } from "./price-chart";
+import { FearGreed, News, Outcomes, PortfolioCard, Posts, Quotes, Traders } from "./market-cards";
 import { Detail, Workflow } from "./workflow";
-import { FearGreed, News, PerpTiles, Posts, Ticket, Traders, Watch } from "./widgets";
+import { Ticket, Watch } from "./widgets";
 
 export type Card = { kind: string; data: any };
 
@@ -23,41 +23,10 @@ export function CardView({ card }: { card: Card }) {
     case "fear_greed": return <FearGreed data={card.data} />;
     case "news": return <News data={card.data} />;
     case "posts": return <Posts data={card.data} />;
+    case "portfolio": return <PortfolioCard data={card.data} />;
     case "traders": return <Traders data={card.data} />;
     default: return null;
   }
-}
-
-function Quotes({ rows }: { rows: any[] }) {
-  const listed = rows.filter((r) => !r.error);
-  const [pick, setPick] = useState<string | null>(listed[0]?.market ?? null);
-  const many = listed.length > 1;
-  return (
-    <div className="card">
-      <div className="card-h"><span className="card-t">Markets</span><span className="faint small grow">Hyperliquid, live</span></div>
-      <div style={{ overflowX: "auto" }}>
-        <table className="tbl">
-          <thead><tr><th>Market</th><th className="r">Price</th><th className="r">24h</th><th className="r">Funding / h</th><th className="r hide-sm">Open interest</th><th className="r hide-sm">Volume 24h</th></tr></thead>
-          <tbody>
-            {rows.map((r) => r.error ? (
-              <tr key={r.market}><td>{r.market}</td><td colSpan={5} className="faint">{r.error}</td></tr>
-            ) : (
-              <tr key={r.market} className={many && r.market === pick ? "sel" : undefined} onClick={many ? () => setPick(r.market) : undefined} style={many ? { cursor: "pointer" } : undefined}>
-                <td>{many ? <button type="button" className="linklike" aria-pressed={r.market === pick} aria-label={`Show the ${r.market} chart`}>{r.market}</button> : r.market}</td>
-                <td className="r">{price(r.price)}</td>
-                <td className={`r ${r.change24hPct >= 0 ? "pos" : "neg"}`}>{pct(r.change24hPct)}</td>
-                <td className="r">{r.fundingPctPerHour.toFixed(5)}%</td>
-                <td className="r hide-sm">{compactUsd(r.openInterestUsd)}</td>
-                <td className="r hide-sm">{compactUsd(r.volume24hUsd)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {pick && !many && <PerpTiles coin={pick} />}
-      {pick && <PriceChart key={pick} coin={pick} />}
-    </div>
-  );
 }
 
 function Expressions({ data }: { data: any }) {
@@ -102,32 +71,6 @@ function IdeasFound({ data }: { data: any }) {
           <span className="grow" style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 600 }}>{r.title ?? "Untitled"}</span><span className="faint small">{r.yours ? "You" : r.author}, {r.direction}{r.resolved ? ", resolved" : r.newIdea ? ", new" : ""}</span></span>
           <strong className="num">{r.score !== null ? Math.round(r.score) : ""}</strong>
         </a>
-      ))}
-    </div>
-  );
-}
-
-/** Hyperliquid prediction markets found for a query: each side's price is the market's own mid (0 to 1, shown in cents). */
-function Outcomes({ data }: { data: any }) {
-  const rows: any[] = data?.markets ?? [];
-  const cents = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? `${+(v * 100).toPrecision(3)}¢` : "no price");
-  const when = (iso: unknown) => (typeof iso === "string" ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null);
-  const vol = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? `$${Math.round(v).toLocaleString()} traded today` : null);
-  return (
-    <div className="card">
-      <div className="card-h"><span className="card-t grow">Prediction markets</span><span className="faint small">Hyperliquid {data?.network ?? "testnet"}, {rows.length} found</span></div>
-      {rows.length === 0 ? <div className="card-b faint small">No open prediction market matches this yet.</div> : rows.map((m) => (
-        <div key={m.id} className="strip-row" style={{ alignItems: "flex-start", gap: 10 }}>
-          <span className="grow" style={{ minWidth: 0 }}>
-            <span style={{ display: "block", fontWeight: 550 }}>{m.question}</span>
-            <span className="faint small">{[when(m.expiry) ? `ends ${when(m.expiry)}` : "no end date", vol(m.dayVolumeUsd)].filter(Boolean).join(", ")}</span>
-          </span>
-          <span className="row" style={{ gap: 6, flex: "none" }}>
-            {(m.sides ?? []).map((sd: any) => (
-              <span key={sd.market} className="chip" title={sd.market}>{sd.name} {cents(sd.mid ?? sd.mark)}</span>
-            ))}
-          </span>
-        </div>
       ))}
     </div>
   );

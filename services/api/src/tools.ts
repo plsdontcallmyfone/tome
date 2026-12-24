@@ -68,9 +68,9 @@ const TradeInput = z.object({
 });
 
 const FindOutcomesInput = z.object({
-  query: z.string().min(1).max(120).describe("plain words for the question, e.g. 'BTC above', 'CPI', 'ceasefire', 'Chiefs'"),
+  query: z.string().max(120).optional().describe("plain words for the question, e.g. 'BTC above', 'CPI', 'ceasefire', 'Chiefs'; every word must appear, so use one or two. Leave out for the most traded markets now"),
   limit: z.number().int().min(1).max(12).optional(),
-  network: z.enum(["testnet", "mainnet"]).optional().describe("testnet (default) or mainnet (real markets; a live mainnet buy is real money, small and capped, and needs USDC in the account's spot balance)"),
+  network: z.enum(["testnet", "mainnet"]).optional().describe("mainnet (default: the real markets and odds; practice trades use them too) or testnet (only for a live testnet trade). A live mainnet buy is real money, small and capped, and needs USDC in the account's spot balance"),
 });
 
 const CloseInput = z.object({
@@ -157,7 +157,7 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   {
     name: "find_outcomes",
     description:
-      "Find Hyperliquid prediction markets (yes/no questions on prices, data releases, sports, events) that match a view. Returns open markets with each side's price (0 to 1 = the market's probability) and the market id to trade: outcome:<id>:yes or outcome:<id>:no with propose_trade (venue hyperliquid, side long). Use it when a view is about whether something happens by a date; compare it with perps or spot before recommending it. Testnet by default; network mainnet searches the real markets (only when the user asks for mainnet or real money). A market found on mainnet is traded with propose_trade network mainnet.",
+      "Show Hyperliquid prediction markets (yes/no questions on prices, data releases, sports, events) as a card with live odds. Use it whenever the user asks about prediction markets, odds or the chance of something, and whenever the trade they describe is about whether something happens. The card already lists every market and price: answer in a sentence or two, do not repeat the list. Returns open markets with each side's price (0 to 1 = the market's probability) and the market id to trade: outcome:<id>:yes or outcome:<id>:no with propose_trade (venue hyperliquid, side long). Use it when a view is about whether something happens by a date; compare it with perps or spot before recommending it. Reads the real markets (mainnet) by default. A market found on mainnet is traded with propose_trade network mainnet: in practice unless the user asked for live. If a live mainnet trade is refused, search again with network testnet and say it is the test network.",
     input_schema: schema(FindOutcomesInput),
   },
   {
@@ -266,10 +266,12 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       const p = FindOutcomesInput.safeParse(input);
       if (!p.success) return { result: { error: "invalid search" }, isError: true };
       try {
-        const network = p.data.network ?? "testnet";
-        const markets = await findOutcomes(p.data.query, { network, limit: p.data.limit ?? 6 });
+        const network = p.data.network ?? "mainnet";
+        // an event's "none of the listed" answer that nobody traded sits at a made-up 50%: not an odd worth showing
+        const markets = (await findOutcomes(p.data.query ?? "", { network, limit: 100, sort: "volume" }))
+          .filter((m) => m.dayVolumeUsd || !/none of the listed/i.test(m.question)).slice(0, p.data.limit ?? 6);
         return {
-          result: { markets: markets.map((m) => ({ id: m.id, question: m.question, expiry: m.expiry, sides: m.sides.map((s) => ({ market: s.market, name: s.name, price: s.mid ?? s.mark })), dayVolumeUsd: m.dayVolumeUsd })) },
+          result: { network, markets: markets.map((m) => ({ id: m.id, question: m.question, expiry: m.expiry, sides: m.sides.map((s) => ({ market: s.market, name: s.name, price: s.mid ?? s.mark })), dayVolumeUsd: m.dayVolumeUsd })) },
           card: { kind: "outcomes", data: { network, markets } },
         };
       } catch (e) {

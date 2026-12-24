@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, postStream } from "./api";
 import { CardView, type Card } from "./cards";
+import { SendContext } from "./market-cards";
 import { Md } from "./md";
 import { ExploreWindows, type ExploreLive } from "./explore-windows";
 
@@ -56,7 +57,12 @@ export function cardFrom(name: string, input: any, result: any): Card | null {
   if (name === "save_idea" && result.ideaId) return { kind: "idea", data: { id: result.ideaId, title: input.title, status: result.status } };
   if (name === "set_rules" && result.proposalId) return { kind: "rules", data: result };
   if (name === "propose_trade" && result.requestId) return { kind: "trade", data: { id: result.requestId } };
-  if (name === "find_outcomes" && Array.isArray(result.markets)) return { kind: "outcomes", data: { network: "testnet", markets: result.markets.map((m: any) => ({ ...m, sides: (m.sides ?? []).map((s: any) => ({ ...s, mid: s.price, side: String(s.market).endsWith(":yes") ? "yes" : "no" })) })) } };
+  if (name === "find_outcomes" && Array.isArray(result.markets)) return { kind: "outcomes", data: { network: result.network ?? input?.network ?? "testnet", markets: result.markets.map((m: any) => ({ ...m, sides: (m.sides ?? []).map((s: any) => ({ ...s, mid: s.price, side: String(s.market).endsWith(":yes") ? "yes" : "no" })) })) } };
+  if (name === "fear_greed") return { kind: "fear_greed", data: result };
+  if (name === "news" && Array.isArray(result.items)) return { kind: "news", data: result };
+  if (name === "posts" && Array.isArray(result.items)) return { kind: "posts", data: result };
+  if (name === "top_traders" && Array.isArray(result.rows)) return { kind: "traders", data: result };
+  if (name === "my_portfolio" && result.mode) return { kind: "portfolio", data: { ...result, points: [] } };
   if (name === "find_ideas") return { kind: "ideas", data: { query: input.query, rows: Array.isArray(result) ? result : [] } };
   return null;
 }
@@ -206,7 +212,9 @@ export function useChat(opts: { chatId: string | null; onChatId?: (id: string) =
 export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinking?: string }) {
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [chat.turns]);
+  const send = chat.busy ? null : (text: string) => void chat.send(text);
   return (
+    <SendContext.Provider value={send}>
     <div className="thread">
       {chat.turns.map((t, i) => t.role === "user" ? (
         <div key={i} className="msg-u">{t.parts.map((p, j) => (p.t === "text" ? <span key={j}>{p.text}</span> : null))}</div>
@@ -226,6 +234,7 @@ export function Thread({ chat, thinking = "Thinking" }: { chat: UseChat; thinkin
       ))}
       <div ref={endRef} />
     </div>
+    </SendContext.Provider>
   );
 }
 

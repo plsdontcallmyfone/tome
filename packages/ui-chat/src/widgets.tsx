@@ -1,21 +1,21 @@
-// Chat widgets (docs/WIDGETS.md): a trade ticket, a watch, market tiles, fear and greed, news, posts and
-// top traders. Every number comes from the API, which reads it from the named source; a value that could
+// Chat widgets (docs/WIDGETS.md): a trade ticket, a watch, and the chart and tiles the research cards
+// (market-cards.tsx) are built on. Every number comes from the API, which reads it from the named source; a value that could
 // not be read is shown as missing, never filled in. The ticket only ever creates a request to approve.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd } from "./api";
 import { fmtValue, UNIT, TradeRequest } from "./cards";
 
-function ago(iso: string | number) {
+export function ago(iso: string | number) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
   if (s < 60) return "just now";
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 }
-const signed = (n: number) => `${n >= 0 ? "+" : "-"}${compactUsd(Math.abs(n))}`;
+export const signed = (n: number) => `${n >= 0 ? "+" : "-"}${compactUsd(Math.abs(n))}`;
 
 /** One series over time: a 2px line, a quiet zero-free axis, a crosshair readout. */
-export function SeriesLine({ points, format, height = 120, label }: { points: [number, number][]; format: (v: number) => string; height?: number; label: string }) {
+export function SeriesLine({ points, format, height = 120, label, dot = false }: { points: [number, number][]; format: (v: number) => string; height?: number; label: string; /** mark the last point */ dot?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(480);
   const [at, setAt] = useState<number | null>(null);
@@ -52,6 +52,7 @@ export function SeriesLine({ points, format, height = 120, label }: { points: [n
         <text className="pchart-ax" x={P.l} y={height - 4}>{day(g.t0)}</text>
         <text className="pchart-ax" x={w - P.r} y={height - 4} textAnchor="end">{day(g.t1)}</text>
         <path className="pchart-line" d={g.d} />
+        {dot && !cur && <circle className="pchart-dot" cx={g.x(g.t1)} cy={g.y(points[points.length - 1]![1])} r={4} />}
         {cur && <><line className="pchart-cross" x1={g.x(cur[0])} x2={g.x(cur[0])} y1={P.t} y2={height - P.b} /><circle className="pchart-dot" cx={g.x(cur[0])} cy={g.y(cur[1])} r={4} /></>}
       </svg>
       <div className="faint small series-read">{cur ? `${format(cur[1])} on ${day(cur[0])}` : " "}</div>
@@ -59,7 +60,7 @@ export function SeriesLine({ points, format, height = 120, label }: { points: [n
   );
 }
 
-function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
+export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
   return (
     <span className="seg" role="group" aria-label={label}>
       {options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
@@ -69,8 +70,9 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
 
 type Perp = { coin: string; mark: number; mid: number | null; oracle: number | null; basisPct: number | null; fundingPctPerHour: number; openInterestUsd: number; volume24hUsd: number; change24hPct: number; maxLeverage: number; source?: string };
 
-/** Mark, oracle, basis and max leverage: what the table row above does not already say. */
-export function PerpTiles({ coin }: { coin: string }) {
+type Quote = { fundingPctPerHour: number; openInterestUsd: number; volume24hUsd: number };
+/** Open interest, funding, mark against oracle, basis, volume and max leverage. The quote fills in until the live read lands. */
+export function PerpTiles({ coin, quote }: { coin: string; quote?: Quote }) {
   const [p, setP] = useState<Perp | null>(null);
   useEffect(() => {
     let on = true;
@@ -78,13 +80,17 @@ export function PerpTiles({ coin }: { coin: string }) {
     load(); const t = setInterval(load, 15000);
     return () => { on = false; clearInterval(t); };
   }, [coin]);
-  if (!p) return null;
+  const q = p ?? quote;
+  if (!q) return null;
+  const tone = (n: number | null | undefined) => `num ${!n ? "" : n > 0 ? "pos" : "neg"}`;
   return (
-    <div className="tiles">
-      <div><span>Mark</span><b className="num">{price(p.mark)}</b></div>
-      <div><span>Oracle</span><b className="num">{p.oracle === null ? "n/a" : price(p.oracle)}</b></div>
-      <div title="Mark minus oracle, as a share of the oracle price"><span>Basis</span><b className="num">{p.basisPct === null ? "n/a" : `${p.basisPct >= 0 ? "+" : ""}${p.basisPct.toFixed(3)}%`}</b></div>
-      <div><span>Max leverage</span><b className="num">{p.maxLeverage}x</b></div>
+    <div className="wx-tiles tiles">
+      <div><span>Open interest</span><b className="num">{compactUsd(q.openInterestUsd)}</b></div>
+      <div><span>Funding / h</span><b className={tone(q.fundingPctPerHour)}>{q.fundingPctPerHour > 0 ? "+" : ""}{q.fundingPctPerHour.toFixed(5)}%</b></div>
+      {p && <div><span>Mark / oracle</span><b className="num">{price(p.mark)} <small>/ {p.oracle === null ? "n/a" : price(p.oracle)}</small></b></div>}
+      {p && <div title="Mark minus oracle, as a share of the oracle price"><span>Basis</span><b className={tone(p.basisPct)}>{p.basisPct === null ? "n/a" : `${p.basisPct >= 0 ? "+" : ""}${p.basisPct.toFixed(3)}%`}</b></div>}
+      <div><span>Volume 24h</span><b className="num">{compactUsd(q.volume24hUsd)}</b></div>
+      {p && <div><span>Max leverage</span><b className="num">{p.maxLeverage}x</b></div>}
     </div>
   );
 }
@@ -237,105 +243,6 @@ export function Watch({ data }: { data: { id: string; draft: any } }) {
           : <button type="button" className="btn primary" disabled={busy} onClick={() => void act("start")}>Watch</button>}
       </div>
       {err && <div className="card-b err">{err}</div>}
-    </div>
-  );
-}
-
-const FG_RANGES = [["1M", "1M"], ["3M", "3M"], ["1Y", "1Y"], ["ALL", "ALL"]] as const;
-export function FearGreed({ data }: { data: { value: number; label: string; at: string; source?: string } }) {
-  const [range, setRange] = useState<(typeof FG_RANGES)[number][0]>("3M");
-  const [h, setH] = useState<{ points: [number, number][]; latest?: { value: number; label: string } } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { let on = true; setErr(null); api<any>(`/api/market/fear-greed?range=${range}`).then((r) => { if (on) setH(r); }).catch((e) => { if (on) setErr((e as Error).message); }); return () => { on = false; }; }, [range]);
-  const cur = h?.latest ?? data;
-  return (
-    <div className="card">
-      <div className="card-h"><span className="card-t grow">Fear and greed</span><Seg label="Range" value={range} onChange={setRange} options={FG_RANGES} /></div>
-      <div className="card-b">
-        <div className="fg-now"><b className="num">{cur.value}</b><span>{cur.label}</span><span className="faint small grow">0 is extreme fear, 100 is extreme greed</span></div>
-        {err ? <div className="err">{err}</div> : h ? <SeriesLine points={h.points} format={(v) => String(Math.round(v))} label={`Fear and greed index, ${range}`} /> : <div className="pchart-empty small faint">Loading history.</div>}
-        <div className="faint small">Source: alternative.me Crypto Fear and Greed Index</div>
-      </div>
-    </div>
-  );
-}
-
-type Item = { title: string; by?: string; url?: string; at: string };
-function Items({ items, open = "Open", empty }: { items: Item[]; open?: string; empty: string }) {
-  if (items.length === 0) return <div className="card-b faint small">{empty}</div>;
-  return (
-    <div className="items">
-      {items.map((it, i) => (
-        <div key={i} className="item">
-          <div className="item-t">{it.title}</div>
-          <div className="faint small row">{it.by && <span>{it.by}</span>}<span>{ago(it.at)}</span><span className="grow" />{it.url && <a href={it.url} target="_blank" rel="noreferrer">{open}</a>}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-export function News({ data }: { data: { query: string | null; items: Item[] } }) {
-  return (
-    <div className="card">
-      <div className="card-h"><span className="card-t">News</span><span className="faint small grow">{data.query ? `about ${data.query}` : "latest headlines"}</span></div>
-      <Items items={data.items} open="Read" empty="No headlines matched." />
-    </div>
-  );
-}
-export function Posts({ data }: { data: { handle: string; items: Item[]; error?: string } }) {
-  return (
-    <div className="card">
-      <div className="card-h"><span className="card-t">Recent posts</span><span className="faint small grow">@{data.handle.replace(/^@/, "")} on X</span></div>
-      {data.error ? <div className="card-b err">{data.error}</div> : <Items items={data.items} open="View post" empty="No recent posts found." />}
-    </div>
-  );
-}
-
-type TraderRow = { rank: number; name: string | null; address: string; pnlUsd: number; volumeUsd: number | null };
-const short = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
-export function Traders({ data }: { data: { venue: "polymarket" | "hyperliquid"; period: string; rows: TraderRow[]; source?: string } }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
-  const [trades, setTrades] = useState<any[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const can = data.venue === "polymarket";
-  useEffect(() => {
-    if (!open) return;
-    let on = true; setTrades(null); setErr(null);
-    api<{ rows: any[] }>(`/api/traders/trades?venue=${data.venue}&address=${open}`).then((r) => { if (on) setTrades(r.rows); }).catch((e) => { if (on) setErr((e as Error).message); });
-    return () => { on = false; };
-  }, [open, data.venue]);
-  const period = data.period === "all" ? "all time" : `past ${data.period}`;
-  return (
-    <div className="card">
-      <div className="card-h"><span className="card-t">Top traders</span><span className="faint small grow">{data.venue === "polymarket" ? "Polymarket" : "Hyperliquid"}, by profit, {period}</span></div>
-      <div style={{ overflowX: "auto" }}>
-        <table className="tbl">
-          <thead><tr><th>#</th><th>Trader</th><th className="r">Profit</th><th className="r hide-sm">Volume</th></tr></thead>
-          <tbody>
-            {(all ? data.rows : data.rows.slice(0, 8)).map((r) => (
-              <tr key={r.address} className={open === r.address ? "sel" : undefined} onClick={can ? () => setOpen(open === r.address ? null : r.address) : undefined} style={can ? { cursor: "pointer" } : undefined}>
-                <td className="faint">{r.rank}</td>
-                <td>{can ? <button type="button" className="linklike" aria-expanded={open === r.address}>{r.name || short(r.address)}</button> : r.name || short(r.address)}</td>
-                <td className={`r ${r.pnlUsd >= 0 ? "pos" : "neg"}`}>{signed(r.pnlUsd)}</td>
-                <td className="r hide-sm">{r.volumeUsd === null ? "n/a" : compactUsd(r.volumeUsd)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {open && (
-        <div className="items traders-t">
-          <div className="faint small item">Recent trades of {data.rows.find((r) => r.address === open)?.name || short(open)}</div>
-          {err ? <div className="item err">{err}</div> : !trades ? <div className="item faint small">Loading.</div> : trades.length === 0 ? <div className="item faint small">No recent trades.</div> : trades.slice(0, 8).map((t, i) => (
-            <div key={i} className="item">
-              <div className="row"><span className={`chip ${String(t.side).toLowerCase() === "buy" ? "good" : "bad"}`}>{String(t.side).toUpperCase()} {t.outcome}</span><span className="grow item-t">{t.title}</span></div>
-              <div className="faint small row"><span className="num">{usd(Number(t.sizeUsd))} at {(Number(t.price) * 100).toFixed(1)}c</span><span>{ago(t.at)}</span><span className="grow" />{t.url && <a href={t.url} target="_blank" rel="noreferrer">Market</a>}</div>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="card-b faint small row">{can && !open ? <span className="grow">Pick a trader to see their recent trades.</span> : <span className="grow" />}{data.rows.length > 8 && <button type="button" className="linkbtn" onClick={() => setAll((x) => !x)}>{all ? "Show fewer" : `Show all ${data.rows.length}`}</button>}</div>
     </div>
   );
 }

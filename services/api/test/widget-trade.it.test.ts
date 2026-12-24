@@ -280,6 +280,10 @@ test("portfolio: practice and live are separate, sums match the seeded positions
 
   // an open position that cannot be priced: no figure for it, and none for the total
   await seed("live", null, null, null, { market: "NOTAMARKET123" });
+  // the chat tool answers with the same figures, and its card says which mode they are
+  const tool: any = await runTool("my_portfolio", { mode: "live" }, { userId: uid, chatId });
+  expect(tool.card).toMatchObject({ kind: "portfolio", data: { mode: "live", closed: 2, realisedUsd: 6, unrealisedUsd: null } });
+  expect(tool.result.points).toBeUndefined();
   const u = await call(who, "GET", "/api/portfolio?mode=live");
   expect(u.json.unrealisedUsd).toBeNull();
   expect(u.json.open).toHaveLength(1);

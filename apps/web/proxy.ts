@@ -14,7 +14,7 @@ export function cspFor(nonce: string, dev: boolean, API = runtimeConfig().apiBas
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    "img-src 'self' blob: data: https://app.hyperliquid.xyz", // market logos on the chat cards
     "font-src 'self'",
     `connect-src 'self' ${API} ${PRIVY_CONNECT}${dev ? " ws: http://127.0.0.1:* http://localhost:*" : ""}`,
     `frame-src ${PRIVY_FRAMES}`,

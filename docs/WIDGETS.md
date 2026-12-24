@@ -3,7 +3,7 @@
 Free, keyless data only. Every card names its source. No invented numbers: a value that cannot be read is
 null and the card says so. tome always asks before a trade: nothing here places an order by itself.
 Tools live in `services/api/src/widget-data.ts` and `widget-trade.ts` (their own defs, runner and routes);
-cards live in `packages/ui-chat/src/widgets.tsx`. A tool returns `{ result, card: { kind, data } }`.
+cards live in `packages/ui-chat/src/market-cards.tsx` (research cards) and `widgets.tsx` (ticket, watch, chart parts). A tool returns `{ result, card: { kind, data } }`.
 
 ## Data side (`widget-data.ts`, plus signal detail)
 
@@ -47,3 +47,15 @@ cards live in `packages/ui-chat/src/widgets.tsx`. A tool returns `{ result, card
 - **Portfolio.** `GET /api/portfolio?mode=practice|live` -> `{ mode, realisedUsd, unrealisedUsd: number | null, closed, points: [[tMs, cumulativeUsd]],
   open: { id, strategyId: string | null, strategyName: string | null, market, side, size, entryPx, stopPx, targetPx, markPx: number | null, unrealisedUsd: number | null, openedAt }[],
   activity: (the rows of /api/strategies/:id/activity plus strategyId, strategyName)[] }` across strategies and one-off trades. Never mixes modes.
+
+## Research cards (2026-12-24)
+
+The landing page's widget design (`.wx` in `packages/ui-chat/src/styles.css`), filled with tool results.
+
+- **Prediction markets.** `find_outcomes` `{ query?, limit?, network? }` -> card `{ kind: "outcomes", data: { network, markets } }`. Mainnet by
+  default (reading only), most traded today first; testnet odds are labelled as not real. A row opens the market:
+  `GET /api/outcomes/<id>?network=` every 10 s and `GET /api/outcomes/<id>/history?range=1D|1W|1M|ALL&network=` ->
+  `{ range, points: [[tMs, yesPrice]] }`. Yes and No send a chat message; the trade is still asked for as usual.
+- **Portfolio.** `my_portfolio` `{ mode? }` -> card `{ kind: "portfolio", data: GET /api/portfolio's answer }`.
+- Options flow and ETF flows from the landing page have no card: no free source.
+- Look at them: `services/api/evals/cards-serve.ts` with `apps/extension/scripts/cards-look.mjs`.

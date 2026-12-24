@@ -56,3 +56,29 @@ test("network: testnet by default, mainnet reads the REAL mainnet (read only), a
   expect(d.code).toBe(200);
   expect(d.body).toMatchObject({ id: m.body.markets[0].id, network: "mainnet", open: true });
 }, 60_000);
+
+test("price history: real mainnet candles, oldest first, between 0 and 1; a bad range is refused", async () => {
+  const s = await call("/api/outcomes/search?q=&limit=100&network=mainnet");
+  const m = [...s.body.markets].sort((a: any, b: any) => (b.dayVolumeUsd ?? 0) - (a.dayVolumeUsd ?? 0))[0];
+  const h = await call(`/api/outcomes/${m.id}/history?range=1W&network=mainnet`);
+  expect(h.code).toBe(200);
+  expect(h.body.range).toBe("1W");
+  expect(h.body.points.length).toBeGreaterThan(0);
+  for (const [t, p] of h.body.points) { expect(t).toBeGreaterThan(1.7e12); expect(p).toBeGreaterThanOrEqual(0); expect(p).toBeLessThanOrEqual(1); }
+  const t = h.body.points.map((p: number[]) => p[0]);
+  expect(t).toEqual([...t].sort((a: number, b: number) => a - b));
+  expect(await call(`/api/outcomes/${m.id}/history?range=5Y&network=mainnet`)).toMatchObject({ code: 400 });
+}, 60_000);
+
+test("the find_outcomes tool reads the real markets by default, most traded first, and names the network", async () => {
+  const { runTool } = await import("../src/tools.ts");
+  const out: any = await runTool("find_outcomes", {}, { userId: "u", chatId: "c" } as any);
+  expect(out.isError).toBeFalsy();
+  expect(out.result.network).toBe("mainnet");
+  expect(out.card.data.network).toBe("mainnet");
+  const v = out.card.data.markets.map((m: any) => m.dayVolumeUsd ?? 0);
+  expect(v.length).toBeGreaterThan(0);
+  expect(v).toEqual([...v].sort((a: number, b: number) => b - a));
+  const t: any = await runTool("find_outcomes", { query: "btc", network: "testnet" }, { userId: "u", chatId: "c" } as any);
+  expect(t.card.data.markets.map((m: any) => m.id)).toEqual([9001]);
+}, 60_000);

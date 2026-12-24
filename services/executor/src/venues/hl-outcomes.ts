@@ -142,16 +142,18 @@ function card(m: OutcomeMarket, prices: OutcomePrices, net: Network): OutcomeCar
  * Current outcome markets matching a query (every word must appear) on `network` (testnet when not given;
  * reading mainnet is fine). Markets past their end, settled ones and ones with no price are left out; on the
  * testnet also ones with no end date and no trading in the last day (testnet keeps many stale ones). Soonest
- * to end first; markets without an end date last. `limit` defaults to 20.
+ * to end first; markets without an end date last. sort "volume" puts the most traded today first instead (most
+ * markets on the mainnet are minutes-long price questions nobody has traded). `limit` defaults to 20.
  */
-export async function findOutcomes(query: string, o: { network?: string; limit?: number; now?: number } = {}): Promise<OutcomeCard[]> {
+export async function findOutcomes(query: string, o: { network?: string; limit?: number; now?: number; sort?: "expiry" | "volume" } = {}): Promise<OutcomeCard[]> {
   const net = outcomeNet(o.network);
   const [markets, prices] = await Promise.all([outcomeMarkets(false, net), loadOutcomePrices(info(net))]);
   const now = o.now ?? Date.now();
   const cards = searchOutcomeMarkets(markets, query, { now })
     .map((m) => card(m, prices, net))
     .filter((c) => c.sides.some((s) => s.mid !== null) && (net === "mainnet" || c.expiry !== null || (c.dayVolumeUsd ?? 0) > 0));
-  cards.sort((a, b) => (a.expiry === null ? 1 : 0) - (b.expiry === null ? 1 : 0) || (a.expiry && b.expiry ? Date.parse(a.expiry) - Date.parse(b.expiry) : 0) || (b.dayVolumeUsd ?? 0) - (a.dayVolumeUsd ?? 0));
+  if (o.sort === "volume") cards.sort((a, b) => (b.dayVolumeUsd ?? 0) - (a.dayVolumeUsd ?? 0));
+  else cards.sort((a, b) => (a.expiry === null ? 1 : 0) - (b.expiry === null ? 1 : 0) || (a.expiry && b.expiry ? Date.parse(a.expiry) - Date.parse(b.expiry) : 0) || (b.dayVolumeUsd ?? 0) - (a.dayVolumeUsd ?? 0));
   return cards.slice(0, Math.max(1, Math.min(o.limit ?? 20, 100)));
 }
 
@@ -164,6 +166,20 @@ export async function outcomeDetail(id: number, o: { network?: string } = {}): P
   const i = info(net);
   const [prices, yes, no, settled] = await Promise.all([loadOutcomePrices(i), loadOutcomeBook(i, id, "yes"), loadOutcomeBook(i, id, "no"), loadSettledOutcome(i, id)]);
   return { ...card(m, prices, net), open: isOpenMarket(m) && !settled, settled: settled ? { settleFraction: settled.settleFraction } : null, books: { yes, no } };
+}
+
+// range -> candle size and look-back, as GET /api/market/candles
+const HISTORY: Record<string, [string, number]> = { "1D": ["5m", 86400e3], "1W": ["1h", 7 * 86400e3], "1M": ["4h", 30 * 86400e3], ALL: ["1d", 1500 * 86400e3] };
+export const OUTCOME_RANGES = Object.keys(HISTORY);
+/** Traded price of the first side (Yes) over time, 0 to 1, from Hyperliquid's own candles. Empty when nothing traded. */
+export async function outcomeHistory(id: number, o: { network?: string; range?: string } = {}): Promise<{ range: string; points: [number, number][] }> {
+  const net = outcomeNet(o.network), range = o.range ?? "1W", r = HISTORY[range];
+  if (!r) throw new Error(`range must be one of ${OUTCOME_RANGES.join(", ")}`);
+  const m = await marketById(id, net);
+  const end = Date.now();
+  const rows: any[] = await info(net).post({ type: "candleSnapshot", req: { coin: m.sides[0].coin, interval: r[0], startTime: end - r[1], endTime: end } });
+  const points = (Array.isArray(rows) ? rows : []).map((k) => [Number(k.t), Number(k.c)] as [number, number]).filter(([t, c]) => Number.isFinite(t) && Number.isFinite(c));
+  return { range, points };
 }
 
 // ---------------------------------------------------------------------------------------- resolve

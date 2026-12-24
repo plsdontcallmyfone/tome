@@ -3,9 +3,10 @@
 // (venue plugin hl-outcomes in services/executor).
 //   GET /api/outcomes/search?q=<words>&limit=<n>&network=<testnet|mainnet>  -> { markets: OutcomeCard[] }
 //   GET /api/outcomes/<id>?network=<testnet|mainnet>                        -> OutcomeDetail (both sides, prices, books, settlement)
+//   GET /api/outcomes/<id>/history?range=<1D|1W|1M|ALL>&network=<..>         -> { range, points: [[tMs, yesPrice]] }
 import http from "node:http";
 import { z } from "zod";
-import { findOutcomes, outcomeDetail } from "@tome/executor";
+import { findOutcomes, outcomeDetail, outcomeHistory, OUTCOME_RANGES } from "@tome/executor";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 
@@ -28,6 +29,12 @@ export function outcomeRoutes(json: Json, _body?: (req: http.IncomingMessage) =>
     })],
     ["GET", /^\/api\/outcomes\/(\d{1,9})(?:\?.*)?$/, guard(async (req, res, _c, m) => {
       json(res, 200, await outcomeDetail(Number(m[1]), { network: net(new URL(req.url ?? "/", "http://x")) }));
+    })],
+    ["GET", /^\/api\/outcomes\/(\d{1,9})\/history(?:\?.*)?$/, guard(async (req, res, _c, m) => {
+      const u = new URL(req.url ?? "/", "http://x");
+      const range = u.searchParams.get("range") ?? "1W";
+      if (!OUTCOME_RANGES.includes(range)) return json(res, 400, { error: `range must be one of ${OUTCOME_RANGES.join(", ")}` });
+      json(res, 200, await outcomeHistory(Number(m[1]), { network: net(u), range }));
     })],
   ];
   return r;

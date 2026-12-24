@@ -124,3 +124,11 @@ test("order math: 5 significant figures inside (0, 1), whole shares rounded down
   expect(floorShares(20.9999)).toBe(20);
   expect(floorShares(3 * 0.1 * 10)).toBe(3); // 2.9999999999999996 is 3 shares
 });
+
+test("a tournament question is named by its competition and season, not by the template's id", () => {
+  const ms = parseOutcomeMeta({
+    outcomes: [{ outcome: 1488, name: "template:sportsTournamentParticipant", description: "participant:Buffalo Bills", sideSpecs: [{ name: "Yes" }, { name: "No" }] }],
+    questions: [{ question: 1, name: "template:sportsTournamentWinner", description: "competition:NBA |season:2026/2027|resolutionDeadline:20270630-2359", namedOutcomes: [1488], settledNamedOutcomes: [] }],
+  });
+  expect(ms[0]!.question).toBe("NBA winner 2026/2027: Buffalo Bills?");
+});

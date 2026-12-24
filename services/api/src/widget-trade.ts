@@ -217,12 +217,20 @@ const TicketInput = z.object({
   mode: z.enum(["practice", "live"]).optional(),
 });
 
+const PortfolioInput = z.object({ mode: z.enum(["practice", "live"]).optional().describe("practice (default) or live") });
+
 /** Tool definitions the model sees. */
 export const tradeToolDefs: Anthropic.Beta.BetaTool[] = [
   {
     name: "quick_trade",
     description: "Show a trade ticket the user fills in and reviews themselves. Use when the user wants to set up a trade by hand or asks for a ticket; pass only the fields they stated. It places nothing and asks nothing.",
     input_schema: schema(TicketInput),
+    eager_input_streaming: true,
+  },
+  {
+    name: "my_portfolio",
+    description: "Show what the user holds in tome as a card: open positions at the live price, profit and loss, and recent activity. Use when the user asks about their portfolio, positions, balance of trades or how they are doing in tome. Practice and live are never mixed.",
+    input_schema: schema(PortfolioInput),
     eager_input_streaming: true,
   },
   {
@@ -246,6 +254,14 @@ export async function runTradeTool(name: string, input: unknown, ctx: ToolCtx): 
       result: { shown: true, ticket: data, note: "The user now sees a ticket they fill in and review themselves. NOTHING HAS TRADED and nothing was asked: pressing Review on it makes the usual trade request they then approve or reject." },
       card: { kind: "ticket", data },
     };
+  }
+  if (name === "my_portfolio") {
+    const p = PortfolioInput.safeParse(input ?? {});
+    if (!p.success) return { result: { error: "invalid input", issues: issues(p.error) }, isError: true };
+    const data = await portfolio(ctx.userId, p.data.mode ?? "practice", Number(await config<number>("strategy.activity_limit")));
+    // the chart's points stay on the card: the model needs the figures, not the series
+    const { points, activity, ...rest } = data;
+    return { result: { ...rest, activity: activity.slice(0, 10) }, card: { kind: "portfolio", data: { ...rest, points, activity } } };
   }
   if (name === "watch") {
     const p = WatchInput.safeParse(input);

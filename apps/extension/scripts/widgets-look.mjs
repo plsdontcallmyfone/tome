@@ -8,7 +8,7 @@ const CASES = [
   ['perp', 'Show me the ETH perp on Hyperliquid. One line.', '.card:has(.tiles):has(.pchart)'],
   ['feargreed', 'Show me the crypto fear and greed index.', '.card:has(.fg-now)'],
   ['news', 'Show me the latest news headlines about bitcoin.', '.card:has(.items)'],
-  ['traders', 'Who are the top Polymarket traders this week? Show the leaderboard.', '.card:has(table):has-text("Top traders")'],
+  ['traders', 'Who are the top Polymarket traders this week? Show the leaderboard.', '.card:has-text("Top traders")'],
   ['posts', 'Show me recent posts from @business on X.', '.card:has-text("Recent posts")'],
   ['ticket', 'Give me a trade ticket to long SOL with $25 at 3x, stop 4%, in practice.', '.card.ticket'],
   ['watch', 'Tell me once when the BTC price is above 1 dollar. Just a watch, no trade.', '.card.watch'],
@@ -31,9 +31,9 @@ for (const [key, prompt, sel] of CASES) {
   if (!got) { await p.screenshot({ path: `${out}/w-${key}-missing.png` }); await p.close(); continue; }
   await p.waitForTimeout(3500);
   if (key === 'perp') { await card.getByRole('button', { name: 'Candles' }).click(); await p.waitForTimeout(2500); check('perp: candles draw', await card.locator('.pchart-up, .pchart-down').count() > 10); }
-  if (key === 'traders') { await card.locator('tbody tr').first().click(); await p.waitForTimeout(3500); check('traders: a trader\'s recent trades load', await card.locator('.traders-t .item').count() >= 2); }
+  if (key === 'traders') { await card.locator('button.wx-row').first().click(); await p.waitForTimeout(3500); check('traders: a trader\'s recent trades load', await card.locator('.wx-row').count() >= 2); }
   if (key === 'feargreed') check('fear and greed: history line drawn', await card.locator('.series svg path').count() === 1);
-  if (key === 'news') check('news: headlines with links', await card.locator('.item a').count() >= 1);
+  if (key === 'news') check('news: headlines with links', await card.locator('a.item').count() >= 1);
   await card.scrollIntoViewIfNeeded();
   await card.screenshot({ path: `${out}/w-${key}.png` });
   if (key === 'ticket') {

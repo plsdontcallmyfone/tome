@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useChat, Thread, Composer, Hello } from "@tome/ui-chat";
 
 const EXAMPLES = [
+  "What are prediction markets saying about the next Fed decision?",
   "Long ETH 3x with $50 if funding turns negative, stop at 15%",
   "I think AI capex slows next quarter. What is the fastest way to trade that?",
   "Buy BTC with $100 if Fear and Greed drops under 20",

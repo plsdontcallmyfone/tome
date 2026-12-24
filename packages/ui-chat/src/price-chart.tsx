@@ -82,12 +82,12 @@ export function PriceChart({ coin, initial = "1D", compact = false }: { coin: st
   const change = g && shown !== undefined ? ((shown - g.first) / g.first) * 100 : null;
 
   return (
-    <div className={compact ? "pchart compact" : "pchart"}>
+    <div className={compact ? "pchart compact" : "pchart"} data-dir={g && g.last < g.first ? "down" : "up"}>
       <div ref={box} className="pchart-w" />
       <div className="pchart-h">
         <span className="pchart-px num">{shown !== undefined ? price(shown) : "\u00a0"}</span>
         {change !== null && <span className={`chip ${change >= 0 ? "good" : "bad"}`}>{pct(+change.toFixed(2))}</span>}
-        <span className="faint small grow">{cur ? when(cur[0], range, true) : compact ? "" : `${coin}, ${range === "ALL" ? "all history" : `past ${range === "1D" ? "day" : range === "1W" ? "week" : "month"}`}`}</span>
+        <span className="faint small grow">{cur ? when(cur[0], range, true) : compact ? "" : `${coin.replace(/^.*:/, "")}, ${range === "ALL" ? "all history" : `past ${range === "1D" ? "day" : range === "1W" ? "week" : "month"}`}`}</span>
         {!compact && (
           <span className="seg" role="group" aria-label="Chart type">
             <button type="button" aria-pressed={kind === "line"} onClick={() => setKind("line")}>Line</button>

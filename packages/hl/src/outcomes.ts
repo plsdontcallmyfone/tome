@@ -148,6 +148,7 @@ function questionTitle(q: { name: string; fields?: Record<string, string>; text:
   if (!q.name.startsWith("template:")) return q.name;
   const f = q.fields ?? {};
   if (f.participantA && f.participantB) return `${f.participantA} vs ${f.participantB}${f.competition ? ` (${f.competition})` : ""}`;
+  if (/TournamentWinner$/.test(q.name) && f.competition) return `${f.competition} winner${f.season ? ` ${f.season}` : ""}`;
   if (f.policyMeasure || f.institution) return `${f.institution ?? "Decision"} on ${f.policyMeasure ?? "the rate"}${f.decisionLabel ? ` (${f.decisionLabel})` : ""}`;
   return q.text ?? stripTemplate(q.name);
 }
