@@ -105,8 +105,16 @@ function Composer({ text, dark }: { text: string; dark: boolean }) {
 }
 
 /** The pinned stage: question bubble, the fitted widgets, the composer. `p` is this section's scroll progress. */
-function StageBody({ p, narrow }: { p: number; narrow: boolean }) {
+/** Share of the section's scroll spent on the opening (title + composer travelling down) when there is a title. */
+const INTRO = 0.1;
+const promptsProgress = (p: number, title: boolean) => (title ? clamp((p - INTRO) / (1 - INTRO)) : p);
+
+function StageBody({ p: raw, narrow, title }: { p: number; narrow: boolean; title: boolean }) {
   const n = ACTS.length;
+  const p = promptsProgress(raw, title);
+  // opening: the composer starts just under the title and travels down to its place, then the title clears
+  const travel = title ? smooth(raw / (INTRO * 0.8)) : 1;
+  const titleIn = title ? 1 - ease(raw, INTRO * 0.55, INTRO) : 0;
   const t = clamp(p * n, 0, n - 0.0001);
   const k = Math.floor(t), f = t - k;
   const act = ACTS[k]!;
@@ -117,6 +125,15 @@ function StageBody({ p, narrow }: { p: number; narrow: boolean }) {
   const area = useRef<HTMLDivElement>(null);
   const box = useSize(area);
   const fitBox = { w: Math.max(0, box.w - 8), h: Math.max(0, box.h - 16) };
+  const col = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const compRef = useRef<HTMLDivElement>(null);
+  const colSize = useSize(col);
+  const [lift, setLift] = useState(0); // how far above its resting place the composer starts
+  useLayoutEffect(() => {
+    const tl = titleRef.current, c = compRef.current;
+    setLift(tl && c ? Math.max(0, c.offsetTop - (tl.offsetTop + tl.offsetHeight + 32)) : 0);
+  }, [colSize.w, colSize.h, title]);
 
   // wide: every widget of the prompt at once, one after another; narrow: one widget at a time, the reply last
   const pieces = act.pieces.map((pc) => ({ key: pc.title, node: <Sized w={W(pc.title)} zoom={pc.zoom} /> }));
@@ -149,7 +166,16 @@ function StageBody({ p, narrow }: { p: number; narrow: boolean }) {
 
   return (
     <div className={`flex h-full w-full flex-col pt-20 transition-colors duration-500 ${dark ? "bg-[#0c0c0e]" : "bg-white"}`}>
-      <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-5 pb-6 md:px-10 md:pb-8">
+      <div ref={col} className="relative mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-5 pb-6 md:px-10 md:pb-8">
+        {title && (
+          <div ref={titleRef} className="pointer-events-none absolute inset-x-5 top-6 text-center md:inset-x-10 md:top-10"
+            style={{ opacity: titleIn, transform: `translateY(${(titleIn - 1) * 16}px)`, visibility: titleIn > 0 ? "visible" : "hidden" }}>
+            <h2 className="text-[32px] leading-[1.15] font-normal tracking-[-0.02em] text-text-primary md:text-[44px]">Follow what matters to you.</h2>
+            <p className="mx-auto mt-4 max-w-[40rem] text-[15px] leading-[1.55] text-text-tertiary">
+              Ask tome and the answer comes back as a live widget. These use a data snapshot from October 8, 2026.
+            </p>
+          </div>
+        )}
         <div className="flex min-h-12 shrink-0 justify-end pt-2">
           {asked && (
             <div style={arrive(ease(f, 0.24, 0.3) * leave, 10)} className={`self-end rounded-[18px] px-4 py-2.5 text-[15px] transition-colors duration-500 ${dark ? "bg-white/[0.1] text-white" : "bg-text-primary/[0.06] text-text-primary"}`}>
@@ -158,16 +184,19 @@ function StageBody({ p, narrow }: { p: number; narrow: boolean }) {
           )}
         </div>
         <div ref={area} className="relative min-h-0 flex-1">{stage}</div>
-        <div className="mx-auto mt-4 w-full max-w-[620px] shrink-0"><Composer text={asked ? "" : typed} dark={dark} /></div>
-        <p className={`mt-3 shrink-0 text-center text-[13px] ${dark ? "text-white/45" : "text-text-tertiary"}`}>{k + 1} of {n}</p>
+        <div ref={compRef} className="mx-auto mt-4 w-full max-w-[620px] shrink-0" style={{ transform: `translateY(${-lift * (1 - travel)}px)` }}>
+          <Composer text={asked ? "" : typed} dark={dark} />
+        </div>
+        <p className={`mt-3 shrink-0 text-center text-[13px] ${dark ? "text-white/45" : "text-text-tertiary"}`} style={{ opacity: travel }}>{k + 1} of {n}</p>
       </div>
     </div>
   );
 }
 
 /** The header turns light while the pinned stage under it shows the dark prompt (html[data-header-tone], tome.css). */
-function useHeaderTone(ref: RefObject<HTMLElement | null>, p: number) {
+function useHeaderTone(ref: RefObject<HTMLElement | null>, raw: number, title: boolean) {
   const n = ACTS.length;
+  const p = promptsProgress(raw, title);
   const k = Math.floor(clamp(p * n, 0, n - 0.0001));
   const [pinned, setPinned] = useState(false);
   useEffect(() => {
@@ -187,7 +216,7 @@ function useHeaderTone(ref: RefObject<HTMLElement | null>, p: number) {
 export function FivePrompts({ id, intro = true }: { id?: string; intro?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const p = useProgress(ref);
-  useHeaderTone(ref, p);
+  useHeaderTone(ref, p, intro);
   const near = useNear(ref);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -199,16 +228,8 @@ export function FivePrompts({ id, intro = true }: { id?: string; intro?: boolean
   }, []);
   return (
     <>
-      {intro && (
-        <div className="mx-auto w-full max-w-[1280px] px-6 pt-16 md:px-10">
-          <h2 className="text-[32px] leading-[1.15] font-normal tracking-[-0.02em] text-text-primary">Follow what matters to you.</h2>
-          <p className="mt-4 max-w-[48rem] text-[15px] leading-[1.55] text-text-tertiary">
-            Ask tome and the answer comes back as a live widget. These use a data snapshot from October 8, 2026.
-          </p>
-        </div>
-      )}
-      <section id={id} ref={ref} data-five-prompts="" className="relative" style={{ height: `${100 + ACTS.length * 2 * 70}svh` }}>
-        <div className="sticky top-0 flex h-svh flex-col overflow-hidden">{near ? <StageBody p={p} narrow={narrow} /> : null}</div>
+      <section id={id} ref={ref} data-five-prompts="" className="relative" style={{ height: `${100 + (ACTS.length * 2 + (intro ? 1 : 0)) * 70}svh` }}>
+        <div className="sticky top-0 flex h-svh flex-col overflow-hidden">{near ? <StageBody p={p} narrow={narrow} title={intro} /> : null}</div>
       </section>
     </>
   );
