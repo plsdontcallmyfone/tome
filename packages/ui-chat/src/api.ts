@@ -32,8 +32,16 @@ async function headers(): Promise<Record<string, string>> {
   return h;
 }
 
+/** fetch, but a network failure says which server could not be reached instead of the browser's "Failed to fetch". */
+async function reach(url: string, init: RequestInit): Promise<Response> {
+  try { return await fetch(url, init); } catch (e) {
+    if ((e as Error)?.name === "AbortError") throw e;
+    let host = API; try { host = new URL(API).host; } catch {}
+    throw new Error(`Can't reach tome's server (${host || "not set"}). Check your connection${WEB ? ", or the server in Settings" : ""}.`);
+  }
+}
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const r = await fetch(API + path, { method: init.method ?? (init.body ? "POST" : "GET"), headers: await headers(), body: init.body ? JSON.stringify(init.body) : undefined });
+  const r = await reach(API + path, { method: init.method ?? (init.body ? "POST" : "GET"), headers: await headers(), body: init.body ? JSON.stringify(init.body) : undefined });
   const j = await r.json().catch(() => ({}));
   // the answer rides along (`body`, `status`) so a caller can read fields beside the message (a refusal's numbers)
   if (!r.ok) throw Object.assign(new Error(typeof j.error === "string" ? j.error : JSON.stringify(j.error ?? r.statusText)), { body: j, status: r.status });
@@ -44,7 +52,7 @@ export type SseHandler = (event: string, data: any) => void;
 
 /** POST with a streamed text/event-stream reply (EventSource cannot POST). */
 export async function postStream(path: string, body: unknown, on: SseHandler, signal?: AbortSignal): Promise<void> {
-  const r = await fetch(API + path, { method: "POST", headers: await headers(), body: JSON.stringify(body), signal });
+  const r = await reach(API + path, { method: "POST", headers: await headers(), body: JSON.stringify(body), signal });
   if (!r.ok || !r.body) {
     const j = await r.json().catch(() => ({}));
     throw new Error(j.error ?? r.statusText);
@@ -53,7 +61,7 @@ export async function postStream(path: string, body: unknown, on: SseHandler, si
 }
 
 export async function getStream(path: string, on: SseHandler, signal?: AbortSignal): Promise<void> {
-  const r = await fetch(API + path, { headers: await headers(), signal });
+  const r = await reach(API + path, { headers: await headers(), signal });
   if (!r.ok || !r.body) throw new Error(r.statusText);
   await readSse(r.body, on);
 }
