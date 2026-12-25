@@ -64,6 +64,8 @@ export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   let csp = cspFor(nonce, process.env.NODE_ENV === "development");
   if (isSite(pathname)) csp = csp.replace(/frame-src [^;]+/, "frame-src 'self'").replace(/child-src [^;]+/, "child-src 'self'");
+  // the landing page's workflow example (app/(app)/embed/workflow): a read-only sample graph, no vault, framed by this origin only
+  if (pathname === "/embed/workflow") csp = csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);

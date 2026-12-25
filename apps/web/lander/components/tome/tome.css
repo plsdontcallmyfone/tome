@@ -485,3 +485,18 @@ html[data-header-tone="dark"] .sp-burger span { background: #000; }
   .tm-faq__wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 60px 20px 70px; }
   .tm-faq__aside { position: static; }
 }
+
+/* Workflow example (workflow-example.tsx). */
+.tm-wfx { background: #fff; }
+.tm-wfx__wrap { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); gap: 56px; align-items: center; max-width: 1320px; margin: 0 auto; padding: 110px max(var(--gutter, 2vw), 24px); }
+.tm-wfx__text { display: flex; flex-direction: column; gap: 22px; }
+.tm-wfx__lede { max-width: 30rem; font-size: 1.0625rem; line-height: 1.5; color: #5f5e66; }
+.tm-wfx__ask { align-self: flex-start; max-width: 28rem; padding: 12px 16px; border-radius: 18px; background: rgba(0, 0, 0, 0.05); font-size: 15px; line-height: 1.45; }
+.tm-wfx__modes { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.45; color: #5f5e66; }
+.tm-wfx__modes span { display: block; color: #111; font-weight: 560; }
+.tm-wfx__frame { display: block; width: 100%; height: var(--h, 460px); border: 0; border-radius: 16px; box-shadow: 0 0 0 1px #ecebef; background: #fafafa; }
+.tm-wfx__note { margin-top: 10px; font-size: 13px; color: #8a8991; }
+@media (max-width: 900px) {
+  .tm-wfx__wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 64px 20px; }
+  .tm-wfx__frame { box-shadow: none; background: transparent; border-radius: 0; }
+}

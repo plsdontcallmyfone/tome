@@ -6,6 +6,7 @@ import { FivePrompts } from "@lander/components/tome/five-prompts";
 import { MirrorFrame } from "@lander/components/tome/mirror-frame";
 import { WeftFrame } from "@lander/components/tome/weft-frame";
 import { Faq } from "@lander/components/tome/faq";
+import { WorkflowExample } from "@lander/components/tome/workflow-example";
 import {
   Footer,
   FooterCta,
@@ -45,7 +46,7 @@ export default function LandingPage() {
       </div>
       <WeftFrame part="graph" />
       <div id="strategies">
-        <WeftFrame part="demo" />
+        <WorkflowExample />
       </div>
       <Faq />
       <FooterCta />
