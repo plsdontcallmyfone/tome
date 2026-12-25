@@ -167,11 +167,11 @@ function Wallets({ view }: { view: TradeModeView | null }) {
       {view.balances.map((w: LiveWallet) => (
         <div key={`${w.venue}:${w.network}:${w.address}`} className="pf-wallet">
           <div className="pf-line"><span>{w.name} <span className="pf-addr" title={w.address}>{addrShort(w.address)}</span></span><b className="num">{w.usd === null ? "n/a" : usd(w.usd)}</b></div>
-          {w.lines.map((l) => <div key={l.label} className="pf-line sub"><span>{l.label}</span><span className="num">{amt(l.amount, l.unit)}</span></div>)}
+          {w.lines.map((l) => <div key={l.label} className="pf-line pf-sub"><span>{l.label}</span><span className="num">{amt(l.amount, l.unit)}</span></div>)}
           {w.error && <p className="pf-small">{w.error}</p>}
         </div>
       ))}
-      <p className="pf-small">SOL and ETH are valued at the Hyperliquid price.</p>
+      {view.balances.some((w) => w.lines.some((l) => l.unit === "SOL" || l.unit === "ETH")) && <p className="pf-small">SOL and ETH are valued at the Hyperliquid price.</p>}
       <hr />
     </>
   );

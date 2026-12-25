@@ -80,6 +80,9 @@ export function useTradeMode(enabled = true): { view: TradeModeView | null; relo
  * was read (no partial sum). Practice by default: "Practice $X", the practice USDC not in a position. Nothing
  * until the API answered, and nothing when there is no real figure to show.
  */
+/** The pill's figure: whole dollars from $1,000 up (the header is narrow), cents below. The full figure is in the title. */
+const pillUsd = (v: number) => usd(v, Math.abs(v) >= 1000 ? 0 : 2);
+
 export function CashPill({ balance, view, className = "" }: { balance: PracticeBalance | null; view?: TradeModeView | null; className?: string }) {
   // null: the mode is not known yet, so nothing rather than a figure from what may be the wrong book
   if (view === null) return null;
@@ -87,17 +90,17 @@ export function CashPill({ balance, view, className = "" }: { balance: PracticeB
     if (view.totalUsd === null || !Number.isFinite(view.totalUsd)) return null;
     const names = view.balances.map((b) => b.name).join(", ");
     return (
-      <a className={`cash-pill live ${className}`.trim()} {...webLink("/portfolio")} title={`What your live wallets hold now (${names})`} aria-label={`Live wallets ${usd(view.totalUsd)}`}>
+      <a className={`cash-pill live ${className}`.trim()} {...webLink("/portfolio")} title={`What your live wallets hold now (${names}): ${usd(view.totalUsd)}`} aria-label={`Live wallets ${usd(view.totalUsd)}`}>
         <span className="cash-pill-k">Live</span>
-        <span className="num" data-live={view.totalUsd}>{usd(view.totalUsd)}</span>
+        <span className="num" data-live={view.totalUsd}>{pillUsd(view.totalUsd)}</span>
       </a>
     );
   }
   if (!balance || !Number.isFinite(balance.cashUsd)) return null;
   return (
-    <a className={`cash-pill ${className}`.trim()} {...webLink("/portfolio")} title="Practice USDC not in a position" aria-label={`Practice cash ${usd(balance.cashUsd)}`}>
+    <a className={`cash-pill ${className}`.trim()} {...webLink("/portfolio")} title={`Practice USDC not in a position: ${usd(balance.cashUsd)}`} aria-label={`Practice cash ${usd(balance.cashUsd)}`}>
       <span className="cash-pill-k">Practice</span>
-      <span className="num" data-cash={balance.cashUsd}>{usd(balance.cashUsd)}</span>
+      <span className="num" data-cash={balance.cashUsd}>{pillUsd(balance.cashUsd)}</span>
     </a>
   );
 }
