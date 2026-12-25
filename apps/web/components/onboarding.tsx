@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TomeFace, api, usd } from "@tome/ui-chat";
 import { MIN_PASSWORD_LENGTH, makeMnemonic } from "@tome/vault";
+import { vault } from "@/lib/vault";
 import "@/app/(app)/onboarding.css";
 
 const KEY = "tome-onboarding";
@@ -176,6 +177,14 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // a vault already in this browser (an earlier account): its password adds the new keys beside the old ones,
+  // or the person starts fresh (the old keys are deleted here; that account's recovery phrase brings them back)
+  const [existing, setExisting] = useState<"none" | "locked" | "unlocked">("none");
+  const [freshAsk, setFreshAsk] = useState(false);
+  useEffect(() => {
+    if (phase !== "password") return;
+    void vault.status().then((st) => setExisting(!st.exists ? "none" : st.unlocked ? "unlocked" : "locked")).catch(() => {});
+  }, [phase]);
   const run = async (f: () => Promise<unknown>, fallback = "That did not work. Try again.") => {
     setBusy(true); setErr("");
     try { await f(); } catch (e: any) { setErr(e?.message && !/closed|cancel/i.test(e.message) ? e.message : fallback); }
@@ -197,13 +206,39 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
     );
   }
   if (phase === "password") {
-    const ok = password.length >= MIN_PASSWORD_LENGTH;
+    const locked = existing === "locked";
+    const ok = existing === "unlocked" || password.length >= (locked ? 1 : MIN_PASSWORD_LENGTH);
+    const startFresh = () => run(async () => { await vault.reset(); setExisting("none"); setFreshAsk(false); setPassword(""); });
     return (
       <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) void run(async () => { if ((await actions.fromPhrase(phrase, password, draft.email)) === "code") setPhase("code"); }); }}>
-        <Page onBack={() => setPhase("phrase")} foot={<>{err ? <p className="ob-err" role="alert">{err}</p> : null}<button className="ob-go" disabled={!ok || busy}>{busy ? "Setting up your accounts…" : <>Create my accounts <Arrow /></>}</button></>}>
-          <Said lines={["Now a password for this browser."]} />
-          <p className="ob-note">It unlocks your wallets here so you can approve trades. Forget it and your recovery phrase brings everything back.</p>
-          <label className="ob-field"><span>Password <em>at least {MIN_PASSWORD_LENGTH} characters</em></span><input type="password" value={password} onChange={(x) => setPassword(x.target.value)} autoFocus autoComplete="new-password" /></label>
+        <Page onBack={() => setPhase("phrase")} foot={<>{err ? <p className="ob-err" role="alert">{err === "Wrong password." && locked ? "That is not the password of the vault already in this browser." : err}</p> : null}<button className="ob-go" disabled={!ok || busy}>{busy ? "Setting up your accounts…" : <>Create my accounts <Arrow /></>}</button></>}>
+          {locked ? (
+            <>
+              <Said lines={["This browser already has a vault."]} />
+              <p className="ob-note">It holds keys from an earlier tome account. Enter its password and your new wallets go in beside them, or start fresh.</p>
+              <label className="ob-field"><span>Password of the vault in this browser</span><input type="password" value={password} onChange={(x) => setPassword(x.target.value)} autoFocus autoComplete="current-password" /></label>
+              {freshAsk ? (
+                <div className="ob-row">
+                  <p className="ob-note">Starting fresh deletes the earlier account&rsquo;s keys from this browser. Its recovery phrase brings them back.</p>
+                  <button type="button" className="ob-link" disabled={busy} onClick={() => void startFresh()}>Delete them and start fresh</button>
+                  <button type="button" className="ob-link" disabled={busy} onClick={() => setFreshAsk(false)}>Keep them</button>
+                </div>
+              ) : (
+                <div className="ob-row"><button type="button" className="ob-link" onClick={() => setFreshAsk(true)}>I don&rsquo;t know it, start fresh</button></div>
+              )}
+            </>
+          ) : existing === "unlocked" ? (
+            <>
+              <Said lines={["Your vault here is open."]} />
+              <p className="ob-note">This browser already has an unlocked vault, so your new wallets go straight into it under its current password.</p>
+            </>
+          ) : (
+            <>
+              <Said lines={["Now a password for this browser."]} />
+              <p className="ob-note">It unlocks your wallets here so you can approve trades. Forget it and your recovery phrase brings everything back.</p>
+              <label className="ob-field"><span>Password <em>at least {MIN_PASSWORD_LENGTH} characters</em></span><input type="password" value={password} onChange={(x) => setPassword(x.target.value)} autoFocus autoComplete="new-password" /></label>
+            </>
+          )}
         </Page>
       </form>
     );
