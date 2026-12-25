@@ -298,15 +298,19 @@ function Sized({ w, zoom, style }: { w: Widget; zoom: number; style?: React.CSSP
   return <div style={{ zoom, width: 450, ...style }} className="shrink-0">{w.render(noop)}</div>;
 }
 
-// ---- 6. Three acts: three questions, three widgets each, a different layout per act, act 2 on dark
+// ---- 6. Five prompts: five questions, each answered with widgets that belong together, one act on dark
 
-const ACTS = [
-  { q: "What's moving in markets today?", widgets: ["Stocks", "Perpetuals", "Options"], layout: "row" as const },
-  { q: "What's the crowd betting on, and saying?", widgets: ["Prediction markets", "Sentiment", "Social activity"], layout: "spotlight" as const },
-  { q: "And how am I doing?", widgets: ["Portfolio", "Fund flows", "News"], layout: "focus" as const },
+type Piece = { title: string; zoom: number; cap?: number; dim?: boolean };
+type Act = { q: string; pieces: Piece[]; reply?: string; dark?: boolean; offset?: boolean };
+const ACTS: Act[] = [
+  { q: "How is NVDA doing today?", pieces: [{ title: "Stocks", zoom: 1 }], reply: "NVDA is at $235.97, down 0.63% on the day. It closed at $237.47 last session." },
+  { q: "Where's the big money going?", pieces: [{ title: "Options", zoom: 0.82 }, { title: "Fund flows", zoom: 0.82, cap: 560 }] },
+  { q: "What's everyone betting on, and saying?", pieces: [{ title: "Prediction markets", zoom: 0.9 }, { title: "Social activity", zoom: 0.8, cap: 560 }], dark: true },
+  { q: "How's crypto looking?", pieces: [{ title: "Perpetuals", zoom: 0.9 }, { title: "Sentiment", zoom: 0.72 }], offset: true },
+  { q: "How's my portfolio, and what should I know?", pieces: [{ title: "Portfolio", zoom: 0.74 }, { title: "News", zoom: 0.68, cap: 520 }] },
 ];
 
-function ThreeActs() {
+function FivePrompts() {
   const n = ACTS.length;
   return (
     <Stage id="style-6" steps={n * 2}>
@@ -314,37 +318,28 @@ function ThreeActs() {
         const t = clamp(p * n, 0, n - 0.0001);
         const k = Math.floor(t), f = t - k;
         const act = ACTS[k]!;
-        const dark = k === 1;
+        const dark = !!act.dark;
         const q = act.q.slice(0, Math.round(ease(f, 0, 0.22) * act.q.length));
         const asked = f >= 0.24;
         const leave = k < n - 1 ? 1 - ease(f, 0.9, 1) : 1; // the act clears just before the next question
-        const a = (i: number) => (asked ? ease(f, 0.28 + i * 0.12, 0.42 + i * 0.12) : 0) * leave;
-        const ws = act.widgets.map(W);
+        const a = (i: number) => (asked ? ease(f, 0.28 + i * 0.14, 0.44 + i * 0.14) : 0) * leave;
         return (
           <div className={`flex h-full w-full flex-col transition-colors duration-500 ${dark ? "bg-[#0c0c0e]" : "bg-white"}`}>
             <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-6 pb-24 md:px-10">
               <div className="flex min-h-12 justify-end pt-2">{asked && <Bubble dark={dark} style={arriveStyle(ease(f, 0.24, 0.3) * leave, 10)}>{act.q}</Bubble>}</div>
-              <div className="flex min-h-0 flex-1 items-center justify-center gap-6">
-                {act.layout === "row" && ws.map((w, i) => <div key={w.title} style={arriveStyle(a(i), 28)}><Sized w={w} zoom={0.78} /></div>)}
-                {act.layout === "spotlight" && (
-                  <>
-                    <div style={{ ...arriveStyle(a(1), 28), opacity: a(1) * 0.75 }}><Sized w={ws[1]!} zoom={0.62} /></div>
-                    <div style={arriveStyle(a(0), 28)}><Sized w={ws[0]!} zoom={1} /></div>
-                    <div style={{ ...arriveStyle(a(2), 28), opacity: a(2) * 0.75 }}><Sized w={ws[2]!} zoom={0.62} /></div>
-                  </>
-                )}
-                {act.layout === "focus" && (
-                  <>
-                    <div style={arriveStyle(a(0), 28)}><Sized w={ws[0]!} zoom={0.72} /></div>
-                    <div className="flex flex-col gap-4">
-                      <div style={arriveStyle(a(1), 20)} className="max-h-[260px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent)]"><Sized w={ws[1]!} zoom={0.5} /></div>
-                      <div style={arriveStyle(a(2), 20)} className="max-h-[260px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent)]"><Sized w={ws[2]!} zoom={0.5} /></div>
-                    </div>
-                  </>
+              <div className="flex min-h-0 flex-1 items-center justify-center gap-8">
+                {act.pieces.map((pc, i) => (
+                  <div key={pc.title} style={{ ...arriveStyle(a(i), 28), marginTop: act.offset && i === 1 ? 120 : 0 }}
+                    className={pc.cap ? "overflow-hidden [mask-image:linear-gradient(to_bottom,black_82%,transparent)]" : ""}>
+                    <div style={pc.cap ? { maxHeight: pc.cap } : undefined}><Sized w={W(pc.title)} zoom={pc.zoom} /></div>
+                  </div>
+                ))}
+                {act.reply && (
+                  <p className="max-w-[300px] text-[20px] leading-[1.45] tracking-[-0.01em] text-text-primary" style={arriveStyle(a(1), 16)}>{act.reply}</p>
                 )}
               </div>
               <div className="mx-auto w-full max-w-[620px]"><Composer text={asked ? "" : q} dark={dark} /></div>
-              <p className={`mt-3 text-center text-[13px] ${dark ? "text-white/45" : "text-text-tertiary"}`}>Act {k + 1} of {n}</p>
+              <p className={`mt-3 text-center text-[13px] ${dark ? "text-white/45" : "text-text-tertiary"}`}>{k + 1} of {n}</p>
             </div>
           </div>
         );
@@ -499,7 +494,7 @@ const STYLES = [
   { id: "style-3", name: "Horizontal track" },
   { id: "style-4", name: "Zoom out" },
   { id: "style-5", name: "Stacking cards" },
-  { id: "style-6", name: "Three acts" },
+  { id: "style-6", name: "Five prompts" },
   { id: "style-7", name: "One conversation" },
   { id: "style-8", name: "List plus chat" },
 ];
@@ -528,8 +523,8 @@ export function ScrollLab() {
       <ZoomOut />
       <div id="style-5-intro"><Intro n={5} title="Stacking cards" body="Each widget slides up and stacks on the one before, like dealing a deck." /></div>
       <Stacking />
-      <div id="style-6-intro"><Intro n={6} title="Three acts" body="Three questions instead of nine. Each answer brings three widgets at once in its own layout, and the middle act turns dark for contrast." /></div>
-      <ThreeActs />
+      <div id="style-6-intro"><Intro n={6} title="Five prompts" body="Five questions, each answered with the widgets that belong together: a stock on its own, where the big money goes, what the crowd bets and says (on dark), crypto, then your portfolio and the news." /></div>
+      <FivePrompts />
       <div id="style-7-intro"><Intro n={7} title="One conversation" body="One chat that builds: a price, the options behind it, a one-line read of the mood, then a strategy. It ends on every widget at once." /></div>
       <OneConversation />
       <div id="style-8-intro"><Intro n={8} title="List plus chat" body="Styles 1 and 2 together: the topics in three groups on the left, the chat on the right, with big and small answers in turn." /></div>
