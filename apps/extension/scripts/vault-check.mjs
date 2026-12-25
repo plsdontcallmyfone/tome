@@ -1,6 +1,9 @@
 // The key vault in the panel's Settings, headless: create, import, lock, wrong password, unlock, forget.
 // Also proves the key never leaves the browser: every request the extension makes is recorded and
 // searched for the secret, and so is the stored vault.   pnpm build && node scripts/vault-check.mjs
+// Keys are imported for mainnet (Live = mainnet, docs/MAINNET.md); registering one sends public data and a signed
+// challenge only. E2E_API=http://127.0.0.1:<port> builds a copy against another dev-auth API (default: dist/ and 12201).
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -20,8 +23,18 @@ const check = (name, ok, detail = '') => {
 const secret = randomBytes(32).toString('hex'); // a throwaway key made for this run
 const PW = 'correct horse battery 9';
 const sent = [];
+const API = process.env.E2E_API ?? 'http://127.0.0.1:12201';
+let dist = path.join(ROOT, 'dist');
+if (process.env.E2E_API) {
+  dist = path.join(profileDir, 'dist');
+  execFileSync('npx', ['webpack', '--config', 'webpack/webpack.config.prod.js'], {
+    cwd: ROOT,
+    env: { ...process.env, TOME_API: API, TOME_DIST: dist },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+}
 const { ctx, extensionId } = await launchExtension({
-  dist: path.join(ROOT, 'dist'),
+  dist,
   profileDir,
   viewport: { width: 380, height: 860 },
 });
@@ -58,7 +71,7 @@ try {
   const row = await panel.locator('.set-row', { hasText: 'Test API key' }).innerText();
   check(
     'the key is listed with its kind, network and address',
-    /Hyperliquid API key, testnet, 0x[0-9a-fA-F]{4}\.\.\.[0-9a-fA-F]{4}/.test(row),
+    /Hyperliquid API key, mainnet, 0x[0-9a-fA-F]{4}\.\.\.[0-9a-fA-F]{4}/.test(row),
     row.replace(/\s+/g, ' ')
   );
   await panel
@@ -69,7 +82,7 @@ try {
   const listed = async () =>
     (
       await (
-        await fetch('http://127.0.0.1:12201/api/keys/trading', {
+        await fetch(`${API}/api/keys/trading`, {
           headers: { 'x-tome-user': 'owner' },
         })
       ).json()

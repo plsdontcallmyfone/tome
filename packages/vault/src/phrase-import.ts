@@ -13,5 +13,7 @@ export async function importPhrase(vault: Vault, phrase: string): Promise<{ ids:
   }
   const st = await vault.status();
   const mine = (a: string) => a.toLowerCase() === keys.evm.address.toLowerCase() || a === keys.sol.address;
-  return { ids: st.keys.filter((k) => mine(k.address)).map((k) => k.id), evm: keys.evm.address, sol: keys.sol.address };
+  // only the phrase's keys on today's venues: an older testnet key of the same address stays in the vault, unlisted here
+  const live = (n: string) => PHRASE_VENUES.some((v) => v.network === n);
+  return { ids: st.keys.filter((k) => mine(k.address) && live(k.network)).map((k) => k.id), evm: keys.evm.address, sol: keys.sol.address };
 }

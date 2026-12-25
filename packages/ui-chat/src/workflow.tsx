@@ -4,6 +4,7 @@
 // Narrow pages (under 700px) get the same cards as vertical steps. Replay plays the last recorded firing
 // along the edges from the strategy's own evaluations (motion from real data only). `mini` is the same
 // graph scaled into a list card, not interactive.
+import { networkLabel } from "./networks";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, getStream, usd } from "./api";
 import { fmtValue, TradeRequest, UNIT } from "./cards";
@@ -90,7 +91,6 @@ export function marketName(m: string | null | undefined): string {
 const OP: Record<string, string> = { lt: "less than", lte: "at most", gt: "greater than", gte: "at least", crosses_above: "crosses above", crosses_below: "crosses below", change_pct_gte: "rises by at least", change_pct_lte: "falls by at least", event: "happens", sentiment_positive: "reads as good news", sentiment_negative: "reads as bad news" };
 const KIND: Record<string, string> = { price: "Price", funding: "Funding", open_interest: "Open interest", liquidations: "Liquidations", x_posts: "X posts", x_mentions: "X mentions", news: "News", polymarket: "Polymarket", wallet: "Wallet", calendar: "Calendar", forecast: "Forecast", indicator: "Indicator", fear_greed: "Fear and greed", time: "Schedule" };
 const VENUE: Record<string, string> = { hyperliquid: "Hyperliquid", solana: "Solana", evm: "Ethereum" };
-const NET: Record<string, string> = { devnet: "devnet", mainnet: "mainnet", sepolia: "Sepolia", "base-sepolia": "Base Sepolia", testnet: "testnet" };
 const FEED = new Set(["x_posts", "x_mentions", "news"]);
 const W = { signal: 280, trigger: 236, action: 304 }, GAP_X = 68, GAP_Y = 32, TAB = 24;   // TAB: room for a signal's tab
 const X = { signal: 0, trigger: W.signal + GAP_X, action: W.signal + GAP_X + W.trigger + GAP_X };
@@ -634,7 +634,7 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
   const amount = usdSize !== undefined ? <Editable label="the amount" prefix="$" value={usdSize} onSave={saveUsd} /> : <b>{a.size.pctOfBudget}% of the budget</b>;
   const name = sideName ?? marketName(a.market);
   const ticker = <span className="wf-tick"><span className="wf-badge" aria-hidden>{name[0]}</span>{name}</span>;
-  const net = a.network ? NET[a.network] ?? a.network : null;
+  const where = networkLabel(a.venue, a.network);
   const venue = VENUE[a.venue] ?? a.venue;
   const open = positions.filter((p: any) => !p.closed_at && p.market === a.market && (!a.side || p.side === a.side));
   return (
@@ -642,7 +642,7 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
       <div className="wf-say">
         {lead}{verb}{" "}
         {out ? <>{amount} of {ticker} shares</>
-          : a.kind === "buy" || a.kind === "sell" ? <>{amount} of {ticker}{a.venue !== "hyperliquid" ? <> on {venue}{net ? ` ${net}` : ""}</> : null}</>
+          : a.kind === "buy" || a.kind === "sell" ? <>{amount} of {ticker}{a.venue !== "hyperliquid" ? <> on {where}</> : null}</>
           : <>{ticker} on <span className="wf-tick"><span className="wf-badge venue" aria-hidden>{venue[0]}</span>{venue}</span></>}
       </div>
       {out && (
@@ -664,7 +664,7 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
         <div className="wf-foot-row"><IcoLayers />
           {out ? <span className="faint">Prediction market, paid in full</span>
             : a.venue === "hyperliquid" && a.kind === "open" ? <><span className="faint">Perpetual</span><Editable label="the leverage" suffix={"\u00d7"} value={a.leverage ?? 1} onSave={edit ? (value) => edit({ actionId: a.id, field: "leverage", value }) : undefined} /><span className="faint">leverage</span></>
-            : <span className="faint">Spot{a.venue !== "hyperliquid" ? ` on ${venue}${net ? ` ${net}` : ""}` : ""}</span>}
+            : <span className="faint">Spot{a.venue !== "hyperliquid" ? ` on ${where}` : ""}</span>}
         </div>
         {(a.kind === "open" || a.kind === "buy") && (a.stopPct !== undefined || a.targetPct !== undefined || edit) && (
           <div className="wf-foot-row"><IcoShield /><span className="faint">Stop</span><Editable label="the stop" prefix="-" suffix="%" value={a.stopPct} onSave={edit ? (value) => edit({ actionId: a.id, field: "stopPct", value }) : undefined} /><span className="faint">take</span><Editable label="the target" prefix="+" suffix="%" value={a.targetPct} onSave={edit ? (value) => edit({ actionId: a.id, field: "targetPct", value }) : undefined} /></div>

@@ -104,7 +104,7 @@ export interface SignSolanaTxInput {
 
 export interface SignEvmTxInput {
   keyId: string;
-  /** "sepolia" or "base-sepolia"; must be the network the key was imported for (evm:<network>) */
+  /** "arbitrum", "base" or "ethereum" (older keys: "sepolia", "base-sepolia"); must be the network the key was imported for (evm:<network>) */
   network: string;
   /** unsigned EIP-1559 transactions, in the order they are sent (an approve first, then the swap) */
   txs: EvmTxFields[];
@@ -756,7 +756,7 @@ export function createVault(storage: VaultStorage, opts: VaultOptions = {}): Vau
         const { record, secret } = findRecord(s, input.keyId);
         if (record.kind !== "evm_pk") throw new VaultError("bad_input", "This key cannot sign EVM transactions.");
         const keyNet = evmNetworkOfKey(record.network);
-        if (!keyNet) throw new VaultError("bad_input", "This key was not imported for an EVM test network, so it cannot sign this.");
+        if (!keyNet) throw new VaultError("bad_input", "This key was not imported for an EVM network tome trades on, so it cannot sign this.");
         if (input.network !== keyNet) throw new VaultError("bad_input", "This key was imported for a different network than this transaction is for.");
         if (!Array.isArray(input.txs) || input.txs.length === 0 || input.txs.length > 4) throw new VaultError("bad_input", "This request has no transactions to sign, or too many.");
         // every one is checked before any is signed

@@ -157,9 +157,10 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
     <div className="card ticket">
       <div className="card-h">
         <span className="card-t">Quick trade</span>
-        <span className="faint small grow">Hyperliquid{mode === "live" ? " testnet" : ", practice"}</span>
+        <span className="faint small grow">Hyperliquid{mode === "live" ? "" : ", practice"}</span>
         <Seg label="Money" value={mode} onChange={setMode} options={[["practice", "Practice"], ["live", "Live"]] as const} />
       </div>
+      {mode === "live" && <div className="trade-real small">Real money on Hyperliquid</div>}
       <div className="ticket-b">
         <div className="ticket-mkt">
           <input className="input" value={q} placeholder={`Market: ${market}`} aria-label="Search markets" onChange={(e) => setQ(e.target.value)} />
