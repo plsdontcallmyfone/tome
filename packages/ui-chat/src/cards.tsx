@@ -313,9 +313,11 @@ export function fmtValue(v: number, unit?: string) {
   if (unit === "pct_per_hour") return `${v.toFixed(5)}% / h`;
   if (unit === "pct") return `${v.toFixed(1)}%`;
   if (unit === "index") return v.toFixed(1);
+  // the time signal reads epoch milliseconds: show the reader's local date and time
+  if (unit === "ms") return new Date(v).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   return String(+v.toFixed(4));
 }
-export const UNIT: Record<string, string> = { price: "usd", funding: "pct_per_hour", open_interest: "usd", indicator: "index", fear_greed: "index", polymarket: "pct" };
+export const UNIT: Record<string, string> = { price: "usd", funding: "pct_per_hour", open_interest: "usd", indicator: "index", fear_greed: "index", polymarket: "pct", time: "ms" };
 
 /** The strategy chain: Signal -> Trigger -> Action, live from the engine once it runs. */
 export function Strategy({ id, initial }: { id: string; initial?: any }) {
