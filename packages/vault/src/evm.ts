@@ -1,26 +1,33 @@
-// What the device will sign on an EVM chain: Uniswap v3 swaps on two testnets, and nothing else.
+// What the device will sign on an EVM chain: Uniswap v3 swaps on the listed chains, and nothing else.
 //
 // A transaction is signed only when every one of these holds (checkEvmTx):
-//   - the chain is Sepolia (11155111) or Base Sepolia (84532), and it is the chain of the key's own network;
+//   - the chain is one listed in EVM_NETWORKS, and it is the chain of the key's own network;
 //   - it is an EIP-1559 transaction with no access list;
 //   - it goes to that chain's SwapRouter02 and is multicall(deadline, [...]) made only of exactInputSingle (the
 //     output paid to this key or held by the router), unwrapWETH9 (paid to this key) and refundETH; or
 //   - it goes anywhere else with no value and is approve(SwapRouter02, amount), nothing more.
-// Any other target, any transfer, any value sent to a non-router address, a mainnet chain id: refused.
+// Any other target, any transfer, any value sent to a non-router address, an unlisted chain id: refused.
+//
+// Live = mainnet (owner 2026-12-25, docs/MAINNET.md): new keys are Arbitrum One, Base and Ethereum. Sepolia and
+// Base Sepolia stay listed only so a key already holding a testnet position can still sign its close.
 //
 // The device has no config, so the router addresses are a constant here. KEEP THEM IN SYNC with the config rows
-// evm.<network>.router in packages/db/migrations/0027_evm.sql (the server prepares against those).
+// evm.<network>.router in packages/db/migrations (0027 testnets, 0029 Arbitrum, 0036 Base and Ethereum).
 import { decodeFunctionData, keccak256, parseAbi, serializeTransaction, type Hex, type TransactionSerializableEIP1559 } from "viem";
 import { VaultError } from "./errors";
 
 export const EVM_NETWORKS = {
+  // Uniswap SwapRouter02 from developers.uniswap.org/contracts/v3/reference/deployments, checked read-only on chain
+  // 2026-12-25 (eth_getCode non-empty, factory() is the chain's UniswapV3Factory, WETH9() is the chain's WETH).
+  arbitrum: { chainId: 42161, router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45", name: "Arbitrum" },
+  base: { chainId: 8453, router: "0x2626664c2603336e57b271c5c0b26f421741e481", name: "Base" },
+  ethereum: { chainId: 1, router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45", name: "Ethereum" },
+  // testnets: closing older positions only; sign-up and phrase import no longer add keys here
   sepolia: { chainId: 11155111, router: "0x3bfa4769fb09eefc5a80d6e87c3b9c650f7ae48e", name: "Sepolia" },
   "base-sepolia": { chainId: 84532, router: "0x94cc0aac535ccdb3c01d6787d6413c739ae12bc4", name: "Base Sepolia" },
-  // Arbitrum One: the owner's capped real-money test (2026-11-29). Uniswap SwapRouter02, verified on chain; keep in sync with migration 0029.
-  arbitrum: { chainId: 42161, router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45", name: "Arbitrum" },
 } as const;
 export type EvmNetwork = keyof typeof EVM_NETWORKS;
-/** The only chain ids the vault signs for. Mainnets are never in this list. */
+/** The only chain ids the vault signs for. */
 export const EVM_CHAIN_IDS: readonly number[] = Object.values(EVM_NETWORKS).map((n) => n.chainId);
 
 /** An unsigned EIP-1559 transaction as the server prepares it. Quantities are 0x hex strings or decimal strings. */

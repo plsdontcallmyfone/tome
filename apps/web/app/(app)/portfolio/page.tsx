@@ -36,7 +36,7 @@ export default function PortfolioPage() {
           {(["practice", "live"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "practice" ? "Practice" : "Live"}</button>)}
         </span>
       </div>
-      <p className="sub">{mode === "practice" ? "Pretend money at real prices." : "Your own account on the test network."} Everything across your strategies and one-off trades.</p>
+      <p className="sub">{mode === "practice" ? "Pretend money at real prices." : "Your own accounts, real money."} Everything across your strategies and one-off trades.</p>
       {err && <p className="err">{err}</p>}
       {!b ? !err && <p className="faint">Loading.</p> : (
         <div className="stack" style={{ gap: 16 }}>

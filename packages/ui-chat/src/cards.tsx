@@ -1,4 +1,5 @@
 // Live cards the assistant answers with. Every number here comes from a tool result or the API.
+import { keyNetworkLabel, networkLabel, realMoneyLine } from "./networks";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd, webLink } from "./api";
 import { FearGreed, News, Outcomes, PortfolioCard, Posts, Quotes, Traders } from "./market-cards";
@@ -83,7 +84,7 @@ function AccountCard({ data }: { data: any }) {
       ) : null}
       <div className="card-b brief-sec">
         <div className="brief-k">Live trading</div>
-        <div className="small">{data?.live?.possible ? `Keys switched on: ${keys.map((k) => `${k.label} (${k.network})`).join(", ")}.` : <span className="faint">No trading key is switched on, so only practice works.</span>}</div>
+        <div className="small">{data?.live?.possible ? `Keys switched on: ${keys.map((k) => `${k.label} (${keyNetworkLabel(String(k.network))})`).join(", ")}.` : <span className="faint">No trading key is switched on, so only practice works.</span>}</div>
       </div>
       <div className="actions-row"><a className="btn small" {...webLink("/portfolio")}>Portfolio</a>{!data?.live?.possible ? <a className="btn small" {...webLink("/keys")}>Keys</a> : null}</div>
     </div>
@@ -526,7 +527,10 @@ const keyShort = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}..${a.slice(-2
  * device ("Signing"), the card posts it back ("Sending"), then shows the fill. With no signer, or one that
  * is not ready, the card says why and never calls approve for a live request.
  */
-export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null }) {
+/** cashAfterUsd: practice USDC left after this request, as the server worked it out. cashUsd: the practice cash
+ *  now, when the host has it and the server gave no figure (a strategy's request): the card then works out the
+ *  same sum the chat tool does (cash minus the margin minus the quoted fee). */
+export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd: givenAfter, cashUsd }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null; cashUsd?: number | null }) {
   const ctxSigner = useContext(SignerContext);
   const signer = signerProp === undefined ? ctxSigner : signerProp;
   const [t, setT] = useState<any>(initial ?? null);
@@ -553,15 +557,19 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
   if (!t) return err ? <div className="card card-b err">{err}</div> : null;
 
   const o = t.order ?? {}, qt = t.quote ?? {}, ex = t.exits ?? {}, res = t.result ?? {};
+  const spend = Number(o.size_usd), fee = Number(qt.est_fee_usd ?? 0);
+  const cashAfterUsd = fin(givenAfter) ? givenAfter : fin(cashUsd) && Number.isFinite(spend) ? cashUsd - spend - (Number.isFinite(fee) ? fee : 0) : null;
   const isClose = t.kind === "close";
   const outcome = String(o.market ?? "").startsWith("outcome:");
   // spot buys and prediction market shares: an amount, no leverage, no position value
   const sol = o.venue === "solana" || o.venue === "evm" || outcome;
   const name = o.symbol ? String(o.symbol) : outcome ? String(o.side_name ?? o.market) : sol ? shortAddr(String(o.market)) : String(o.market);
   const unit = outcome ? "shares" : sol ? (o.symbol ? String(o.symbol) : "tokens") : name;
-  const netName = o.venue === "evm" ? (o.network === "base-sepolia" ? "Base Sepolia" : "Sepolia")
-    : o.venue === "solana" ? (o.network === "mainnet" ? "Solana mainnet" : "Solana devnet")
-    : outcome ? "Hyperliquid prediction market (testnet)" : null;
+  const netName = outcome ? `${networkLabel("hyperliquid", o.network)} prediction market`
+    : o.venue === "evm" || o.venue === "solana" ? networkLabel(o.venue, o.network)
+    : o.mode === "live" ? networkLabel("hyperliquid", o.network) : null;
+  // live on a mainnet: one plain line that says real money moves
+  const realMoney = realMoneyLine(o.venue ?? "hyperliquid", o.network, o.mode);
   // safety checks a venue ran before asking (Solana tokens through Jupiter): each one named, its value, pass or fail
   const checks: any[] = Array.isArray(qt.checks) ? qt.checks : Array.isArray(qt.safety?.checks) ? qt.safety.checks : [];
   const left = new Date(t.expiresAt).getTime() - (now + skew.current);
@@ -609,6 +617,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
         <span className="faint small grow trade-from">{from}</span>
         {chip}
       </div>
+      {realMoney && <div className="trade-real small">{realMoney}</div>}
       <dl className="kv trade-kv">
         {isClose ? (
           <>
@@ -627,7 +636,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
             {ex.target_pct != null && <><dt>Target</dt><dd>+{ex.target_pct}% on the position{ex.target_px != null ? `, near ${price(Number(ex.target_px))}` : ""}</dd></>}
           </>
         )}
-        {netName && <><dt>Network</dt><dd>{netName}{o.venue === "solana" && o.network === "mainnet" ? <span className="chip warn" style={{ marginLeft: 6 }}>Real money</span> : null}</dd></>}
+        {netName && <><dt>Network</dt><dd>{netName}</dd></>}
         {outcome && o.question && <><dt>Question</dt><dd>{String(o.question)}</dd></>}
         {o.account_label && <><dt>Account</dt><dd>{o.account_label}</dd></>}
         {qt.est_slippage_bps != null && <><dt>Estimated slippage</dt><dd>{bps(Number(qt.est_slippage_bps))}</dd></>}

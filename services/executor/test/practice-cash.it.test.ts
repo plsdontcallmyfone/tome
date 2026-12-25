@@ -18,7 +18,7 @@ let userId = "";
 
 const limits: Limits = { budgetUsd: 100_000, maxPerTradeUsd: 50_000, maxLeverage: 20, maxRuns: 1 };
 const perp = (usd: number, lev = 1, over: Partial<Action> = {}): Action => ({ id: `a-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd }, leverage: lev, label: "Long ETH", ...over });
-const outcome = (usd: number): Action => ({ id: `o-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", kind: "buy", market: "outcome:9001:yes", size: { usd }, label: "Buy yes" });
+const outcome = (usd: number): Action => ({ id: `o-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", kind: "buy", market: "outcome:9001:yes", size: { usd }, label: "Buy yes", network: "testnet" });
 const ask = (a: Action) => ex.requestTrade({ userId, source: "chat", mode: "practice", action: a, limits, plan: "Practice." });
 const cash = async () => Number((await one<{ b: string }>("select balance_usd as b from practice_cash where user_id = $1", [userId]))?.b ?? NaN);
 const ledger = () => q<any>("select kind, amount_usd::float8 as amt, balance_after::float8 as after, position_id, order_id, note from practice_ledger where user_id = $1 order by id", [userId]);

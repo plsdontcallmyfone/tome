@@ -114,3 +114,18 @@ are the two that fit tome best.
   and the transaction row; edit the stop, see a new revision; ask the side chat for a change and see the
   graph update; restore an old revision. Screenshots at 1280 and 390 wide, looked at.
 - Full run: `TOME_DATABASE_URL=postgres:///tome_test TOME_SETTLE=0 TOME_AGENTS=0 pnpm -r --workspace-concurrency=1 test`.
+
+## Workflow polish, lane W1 (built 2026-12-24, docs/WORKFLOW-POLISH.md)
+Backend and data for the polish pass; migration 0035 (sentiment cache and daily usage, `strategies.refusal`,
+config `signals.sentiment_max_per_day`, `signals.sentiment_model`, `signals.sentiment_max_chars`).
+- Sentiment triggers: ops `sentiment_positive` / `sentiment_negative` (optional `subject`, `value` = how many
+  items, default 1) on news and x_posts signals. The step runs in the engine after the reads
+  (`judgeSentiment` in services/signals/src/sentiment.ts), not inside the readers, because the subject comes
+  from the trigger and the reader cache is shared by every strategy. The classifier (packages/model
+  `classifySentiment`, prompt `prompts/sentiment.md`, hashed on its own) is registered by the API at start
+  and records usage as purpose `sentiment`. Tallies are stored in `evaluations.met._sentiment`.
+- Outcome charts: Hyperliquid answers `candleSnapshot` for the outcome book coin `#<enc>` (testnet, checked
+  2026-12-24), so `GET /api/market/candles?coin=outcome:<id>:<side>` maps with `outcomeCoin` and reads the
+  outcome's network (testnet unless `network=mainnet`). No separate history route.
+- Live fees: only `orders.fee_builder` is a recorded live fee, and nothing writes it yet, so live `feesUsd`
+  and `netUsd` are null.

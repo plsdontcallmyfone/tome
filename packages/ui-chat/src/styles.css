@@ -170,6 +170,36 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .sq.primary:hover { background: var(--accent-hover); }
 .sq:disabled { opacity: 0.4; cursor: not-allowed; }
 .sq svg { width: 20px; height: 20px; }
+/* attachments: chips above the textarea, the paperclip on the left of the row, a quiet drop state */
+.composer { position: relative; }
+.composer.dropping { box-shadow: inset 0 0 0 1.5px var(--mute); background: var(--panel-2); }
+.drop-hint { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; font-size: 14px; color: var(--faint); background: color-mix(in srgb, var(--panel-2) 88%, transparent); pointer-events: none; }
+.composer-row .att-btn { margin-right: auto; background: transparent; }
+.composer-row .att-btn:hover { background: var(--hover-2); }
+.att-list { list-style: none; margin: 0; padding: 6px 6px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.file-chip { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 40px; padding: 0 4px 0 4px; border-radius: 4px; background: var(--page); font-size: 13px; line-height: 16px; color: var(--text); }
+.file-chip.reading { padding: 0 12px 0 8px; color: var(--faint); }
+.file-thumb { width: 32px; height: 32px; border-radius: 2px; object-fit: cover; flex: none; background: var(--sunk); }
+.file-ico { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 2px; background: var(--inset); color: var(--faint); flex: none; }
+.file-ico svg { width: 16px; height: 16px; }
+.file-name { min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-meta { color: var(--mute); white-space: nowrap; flex: none; }
+.file-x { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 2px; background: transparent; color: var(--faint); cursor: pointer; flex: none; }
+.file-x:hover { background: var(--hover-2); }
+.file-x svg { width: 14px; height: 14px; }
+.file-x:focus-visible, .att-btn:focus-visible, .msg-photo:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
+.att-err { text-align: left; padding: 6px 12px 0; font-size: 13px; line-height: 18px; color: var(--bad); }
+/* in a sent message */
+.msg-files { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin: 2px 0 6px; }
+.msg-files:last-child { margin-bottom: 0; }
+.msg-photos { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.msg-photo { padding: 0; border: 0; background: var(--sunk); border-radius: 6px; overflow: hidden; cursor: zoom-in; display: block; }
+.msg-photo img { display: block; height: 120px; max-width: 220px; width: auto; object-fit: cover; }
+.file-chip.in-msg { background: var(--page); padding-right: 12px; }
+.photo-view { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 48px 16px 16px; background: rgba(10, 10, 10, 0.72); cursor: zoom-out; }
+.photo-view img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; cursor: default; }
+.photo-view .photo-close { position: absolute; top: 8px; right: 8px; background: rgba(250, 250, 250, 0.92); color: #141414; }
+@media (max-width: 480px) { .file-name { max-width: 110px; } .msg-photo img { height: 96px; max-width: 160px; } }
 .composer-note { padding-top: 8px; text-align: center; font-size: 13px; line-height: 16px; color: var(--faint); }
 
 /* empty state: greeting, composer and suggestions sit together, a little above the middle */
@@ -207,6 +237,7 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .trade-kv dd { overflow-wrap: anywhere; }
 .trade-plan { padding: 8px 16px 0; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .trade-note { padding: 6px 16px 0; }
+.trade-real { padding: 8px 16px 0; color: var(--warn); font-weight: 550; }
 .trade .actions-row { margin-top: 12px; }
 .trade-count { display: inline-flex; align-items: baseline; gap: 6px; position: relative; padding-bottom: 6px; white-space: nowrap; }
 .trade-count .num { font-weight: 600; min-width: 34px; text-align: right; }
@@ -342,56 +373,158 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .err { overflow-wrap: anywhere; }
 
-/* workflow graph: a dotted canvas, white cards, grey right-angle edges that turn green when met */
-.wf-view { position: relative; height: 100%; min-height: 360px; overflow: hidden; background-color: var(--side); background-image: radial-gradient(var(--line) 1px, transparent 1px); cursor: grab; touch-action: none; border-radius: var(--radius); }
+/* workflow graph: a dotted canvas, white cards with a hairline and a soft lift, grey right-angle edges with
+   arrowheads that turn green when met. Replay lights the last firing in order (real evaluations only). */
+.wf-view { --wf-edge: #c4c4c4; --wf-hair: 0 0 0 1px color-mix(in srgb, var(--line) 85%, transparent); --wf-lift: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 16px -6px rgba(0, 0, 0, 0.08);
+  position: relative; height: 100%; min-height: 360px; overflow: hidden; background-color: var(--page); background-image: radial-gradient(color-mix(in srgb, var(--line) 90%, transparent) 1px, transparent 1.2px); cursor: grab; touch-action: none; border-radius: var(--radius); }
 .wf-view:active { cursor: grabbing; }
 .wf-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .wf-empty { position: absolute; inset: 0; display: grid; place-items: center; }
 .wf-edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.wf-edges path { fill: none; stroke: #b9b9b9; stroke-width: 1.5; transition: stroke 0.4s ease; }
-.wf-edges path.lit { stroke: var(--good); stroke-width: 2; }
-.wf-join { position: absolute; transform: translate(-50%, -50%); font-size: 11px; font-weight: 500; line-height: 1; padding: 4px 7px; border-radius: 999px; background: var(--card); color: var(--dim); box-shadow: 0 0 0 1.5px #b9b9b9; transition: box-shadow 0.4s ease, color 0.4s ease; }
-.wf-join.lit { color: var(--good); box-shadow: 0 0 0 2px var(--good); }
-.wf-node { position: absolute; background: var(--card); border-radius: var(--radius); box-shadow: var(--ring); cursor: default; font-size: 14px; transition: box-shadow 0.4s ease, top 0.3s var(--ease); }
-.wf-node.met { box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--good) 55%, var(--line)); }
+.wf-edges path { fill: none; stroke: var(--wf-edge); stroke-width: 1.25; transition: stroke 0.4s ease; }
+.wf-edges path.lit { stroke: var(--good); stroke-width: 1.75; }
+.wf-edges path.rp { stroke: var(--info); stroke-width: 2.25; stroke-linecap: round; }
+.wf-arrow { fill: var(--wf-edge); stroke: none; }
+.wf-arrow.lit { fill: var(--good); }
+.wf-join { position: absolute; transform: translate(-50%, -50%); font-size: 11px; font-weight: 500; line-height: 1; padding: 4px 7px; border-radius: 999px; background: var(--card); color: var(--dim); box-shadow: 0 0 0 1px var(--wf-edge); transition: box-shadow 0.4s ease, color 0.4s ease; }
+.wf-join.lit { color: var(--good); box-shadow: 0 0 0 1.5px var(--good); }
+.wf-join.rp { color: var(--info); box-shadow: 0 0 0 2px var(--info); }
+.wf-node { --wf-hair: 0 0 0 1px color-mix(in srgb, var(--line) 85%, transparent); --wf-lift: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 16px -6px rgba(0, 0, 0, 0.08);
+  position: absolute; background: var(--card); border-radius: 10px; box-shadow: var(--wf-hair), var(--wf-lift); cursor: default; font-size: 13px; line-height: 1.35; transition: box-shadow 0.4s ease, top 0.3s var(--ease); }
+.wf-node.met { box-shadow: 0 0 0 1px color-mix(in srgb, var(--good) 45%, var(--line)), var(--wf-lift); }
+.wf-node.rp { box-shadow: 0 0 0 2px var(--info), 0 0 0 6px color-mix(in srgb, var(--info) 14%, transparent), var(--wf-lift); }
 .wf-node.signal { border-top-left-radius: 0; }
-.wf-tab { position: absolute; left: -2.5px; bottom: calc(100% + 2.5px - 1px); height: 24px; padding: 0 12px; display: flex; align-items: center; font-size: 12px; color: var(--faint); background: var(--card); border-radius: 8px 8px 0 0; box-shadow: 0 -2.5px 0 0 var(--line), -2.5px 0 0 0 var(--line), 2.5px 0 0 0 var(--line); margin-left: 2.5px; }
-.wf-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; min-height: 30px; font-weight: 500; }
+.wf-tab { position: absolute; left: 0; bottom: 100%; height: 22px; padding: 0 10px; display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--faint); background: var(--card); border-radius: 8px 8px 0 0; box-shadow: 0 -1px 0 0 color-mix(in srgb, var(--line) 85%, transparent), -1px 0 0 0 color-mix(in srgb, var(--line) 85%, transparent), 1px 0 0 0 color-mix(in srgb, var(--line) 85%, transparent); }
+.wf-tab svg, .wf-k svg { width: 12px; height: 12px; }
+.wf-node.rp .wf-tab { color: var(--info); }
+.wf-h { display: flex; align-items: center; gap: 6px; padding: 8px 8px 0 12px; min-height: 30px; }
 .wf-h .grow { flex: 1; min-width: 0; }
-.wf-k { font-size: 12px; font-weight: 400; color: var(--faint); }
-.wf-b { padding: 6px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-.wf-say { line-height: 1.4; }
+.wf-k { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--faint); }
+.wf-k-title { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 14px; font-weight: 550; letter-spacing: -0.005em; }
+.wf-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-h .chip { gap: 4px; padding: 3px 6px; font-size: 10.5px; border-radius: 5px; }
+.wf-fold { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 0; background: none; border-radius: 6px; color: var(--faint); cursor: pointer; }
+.wf-fold:hover { background: var(--hover); color: var(--text); }
+.wf-fold:focus-visible, .wf-edit:focus-visible, .wf-replay-b:focus-visible, .pchart-ranges button:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
+.wf-sum { padding: 4px 12px 10px; font-size: 13px; color: var(--dim); }
+.wf-b { padding: 6px 12px 12px; display: flex; flex-direction: column; gap: 9px; }
+.wf-b[hidden] { display: none; }
+.wf-say { line-height: 1.55; font-size: 13.5px; }
 .wf-say b { font-weight: 550; }
 .wf-val { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
 .wf-asof { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--faint); }
-.wf-note { font-size: 13px; }
+.wf-note { font-size: 12.5px; line-height: 1.45; }
 .wf-note.warn { color: var(--warn); }
-.wf-rule { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
-.wf-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
-.wf-kv dt { color: var(--faint); }
-.wf-kv dd { margin: 0; }
-.wf-kv b, .wf-rule b { font-weight: 500; }
-.wf-edit { display: inline-flex; align-items: center; gap: 5px; border: 0; background: var(--inset); border-radius: 5px; padding: 2px 6px; font: inherit; color: inherit; cursor: pointer; }
+.wf-rule { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
+.wf-rule b { font-weight: 500; }
+.wf-edit { display: inline-flex; align-items: center; gap: 4px; border: 0; background: var(--inset); border-radius: 5px; padding: 1px 5px; font: inherit; color: inherit; cursor: pointer; vertical-align: baseline; }
+.wf-edit b { font-weight: 550; }
 .wf-edit svg { color: var(--faint); }
 .wf-edit:hover { background: var(--sunk); }
-.wf-input { width: 72px; border: 0; outline: 2px solid var(--info); background: var(--page); border-radius: 5px; padding: 2px 6px; font: inherit; }
-.wf-node .pchart { border-top: 0; padding: 8px; background: var(--inset); border-radius: var(--radius-sm); }
-.pchart.compact .pchart-px { font-size: 16px; }
-.pchart.compact .seg { gap: 8px; font-size: 12px; }
-.wf-spark { display: flex; flex-direction: column; gap: 4px; background: var(--inset); border-radius: var(--radius-sm); padding: 8px; font-size: 12px; }
+.wf-input { width: 64px; border: 0; outline: 2px solid var(--info); background: var(--page); border-radius: 5px; padding: 1px 5px; font: inherit; }
+
+/* sources, tickers, inline trigger chips */
+.wf-src { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: var(--inset); color: var(--dim); font-size: 11px; font-weight: 700; line-height: 1; }
+.wf-src.x { background: var(--text); color: var(--page); }
+.wf-tick { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; white-space: nowrap; }
+.wf-badge { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: var(--text); color: var(--page); font-size: 9.5px; font-weight: 700; line-height: 1; }
+.wf-badge.venue { border-radius: 50%; background: color-mix(in srgb, var(--good) 22%, var(--card)); color: var(--good); }
+.wf-badge.q { flex: none; width: 20px; height: 20px; border-radius: 5px; font-size: 11px; }
+.wf-inl { display: inline; padding: 1px 4px; border-radius: 4px; background: var(--inset); font-weight: 500; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.wf-inl.positive { background: var(--good-soft); color: color-mix(in srgb, var(--good) 75%, var(--text)); }
+.wf-inl.negative { background: var(--bad-soft); color: color-mix(in srgb, var(--bad) 75%, var(--text)); }
+.wf-schip { gap: 3px; padding: 3px 5px; font-size: 11.5px; vertical-align: 1px; }
+.wf-schip svg { width: 11px; height: 11px; }
+.wf-sent { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+.wf-sent svg { width: 11px; height: 11px; }
+.wf-tally { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
+.wf-tally b { font-weight: 600; color: var(--text); }
+.wf-q-box { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; background: var(--inset); border-radius: 8px; font-size: 12.5px; line-height: 1.4; }
+
+/* the post card inside a signal */
+.wf-detail { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.wf-q { font-size: 13px; line-height: 1.4; }
+.wf-q a { color: var(--dim); }
+.wf-post { align-self: stretch; background: var(--inset); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+.wf-post-h { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.wf-av { flex: none; width: 26px; height: 26px; border-radius: 6px; background: var(--text); color: var(--page); display: grid; place-items: center; font-size: 10.5px; font-weight: 700; letter-spacing: -0.02em; object-fit: cover; }
+.wf-post-who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; font-size: 12px; }
+.wf-post-who b { font-weight: 550; color: var(--text); overflow-wrap: anywhere; }
+.wf-post-who span { font-size: 11.5px; }
+.wf-post-at { flex: none; font-size: 11px; }
+.wf-post-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.wf-post-tags .chip { padding: 3px 5px; font-size: 10.5px; }
+.wf-post-t { font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.wf-post-f { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+.wf-post-f .grow { flex: 1; }
+.wf-post-f a { color: var(--info); text-decoration: none; font-weight: 500; }
+.wf-post-f a:hover { text-decoration: underline; }
+
+/* charts inside a node */
+.wf-node .pchart { border-top: 0; padding: 8px 10px 4px; background: var(--inset); border-radius: 8px; }
+.pchart.compact .pchart-h { flex-wrap: nowrap; gap: 6px; }
+.pchart.compact .pchart-px { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+.pchart.compact .pchart-h .chip { padding: 3px 5px; font-size: 10.5px; }
+.pchart.compact .seg { gap: 7px; font-size: 11px; }
+.pchart.compact .seg button { padding: 2px 0; }
+.pchart.compact .seg button[aria-pressed="true"] { font-weight: 650; }
+.pchart.compact svg { margin-top: 4px; }
+.pchart.compact .pchart-ax { font-size: 10px; }
+.pchart.compact .pchart-line { stroke-width: 1.5; }
+.pchart.compact .pchart-empty { padding: 18px 0 14px; }
+
+/* the footer lines of an action */
+.wf-foot { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line-soft); font-size: 12.5px; }
+.wf-foot-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wf-foot-row > svg { color: var(--faint); flex: none; }
+.wf-foot-row b { font-weight: 550; }
+.wf-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin: 0 2.5px; }
+.wf-refusal { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--bad-soft); font-size: 12.5px; line-height: 1.4; }
+.wf-refusal b { font-weight: 550; color: var(--bad); }
+.wf-req { display: flex; flex-direction: column; gap: 8px; }
+.wf-req .card { box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
+.wf-req .trade-kv { grid-template-columns: auto minmax(0, 1fr); }
+.wf-req .card-h { flex-wrap: wrap; }
+
+.wf-spark { display: flex; flex-direction: column; gap: 4px; background: var(--inset); border-radius: 8px; padding: 8px; font-size: 12px; }
 .wf-spark svg { width: 100%; height: 40px; display: block; }
-.wf-spark path { fill: none; stroke: var(--info); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.wf-ctl { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 2px; padding: 3px; background: var(--card); border-radius: 8px; box-shadow: 0 0 0 1.5px var(--line); cursor: default; }
+.wf-spark path { fill: none; stroke: var(--info); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+
+/* controls: zoom on the left, Replay on the right */
+.wf-ctl { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 2px; padding: 3px; background: var(--card); border-radius: 8px; box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgba(0, 0, 0, 0.05); cursor: default; }
 .wf-ctl button { width: 28px; height: 28px; border: 0; background: none; border-radius: 6px; font: inherit; font-size: 15px; color: var(--dim); cursor: pointer; }
 .wf-ctl button.wide { width: auto; padding: 0 8px; font-size: 13px; }
 .wf-ctl button:hover { background: var(--hover); color: var(--text); }
+.wf-replay { position: absolute; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 10px; cursor: default; }
+.wf-replay-say { font-size: 12.5px; color: var(--dim); background: var(--card); padding: 6px 10px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
+.wf-replay-b { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px 0 14px; border: 0; border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; box-shadow: 0 0 0 1px var(--line), 0 0 0 4px color-mix(in srgb, var(--line) 45%, transparent), 0 6px 18px -6px rgba(0, 0, 0, 0.18); }
+.wf-replay-b:hover { background: var(--panel); }
+.wf-replay-b:disabled { color: var(--mute); cursor: default; background: var(--card); }
+.wf-replay-b svg { color: var(--dim); }
+
+/* loading: where the cards will be, without motion */
+.wf-loading { cursor: default; }
+.wf-skel { position: absolute; border-radius: 10px; background: var(--panel); box-shadow: 0 0 0 1px var(--line-soft); }
+
+/* a list card's picture of the graph */
+.wf-view.mini { min-height: 0; cursor: default; border-radius: 8px; pointer-events: none; background-size: 12px 12px !important; background-position: 0 0 !important; }
+
+/* narrow pages: the same cards as vertical steps */
+.wf-steps { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 30px 12px 76px; position: relative; background-color: var(--page); background-image: radial-gradient(color-mix(in srgb, var(--line) 90%, transparent) 1px, transparent 1.2px); background-size: 16px 16px; border-radius: var(--radius); min-width: 0; }
+.wf-steps-col { display: flex; flex-direction: column; gap: 36px; }
+.wf-steps .wf-node { position: relative; width: auto; }
+.wf-step-line { align-self: center; width: 0; height: 30px; border-left: 1.25px solid #c4c4c4; position: relative; margin: 2px 0 6px; }
+.wf-step-line::after { content: ""; position: absolute; left: -5px; bottom: -6px; border: 4.5px solid transparent; border-top: 6px solid #c4c4c4; }
+.wf-step-line.rp { border-left-color: var(--info); }
+.wf-step-line.rp::after { border-top-color: var(--info); }
+.wf-steps .wf-replay { right: 12px; bottom: 16px; }
+.wf-steps .wf-replay-say { max-width: 200px; }
+
 @media (prefers-reduced-motion: no-preference) {
   .wf-node.met { animation: wf-met 0.9s var(--ease) 1; }
-  .wf-node { animation: rise 0.45s var(--ease) both; --rise: 10px; }
-  .wf-node.trigger { animation-delay: 0.08s; } .wf-node.action { animation-delay: 0.16s; }
-  .wf-edges path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wf-draw 0.7s var(--ease) 0.25s forwards; }
+  .wf-edges path.rp { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wf-draw 0.5s var(--ease) forwards; }
 }
-@keyframes wf-met { 0% { box-shadow: 0 0 0 2.5px var(--line); } 35% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--good) 35%, transparent); } }
+@keyframes wf-met { 35% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--good) 30%, transparent); } }
 @keyframes wf-draw { to { stroke-dashoffset: 0; } }
 
 /* the graph inside a chat card */
@@ -439,12 +572,6 @@ a.btn { text-decoration: none; }
 .item a { color: var(--dim); }
 .item a:hover { color: var(--text); }
 
-.wf-detail { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.wf-q { font-size: 13px; line-height: 1.4; }
-.wf-q a, .wf-item a { color: var(--dim); }
-.wf-item { align-self: stretch; background: var(--inset); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
-.wf-item b { font-weight: 500; color: var(--text); }
-.wf-item-t { font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .panel .ticket .card-h .faint { display: none; }
 
 /* Explore windows: one per cursor, in the cursor's colour (--xw), showing the page it reads and the text taken in */

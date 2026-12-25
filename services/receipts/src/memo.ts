@@ -9,10 +9,14 @@ export const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDL
 const keyFile = () => process.env.TOME_COMMIT_KEY ?? `${os.homedir()}/.config/tome/devnet-deployer.json`;
 const rpc = () => process.env.TOME_SOL_RPC ?? "https://api.devnet.solana.com";
 
-/** Refuses anything but devnet: the configured network, and an RPC address that names mainnet. Returns the network. */
+/**
+ * Refuses anything but devnet: the configured network, and an RPC address that names mainnet. Returns the network.
+ * Read from sol.services_network (tome's own Solana services), not sol.network, which is where users' live trades
+ * go (mainnet since 2026-12-25).
+ */
 export async function assertDevnet(what = "commits"): Promise<string> {
-  const network = await config<string>("sol.network");
-  if (network !== "devnet") throw new Error(`${what} run on devnet only (sol.network is ${network})`);
+  const network = await config<string>("sol.services_network").catch(() => "devnet");
+  if (network !== "devnet") throw new Error(`${what} run on devnet only (sol.services_network is ${network})`);
   if (/mainnet/i.test(rpc())) throw new Error(`${what} run on devnet only (the RPC address is a mainnet one)`);
   return network;
 }

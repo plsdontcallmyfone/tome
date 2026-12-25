@@ -227,13 +227,13 @@ test("the solana anchor writes one memo per batch and keeps a working merkle pat
 
 test("receipt anchors refuse any network but devnet", async () => {
   const id = (await issue(alice, "anchor-mainnet"))!.id;
-  await setConfig("sol.network", "mainnet-beta", null);
+  await setConfig("sol.services_network", "mainnet-beta", null);
   try {
     const sent: string[] = [];
     const run = await anchorPending([solanaAnchor(async (t) => { sent.push(t); return { tx: "x", slot: 1 }; })], () => {}, [id]);
     expect(run[0]!.error).toMatch(/devnet only/);
     expect(sent).toHaveLength(0);
-  } finally { await setConfig("sol.network", "devnet", null); }
+  } finally { await setConfig("sol.services_network", "devnet", null); }
   expect(await pendingFor("solana", 10, [id])).toHaveLength(1);
 });
 

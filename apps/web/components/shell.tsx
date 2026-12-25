@@ -82,7 +82,7 @@ function Account({ who, onSignOut }: { who: string; onSignOut: () => void }) {
           {MORE.map((m) => <Link key={m.href} href={m.href} role="menuitem" aria-current={path.startsWith(m.href) ? "page" : undefined}><Icon k={m.href} />{m.label}</Link>)}
           <Link href="/flows" role="menuitem"><Icon k="/flows" />Sign-up flows</Link>
           <button role="menuitem" onClick={onSignOut}><Icon k="out" />Sign out</button>
-          <div className="acct-note">Testnet. Practice by default. <a href="/terms" style={NOTE_LINK}>Terms</a> and <a href="/privacy" style={NOTE_LINK}>Privacy</a>.</div>
+          <div className="acct-note">Practice by default. Live trades use real money. <a href="/terms" style={NOTE_LINK}>Terms</a> and <a href="/privacy" style={NOTE_LINK}>Privacy</a>.</div>
         </div>
       )}
       <button className="acct" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

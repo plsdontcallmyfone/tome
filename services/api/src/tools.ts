@@ -57,8 +57,8 @@ const SaveInput = z.object({
 const TradeInput = z.object({
   venue: z.enum(["hyperliquid", "solana", "evm"]),
   market: z.string().min(1).max(80).describe("Hyperliquid perp (ETH, SOL, xyz:NVDA) or prediction market side (outcome:<id>:yes or outcome:<id>:no, from find_outcomes); a Solana token mint address; an EVM token address"),
-  network: z.string().optional().describe("Solana: mainnet (real money, small capped swaps through Jupiter) or devnet (the test pool); EVM: sepolia or base-sepolia. Hyperliquid prediction markets: mainnet only for a market find_outcomes found on mainnet, else leave out (testnet). Leave out for Hyperliquid perps"),
-  pay: z.enum(["SOL", "USDC"]).optional().describe("Solana mainnet buys only: spend SOL (default) or USDC"),
+  network: z.enum(["mainnet", "arbitrum", "base", "ethereum"]).optional().describe("Leave out for Hyperliquid (perps, stock perps, prediction markets) and Solana: both are mainnet. EVM: arbitrum (default), base or ethereum. Live is real money on that network; practice uses its real prices"),
+  pay: z.enum(["SOL", "USDC"]).optional().describe("Solana buys only: spend SOL (default) or USDC"),
   side: z.enum(["long", "short"]).describe("perps only; spot buys and prediction market buys use long"),
   sizeUsd: z.number().positive().describe("dollars the user puts in: margin for a perp (the position is this times leverage), the spend for a buy. In practice this plus the fee is paid from the practice USDC cash and must fit it"),
   leverage: z.number().positive().max(1000).optional().describe("Hyperliquid only, default 1"),
@@ -71,7 +71,7 @@ const TradeInput = z.object({
 const FindOutcomesInput = z.object({
   query: z.string().max(120).optional().describe("plain words for the question, e.g. 'BTC above', 'CPI', 'ceasefire', 'Chiefs'; every word must appear, so use one or two. Leave out for the most traded markets now"),
   limit: z.number().int().min(1).max(12).optional(),
-  network: z.enum(["testnet", "mainnet"]).optional().describe("mainnet (default: the real markets and odds; practice trades use them too) or testnet (only for a live testnet trade). A live mainnet buy is real money, small and capped, and needs USDC in the account's spot balance"),
+  network: z.enum(["mainnet"]).optional().describe("leave out: mainnet, the real markets (a live buy is real money and needs USDC in the account's spot balance)"),
 });
 
 const CloseInput = z.object({
@@ -185,7 +185,7 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   {
     name: "find_outcomes",
     description:
-      "Show Hyperliquid prediction markets (yes/no questions on prices, data releases, sports, events) as a card with live odds. Use it whenever the user asks about prediction markets, odds or the chance of something, and whenever the trade they describe is about whether something happens. The card already lists every market and price: answer in a sentence or two, do not repeat the list. Returns open markets with each side's price (0 to 1 = the market's probability) and the market id to trade: outcome:<id>:yes or outcome:<id>:no with propose_trade (venue hyperliquid, side long). Use it when a view is about whether something happens by a date; compare it with perps or spot before recommending it. Reads the real markets (mainnet) by default. A market found on mainnet is traded with propose_trade network mainnet: in practice unless the user asked for live. If a live mainnet trade is refused, search again with network testnet and say it is the test network.",
+      "Show Hyperliquid prediction markets (yes/no questions on prices, data releases, sports, events) as a card with live odds. Use it whenever the user asks about prediction markets, odds or the chance of something, and whenever the trade they describe is about whether something happens. The card already lists every market and price: answer in a sentence or two, do not repeat the list. Returns open markets with each side's price (0 to 1 = the market's probability) and the market id to trade: outcome:<id>:yes or outcome:<id>:no with propose_trade (venue hyperliquid, side long). Use it when a view is about whether something happens by a date; compare it with perps or spot before recommending it. These are the real Hyperliquid mainnet markets; practice uses their real prices, live is real money.",
     input_schema: schema(FindOutcomesInput),
   },
   {

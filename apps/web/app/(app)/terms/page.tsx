@@ -16,7 +16,7 @@ const Fill = ({ children }: { children: React.ReactNode }) => <span className="l
 const SECTIONS: [string, string][] = [
   ["agree", "Agreeing to these terms"],
   ["what", "What tome is"],
-  ["networks", "Testnets, practice and real money"],
+  ["networks", "Practice and real money"],
   ["signing", "You approve and sign every trade"],
   ["advice", "Not financial advice"],
   ["custody", "No custody"],
@@ -63,15 +63,10 @@ export default function TermsPage() {
           </section>
 
           <section id="networks">
-            <h2>Testnets, practice and real money</h2>
-            <p>By default tome runs in <b>practice</b> (simulated fills, no money moves) and on <b>test networks</b> (Hyperliquid testnet, Solana devnet, Sepolia, Base Sepolia), where tokens have no value.</p>
-            <p>A real-money venue works only where the operator has switched it on, and then only within caps checked when the trade is requested and again when it is prepared:</p>
-            <ul>
-              <li>Solana mainnet spot through Jupiter: switch <code>sol.mainnet_enabled</code>, caps <code>sol.mainnet_max_trade_usd</code> and <code>sol.mainnet_max_daily_usd</code>.</li>
-              <li>Hyperliquid mainnet: switch <code>hl.mainnet_enabled</code>, caps <code>hl.mainnet_max_trade_usd</code> and <code>hl.mainnet_max_daily_usd</code>.</li>
-              <li>EVM mainnet networks listed in <code>evm.mainnet_networks</code>: switch <code>evm.mainnet_enabled</code>, caps <code>evm.mainnet_max_trade_usd</code> and <code>evm.mainnet_max_daily_usd</code>.</li>
-            </ul>
-            <p>The current caps are shown in the app. We may switch any venue off, or change its caps, at any time. Every other mainnet is refused.</p>
+            <h2>Practice and real money</h2>
+            <p>By default tome runs in <b>practice</b>: simulated fills against live prices, and no money moves.</p>
+            <p>A <b>live</b> trade uses real money on a main network: Hyperliquid (perps, stock perps and prediction markets), Solana spot through Jupiter, and Arbitrum, Base and Ethereum spot through Uniswap. Test networks are no longer used for live trades; a position opened on one earlier can still be closed.</p>
+            <p>tome sets no per-trade or daily cap of its own. The limits you set yourself in Settings still apply to every trade. We may switch any venue off at any time. Every other network is refused.</p>
           </section>
 
           <section id="signing">
@@ -108,7 +103,7 @@ export default function TermsPage() {
 
           <section id="fees">
             <h2>Fees</h2>
-            <p>Using tome on test networks and in practice is free. Where tome charges a fee on a live trade, its rate is set in tome&apos;s configuration (keys starting with <code>fees.</code>) and can change. For example, a Hyperliquid order carries tome&apos;s builder fee only if you have already approved that fee on Hyperliquid. Network and venue fees are charged by those networks and venues, not by tome. <Fill>how fees are shown to users before they approve</Fill></p>
+            <p>Using tome in practice is free. Where tome charges a fee on a live trade, its rate is set in tome&apos;s configuration (keys starting with <code>fees.</code>) and can change. For example, a Hyperliquid order carries tome&apos;s builder fee only if you have already approved that fee on Hyperliquid. Network and venue fees are charged by those networks and venues, not by tome. <Fill>how fees are shown to users before they approve</Fill></p>
           </section>
 
           <section id="use">
@@ -123,7 +118,7 @@ export default function TermsPage() {
 
           <section id="availability">
             <h2>Availability and changes</h2>
-            <p>tome is provided as is and as available. It runs on test networks and is changing quickly. It may be slow, wrong, interrupted or discontinued, and third parties it depends on (model providers, exchanges, networks, sign-in) can fail. We may change or remove features. We will tell you in the app before material changes to these terms apply; using tome afterwards means you accept them.</p>
+            <p>tome is provided as is and as available. It is changing quickly. It may be slow, wrong, interrupted or discontinued, and third parties it depends on (model providers, exchanges, networks, sign-in) can fail. We may change or remove features. We will tell you in the app before material changes to these terms apply; using tome afterwards means you accept them.</p>
           </section>
 
           <section id="liability">

@@ -1,4 +1,6 @@
-// EVM testnets (Sepolia, Base Sepolia) through Uniswap v3: venue "evm", plugin "uniswap". Lane 2c.
+// EVM spot through Uniswap v3: venue "evm", plugin "uniswap". Lane 2c built it on the testnets; since the owner's
+// Live = mainnet decision (2026-12-25) live trades go to Arbitrum One, Base and Ethereum (docs/MAINNET.md). Sepolia
+// and Base Sepolia stay in code for older positions.
 //
 // Spot only. A buy spends native ETH (msg.value; SwapRouter02 wraps it) for the token; buying WETH itself spends
 // USDC. A sell is the held token back to ETH (unwrapWETH9 in the same multicall), or WETH back to USDC. An ERC-20
@@ -10,10 +12,11 @@
 // no key here; submit relays the PREPARED fields with the device's signature (rebuilt here, never the client's
 // bytes), waits for each receipt and records the fill from the ERC-20 Transfer logs.
 //
-// Testnets only, in code: a chain id outside ALLOWED_CHAINS is refused whatever config says, and the RPC must
-// answer with the expected chain id. Every address, tier and threshold is a config row (migration 0027).
+// Chains, in code: a chain id outside ALLOWED_CHAINS is refused whatever config says, and the RPC must answer with
+// the expected chain id. Every address, tier and threshold is a config row (migrations 0027, 0029, 0036). Mainnet
+// opens also need the admin kill switch evm.mainnet_enabled (mainnet.ts); tome adds no caps of its own.
 // USD values: ETH is priced at the Hyperliquid ETH mark and everything else through the pool against ETH, so a
-// testnet token gets the testnet pool's price. Stops and targets are watched here (tome raises an urgent close
+// token gets its own chain's pool price. Stops and targets are watched here (tome raises an urgent close
 // request a device must sign), not on chain.
 import { checkMainnetGate, isMainnet } from "../mainnet.ts";
 import { secp256k1 } from "@noble/curves/secp256k1";
@@ -30,14 +33,17 @@ import { exitPrices, pnlUsd, usdOf } from "../sizing.ts";
 import { chargeOpen, closePracticePosition, inTx, practiceFeeUsd } from "../practice-cash.ts";
 import type { PluginPrepared, PluginSubmit, ResolveInput, Resolved, VenuePlugin } from "../venues.ts";
 
-export const EVM_EXITS_NOTICE = "Stops and targets on EVM test networks only fire while a device holding this key is open.";
+export const EVM_EXITS_NOTICE = "Stops and targets on EVM networks only fire while a device holding this key is open.";
 
-/** The only chains tome sends EVM transactions on. Mainnets are never added here. */
-// Arbitrum One is the owner's capped real-money test (2026-11-29): open only while evm.mainnet_enabled is on, with the
-// caps in mainnet.ts, checked at request and at prepare. Every other mainnet chain stays refused here, in code.
-export const ALLOWED_CHAINS: Readonly<Record<string, number>> = { sepolia: 11155111, "base-sepolia": 84532, arbitrum: 42161 };
+/** The only chains tome sends EVM transactions on. Any other chain is refused here, in code. */
+// Mainnets (owner 2026-12-25, Live = mainnet): Arbitrum One, Base and Ethereum, open while evm.mainnet_enabled is on,
+// checked at request and at prepare. The two testnets stay for older positions.
+export const ALLOWED_CHAINS: Readonly<Record<string, number>> = { arbitrum: 42161, base: 8453, ethereum: 1, sepolia: 11155111, "base-sepolia": 84532 };
 const ALLOWED_IDS = new Set(Object.values(ALLOWED_CHAINS));
-const RPC_ENV: Record<string, string> = { sepolia: "TOME_EVM_RPC_SEPOLIA", "base-sepolia": "TOME_EVM_RPC_BASE_SEPOLIA", arbitrum: "TOME_EVM_RPC_ARBITRUM" };
+const RPC_ENV: Record<string, string> = {
+  arbitrum: "TOME_EVM_RPC_ARBITRUM", base: "TOME_EVM_RPC_BASE", ethereum: "TOME_EVM_RPC_ETHEREUM",
+  sepolia: "TOME_EVM_RPC_SEPOLIA", "base-sepolia": "TOME_EVM_RPC_BASE_SEPOLIA",
+};
 
 export interface EvmNet {
   network: string; name: string; chainId: number; rpc: string;
@@ -69,11 +75,11 @@ const rawOf = (amount: number, dec: number) => BigInt(Math.floor(amount * 10 ** 
 
 // ------------------------------------------------------------------------------------ config and clients
 
-/** One network's config, or a refusal: only the allowlisted testnets, only while config lists them. */
+/** One network's config, or a refusal: only the allowlisted chains, only while config lists them. */
 export async function evmNet(network: string | null | undefined): Promise<EvmNet> {
   const n = String(network ?? (await config<string>("evm.default_network")));
   const expected = ALLOWED_CHAINS[n];
-  if (!expected) throw new Error("tome trades on Sepolia, Base Sepolia, and Arbitrum (capped) only");
+  if (!expected) throw new Error("tome trades EVM tokens on Arbitrum, Base and Ethereum only");
   const on = await config<string[]>("evm.networks");
   if (!Array.isArray(on) || !on.includes(n)) throw new Error(`${n} trading is switched off`);
   const k = <T>(s: string) => config<T>(`evm.${n}.${s}`);
@@ -203,27 +209,28 @@ export async function evmSellQuote(network: string, mkt: string, raw: bigint, sl
 /** For chat tools and routes: a quote of a buy (by USD) or a sale (by token amount), plain numbers only. */
 export async function evmQuote(x: { network?: string; token: string; side: "buy" | "sell"; usd?: number; amount?: number }) {
   const net = await evmNet(x.network);
-  const cap = Number(await config<number>("evm.max_per_trade_usd"));
   if (x.side === "buy") {
     const usd = Number(x.usd);
     if (!(usd > 0)) throw new Error("say how many dollars to spend");
     const qd = await evmBuyQuote(net.network, x.token, usd);
-    return { network: net.network, networkName: net.name, side: "buy" as const, token: qd.market, symbol: qd.symbol, pay: qd.pay, usd, tokens: qd.tokens, px: qd.px, feeTier: qd.fee, priceImpact: qd.priceImpact, route: `${qd.pay} -> ${qd.symbol}, Uniswap v3 ${qd.fee / 10_000}% pool`, maxPerTradeUsd: cap, source: `Uniswap v3 QuoterV2 on ${net.name}; ETH at the Hyperliquid mark` };
+    return { network: net.network, networkName: net.name, side: "buy" as const, token: qd.market, symbol: qd.symbol, pay: qd.pay, usd, tokens: qd.tokens, px: qd.px, feeTier: qd.fee, priceImpact: qd.priceImpact, route: `${qd.pay} -> ${qd.symbol}, Uniswap v3 ${qd.fee / 10_000}% pool`, source: `Uniswap v3 QuoterV2 on ${net.name}; ETH at the Hyperliquid mark` };
   }
   const info = await token(net, x.token);
   const amount = Number(x.amount);
   if (!(amount > 0)) throw new Error("say how many tokens to sell");
   const s = await evmSellQuote(net.network, x.token, rawOf(amount, info.decimals));
-  return { network: net.network, networkName: net.name, side: "sell" as const, token: lower(x.token), symbol: info.symbol, receive: s.side.symbol, amount, usd: s.usdOut, px: s.px, feeTier: s.route.raw.fee, priceImpact: s.route.priceImpact, route: `${info.symbol} -> ${s.side.symbol}, Uniswap v3 ${s.route.raw.fee / 10_000}% pool`, maxPerTradeUsd: cap, source: `Uniswap v3 QuoterV2 on ${net.name}; ETH at the Hyperliquid mark` };
+  return { network: net.network, networkName: net.name, side: "sell" as const, token: lower(x.token), symbol: info.symbol, receive: s.side.symbol, amount, usd: s.usdOut, px: s.px, feeTier: s.route.raw.fee, priceImpact: s.route.priceImpact, route: `${info.symbol} -> ${s.side.symbol}, Uniswap v3 ${s.route.raw.fee / 10_000}% pool`, source: `Uniswap v3 QuoterV2 on ${net.name}; ETH at the Hyperliquid mark` };
 }
 
-/** For chat tools and routes: the tokens tome knows on each EVM test network (from config). */
+/** For chat tools and routes: the tokens tome knows on each EVM network (from config). */
 export async function evmTokens(network?: string) {
   let nets = network ? [network] : await config<string[]>("evm.networks");
-  // a mainnet chain is offered to the chat tools only while its real-money switch is on (it would be refused anyway)
-  if (!network && !(await config<boolean>("evm.mainnet_enabled"))) {
+  // with no network named, only the mainnets are offered (Live = mainnet, owner 2026-12-25; the testnets stay in
+  // config for older positions), and only while the kill switch is on (they would be refused anyway)
+  if (!network) {
+    const on = (await config<boolean>("evm.mainnet_enabled").catch(() => false)) === true;
     const keep: string[] = [];
-    for (const n of nets) if (!(await isMainnet("evm", n))) keep.push(n);
+    for (const n of nets) if (on && (await isMainnet("evm", n))) keep.push(n);
     nets = keep;
   }
   const out: { network: string; networkName: string; chainId: number; tokens: { address: string; symbol: string; decimals: number; note: string }[] }[] = [];
@@ -267,12 +274,10 @@ async function signerOf(accountId: string, net: EvmNet): Promise<any> {
   return acct;
 }
 
-const slipBps = async (mode: string) => Number(await config<number>(mode === "practice" ? "evm.practice_slippage_bps" : "evm.max_slippage_bps"));
+/** How a sign summary names the chain: real money is said out loud. */
+const netTag = async (net: EvmNet) => ((await isMainnet("evm", net.network)) ? `${net.name} MAINNET, real money` : `${net.name} (test network)`);
 
-async function checkCap(usd: number): Promise<void> {
-  const cap = Number(await config<number>("evm.max_per_trade_usd"));
-  if (usd > cap) throw new Error(`EVM test network trades are capped at $${cap} each (config evm.max_per_trade_usd)`);
-}
+const slipBps = async (mode: string) => Number(await config<number>(mode === "practice" ? "evm.practice_slippage_bps" : "evm.max_slippage_bps"));
 
 // ----------------------------------------------------------------------------------- transactions
 
@@ -422,12 +427,11 @@ export const uniswap: VenuePlugin = {
   async resolveOpen(x: ResolveInput): Promise<Resolved> {
     const a = x.action;
     if (a.kind !== "buy" && a.kind !== "open") throw new Error("an EVM trade request is a buy");
-    if (a.side === "short") throw new Error("EVM test networks are spot only: tome can buy and sell tokens there, not short them");
+    if (a.side === "short") throw new Error("EVM networks are spot only: tome can buy and sell tokens there, not short them");
     if (!isAddress(a.market)) throw new Error(`${a.market} is not a token address`);
     const net = await evmNet(a.network);
     const usd = usdOf(a, x.limits);
-    await checkCap(usd);
-    if (x.mode === "live" && (await isMainnet("evm", net.network))) await checkMainnetGate("evm", x.userId, usd);
+    if (x.mode === "live" && (await isMainnet("evm", net.network))) await checkMainnetGate("evm");
     await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1, feeUsd: x.mode === "practice" ? await practiceFeeUsd("evm", usd) : 0 });
     const slip = await slipBps(x.mode);
     const qd = await evmBuyQuote(net.network, a.market, usd, slip);
@@ -473,11 +477,10 @@ export const uniswap: VenuePlugin = {
 
   async executePractice(x: { userId: string; strategyId?: string; action: Action; limits: Limits }): Promise<ExecResult> {
     const a = x.action;
-    if (a.side === "short") return { ok: false, status: "rejected", detail: "EVM test networks are spot only: tome can buy and sell tokens there, not short them" };
+    if (a.side === "short") return { ok: false, status: "rejected", detail: "EVM networks are spot only: tome can buy and sell tokens there, not short them" };
     if (!isAddress(a.market)) return { ok: false, status: "rejected", detail: `${a.market} is not a token address` };
     const net = await evmNet(a.network);
     const usd = usdOf(a, x.limits);
-    await checkCap(usd);
     // the pool fee tier is inside the QuoterV2 quote; fees.practice_evm_bps adds nothing unless an admin sets it
     const fee = await practiceFeeUsd("evm", usd);
     await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: "practice", limits: x.limits, usd, leverage: 1, feeUsd: fee });
@@ -520,8 +523,8 @@ export const uniswap: VenuePlugin = {
   async prepareOpen(row: any, _fresh: number, expiresAt: string): Promise<PluginPrepared> {
     const o = row.order as Record<string, any>, a = o.action;
     const net = await evmNet(o.network);
-    // a mainnet open meets its switch and caps again here, so a switch turned off since the request wins
-    if (await isMainnet("evm", net.network)) await checkMainnetGate("evm", row.user_id, Number(o.size_usd));
+    // a mainnet open meets its switch again here, so a switch turned off since the request wins
+    if (await isMainnet("evm", net.network)) await checkMainnetGate("evm");
     const acct = await signerOf(o.account_id, net);
     const key = lower(String(acct.key_address));
     if (o.key_address && !same(o.key_address, key)) throw new Error("the key on this account changed since the request was made");
@@ -542,7 +545,7 @@ export const uniswap: VenuePlugin = {
     const payAmt = `${num(units(amountIn, qd.payNative ? 18 : 6), 6)} ${qd.pay}`;
     const sign: EvmSign = { venue: "evm", network: net.network, keyAddress: key, chainId: net.chainId, txs: built.txs, expiresAt };
     const summary = [
-      `${net.name} (test network): buy about ${num(qd.tokens)} ${qd.symbol} with ${payAmt} ($${num(Number(o.size_usd))}) through the Uniswap v3 ${qd.fee / 10_000}% pool.`,
+      `${await netTag(net)}: buy about ${num(qd.tokens)} ${qd.symbol} with ${payAmt} ($${num(Number(o.size_usd))}) through the Uniswap v3 ${qd.fee / 10_000}% pool.`,
       `Worst price: at least ${num(units(minOut, qd.decimals))} ${qd.symbol}, or the swap does not happen (${slip / 100}% slippage allowed).`,
       ...(calls.length > 1 ? [`First, an approval lets the Uniswap router spend exactly ${payAmt} from this wallet: ${calls.length} transactions to sign.`] : []),
       ex.stop === null ? "Stop: none." : `Stop: sell if the price falls to about $${num(ex.stop, 6)} per token.`,
@@ -587,7 +590,7 @@ export const uniswap: VenuePlugin = {
     const amt = `${num(units(raw, info.decimals))} ${info.symbol}`;
     const sign: EvmSign = { venue: "evm", network: net.network, keyAddress: key, chainId: net.chainId, txs: built.txs, expiresAt };
     const summary = [
-      `${net.name} (test network): sell ${amt} for about ${num(units(BigInt(s.route.amountOut), s.side.decimals), 6)} ${s.side.symbol} through the Uniswap v3 ${s.route.raw.fee / 10_000}% pool.`,
+      `${await netTag(net)}: sell ${amt} for about ${num(units(BigInt(s.route.amountOut), s.side.decimals), 6)} ${s.side.symbol} through the Uniswap v3 ${s.route.raw.fee / 10_000}% pool.`,
       `Worst price: at least ${num(units(minOut, s.side.decimals), 6)} ${s.side.symbol}, or the swap does not happen (${slip / 100}% slippage allowed).`,
       ...(approve ? [`First, an approval lets the Uniswap router spend exactly ${amt} from this wallet: 2 transactions to sign.`] : []),
       ...(raw < want ? ["The wallet holds fewer tokens than the position; this sells what is there."] : []),

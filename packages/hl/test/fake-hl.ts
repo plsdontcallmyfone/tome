@@ -160,7 +160,13 @@ export async function startFakeHl(o: { port: number; state?: Partial<FakeState> 
       }
       case "perpDexs": return send([null, ...state.dexes.map((d) => ({ name: d.name, full_name: d.name, deployer: "0x" + "0".repeat(40) }))]);
       case "allMids": return send(allMids(state, b.dex));
-      case "metaAndAssetCtxs": return send([{ universe: state.universe }, state.universe.map((u) => ({ markPx: String(state.mids[u.name]), midPx: String(state.mids[u.name]), oraclePx: String(state.mids[u.name]), funding: "0.00001", openInterest: "1000", dayNtlVlm: "1000000", prevDayPx: String(state.mids[u.name]) }))]);
+      case "metaAndAssetCtxs": {
+        // a HIP-3 dex ("xyz") answers its own universe and mids, like meta and allMids do
+        const d = b.dex ? state.dexes.find((x) => x.name === b.dex) : null;
+        const universe = b.dex ? d?.universe ?? [] : state.universe;
+        const mids: Record<string, number> = b.dex ? d?.mids ?? {} : state.mids;
+        return send([{ universe }, universe.map((u) => ({ markPx: String(mids[u.name]), midPx: String(mids[u.name]), oraclePx: String(mids[u.name]), funding: "0.00001", openInterest: "1000", dayNtlVlm: "1000000", prevDayPx: String(mids[u.name]) }))]);
+      }
       case "activeAssetData": return send({ user: b.user, coin: b.coin, leverage: state.leverage, maxTradeSzs: ["1000000", "1000000"], availableToTrade: ["100000", "100000"] });
       case "frontendOpenOrders": return send(state.openOrders);
       case "clearinghouseState": return send({ marginSummary: { accountValue: "1000", totalNtlPos: "0", totalRawUsd: "1000", totalMarginUsed: "0" }, crossMarginSummary: { accountValue: "1000", totalNtlPos: "0", totalRawUsd: "1000", totalMarginUsed: "0" }, withdrawable: "1000", assetPositions: [], time: Date.now() });

@@ -8,7 +8,7 @@
 // /api/chat/:id/tool-results, which saves one tool row and resumes the loop.
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { q, one } from "@tome/db";
+import { q, one, config } from "@tome/db";
 import { anthropic, claudeModel, directOnly, manifest } from "@tome/model";
 import { distillChat } from "@tome/ideas";
 import { allToolDefs, runTool, type Card } from "./tools.ts";
@@ -17,11 +17,13 @@ import { recordUsage, usageToday } from "./ops.ts";
 import { wiredSignalsText } from "@tome/signals";
 import { stepLabel, STILL_WORKING } from "./step-labels.ts";
 import { accountSummary } from "./account.ts";
+import { isAttachment, stable, type AttachBlock } from "./attachments.ts";
 
 export type Emit = (event: "text" | "card" | "status" | "done" | "error" | "tool_request", data: unknown) => void;
 /** strategyId: the chat was opened from that strategy's page, so the model is given its current draft to revise. */
 /** retry: the user pressed Retry after a failed turn; their message is not stored a second time. */
-export interface TurnOpts { client: boolean; signal?: AbortSignal; strategyId?: string; retry?: boolean }
+/** attachments: photos and files the user attached, already checked (attachments.ts toBlocks). */
+export interface TurnOpts { client: boolean; signal?: AbortSignal; strategyId?: string; retry?: boolean; attachments?: AttachBlock[] }
 
 /** One context line for a chat opened from a strategy's page; null when the strategy is not this user's. */
 export async function strategyContext(userId: string, strategyId: string): Promise<string | null> {
@@ -36,17 +38,35 @@ interface Pending { uses: { id: string; name: string; input: unknown }[]; server
 /** Screenshots kept in what the model sees; older ones become a short note (the stored rows keep them). */
 const KEEP_IMAGES = 2;
 
-async function history(chatId: string): Promise<Anthropic.Beta.BetaMessageParam[]> {
+/** Exported for tests. What the model sees of a chat: the stored rows, with older screenshots and attachments trimmed. */
+export async function history(chatId: string): Promise<Anthropic.Beta.BetaMessageParam[]> {
   const rows = await q<{ role: string; content: any }>("select role, content from messages where chat_id = $1 order by id", [chatId]);
+  const keep = Number(await config<number>("chat.attachments_keep").catch(() => 4));
+  return trimHistory(rows, keep);
+}
+
+/** Exported for tests. Newest first: the last KEEP_IMAGES screenshots and the last `keep` user attachments stay whole. */
+export function trimHistory(rows: { role: string; content: any }[], keep: number): Anthropic.Beta.BetaMessageParam[] {
   const msgs = rows.map((r) => ({ role: r.role === "assistant" ? "assistant" : "user", content: r.content })) as Anthropic.Beta.BetaMessageParam[];
-  let seen = 0;
+  let seen = 0, attached = 0;
   for (let i = msgs.length - 1; i >= 0; i--) {
     const c = msgs[i]!.content;
     if (!Array.isArray(c)) continue;
-    for (const b of c as any[]) {
-      if (b.type !== "tool_result" || !Array.isArray(b.content)) continue;
-      b.content = b.content.map((x: any) => (x.type === "image" ? (++seen > KEEP_IMAGES ? { type: "text", text: "[older screenshot removed to save space]" } : x) : x));
-    }
+    const user = rows[i]!.role === "user";
+    // within a message too, the last block is the newest
+    msgs[i]!.content = (c as any[]).slice().reverse().map((b: any) => {
+      if (user && isAttachment(b)) {
+        const name = String(b.title ?? "untitled");
+        if (++attached > keep) return { type: "text", text: `[earlier attachment ${name} removed to save space]` };
+        // an image block has no title field in the API: the name is ours, kept in the stored row only
+        if (b.type === "image") { const { title: _t, ...img } = b; return img; }
+        return b;
+      }
+      if (b.type === "tool_result" && Array.isArray(b.content)) {
+        return { ...b, content: b.content.map((x: any) => (x.type === "image" ? (++seen > KEEP_IMAGES ? { type: "text", text: "[older screenshot removed to save space]" } : x) : x)) };
+      }
+      return b;
+    }).reverse() as any;
   }
   return msgs;
 }
@@ -83,10 +103,13 @@ function orderResults(p: Pending, client: Map<string, ToolResult>): ToolResult[]
 
 export async function chatTurn(userId: string, chatId: string, text: string, emit: Emit, opts: TurnOpts = { client: false }): Promise<void> {
   await closePending(chatId, "the user sent a new message before this finished");
-  const content: unknown[] = [{ type: "text", text }];
+  // attachments first, then the words: Anthropic's vision and PDF guides put images and documents before the question
+  const content: unknown[] = [...(opts.attachments ?? [])];
+  if (text.trim()) content.push({ type: "text", text });
+  if (content.length === 0) throw new Error("Type a message or attach a file.");
   // a retry of a turn that failed before any reply was stored would otherwise repeat the message
   const last = opts.retry ? await one<{ role: string; content: any }>("select role, content from messages where chat_id = $1 order by id desc limit 1", [chatId]) : null;
-  const same = last?.role === "user" && Array.isArray(last.content) && last.content.length === 1 && last.content[0]?.type === "text" && last.content[0].text === text;
+  const same = last?.role === "user" && stable(last.content) === stable(content);
   if (!same) await save(chatId, "user", content);
   if (opts.client) await q("update chats set browser = true where id = $1", [chatId]);
   await runLoop(userId, chatId, emit, opts);

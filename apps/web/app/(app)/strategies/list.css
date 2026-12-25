@@ -1,0 +1,68 @@
+/* the strategies list: a title, a toolbar, a grid of cards each with a live picture of its graph */
+.slp { max-width: 1480px; margin: 0 auto; padding: 36px 28px 80px; min-width: 0; }
+.sl-h1 { margin: 0; font-size: 44px; line-height: 1.1; font-weight: 500; letter-spacing: -0.035em; }
+.sl-sub { margin: 14px 0 28px; font-size: 18px; line-height: 1.45; color: var(--faint); letter-spacing: -0.005em; }
+.sl-frame { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+.sl-bar { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.sl-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 10px; background: var(--panel); color: var(--faint); }
+.sl-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: var(--text); }
+.sl-search input::placeholder { color: var(--faint); }
+.sl-search:focus-within { box-shadow: 0 0 0 2px var(--info); }
+.sl-sel { position: relative; display: flex; }
+.sl-sel select { appearance: none; -webkit-appearance: none; height: 44px; padding: 0 36px 0 14px; border: 0; border-radius: 10px; background: var(--panel); font: inherit; font-size: 15px; color: var(--text); cursor: pointer; }
+.sl-sel::after { content: ""; position: absolute; right: 15px; top: 50%; width: 6px; height: 6px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.sl-sel select:focus-visible, .sl-clear:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.sl-clear { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: var(--panel); color: var(--dim); cursor: pointer; }
+.sl-clear:disabled { color: var(--mute); cursor: default; }
+.sl-clear:not(:disabled):hover { background: var(--sunk); }
+
+.sl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1180px) { .sl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .slp { padding: 24px 14px 60px; }
+  .sl-h1 { font-size: 34px; }
+  .sl-sub { font-size: 16px; margin: 8px 0 20px; }
+  .sl-grid { grid-template-columns: minmax(0, 1fr); }
+  .sl-bar { flex-wrap: wrap; }
+  .sl-search { flex-basis: 100%; }
+  .sl-sel { flex: 1; min-width: 0; }
+  .sl-sel select { width: 100%; }
+  .sl-graph { height: 190px; }
+}
+
+.sl-card { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 10px 10px; border-radius: 12px; background: var(--side); box-shadow: 0 0 0 1px var(--line-soft); color: inherit; text-decoration: none; }
+.sl-card:hover { box-shadow: 0 0 0 1px var(--line); }
+.sl-name::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.sl-name:focus-visible { outline: none; }
+.sl-card:has(.sl-name:focus-visible) { outline: 2px solid var(--info); outline-offset: 2px; }
+.sl-head { display: flex; align-items: center; gap: 9px; padding: 0 8px; min-width: 0; min-height: 28px; }
+.sl-ico { flex: none; display: grid; place-items: center; color: var(--dim); }
+.sl-ico.paused { color: var(--text); }
+.sl-name { color: inherit; text-decoration: none; flex: 1; min-width: 0; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-assets { flex: none; display: flex; }
+.sl-asset { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: -0.02em; box-shadow: 0 0 0 2px var(--side); }
+.sl-asset + .sl-asset { margin-left: -8px; }
+.sl-asset.more { background: var(--sunk) !important; color: var(--dim); }
+.sl-desc { margin: 0; padding: 0 8px; font-size: 14.5px; line-height: 1.4; color: var(--dim); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.8em; }
+.sl-graph { height: 230px; border-radius: 9px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-soft); background: var(--page); }
+.sl-graph .wf-view { height: 100%; border-radius: 9px; }
+.sl-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sl-tiles > div { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 11px; border-radius: 9px; background: var(--panel); min-width: 0; }
+.sl-k { font-size: 14px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-v { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 21px; font-weight: 500; letter-spacing: -0.015em; min-height: 26px; }
+.sl-v.pos { color: var(--good); }
+.sl-v.neg { color: var(--bad); }
+.sl-cents { opacity: 0.6; }
+.sl-pct { font-size: 13.5px; font-weight: 500; letter-spacing: 0; }
+.sl-none { font-size: 14px; font-weight: 400; color: var(--faint); letter-spacing: 0; }
+.sl-status { display: flex; align-items: center; gap: 7px; padding: 0 8px; font-size: 12.5px; color: var(--faint); }
+.sl-status span { width: 6px; height: 6px; border-radius: 50%; background: var(--mute); }
+.sl-status.on span { background: var(--good); }
+.sl-status.bad span { background: var(--bad); }
+.sl-err { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); }
+.sl-empty { padding: 40px 20px; border-radius: 12px; background: var(--side); text-align: center; color: var(--faint); }
+.sl-skel { min-height: 380px; }
+.sl-skel span { display: block; height: 18px; width: 50%; border-radius: 6px; background: var(--panel); margin: 4px 8px; }
+.sl-skel span:nth-child(2) { width: 80%; }
+.sl-skel span:nth-child(3) { flex: 1; width: auto; height: auto; margin: 6px 0 0; border-radius: 9px; }

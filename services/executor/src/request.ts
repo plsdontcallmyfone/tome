@@ -24,8 +24,8 @@ import { exitPrices, lamportsForUsd, perpOrderSize, pnlUsd, tokenUsdFromFill, us
 import { assertDevnet, markFor, poolFor, solLiveAccount, solPracticeAccount, solUsd } from "./sol.ts";
 import { KeyError, signRefusal } from "./live-account.ts";
 import { pluginFor, pluginNamed } from "./venues.ts";
-import { practiceFeeUsd } from "./practice-cash.ts";
-import { checkMainnetGate } from "./mainnet.ts";
+import { practiceFeeUsd, PracticeCashError } from "./practice-cash.ts";
+import { checkMainnetGate, withDefaultNetwork } from "./mainnet.ts";
 import { hlVenue, prepareClose, prepareOpen, submitClose, submitOpen, verifySubmission, SubmitError, type HlVenue, type Prepared, type SignPayload, type SubmitBody } from "./sign.ts";
 
 export type TradeNotify = (userId: string, event: Record<string, unknown>) => void;
@@ -83,10 +83,13 @@ const short = (s: string) => (s.length > 12 ? `${s.slice(0, 6)}...${s.slice(-4)}
 const money = (n: unknown) => (n !== null && Number.isFinite(Number(n)) ? `$${Number(Number(n).toFixed(2))}` : "an unset amount");
 const planText = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 400) || "No plan was given.";
 
+/** Display names of the EVM networks (config evm.<network>.name holds the same; this keeps summarize synchronous). */
+const EVM_NAMES: Record<string, string> = { arbitrum: "Arbitrum", base: "Base", ethereum: "Ethereum", sepolia: "Sepolia", "base-sepolia": "Base Sepolia" };
+
 /** One plain line for notifications: what is being asked. */
 export function summarize(kind: string, o: Record<string, any>): string {
   const spot = o.venue === "solana" || o.venue === "evm";
-  const where = o.venue === "evm" ? ` on ${o.network === "base-sepolia" ? "Base Sepolia" : "Sepolia"}` : o.venue === "solana" && o.network === "mainnet" ? " on Solana mainnet" : "";
+  const where = o.venue === "evm" ? ` on ${EVM_NAMES[String(o.network)] ?? String(o.network ?? "EVM")}` : o.venue === "solana" ? (o.network === "devnet" ? " on Solana devnet" : " on Solana") : "";
   const name = o.symbol ? String(o.symbol) : spot ? short(String(o.market)) : String(o.market);
   // prediction markets carry their own wording ("Yes on <question>"), set by their plugin
   if (String(o.market).startsWith("outcome:")) return kind === "close" ? `Sell ${o.label ?? name} (${o.mode})` : `${o.label ?? `Buy ${name}`} (${o.mode})`;
@@ -153,6 +156,7 @@ async function recordRefusal(x: RequestInput, why: string): Promise<void> {
 export async function requestTrade(x: RequestInput, deps: TradeDeps = {}): Promise<TradeView> {
   let row: any;
   try {
+    x = { ...x, action: await withDefaultNetwork(x.action) };
     const plugin = pluginFor({ venue: x.action.venue, network: x.action.network ?? null, market: x.action.market });
     const built = plugin
       ? await plugin.resolveOpen(x).then((r) => ({ ...r, order: { ...r.order, plugin: plugin.name } }))
@@ -196,7 +200,7 @@ async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
     feeNote = "Hyperliquid taker fee, paid from practice USDC";
   } else {
     const { net, acct } = await hlLiveAccount(x.userId, (a.network as Network | undefined) ?? null);
-    if (net === "mainnet") await checkMainnetGate("hyperliquid", x.userId, usd);
+    if (net === "mainnet") await checkMainnetGate("hyperliquid");
     accountId = acct.id;
     keyAddress = String(acct.key_address).toLowerCase();
     label = acct.key_label ? `${acct.key_label} (Hyperliquid ${short(String(acct.address))})` : `Hyperliquid ${short(String(acct.address))}`;
@@ -478,6 +482,10 @@ export async function approveTrade(id: string, userId: string, deps: TradeDeps =
 async function failWith(row: any, e: unknown, notify?: TradeNotify): Promise<any> {
   const why = (e as Error).message, o = row.order as Record<string, any>;
   const done = await fail(row, why, notify);
+  // the balance ran short between the ask and the approve: the page shows it on the action, like a refused firing
+  if (e instanceof PracticeCashError && row.strategy_id && row.kind === "open") {
+    await setRefusal(row.strategy_id, { actionId: String(o.action?.id ?? ""), reason: "cash", message: why, cashUsd: e.haveUsd, neededUsd: e.needUsd });
+  }
   if (e instanceof LimitError) {
     notify?.(row.user_id, { type: "limit", scope: e.scope, breach: e.breach, strategyId: row.strategy_id, name: row.meta?.name, actionId: o.action?.id, detail: why });
     const killed = (e as LimitError & { killed?: KillResult }).killed;
@@ -540,8 +548,21 @@ export async function submitTrade(id: string, userId: string, body: SubmitBody, 
   }
 }
 
+/** A strategy's latest refused firing, for the workflow page (strategies.refusal, migration 0035). */
+export interface Refusal { actionId: string; reason: "cash" | "limit"; message: string; cashUsd?: number; neededUsd?: number; at?: string }
+
+/** Keep the latest refused firing of a strategy; it is held until the next fill, an edit or a start. */
+export async function setRefusal(strategyId: string, r: Refusal): Promise<void> {
+  await q("update strategies set refusal = $2 where id = $1", [strategyId, JSON.stringify({ ...r, at: r.at ?? new Date().toISOString() })]);
+}
+export async function clearRefusal(strategyId: string): Promise<void> {
+  await q("update strategies set refusal = null where id = $1 and refusal is not null", [strategyId]);
+}
+
 /** What an executed open means for where it came from: a strategy's run is counted now, an agent's citations are stored. */
 async function afterOpen(row: any, r: ExecResult): Promise<void> {
+  // a fill ends whatever refusal the page was showing
+  if (row.strategy_id) await clearRefusal(row.strategy_id);
   if (row.source === "strategy" && row.strategy_id) await countRun(row);
   if (row.source === "agent" && row.strategy_id) {
     for (const c of (row.meta?.cites ?? []) as { ideaId: string; w: number }[]) {

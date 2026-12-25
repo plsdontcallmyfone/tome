@@ -9,7 +9,8 @@
 //   no error message repeats any part of a request.
 // - Registration needs proof of control: the key signs a one-time challenge tome issued, and the
 //   signature must recover (EVM) or verify (Solana) to the address being registered.
-// - Testnets only. A mainnet network is refused in code (assertTestnet), whatever the config says.
+// - Mainnets only for new keys (owner 2026-12-25): an allow list in code (assertAllowedNetwork); testnets are refused.
+//   Keys registered for a testnet before then stay and keep working for their positions.
 // - A new signer starts switched off. Off means tome will not prepare anything for it to sign.
 // - Nothing here is secret, so a connected browser or an access key may list, register, switch and remove
 //   signers too (the extension holds the vault). A per-user rate limit applies (limits.keys_per_min).
@@ -27,25 +28,30 @@ export type KeyKind = "hl_api" | "evm_pk" | "sol_pk";
 export type KeyLocation = "extension" | "web";
 export const KIND_NAME: Record<KeyKind, string> = { hl_api: "Hyperliquid API key", evm_pk: "EVM private key", sol_pk: "Solana private key" };
 
+type NetInfo = { kinds: KeyKind[]; name: string; account: { venue: "hyperliquid" | "solana" | "evm"; network: string } | null; mainnet?: string };
+
 /**
- * Every network a signer can be registered for. All are testnets except Solana mainnet, which the owner allowed
- * on 2026-11-29 for small capped swaps through Jupiter, and only while config sol.mainnet_enabled is true (the
- * per-trade and daily caps are sol.mainnet_max_trade_usd and sol.mainnet_max_daily_usd, enforced by the executor).
- * Config keys.allowed_networks can only narrow this list.
+ * Every network a NEW signer can be registered for: the five mainnets (owner 2026-12-25, Live = mainnet,
+ * docs/MAINNET.md). `mainnet` names the venue's admin kill switch: it stops trading, not registering (a key moves
+ * nothing by being registered). Config keys.allowed_networks can only narrow this list. tome adds no caps.
  */
-const NETWORKS: Record<string, { kinds: KeyKind[]; name: string; account: { venue: "hyperliquid" | "solana" | "evm"; network: string } | null; mainnet?: string }> = {
+const NETWORKS: Record<string, NetInfo> = {
+  "hyperliquid:mainnet": { kinds: ["hl_api", "evm_pk"], name: "Hyperliquid", account: { venue: "hyperliquid", network: "mainnet" }, mainnet: "hl.mainnet_enabled" },
+  "solana:mainnet": { kinds: ["sol_pk"], name: "Solana", account: { venue: "solana", network: "mainnet" }, mainnet: "sol.mainnet_enabled" },
+  "evm:arbitrum": { kinds: ["evm_pk"], name: "Arbitrum", account: { venue: "evm", network: "arbitrum" }, mainnet: "evm.mainnet_enabled" },
+  "evm:base": { kinds: ["evm_pk"], name: "Base", account: { venue: "evm", network: "base" }, mainnet: "evm.mainnet_enabled" },
+  "evm:ethereum": { kinds: ["evm_pk"], name: "Ethereum", account: { venue: "evm", network: "ethereum" }, mainnet: "evm.mainnet_enabled" },
+};
+/** Testnets keys were registered for before 2026-12-25: existing rows keep working (closes, marks), no new ones. */
+const LEGACY: Record<string, NetInfo> = {
   "hyperliquid:testnet": { kinds: ["hl_api", "evm_pk"], name: "Hyperliquid testnet", account: { venue: "hyperliquid", network: "testnet" } },
-  // mainnets: `mainnet` names the config switch that must be on (owner 2026-11-29: capped real-money test)
-  "hyperliquid:mainnet": { kinds: ["hl_api", "evm_pk"], name: "Hyperliquid mainnet (small capped trades)", account: { venue: "hyperliquid", network: "mainnet" }, mainnet: "hl.mainnet_enabled" },
   "solana:devnet": { kinds: ["sol_pk"], name: "Solana devnet", account: { venue: "solana", network: "devnet" } },
-  "solana:mainnet": { kinds: ["sol_pk"], name: "Solana mainnet (small capped swaps)", account: { venue: "solana", network: "mainnet" }, mainnet: "sol.mainnet_enabled" },
-  "evm:arbitrum": { kinds: ["evm_pk"], name: "Arbitrum (small capped swaps)", account: { venue: "evm", network: "arbitrum" }, mainnet: "evm.mainnet_enabled" },
   "evm:sepolia": { kinds: ["evm_pk"], name: "Sepolia", account: { venue: "evm", network: "sepolia" } },
   "evm:base-sepolia": { kinds: ["evm_pk"], name: "Base Sepolia", account: { venue: "evm", network: "base-sepolia" } },
 };
-const TESTNETS = NETWORKS;
+const KNOWN: Record<string, NetInfo> = { ...NETWORKS, ...LEGACY };
 
-/** Solana mainnet is open only while the owner's switch is on. */
+/** Solana mainnet trading is open only while its kill switch is on. */
 export async function solMainnetEnabled(): Promise<boolean> {
   return switchOn("sol.mainnet_enabled");
 }
@@ -55,42 +61,25 @@ export class KeyRouteError extends Error {
   constructor(public code: number, message: string) { super(message); }
 }
 
-/**
- * Testnets only, in code: a mainnet (or any network this file does not know) is refused even if config lists it.
- * The one exception is "solana:mainnet", which passes here and is then refused unless sol.mainnet_enabled is on
- * (assertNetworkOpen).
- */
-export function assertTestnet(network: string): void {
-  if (NETWORKS[network]?.mainnet) return; // a listed mainnet passes here and is held to its switch in assertNetworkOpen
-  if (/main/i.test(network) || /^(evm:(ethereum|base|arbitrum|optimism|polygon|bsc)|solana:mainnet-beta|hyperliquid:mainnet)$/i.test(network)) {
-    throw new KeyRouteError(400, "Mainnet keys are not accepted. tome trades on testnets only for now.");
+/** An allow list, in code: only the five mainnets above take new keys, whatever config says. Testnets are refused. */
+export function assertAllowedNetwork(network: string): void {
+  if (NETWORKS[network]) return;
+  if (LEGACY[network] || /test|devnet|sepolia/i.test(network)) {
+    throw new KeyRouteError(400, "Test network keys are not accepted any more. tome trades live on Hyperliquid, Solana, Arbitrum, Base and Ethereum.");
   }
-  if (!TESTNETS[network]) throw new KeyRouteError(400, "That network is not one tome accepts keys for.");
-}
-
-/** A mainnet network passes only while its switch is on. */
-export async function assertNetworkOpen(network: string): Promise<void> {
-  assertTestnet(network);
-  const sw = NETWORKS[network]?.mainnet;
-  if (sw && !(await switchOn(sw))) throw new KeyRouteError(400, `${NETWORKS[network]!.name.replace(/ \(.*\)$/, "")} is switched off. tome trades on testnets there for now.`);
+  throw new KeyRouteError(400, "That network is not one tome accepts keys for.");
 }
 
 async function allowedNetworks(): Promise<string[]> {
   const v = await config<unknown>("keys.allowed_networks");
-  const out: string[] = [];
-  for (const n of Array.isArray(v) ? v.map(String) : []) {
-    const net = NETWORKS[n];
-    if (!net) continue;
-    if (net.mainnet ? await switchOn(net.mainnet) : !/main/i.test(n)) out.push(n);
-  }
-  return out;
+  return (Array.isArray(v) ? v.map(String) : []).filter((n) => Boolean(NETWORKS[n]));
 }
 
 /** The networks each kind of key may be registered for right now (what the vault's import form offers). */
 export async function networksByKind(): Promise<Record<KeyKind, { id: string; name: string; trades: boolean }[]>> {
   const allowed = await allowedNetworks();
   const out: Record<KeyKind, { id: string; name: string; trades: boolean }[]> = { hl_api: [], evm_pk: [], sol_pk: [] };
-  for (const id of allowed) for (const k of TESTNETS[id]!.kinds) out[k].push({ id, name: TESTNETS[id]!.name, trades: TESTNETS[id]!.account !== null });
+  for (const id of allowed) for (const k of NETWORKS[id]!.kinds) out[k].push({ id, name: NETWORKS[id]!.name, trades: NETWORKS[id]!.account !== null });
   return out;
 }
 
@@ -215,7 +204,7 @@ export interface PublicKeyRow {
   open_positions: number;
 }
 
-const decorate = (r: any): PublicKeyRow => ({ ...r, open_positions: Number(r.open_positions ?? 0), trades: Boolean(TESTNETS[r.network]?.account) });
+const decorate = (r: any): PublicKeyRow => ({ ...r, open_positions: Number(r.open_positions ?? 0), trades: Boolean(KNOWN[r.network]?.account) });
 
 export async function listTradeKeys(userId: string): Promise<PublicKeyRow[]> {
   const rows = await q<any>(
@@ -246,13 +235,10 @@ export async function registerTradeKey(userId: string, raw: unknown, checksIn?: 
   if (!parsed.success) throw new KeyRouteError(400, FIELD_ERR[String(parsed.error.issues[0]?.path[0])] ?? "The request could not be read.");
   const input = parsed.data;
 
-  await assertNetworkOpen(input.network);
-  const net = TESTNETS[input.network]!;
+  assertAllowedNetwork(input.network);
+  const net = NETWORKS[input.network]!;
   if (!(await allowedNetworks()).includes(input.network)) throw new KeyRouteError(400, `${net.name} is switched off for new keys right now.`);
   if (!net.kinds.includes(input.kind)) throw new KeyRouteError(400, `A ${KIND_NAME[input.kind]} cannot be used on ${net.name}.`);
-  if (net.account?.venue === "hyperliquid" && !net.mainnet && (await config<string>("hl.network")) !== net.account.network) {
-    throw new KeyRouteError(400, "tome's Hyperliquid trading is not set to testnet, so this key cannot be registered.");
-  }
   // Hyperliquid's view of the key is read on the network it is registered for
   const checks = checksIn ?? hlChecks(net.account?.venue === "hyperliquid" && net.account.network === "mainnet" ? "mainnet" : "testnet");
   const address = readAddress(input.kind, input.address);
@@ -338,7 +324,7 @@ export async function registerTradeKey(userId: string, raw: unknown, checksIn?: 
   // shows it for the key's own address; for an API wallet it shows it for the account once Hyperliquid
   // lists that wallet as approved by the account (only the account's own key can approve one).
   const proven = input.kind === "evm_pk" ? address : input.kind === "hl_api" && verification?.status === "verified" ? main : null;
-  if (proven) await markAddressProven(userId, proven, "testnet", false).catch(() => 0);
+  if (proven) await markAddressProven(userId, proven, "mainnet", false).catch(() => 0);
   return { key: decorate(row), ...(verification ? { verification } : {}) };
 }
 

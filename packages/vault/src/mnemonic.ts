@@ -76,10 +76,12 @@ export async function signTextWithPhrase(phrase: string, text: string): Promise<
   return { address: acct.address, signature: await acct.signMessage({ message: text }) };
 }
 
-/** One key per venue tome trades on from a phrase (testnets; mainnet stays behind its own switches and caps). */
+/** One key per venue tome trades live on, from a phrase. Live = mainnet (owner 2026-12-25, docs/MAINNET.md): one EVM
+ *  address for Hyperliquid and the three EVM chains, one Solana address. Keep in step with keys.allowed_networks. */
 export const PHRASE_VENUES = [
-  { kind: "evm_pk", network: "hyperliquid:testnet", label: "Hyperliquid", chain: "evm" },
-  { kind: "evm_pk", network: "evm:sepolia", label: "Sepolia", chain: "evm" },
-  { kind: "evm_pk", network: "evm:base-sepolia", label: "Base Sepolia", chain: "evm" },
-  { kind: "sol_pk", network: "solana:devnet", label: "Solana", chain: "sol" },
+  { kind: "evm_pk", network: "hyperliquid:mainnet", label: "Hyperliquid", chain: "evm" },
+  { kind: "evm_pk", network: "evm:arbitrum", label: "Arbitrum", chain: "evm" },
+  { kind: "evm_pk", network: "evm:base", label: "Base", chain: "evm" },
+  { kind: "evm_pk", network: "evm:ethereum", label: "Ethereum", chain: "evm" },
+  { kind: "sol_pk", network: "solana:mainnet", label: "Solana", chain: "sol" },
 ] as const;

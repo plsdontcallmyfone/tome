@@ -21,16 +21,16 @@ async function call(method: string, url: string): Promise<{ code: number; body: 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`jr${Date.now()}`]))!.id;
-  // real money is off by default (migration 0031): on in tome_test for this file only, off again after
+  // the kill switch is on since migration 0036 (Live = mainnet); made sure here, and left on after
   await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
 });
 afterAll(async () => {
-  await one("update config set value = 'false'::jsonb where key = 'sol.mainnet_enabled' returning key");
+  await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
 });
 
-test("caps: the switch and the caps from config, nothing used yet", async () => {
+test("caps: only the kill switch; tome adds no caps (owner 2026-12-25)", async () => {
   const r = await call("GET", "/api/jupiter/caps");
-  expect(r).toEqual({ code: 200, body: { enabled: true, maxTradeUsd: 5, maxDailyUsd: 20, spentTodayUsd: 0 } });
+  expect(r).toEqual({ code: 200, body: { enabled: true } });
 });
 
 test("safety: a tokenized stock passes every check; a bad mint is a 400 with a reason", async () => {

@@ -37,7 +37,7 @@ describe("uniswap verify", () => {
   }
   test("refuses a payload for a chain outside the allowlist, even signed", async () => {
     const k = key();
-    const t = tx({ chainId: 1 });
+    const t = tx({ chainId: 10 }); // OP Mainnet: not on the list
     const signed = await signTx(k, t);
     expect(() => uniswap.verify(prepared(k.address, [t]), { signedTxs: [signed] })).toThrow(SubmitError);
   });

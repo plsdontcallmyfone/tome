@@ -1,9 +1,9 @@
 // Hyperliquid prediction markets (HIP-4 outcome markets), read only: find markets and read one with its books.
-// Network "testnet" (default) or "mainnet" (reading mainnet moves nothing). Trading goes through the normal trade request routes with market "outcome:<id>:<yes|no>"
+// Network "mainnet" (default) or "testnet"; reading moves nothing. Trading goes through the normal trade request routes with market "outcome:<id>:<yes|no>"
 // (venue plugin hl-outcomes in services/executor).
 //   GET /api/outcomes/search?q=<words>&limit=<n>&network=<testnet|mainnet>  -> { markets: OutcomeCard[] }
 //   GET /api/outcomes/<id>?network=<testnet|mainnet>                        -> OutcomeDetail (both sides, prices, books, settlement)
-//   GET /api/outcomes/<id>/history?range=<1D|1W|1M|ALL>&network=<..>         -> { range, points: [[tMs, yesPrice]] }
+//   GET /api/outcomes/<id>/history?range=<1D|1W|1M|ALL>&side=<yes|no>&network=<..> -> { range, points: [[tMs, price of that side]] } (yes when not given)
 import http from "node:http";
 import { z } from "zod";
 import { findOutcomes, outcomeDetail, outcomeHistory, OUTCOME_RANGES } from "@tome/executor";
@@ -19,7 +19,7 @@ export function outcomeRoutes(json: Json, _body?: (req: http.IncomingMessage) =>
       json(res, 400, { error: (e as Error).message });
     }
   };
-  const net = (u: URL) => z.enum(["testnet", "mainnet"]).default("testnet").parse(u.searchParams.get("network") || undefined);
+  const net = (u: URL) => z.enum(["testnet", "mainnet"]).default("mainnet").parse(u.searchParams.get("network") || undefined); // mainnet unless asked (Live = mainnet, 2026-12-25)
   const r: [string, RegExp, H][] = [
     ["GET", /^\/api\/outcomes\/search(?:\?.*)?$/, guard(async (req, res) => {
       const u = new URL(req.url ?? "/", "http://x");
@@ -34,7 +34,7 @@ export function outcomeRoutes(json: Json, _body?: (req: http.IncomingMessage) =>
       const u = new URL(req.url ?? "/", "http://x");
       const range = u.searchParams.get("range") ?? "1W";
       if (!OUTCOME_RANGES.includes(range)) return json(res, 400, { error: `range must be one of ${OUTCOME_RANGES.join(", ")}` });
-      json(res, 200, await outcomeHistory(Number(m[1]), { network: net(u), range }));
+      json(res, 200, await outcomeHistory(Number(m[1]), { network: net(u), range, side: z.enum(["yes", "no"]).default("yes").parse(u.searchParams.get("side") || undefined) }));
     })],
   ];
   return r;

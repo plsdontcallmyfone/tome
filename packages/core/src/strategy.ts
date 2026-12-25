@@ -34,8 +34,14 @@ export const Signal = z.object({
 });
 export type Signal = z.infer<typeof Signal>;
 
-export const TriggerOp = z.enum(["lt", "lte", "gt", "gte", "crosses_above", "crosses_below", "change_pct_gte", "change_pct_lte", "event"]);
+export const TriggerOp = z.enum(["lt", "lte", "gt", "gte", "crosses_above", "crosses_below", "change_pct_gte", "change_pct_lte", "event", "sentiment_positive", "sentiment_negative"]);
 export type TriggerOp = z.infer<typeof TriggerOp>;
+
+/** Ops that hold when Claude reads a new matching post or headline as good (or bad) news for the trigger's subject. */
+export const SENTIMENT_OPS = ["sentiment_positive", "sentiment_negative"] as const;
+export const isSentimentOp = (op: string): op is (typeof SENTIMENT_OPS)[number] => (SENTIMENT_OPS as readonly string[]).includes(op);
+/** The signal kinds a sentiment trigger can watch: the ones whose items are posts or headlines. */
+export const SENTIMENT_SIGNALS = ["news", "x_posts"] as const;
 
 export const Trigger = z.object({
   id: z.string().min(1),
@@ -43,6 +49,12 @@ export const Trigger = z.object({
   op: TriggerOp,
   value: z.number().optional(), // threshold; absent only for "event"
   windowSecs: z.number().int().positive().optional(), // for change_pct_* and counts
+  subject: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe("sentiment ops only: who or what the news must be good or bad for, e.g. Anthropic; left out = the signal's query, topic or handle"),
   label: z.string().min(1),
 });
 export type Trigger = z.infer<typeof Trigger>;
@@ -59,7 +71,7 @@ export const Action = z.object({
   kind: z.enum(["open", "close", "buy", "sell"]),
   market: z.string().min(1), // HL coin (e.g. "ETH", "xyz:NVDA"), HL outcome ("outcome:<id>:yes|no"), Solana mint, or EVM token address
   pay: z.enum(["SOL", "USDC"]).optional(), // Solana mainnet buys: what is spent (default SOL)
-  network: z.string().min(1).optional(), // which network of the venue: Solana "devnet" | "mainnet", EVM "sepolia" | "base-sepolia"; left out = the venue's default
+  network: z.string().min(1).optional(), // which network of the venue: Hyperliquid "mainnet", Solana "mainnet", EVM "arbitrum" | "base" | "ethereum"; left out = the venue's default (mainnet); older testnet names stay for existing positions
   side: z.enum(["long", "short"]).optional(), // perps only
   size: Size,
   leverage: z.number().positive().max(1000).optional(),
@@ -103,6 +115,12 @@ export const StrategyDraft = z
     const ids = new Set(s.signals.map((x) => x.id));
     for (const t of s.triggers) {
       if (!ids.has(t.signal)) ctx.addIssue({ code: "custom", message: `trigger ${t.id} watches unknown signal ${t.signal}` });
+      if (isSentimentOp(t.op)) {
+        // value, when given, is how many newly matching items must read that way (default 1)
+        const sig = s.signals.find((x) => x.id === t.signal);
+        if (sig && !(SENTIMENT_SIGNALS as readonly string[]).includes(sig.kind)) ctx.addIssue({ code: "custom", message: `trigger ${t.id} reads sentiment, which needs a news or x_posts signal, not ${sig.kind}` });
+        continue;
+      }
       if (t.op !== "event" && t.value === undefined) ctx.addIssue({ code: "custom", message: `trigger ${t.id} needs a value` });
       if (t.op.startsWith("change_pct") && !t.windowSecs) ctx.addIssue({ code: "custom", message: `trigger ${t.id} needs windowSecs` });
     }

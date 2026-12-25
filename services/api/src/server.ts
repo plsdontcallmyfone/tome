@@ -12,6 +12,7 @@ import { authenticate, PRIVY_APP_ID, type Caller } from "./auth.ts";
 import { accessRoutes, accessPublic } from "./access-routes.ts";
 import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
 import { chatError } from "./chat-errors.ts";
+import { AttachmentIn, AttachmentError, attachLimits, publicLimits, toBlocks } from "./attachments.ts";
 import { hlStatus } from "./hl.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { solRoutes } from "./sol-routes.ts";
@@ -21,7 +22,7 @@ import { tradeRoutes } from "./trade-routes.ts";
 import { outcomeRoutes } from "./outcome-routes.ts";
 import { evmRoutes } from "./evm-routes.ts";
 import { jupiterRoutes } from "./jupiter-routes.ts";
-import { strategyRoutes } from "./strategy-routes.ts";
+import { strategyRoutes, spendOf, startCashRefusal } from "./strategy-routes.ts";
 import { dataWidgetRoutes } from "./widget-data.ts";
 import { tradeWidgetRoutes, WATCH_ALERTS_ONLY } from "./widget-trade.ts";
 import { practiceRoutes } from "./practice-routes.ts";
@@ -36,7 +37,9 @@ import { startRefusal } from "@tome/executor";
 import { coachRoutes } from "./coach-routes.ts";
 import { opsRoutes, allow, requestLimits, applyAdminEnv } from "./ops.ts";
 import { startCoachLoops, coachExtraRoutes } from "@tome/coach-service";
-import { market } from "@tome/signals";
+import { market, setSentimentClassifier } from "@tome/signals";
+import { InfoClient, outcomeCoin, parseOutcomeMarket } from "@tome/hl";
+import { sentimentClassifier } from "./sentiment.ts";
 import { startIdeaLoops } from "@tome/ideas";
 import { startReceiptLoops } from "@tome/receipts";
 import { receiptRoutes, receiptsPublic, mayOptIn, NEEDS_CONSENT } from "./receipts-routes.ts";
@@ -58,9 +61,20 @@ function json(res: http.ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
 }
+class BodyTooLarge extends Error {}
 async function body(req: http.IncomingMessage, max = 200_000): Promise<any> {
-  let s = "";
-  for await (const c of req) { s += c; if (s.length > max) throw new Error("body too large"); }
+  // listeners, not for-await: leaving a for-await early destroys the socket, and the 413 could not be sent
+  const s = await new Promise<string>((resolve, reject) => {
+    let acc = "", over = false;
+    req.setEncoding("utf8");
+    req.on("data", (c: string) => {
+      if (over) return;
+      acc += c;
+      if (acc.length > max) { over = true; acc = ""; reject(new BodyTooLarge("That is too much to send at once. Attach fewer or smaller files.")); }
+    });
+    req.on("end", () => { if (!over) resolve(acc); });
+    req.on("error", reject);
+  });
   return s ? JSON.parse(s) : {};
 }
 /** Aborts when the client goes away (the side panel's stop button, a closed tab), so a turn stops spending. */
@@ -107,14 +121,28 @@ const routes: [string, RegExp, Handler][] = [
     if (!chat) return json(res, 404, { error: "not found" });
     json(res, 200, { chat, messages: await q("select id, role, content, created_at from messages where chat_id = $1 order by id", [m[1]]) });
   }],
+  // what the composer may attach: count, size, types, and the long edge it scales photos to (config chat.*)
+  ["GET", /^\/api\/chat\/limits$/, async (_q, res) => {
+    json(res, 200, publicLimits(await attachLimits()));
+  }],
   ["POST", /^\/api\/chat$/, async (req, res, c) => {
+    // attachments make this body large: its cap is config chat.max_body_mb, every other route stays at 200 KB
+    const limits = await attachLimits();
     // clientTools: the extension's side panel, which can run the browser tools
-    const b = z.object({ chatId: z.string().uuid().optional(), message: z.string().min(1).max(8000), clientTools: z.boolean().optional(), strategyId: z.string().uuid().optional(), retry: z.boolean().optional() }).parse(await body(req));
+    const b = z.object({
+      chatId: z.string().uuid().optional(), message: z.string().max(8000).default(""), clientTools: z.boolean().optional(),
+      strategyId: z.string().uuid().optional(), retry: z.boolean().optional(), attachments: z.array(AttachmentIn).max(64).optional(),
+    }).parse(await body(req, limits.bodyMb * 1_000_000));
+    let attachments;
+    try { attachments = toBlocks(b.attachments ?? [], limits); }
+    catch (e) { if (e instanceof AttachmentError) return json(res, 400, { error: e.message }); throw e; }
+    if (!b.message.trim() && attachments.length === 0) return json(res, 400, { error: "Type a message or attach a file." });
     const chatId = await ensureChat(c.userId, b.chatId);
-    if (!b.chatId) await q("update chats set title = $2 where id = $1", [chatId, b.message.slice(0, 80)]);
+    // a chat started with files only is titled by the first file's name
+    if (!b.chatId) await q("update chats set title = $2 where id = $1", [chatId, (b.message.trim() || attachments.map((a) => a.title).join(", ")).slice(0, 80)]);
     const emit = sse(res);
     emit("chat", { chatId });
-    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, signal: abortOnClose(res), strategyId: b.strategyId, retry: b.retry }); }
+    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, signal: abortOnClose(res), strategyId: b.strategyId, retry: b.retry, attachments }); }
     catch (e) { emit("error", chatError(e, notify)); }
     res.end();
   }],
@@ -132,16 +160,27 @@ const routes: [string, RegExp, Handler][] = [
     const u = new URL(req.url ?? "/", "http://x");
     const coin = (u.searchParams.get("coin") ?? "").slice(0, 32);
     const range = u.searchParams.get("range") ?? "1D";
-    const R: Record<string, [string, number]> = { "1D": ["5m", 86400e3], "1W": ["1h", 7 * 86400e3], "1M": ["4h", 30 * 86400e3], "ALL": ["1d", 1500 * 86400e3] };
-    if (!/^[A-Za-z0-9:_-]{1,32}$/.test(coin) || !R[range]) return json(res, 400, { error: "coin and range (1D, 1W, 1M, ALL) are required" });
-    const rows = await market.candles(coin, R[range]![0], R[range]![1]);
+    const R: Record<string, [string, number]> = { "1H": ["1m", 3600e3], "6H": ["5m", 6 * 3600e3], "1D": ["5m", 86400e3], "1W": ["1h", 7 * 86400e3], "1M": ["4h", 30 * 86400e3], "ALL": ["1d", 1500 * 86400e3] };
+    if (!/^[A-Za-z0-9:_-]{1,32}$/.test(coin) || !R[range]) return json(res, 400, { error: "coin and range (1H, 6H, 1D, 1W, 1M, ALL) are required" });
+    // A prediction market side ("outcome:<id>:yes|no") has Hyperliquid candles under its book coin "#<enc>" (candleSnapshot
+    // answers for it, checked on testnet 2026-12-24). Outcomes live on their own network (mainnet unless ?network=testnet,
+    // read only), not on the perp market data network, so they are read there.
+    const oc = parseOutcomeMarket(coin);
+    let rows: { t: number; o: number; h: number; l: number; c: number }[], source = `hyperliquid ${market.network}`;
+    if (oc) {
+      const net = u.searchParams.get("network") === "testnet" ? "testnet" : "mainnet";
+      const end = Date.now();
+      const got: any[] = await InfoClient.forNetwork(net).post({ type: "candleSnapshot", req: { coin: outcomeCoin(oc.outcome, oc.side), interval: R[range]![0], startTime: end - R[range]![1], endTime: end } });
+      rows = (Array.isArray(got) ? got : []).map((r) => ({ t: r.t, o: +r.o, h: +r.h, l: +r.l, c: +r.c }));
+      source = `hyperliquid ${net}`;
+    } else {
+      rows = await market.candles(coin, R[range]![0], R[range]![1]);
+    }
     // full=1: open, high, low, close per candle (the ticket's chart); without it, closes as before
     const full = u.searchParams.get("full") === "1";
-    json(res, 200, { coin, range, source: `hyperliquid ${market.network}`, points: rows.map((k) => (full ? [k.t, k.o, k.h, k.l, k.c] : [k.t, k.c])) });
+    json(res, 200, { coin, range, source, points: rows.map((k) => (full ? [k.t, k.o, k.h, k.l, k.c] : [k.t, k.c])) });
   }],
-  ["GET", /^\/api\/strategies$/, async (_q, res, c) => {
-    json(res, 200, await q("select id, draft, mode, status, runs, created_at, started_at, last_error from strategies where user_id = $1 and agent_id is null order by created_at desc limit 100", [c.userId]));
-  }],
+  // GET /api/strategies (the list, with description, assets, holdings and P&L) is in strategy-routes.ts
   ["GET", /^\/api\/strategies\/([0-9a-f-]{36})$/, async (_q, res, c, m) => {
     const s = await one("select * from strategies where id = $1 and user_id = $2", [m[1], c.userId]);
     if (!s) return json(res, 404, { error: "not found" });
@@ -149,8 +188,10 @@ const routes: [string, RegExp, Handler][] = [
     const positions = await q("select * from positions where strategy_id = $1 order by opened_at desc", [m[1]]);
     const orders = await q("select id, mode, market, side, size_usd, leverage, status, fill_px, fill_sz, created_at from orders where strategy_id = $1 order by created_at desc", [m[1]]);
     // trade requests of this strategy still waiting for an answer (the workflow page shows Approve on the node)
-    const pending = await q("select id from trade_requests where strategy_id = $1 and user_id = $2 and status = 'pending' order by created_at", [m[1], c.userId]);
-    json(res, 200, { strategy: s, lastEval, positions, orders, pending });
+    // actionId: the action of the draft each request is for (the node it belongs on)
+    const pending = await q(`select id, "order"->'action'->>'id' as "actionId" from trade_requests where strategy_id = $1 and user_id = $2 and status = 'pending' order by created_at`, [m[1], c.userId]);
+    const { refusal, ...strategy } = s;
+    json(res, 200, { strategy, lastEval, positions, orders, pending, spend: await spendOf(s), lastCheckedAt: s.last_eval_at ?? null, refusal: refusal ?? null });
   }],
   ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/start$/, async (req, res, c, m) => {
     const { mode } = z.object({ mode: StrategyMode }).parse(await body(req));
@@ -173,12 +214,22 @@ const routes: [string, RegExp, Handler][] = [
     // account limits (max running strategies, a loss limit already hit today) can refuse a start
     const no = await startRefusal(c.userId);
     if (no) return json(res, 400, { error: no });
+    // practice pays from practice USDC: refuse a start whose first trade the balance cannot pay for
+    if (mode === "practice" && !draft.watch) {
+      const cash = await startCashRefusal(c.userId, draft);
+      if (cash) return json(res, 400, cash);
+    }
     // a watch started again counts its alerts from zero (it holds nothing, so there is nothing to carry over)
-    await q("update strategies set mode = $2, status = 'running', started_at = now(), stopped_at = null, last_eval_at = null, runs = case when $3 then 0 else runs end where id = $1", [m[1], mode, draft.watch === true]);
+    await q("update strategies set mode = $2, status = 'running', started_at = now(), stopped_at = null, last_eval_at = null, refusal = null, runs = case when $3 then 0 else runs end where id = $1", [m[1], mode, draft.watch === true]);
     json(res, 200, { ok: true, mode });
   }],
-  ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/stop$/, async (_q, res, c, m) => {
-    json(res, 200, { detail: await killStrategy(m[1]!, c.userId, notify) });
+  // close: true (the default, as before) closes what it holds; close: false stops watching and leaves positions open with their exits
+  ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/stop$/, async (req, res, c, m) => {
+    const raw = await body(req).catch(() => ({}));
+    const p = z.object({ close: z.boolean().optional() }).safeParse(raw ?? {});
+    if (!p.success) return json(res, 400, { error: "close must be true or false" });
+    const close = p.data.close !== false;
+    json(res, 200, { detail: await killStrategy(m[1]!, c.userId, notify, { close }), closed: close });
   }],
   ["GET", /^\/api\/events$/, async (req, res, c) => {
     sse(res)("hello", { userId: c.userId });
@@ -240,7 +291,7 @@ const server = http.createServer(async (req, res) => {
       if (!caller) return json(res, 401, { error: "sign in first" });
       // per-user request limits (config limits.chat_per_min, limits.api_per_min)
       const lim = await requestLimits();
-      const isChat = url.pathname.startsWith("/api/chat");
+      const isChat = url.pathname.startsWith("/api/chat") && url.pathname !== "/api/chat/limits";
       if (!allow(caller.userId, isChat ? "chat" : "api", isChat ? lim.chat : lim.api)) {
         res.setHeader("retry-after", "10");
         return json(res, 429, { error: isChat ? "Too many messages at once. Give it a few seconds." : "Too many requests. Slow down a little." });
@@ -249,6 +300,7 @@ const server = http.createServer(async (req, res) => {
     }
     json(res, 404, { error: "not found" });
   } catch (e) {
+    if (e instanceof BodyTooLarge && !res.headersSent) { res.setHeader("connection", "close"); json(res, 413, { error: e.message }); return; }
     if (!res.headersSent) json(res, e instanceof z.ZodError ? 400 : 500, { error: e instanceof z.ZodError ? e.issues : (e as Error).message });
     else res.end();
   }
@@ -270,6 +322,8 @@ server.listen(PORT, HOST, () => console.log(`tome api on http://${HOST}:${PORT} 
 void applyAdminEnv().catch((e) => console.error(`[admin] ${(e as Error).message}`));
 // the live price feed serves the engine and the approve path of trade requests (no REST wait on approve)
 if (process.env.TOME_ENGINE !== "0" || process.env.TOME_LIVE === "1") market.startLive();
+// sentiment triggers: Claude reads each new matching post or headline once (capped per strategy per day)
+setSentimentClassifier(sentimentClassifier());
 if (process.env.TOME_ENGINE !== "0") startEngine(notify);
 // prediction market positions close at their settlement price once Hyperliquid settles them (runs with the engine)
 if (process.env.TOME_ENGINE !== "0") startOutcomeSettleLoop({ notify });

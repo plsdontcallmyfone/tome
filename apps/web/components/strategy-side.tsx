@@ -4,10 +4,12 @@
 // are never mixed.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, price, usd } from "@/lib/api";
-import { TradeRequest, type StrategyLive } from "@tome/ui-chat";
+import { TradeRequest, marketName, type PendingRef, type StrategyLive } from "@tome/ui-chat";
+import { statusWord } from "@/components/friendly";
 
 type Mode = "practice" | "live";
-type Pnl = { mode: Mode; points: [number, number][]; realisedUsd: number; unrealisedUsd: number | null; closed: number; open: number };
+/** feesUsd and netUsd come from the lanes contract (docs/WORKFLOW-POLISH.md); an older API leaves them out */
+type Pnl = { mode: Mode; points: [number, number][]; realisedUsd: number; unrealisedUsd: number | null; closed: number; open: number; feesUsd?: number | null; netUsd?: number | null };
 type Act = { kind: "order" | "request"; id: string; request_kind?: string; market: string; side: string | null; size_usd: number | null; leverage: number | null; status: string; fill_px?: number | null; mode: string; reason?: string | null; at: string };
 const RANGES = { "1D": 86400e3, "1W": 7 * 86400e3, "1M": 30 * 86400e3, ALL: Infinity } as const;
 type Range = keyof typeof RANGES;
@@ -67,7 +69,16 @@ export function PnlLine({ points, from }: { points: [number, number][]; from: nu
   );
 }
 
-export function StrategySide({ id, live }: { id: string; live: StrategyLive | null }) {
+/** A request or order as a sentence: "Asked to open a long on ETH", "Practice short on BTC". */
+function actLine(a: Act): string {
+  const side = a.side === "long" ? "a long" : a.side === "short" ? "a short" : a.side === "buy" ? "a buy" : a.side === "sell" ? "a sell" : "";
+  const mk = marketName(a.market);
+  if (a.kind === "request") return a.request_kind === "close" ? `Asked to close ${mk}` : `Asked to open ${side ? `${side} on ` : ""}${mk}`;
+  return `${a.mode === "practice" ? "Practice" : "Live"} ${side ? `${side.replace(/^a /, "")} on ` : "order on "}${mk}`;
+}
+
+/** pending: the waiting requests to show here (the page puts the rest inside their action nodes). cashUsd: practice cash now. */
+export function StrategySide({ id, live, pending, cashUsd }: { id: string; live: StrategyLive | null; pending?: PendingRef[]; cashUsd?: number | null }) {
   const stratMode = live?.strategy?.mode;
   const [mode, setMode] = useState<Mode | null>(null);
   const m: Mode = mode ?? (stratMode === "live" ? "live" : "practice");
@@ -93,7 +104,10 @@ export function StrategySide({ id, live }: { id: string; live: StrategyLive | nu
     const from = Date.now() - RANGES[range];
     return pnl.points.filter(([t]) => t >= from);
   }, [pnl, range]);
-  const total = pnl ? pnl.realisedUsd + (pnl.unrealisedUsd ?? 0) : null;
+  const fees = pnl && typeof pnl.feesUsd === "number" && Number.isFinite(pnl.feesUsd) ? pnl.feesUsd : null;
+  // after fees when the API knows them (netUsd); null netUsd means fees unknown (live), so the result is before fees and says so
+  const net = pnl && typeof pnl.netUsd === "number" && Number.isFinite(pnl.netUsd) ? pnl.netUsd : null;
+  const total = pnl ? net ?? pnl.realisedUsd + (pnl.unrealisedUsd ?? 0) : null;
   const open = (live?.positions ?? []).filter((p: any) => !p.closed_at && p.mode === m);
   const exposure = open.map((p: any) => ({ market: p.market as string, usd: Math.abs(Number(p.size) * Number(p.entry_px)) }));
   const expTotal = exposure.reduce((a: number, e: { usd: number }) => a + e.usd, 0);
@@ -101,7 +115,7 @@ export function StrategySide({ id, live }: { id: string; live: StrategyLive | nu
 
   return (
     <>
-      {(live?.pending ?? []).map((p) => <TradeRequest key={p.id} id={p.id} />)}
+      {(pending ?? live?.pending ?? []).map((p) => <TradeRequest key={p.id} id={p.id} cashUsd={m === "practice" ? cashUsd ?? null : null} />)}
       <div className="card">
         <div className="card-h">
           <span className="card-t grow">Result</span>
@@ -114,11 +128,12 @@ export function StrategySide({ id, live }: { id: string; live: StrategyLive | nu
             <>
               <div className="ss-total">
                 <span className={`num ${total! > 0 ? "pos" : total! < 0 ? "neg" : ""}`}>{total === 0 ? usd(0) : signed(total!)}</span>
-                <span className="faint small">{m === "practice" ? "pretend money" : "testnet"}</span>
+                <span className="faint small">{m === "practice" ? "practice USDC" : "live"}{net !== null ? ", after fees" : ", before fees"}</span>
               </div>
               <dl className="kv">
                 <dt>Closed trades</dt><dd>{signed(pnl.realisedUsd)} over {pnl.closed}</dd>
                 <dt>Open now</dt><dd>{pnl.open === 0 ? "nothing open" : pnl.unrealisedUsd === null ? `${pnl.open} open, no live price` : `${signed(pnl.unrealisedUsd)} on ${pnl.open}`}</dd>
+                <dt>Fees</dt><dd>{fees !== null && net !== null ? (fees === 0 ? usd(0) : `-${usd(Math.abs(fees))}`) : <span className="faint">{m === "live" ? "not known for live trades yet" : "not reported"}</span>}</dd>
               </dl>
               {pnl.points.length === 0 ? <div className="ss-none faint small">No closed trades in {m === "practice" ? "practice" : "live"} yet, so there is no line to draw.</div> : (
                 <>
@@ -150,7 +165,7 @@ export function StrategySide({ id, live }: { id: string; live: StrategyLive | nu
               )}
               {open.map((p: any) => (
                 <div key={p.id} className="ss-row">
-                  <div className="row"><b className="grow">{p.side === "short" ? "Short" : p.side === "long" ? "Long" : p.side} {p.market}</b><span className="num">{usd(Math.abs(Number(p.size) * Number(p.entry_px)))}</span></div>
+                  <div className="row"><b className="grow">{p.side === "short" ? "Short" : p.side === "long" ? "Long" : p.side === "buy" ? "Holding" : p.side} {marketName(p.market)}</b><span className="num">{usd(Math.abs(Number(p.size) * Number(p.entry_px)))}</span></div>
                   <div className="faint small">Entry {price(Number(p.entry_px))}{p.stop_px ? `, stop ${price(Number(p.stop_px))}` : ""}{p.target_px ? `, target ${price(Number(p.target_px))}` : ""}{expTotal > 0 && exposure.length > 1 ? `, ${Math.round((Math.abs(Number(p.size) * Number(p.entry_px)) / expTotal) * 100)}% of what is open` : ""}</div>
                 </div>
               ))}
@@ -161,10 +176,10 @@ export function StrategySide({ id, live }: { id: string; live: StrategyLive | nu
             {rows.map((a) => (
               <div key={a.kind + a.id} className="ss-row">
                 <div className="row">
-                  <b className="grow">{a.kind === "request" ? (a.request_kind === "close" ? "Asked to close" : "Asked to open") : "Order,"} {a.side ?? ""} {a.market}</b>
-                  <span className={`chip ${a.status === "filled" || a.status === "executed" ? "good" : a.status === "practice" ? "info" : a.status === "pending" || a.status === "approved" || a.status === "sent" ? "warn" : a.status === "failed" || a.status === "rejected" ? "bad" : ""}`}>{a.status === "practice" ? "Practice fill" : a.status[0]!.toUpperCase() + a.status.slice(1)}</span>
+                  <b className="grow">{actLine(a)}</b>
+                  {(() => { const w = statusWord(a.status, a.kind); return <span className={`chip ${w.tone}`}>{w.text}</span>; })()}
                 </div>
-                <div className="faint small">{a.size_usd !== null ? `${usd(a.size_usd)} margin` : ""}{a.leverage ? ` at ${a.leverage}x` : ""}{a.fill_px ? `, filled at ${price(a.fill_px)}` : ""}{a.size_usd !== null || a.fill_px ? ", " : ""}{ago(a.at)}</div>
+                <div className="faint small">{[a.size_usd !== null ? `${usd(a.size_usd)}${a.leverage && a.leverage > 1 ? ` at ${a.leverage}\u00d7` : ""}` : null, a.fill_px ? `filled at ${price(a.fill_px)}` : null, ago(a.at)].filter(Boolean).join(", ")}</div>
                 {a.reason && <div className="small ss-why">{a.reason}</div>}
               </div>
             ))}

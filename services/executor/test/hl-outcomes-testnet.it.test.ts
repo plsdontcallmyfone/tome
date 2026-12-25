@@ -11,7 +11,7 @@ beforeAll(() => {
 
 test("real testnet: current outcome markets with prices, none past their end", async () => {
   const now = Date.now();
-  const all = await findOutcomes("", { limit: 100 });
+  const all = await findOutcomes("", { limit: 100, network: "testnet" });
   expect(all.length).toBeGreaterThan(0);
   for (const c of all) {
     expect(c.network).toBe("testnet");
@@ -22,9 +22,9 @@ test("real testnet: current outcome markets with prices, none past their end", a
     expect(c.sides[0]!.assetId).toBe(100_000_000 + 10 * c.id);
   }
   // recurring daily price markets are listed continuously on testnet
-  const btc = await findOutcomes("btc");
+  const btc = await findOutcomes("btc", { network: "testnet" });
   expect(btc.length).toBeGreaterThan(0);
-  const d = await outcomeDetail(all[0]!.id);
+  const d = await outcomeDetail(all[0]!.id, { network: "testnet" });
   expect(d.open).toBe(true);
   expect(d.books.yes.coin).toBe(`#${10 * all[0]!.id}`);
 }, 60_000);
