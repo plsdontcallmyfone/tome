@@ -28,9 +28,9 @@ afterAll(async () => {
   await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
 });
 
-test("caps: the switch and the caps from config, nothing used yet", async () => {
+test("caps: only the kill switch; tome adds no caps (owner 2026-12-25)", async () => {
   const r = await call("GET", "/api/jupiter/caps");
-  expect(r).toEqual({ code: 200, body: { enabled: true, maxTradeUsd: 5, maxDailyUsd: 20, spentTodayUsd: 0 } });
+  expect(r).toEqual({ code: 200, body: { enabled: true } });
 });
 
 test("safety: a tokenized stock passes every check; a bad mint is a 400 with a reason", async () => {

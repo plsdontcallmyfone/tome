@@ -173,7 +173,8 @@ test("candles: 1H and 6H ranges, and a prediction market side maps to its #<enc>
   if (!enc) { console.warn("[candles] no outcome on testnet right now; outcome mapping not checked"); return; }
   const n = Number(enc.slice(1));
   const market = `outcome:${Math.floor(n / 10)}:${n % 10 === 0 ? "yes" : "no"}`;
-  const r = await call("GET", `/api/market/candles?coin=${encodeURIComponent(market)}&range=1W`);
+  // outcomes read mainnet unless the testnet is named (Live = mainnet, 2026-12-25); this side came from the testnet
+  const r = await call("GET", `/api/market/candles?coin=${encodeURIComponent(market)}&range=1W&network=testnet`);
   expect(r.status).toBe(200);
   expect(r.json).toMatchObject({ coin: market, source: "hyperliquid testnet" });
   expect(Array.isArray(r.json.points)).toBe(true);

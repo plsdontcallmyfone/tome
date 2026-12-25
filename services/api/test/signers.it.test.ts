@@ -8,8 +8,8 @@ import crypto from "node:crypto";
 import { Keypair } from "@solana/web3.js";
 import { q, one, config } from "@tome/db";
 import { keccak, privateKeyToAddress, signDigest } from "@tome/hl";
-import { hlAccount, solLiveAccount, KEY_OFF, NO_KEYS } from "@tome/executor";
-import { tradeKeyRoutes, assertTestnet, proofHolds, type HlChecks } from "../src/trade-keys.ts";
+import { hlAccount, liveAccount, KEY_OFF, NO_KEYS } from "@tome/executor";
+import { tradeKeyRoutes, assertAllowedNetwork, proofHolds, type HlChecks } from "../src/trade-keys.ts";
 import { hlStatus } from "../src/hl.ts";
 
 const json = (res: any, code: number, body: unknown) => { res.code = code; res.body = body; };
@@ -71,7 +71,7 @@ const challengeFor = async (u: string) => (await call(u, "GET", "/api/keys/tradi
 /** What a device does: ask for a challenge, sign it, register the public half. */
 async function register(u: string, k: { address: string; prove: (c: string) => string }, over: Record<string, unknown> = {}, opt: { tokenId?: string } = {}) {
   const challenge = await challengeFor(u);
-  return call(u, "POST", "/api/keys/trading", { kind: "evm_pk", label: "Test key", network: "hyperliquid:testnet", address: k.address, location: "extension", proof: k.prove(challenge), ...over }, opt);
+  return call(u, "POST", "/api/keys/trading", { kind: "evm_pk", label: "Test key", network: "hyperliquid:mainnet", address: k.address, location: "extension", proof: k.prove(challenge), ...over }, opt);
 }
 const keysOf = async (u: string) => (await q("select 1 from trade_keys where user_id = $1", [u])).length;
 
@@ -106,7 +106,7 @@ test("the challenge is a one-time text with an expiry", async () => {
 test("a body that carries a private key, in any field or under a telling name, is refused with one fixed sentence and nothing is stored", async () => {
   const u = await user();
   const k = evmKey(), s = solKey();
-  const good = { kind: "evm_pk", label: "Test key", network: "hyperliquid:testnet", address: k.address, location: "extension", proof: k.prove(await challengeFor(u)) };
+  const good = { kind: "evm_pk", label: "Test key", network: "hyperliquid:mainnet", address: k.address, location: "extension", proof: k.prove(await challengeFor(u)) };
   const bad: Record<string, unknown>[] = [
     { ...good, secret: "x" },                          // the old import field, whatever is in it
     { ...good, secret: k.hex },
@@ -119,7 +119,7 @@ test("a body that carries a private key, in any field or under a telling name, i
     { ...good, extra: { deep: [s.b58] } },
     { ...good, bytes: Array.from(s.kp.secretKey) },    // a key file's 64 numbers
     { ...good, proof: k.hex },
-    { kind: "sol_pk", label: "Sol", network: "solana:devnet", address: s.address, location: "web", proof: s.b58 },
+    { kind: "sol_pk", label: "Sol", network: "solana:mainnet", address: s.address, location: "web", proof: s.b58 },
   ];
   for (const b of bad) {
     const r = await call(u, "POST", "/api/keys/trading", b);
@@ -146,7 +146,7 @@ test("registration needs proof: no signature, another key's signature, a used, f
   const u = await user(), other = await user();
   const k = evmKey(), thief = evmKey();
   const BAD = /The proof did not check out/;
-  const base = { kind: "evm_pk", label: "Test key", network: "hyperliquid:testnet", address: k.address, location: "extension" };
+  const base = { kind: "evm_pk", label: "Test key", network: "hyperliquid:mainnet", address: k.address, location: "extension" };
   // no proof at all
   expect((await call(u, "POST", "/api/keys/trading", base)).body.error).toBe("Sign the challenge with the key and send the signature as proof.");
   // a signature by a different key over the right challenge (claiming an address you do not hold)
@@ -165,7 +165,7 @@ test("registration needs proof: no signature, another key's signature, a used, f
   const proof = k.prove(c2);
   expect((await call(u, "POST", "/api/keys/trading", { ...base, proof, challenge: c2 })).code).toBe(200);
   expect((await one<any>("select used_at from key_challenges where challenge = $1", [c2])).used_at).not.toBeNull();
-  const again = await call(u, "POST", "/api/keys/trading", { ...base, network: "evm:sepolia", proof, challenge: c2 });
+  const again = await call(u, "POST", "/api/keys/trading", { ...base, network: "evm:base", proof, challenge: c2 });
   expect(again.code).toBe(400);
   expect(again.body.error).toMatch(BAD);
   // the check itself, for every kind
@@ -182,13 +182,13 @@ test("registration needs proof: no signature, another key's signature, a used, f
 test("a proven EVM key registers as public data, starts off, and switching it on makes it the account live orders use", async () => {
   const u = await user();
   const k = evmKey();
-  const r = await register(u, k, { label: "Main testnet account", location: "web" });
+  const r = await register(u, k, { label: "Main account", location: "web" });
   expect(r.code).toBe(200);
   expect(Object.keys(r.body.key).sort()).toEqual(["address", "created_at", "enabled", "id", "kind", "label", "last_used_at", "location", "main_address", "network", "open_positions", "proven_at", "trades"]);
-  expect(r.body.key).toMatchObject({ kind: "evm_pk", label: "Main testnet account", network: "hyperliquid:testnet", address: k.address, main_address: null, location: "web", enabled: false, trades: true, open_positions: 0 });
+  expect(r.body.key).toMatchObject({ kind: "evm_pk", label: "Main account", network: "hyperliquid:mainnet", address: k.address, main_address: null, location: "web", enabled: false, trades: true, open_positions: 0 });
   expect(r.body.key.proven_at).not.toBeNull();
   const acct = await acctOf(r.body.key.id);
-  expect(acct).toMatchObject({ venue: "hyperliquid", network: "testnet", address: k.address, agent_address: k.address });
+  expect(acct).toMatchObject({ venue: "hyperliquid", network: "mainnet", address: k.address, agent_address: k.address });
   // off: nothing to trade with, and the status says why
   await expect(hlAccount(u)).rejects.toThrow(KEY_OFF);
   expect(await hlStatus(u)).toMatchObject({ connected: true, ready: false, why: KEY_OFF });
@@ -202,7 +202,7 @@ test("a proven EVM key registers as public data, starts off, and switching it on
   const list = await call(u, "GET", "/api/keys/trading");
   expect(list.body.keys.map((x: any) => x.id)).toEqual([r.body.key.id]);
   expect(list.body.max).toBe(await config("keys.max_per_user"));
-  expect(list.body.networks.evm_pk.map((x: any) => x.id)).toContain("hyperliquid:testnet");
+  expect(list.body.networks.evm_pk.map((x: any) => x.id)).toContain("hyperliquid:mainnet");
   // remove: the registry row is retired and the account detached; there is no key to delete
   expect((await call(u, "POST", `/api/keys/trading/${r.body.key.id}/remove`)).body).toEqual({ ok: true });
   expect((await keyRow(r.body.key.id))).toMatchObject({ enabled: false });
@@ -250,44 +250,62 @@ test("a Hyperliquid API key registers with the account it trades for, and a prov
   checks = { extraAgents: async () => [], maxBuilderFee: async () => 0 };
 });
 
-test("a Solana key proves itself with an ed25519 signature and becomes the devnet account", async () => {
+test("a Solana key proves itself with an ed25519 signature and becomes the mainnet account", async () => {
   const u = await user();
   const s = solKey();
-  const wrong = await register(u, { address: s.address, prove: solKey().prove }, { kind: "sol_pk", network: "solana:devnet" });
+  const wrong = await register(u, { address: s.address, prove: solKey().prove }, { kind: "sol_pk", network: "solana:mainnet" });
   expect(wrong.body.error).toMatch(/The proof did not check out/);
   // an EVM style signature does not prove a Solana key
-  expect((await register(u, { address: s.address, prove: evmKey().prove }, { kind: "sol_pk", network: "solana:devnet" })).code).toBe(400);
-  const r = await register(u, s, { kind: "sol_pk", network: "solana:devnet", label: "Devnet wallet" });
+  expect((await register(u, { address: s.address, prove: evmKey().prove }, { kind: "sol_pk", network: "solana:mainnet" })).code).toBe(400);
+  const r = await register(u, s, { kind: "sol_pk", network: "solana:mainnet", label: "Solana wallet" });
   expect(r.code).toBe(200);
-  expect(r.body.key).toMatchObject({ kind: "sol_pk", network: "solana:devnet", address: s.address, enabled: false, location: "extension" });
-  expect(await acctOf(r.body.key.id)).toMatchObject({ venue: "solana", network: "devnet", address: s.address });
-  await expect(solLiveAccount(u)).rejects.toThrow(KEY_OFF);
+  expect(r.body.key).toMatchObject({ kind: "sol_pk", network: "solana:mainnet", address: s.address, enabled: false, location: "extension" });
+  expect(await acctOf(r.body.key.id)).toMatchObject({ venue: "solana", network: "mainnet", address: s.address });
+  await expect(liveAccount(u, "solana", "mainnet")).rejects.toThrow(KEY_OFF);
   await call(u, "POST", `/api/keys/trading/${r.body.key.id}/toggle`, { enabled: true });
-  expect(await solLiveAccount(u)).toMatchObject({ key_address: s.address, key_kind: "sol_pk" });
-  expect((await call(u, "POST", "/api/keys/trading", { kind: "sol_pk", label: "x", network: "solana:devnet", address: "not-an-address-not-an-address-not-an", location: "extension", proof: s.prove(await challengeFor(u)) })).body.error).toBe("That is not a Solana address.");
+  expect(await liveAccount(u, "solana", "mainnet")).toMatchObject({ key_address: s.address, key_kind: "sol_pk" });
+  expect((await call(u, "POST", "/api/keys/trading", { kind: "sol_pk", label: "x", network: "solana:mainnet", address: "not-an-address-not-an-address-not-an", location: "extension", proof: s.prove(await challengeFor(u)) })).body.error).toBe("That is not a Solana address.");
 });
 
-test("testnets only, a kind must fit its network, and the location must be named", async () => {
+test("mainnets only for new keys: testnets are refused, a kind must fit its network, and the location must be named", async () => {
   const u = await user();
   const k = evmKey();
-  for (const network of ["hyperliquid:mainnet", "evm:ethereum", "solana:mainnet-beta", "evm:base"]) {
+  for (const network of ["hyperliquid:testnet", "evm:sepolia", "evm:base-sepolia", "solana:devnet"]) {
     const r = await register(u, k, { network });
     expect(r.code, network).toBe(400);
-    // Hyperliquid mainnet has a real-money switch (off by default, migration 0031); the others are never accepted
-    expect(r.body.error).toBe(network === "hyperliquid:mainnet" ? "Hyperliquid mainnet is switched off. tome trades on testnets there for now." : "Mainnet keys are not accepted. tome trades on testnets only for now.");
+    expect(r.body.error, network).toBe("Test network keys are not accepted any more. tome trades live on Hyperliquid, Solana, Arbitrum, Base and Ethereum.");
   }
-  expect(() => assertTestnet("evm:ethereum")).toThrow(/Mainnet keys are not accepted/);
-  expect(() => assertTestnet("hyperliquid:mainnet")).not.toThrow(); // a listed mainnet: held to its switch instead
+  expect(() => assertAllowedNetwork("evm:sepolia")).toThrow(/Test network keys are not accepted/);
+  for (const n of ["hyperliquid:mainnet", "solana:mainnet", "evm:arbitrum", "evm:base", "evm:ethereum"]) expect(() => assertAllowedNetwork(n), n).not.toThrow();
   expect((await register(u, k, { network: "evm:unknown" })).body.error).toBe("That network is not one tome accepts keys for.");
-  expect((await register(u, k, { network: "solana:devnet" })).body.error).toBe("A EVM private key cannot be used on Solana devnet.");
+  expect((await register(u, k, { network: "solana:mainnet-beta" })).body.error).toBe("That network is not one tome accepts keys for.");
+  expect((await register(u, k, { network: "solana:mainnet" })).body.error).toBe("A EVM private key cannot be used on Solana.");
   expect((await register(u, k, { location: "server" })).body.error).toBe("Say where the key is kept: extension or web.");
   expect((await register(u, k, { location: undefined })).body.error).toBe("Say where the key is kept: extension or web.");
   expect((await register(u, k, { address: "0x1234" })).code).toBe(400);
   expect(await keysOf(u)).toBe(0);
-  // an EVM testnet key trades through the evm venue (Uniswap v3): it gets its own account row
-  const r = await register(u, k, { network: "evm:sepolia" });
-  expect(r.body.key).toMatchObject({ network: "evm:sepolia", trades: true });
-  expect(await acctOf(r.body.key.id)).toMatchObject({ venue: "evm", network: "sepolia" });
+});
+
+test("the list offers exactly the five mainnets; one EVM key registers on each EVM mainnet; the kill switch does not stop registering", async () => {
+  const u = await user(); // a fresh user: the registry is rate limited per user
+  const k = evmKey();
+  const nets = (await call(u, "GET", "/api/keys/trading")).body.networks;
+  expect(nets.evm_pk.map((x: any) => x.id).sort()).toEqual(["evm:arbitrum", "evm:base", "evm:ethereum", "hyperliquid:mainnet"]);
+  expect(nets.sol_pk.map((x: any) => x.id)).toEqual(["solana:mainnet"]);
+  expect(JSON.stringify(nets)).not.toMatch(/capped|testnet|devnet|sepolia/i);
+  // one EVM key registers for each EVM mainnet: each gets its own account row on the evm venue
+  for (const [network, acct] of [["evm:arbitrum", "arbitrum"], ["evm:base", "base"], ["evm:ethereum", "ethereum"]] as const) {
+    const r = await register(u, k, { network });
+    expect(r.body.key, network).toMatchObject({ network, trades: true });
+    expect(await acctOf(r.body.key.id)).toMatchObject({ venue: "evm", network: acct });
+  }
+  // the kill switch stops trading, not registering: a key moves nothing by being registered
+  await q("update config set value = 'false' where key = 'hl.mainnet_enabled'");
+  try {
+    expect((await register(u, k, { network: "hyperliquid:mainnet" })).code).toBe(200);
+  } finally {
+    await q("update config set value = 'true' where key = 'hl.mainnet_enabled'");
+  }
 });
 
 test("a connected browser or an access key may list, register, switch and remove: nothing here is secret", async () => {
@@ -296,7 +314,7 @@ test("a connected browser or an access key may list, register, switch and remove
   const tok = { tokenId: crypto.randomUUID() };
   expect((await call(u, "GET", "/api/keys/trading", undefined, tok)).code).toBe(200);
   const challenge = (await call(u, "GET", "/api/keys/trading/challenge", undefined, tok)).body.challenge;
-  const r = await call(u, "POST", "/api/keys/trading", { kind: "evm_pk", label: "From the panel", network: "hyperliquid:testnet", address: k.address, location: "extension", proof: k.prove(challenge) }, tok);
+  const r = await call(u, "POST", "/api/keys/trading", { kind: "evm_pk", label: "From the panel", network: "hyperliquid:mainnet", address: k.address, location: "extension", proof: k.prove(challenge) }, tok);
   expect(r.code).toBe(200);
   expect((await call(u, "POST", `/api/keys/trading/${r.body.key.id}/toggle`, { enabled: true }, tok)).body.key.enabled).toBe(true);
   expect((await call(u, "POST", `/api/keys/trading/${r.body.key.id}/toggle`, { enabled: "yes" }, tok)).body.error).toBe("Say whether the key should be on or off.");

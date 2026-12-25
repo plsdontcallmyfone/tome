@@ -4,6 +4,9 @@
 // the server prepares. The server checks each signed transaction is exactly the one it prepared, relays
 // it and records the fill. Leftover SOL goes back to the deployer at the end (signed by the throwaway).
 // The older vault flow, where tome held a trading key, is gone: opening a vault is no longer served.
+// Since Live = mainnet (2026-12-25) new Solana trades go to Jupiter on mainnet and devnet keys are no longer taken;
+// this file names "devnet" on purpose and stands in a key registered before then, to prove the devnet path older
+// positions still use. sol.network is set to devnet for this file only (solStatus reads it) and put back after.
 // Run: TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/api test
 import { test, expect, beforeAll, afterAll } from "vitest";
 import crypto from "node:crypto";
@@ -24,10 +27,11 @@ const wallet = Keypair.generate();
 const me = wallet.publicKey.toBase58();
 const mint = new PublicKey(DEVNET.testMint);
 const limits = { maxPerTradeUsd: 50, maxLeverage: 1, budgetUsd: 100, maxRuns: 5 } as any;
-const buy = (usd: number) => ({ id: "a1", venue: "solana", kind: "buy", market: DEVNET.testMint, size: { usd }, stopPct: 50, targetPct: 100, label: "buy test token" }) as any;
+const buy = (usd: number) => ({ id: "a1", venue: "solana", network: "devnet", kind: "buy", market: DEVNET.testMint, size: { usd }, stopPct: 50, targetPct: 100, label: "buy test token" }) as any;
 const json = (res: any, code: number, body: unknown) => { res.code = code; res.body = body; };
 const routes = [...tradeKeyRoutes(json, async (req: any) => req.payload ?? {}), ...solRoutes(json, async (req: any) => req.payload ?? {})];
 let userId = "", practiceId = "", keyId = "", positionId = "";
+let solNetworkWas: unknown = "mainnet";
 const events: any[] = [];
 const notify = (_u: string, e: any) => events.push(e);
 
@@ -52,11 +56,14 @@ const sign = async (id: string) => { const r = await approveTrade(id, userId, { 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("run with TOME_DATABASE_URL=postgres:///tome_test");
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`sol_${Date.now().toString(36)}`]))!.id;
+  solNetworkWas = (await one<{ value: unknown }>("select value from config where key = 'sol.network'"))?.value ?? "mainnet";
+  await q("update config set value = '\"devnet\"' where key = 'sol.network'");
   practiceId = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning id", [userId, JSON.stringify({ name: "sol test", actions: [buy(2)], limits })]))!.id;
   await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: deployer.publicKey, toPubkey: wallet.publicKey, lamports: 0.1 * SOL })), [deployer]);
 }, 120_000);
 
 afterAll(async () => {
+  await q("update config set value = $1 where key = 'sol.network'", [JSON.stringify(solNetworkWas)]);
   const bal = await conn.getBalance(wallet.publicKey);
   if (bal > 10_000) await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: deployer.publicKey, lamports: bal - 5_000 })), [wallet]).catch(() => {});
 }, 120_000);
@@ -97,13 +104,16 @@ test("the owner relay still refuses a transaction that calls another program", a
   await expect(solSubmit(tx.serialize().toString("base64"))).rejects.toThrow(/does not relay/);
 }, 60_000);
 
-test("register the wallet's address with a signed challenge; off refuses, on is ready", async () => {
+test("a devnet key is no longer registered; one registered before 2026-12-25 still works: off refuses, on is ready", async () => {
   const challenge = (await call("GET", "/api/keys/trading/challenge"))!.body.challenge as string;
   const priv = crypto.createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(wallet.secretKey.slice(0, 32))]), format: "der", type: "pkcs8" });
   const proof = crypto.sign(null, Buffer.from(challenge, "utf8"), priv).toString("base64");
   const made = (await call("POST", "/api/keys/trading", { kind: "sol_pk", label: "Devnet wallet", network: "solana:devnet", address: me, location: "extension", proof }))!;
-  expect(made.code, JSON.stringify(made.body)).toBe(200);
-  keyId = made.body.key.id;
+  expect(made.code).toBe(400);
+  expect(made.body.error).toMatch(/Test network keys are not accepted/);
+  // what registration stored before 2026-12-25: public data only, switched off
+  keyId = (await one<{ id: string }>("insert into trade_keys (user_id, kind, label, network, address, location, enabled, proven_at) values ($1,'sol_pk','Devnet wallet','solana:devnet',$2,'extension',false,now()) returning id", [userId, me]))!.id;
+  await q("insert into accounts (user_id, venue, network, address, agent_address, trade_key_id) values ($1,'solana','devnet',$2,$2,$3)", [userId, me, keyId]);
   await expect(requestTrade({ userId, source: "chat", mode: "live", action: buy(2), limits, plan: "test" })).rejects.toThrow(KEY_OFF);
   expect(await solStatus(userId)).toMatchObject({ connected: true, ready: false, why: KEY_OFF });
   await call("POST", `/api/keys/trading/${keyId}/toggle`, { enabled: true });
