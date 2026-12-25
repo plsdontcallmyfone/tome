@@ -347,5 +347,7 @@ export function useCollect(on: boolean, tab: SeenSite | null) {
     };
   else if (kind === 'blocked') state = { kind: 'blocked', host: tab?.host ?? null };
   else state = { kind } as CollectState;
-  return { state, pause };
+  // whether tome may see the tab's site at all (the panel's Sees dot is grey when not)
+  const siteAllowed = Boolean(tab?.origin && allowed.includes(tab.origin));
+  return { state, pause, siteAllowed };
 }

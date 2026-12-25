@@ -238,6 +238,7 @@ export function App() {
                   key={chatKey}
                   tab={tab}
                   collect={collect.state}
+                  siteAllowed={collect.siteAllowed}
                   onPause={collect.pause}
                   chatId={chatId}
                   onChatId={id => {
@@ -303,6 +304,7 @@ function useSeenTab(on: boolean): SeenTab | null {
 function ChatView({
   tab,
   collect,
+  siteAllowed,
   onPause,
   chatId,
   onChatId,
@@ -310,6 +312,7 @@ function ChatView({
 }: {
   tab: SeenTab | null;
   collect: CollectState;
+  siteAllowed: boolean;
   onPause(on: boolean): void;
   chatId: string | null;
   onChatId(id: string): void;
@@ -331,7 +334,12 @@ function ChatView({
   }, [chat.busy, onRunEnd]);
   const sees = tab ? (
     <div className="sees">
-      <span className="dot" aria-hidden />
+      {/* green: a site the user allowed, which tome watches; grey: tome knows the page but may not read it */}
+      <span
+        className={siteAllowed ? 'dot' : 'dot off'}
+        aria-hidden
+        title={siteAllowed ? undefined : 'Not allowed yet: tome asks before it reads this site'}
+      />
       <span className="what">
         Sees <b>{tab.title || tab.host}</b>
         <span className="faint"> {tab.host}</span>
@@ -412,9 +420,7 @@ function CollectLine({ state, onPause }: { state: CollectState; onPause(on: bool
           Collecting on <b>{state.host}</b>
           <span className="faint">
             {' '}
-            {state.batches > 0
-              ? `${state.samples} samples in ${state.batches} ${state.batches === 1 ? 'batch' : 'batches'}`
-              : 'for rewards'}
+            {state.batches > 0 ? `${state.samples} samples sent` : 'for rewards'}
           </span>
         </span>
         <button className="btn small" onClick={() => onPause(true)}>

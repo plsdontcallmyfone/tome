@@ -182,7 +182,14 @@ export function pageCapture(mode: CaptureMode, opts: CaptureOpts): CaptureDrain 
       matches.push(m[0]);
   };
   take(document.title);
-  take(decodeURIComponent(location.pathname).toUpperCase().replace(/[_]/g, '-'));
+  let path = location.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // a malformed escape: match the raw path
+  }
+  // segments apart, so /trade/BTC is not read as the pair TRADE/BTC; BTC-USDC or BTC_USDC still counts
+  take(path.toUpperCase().replace(/_/g, '-').replace(/\//g, ' '));
   const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT|OPTION|TEMPLATE|IFRAME)$/;
   const walker = document.createTreeWalker(document.body ?? document.documentElement, 4, {
     acceptNode: n => {

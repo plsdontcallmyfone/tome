@@ -202,3 +202,5 @@ body {
   100% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .collect .dot.beat { animation: none; } }
+.collect { text-align: left; }
+.sees .dot.off { background: var(--faint); }
