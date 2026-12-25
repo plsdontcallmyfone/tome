@@ -42,6 +42,8 @@
 .sl-name { color: inherit; text-decoration: none; flex: 1; min-width: 0; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-assets { flex: none; display: flex; }
 .sl-asset { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: -0.02em; box-shadow: 0 0 0 2px var(--side); }
+.sl-asset.logo { overflow: hidden; background: #fff; }
+.sl-asset.logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sl-asset + .sl-asset { margin-left: -8px; }
 .sl-asset.more { background: var(--sunk) !important; color: var(--dim); }
 .sl-desc { margin: 0; padding: 0 8px; font-size: 14.5px; line-height: 1.4; color: var(--dim); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.8em; }

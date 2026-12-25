@@ -9,6 +9,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { api, getStream, usd } from "./api";
 import { fmtValue, TradeRequest, UNIT } from "./cards";
 import { PriceChart } from "./price-chart";
+import { CoinMark } from "./coin";
 
 export type SignalItem = {
   id?: string; title: string; by?: string; url?: string; at: string;
@@ -633,7 +634,8 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
   const saveUsd = edit ? (value: number) => edit({ actionId: a.id, field: "usd", value }) : undefined;
   const amount = usdSize !== undefined ? <Editable label="the amount" prefix="$" value={usdSize} onSave={saveUsd} /> : <b>{a.size.pctOfBudget}% of the budget</b>;
   const name = sideName ?? marketName(a.market);
-  const ticker = <span className="wf-tick"><span className="wf-badge" aria-hidden>{name[0]}</span>{name}</span>;
+  const letter = <span className="wf-badge" aria-hidden>{name[0]}</span>;
+  const ticker = <span className="wf-tick">{out ? letter : <CoinMark market={a.market} className="wf-badge coin" fallback={letter} />}{name}</span>;
   const where = networkLabel(a.venue, a.network);
   const venue = VENUE[a.venue] ?? a.venue;
   const open = positions.filter((p: any) => !p.closed_at && p.market === a.market && (!a.side || p.side === a.side));

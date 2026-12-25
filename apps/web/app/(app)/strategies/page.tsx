@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { Workflow, marketName, type StrategyLive } from "@tome/ui-chat";
+import { CoinMark, Workflow, marketName, type StrategyLive } from "@tome/ui-chat";
 import "../workflow.css";
 import "./list.css";
 
@@ -27,7 +27,7 @@ function Money({ v, signed = false }: { v: number; signed?: boolean }) {
   return <span className="num">{signed && v < 0 ? "-" : ""}${whole}<span className="sl-cents">.{cents}</span></span>;
 }
 
-/** A soft tone per ticker, so the same market always has the same circle. Letters only, no brand marks. */
+/** A soft tone per ticker for markets with no logo, so the same market always has the same circle. */
 function tone(s: string) {
   let h = 0;
   for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -38,7 +38,7 @@ function Assets({ list }: { list: string[] }) {
   if (!shown.length) return null;
   return (
     <span className="sl-assets" aria-label={`Markets: ${list.join(", ")}`}>
-      {shown.map((a) => <span key={a} className="sl-asset" style={{ background: tone(a) }} title={a}>{a.replace(/[^A-Za-z0-9]/g, "").slice(0, a.length > 4 ? 1 : 3).toUpperCase() || "?"}</span>)}
+      {shown.map((a) => <CoinMark key={a} market={a} className="sl-asset logo" title={a} fallback={<span className="sl-asset" style={{ background: tone(a) }} title={a}>{a.startsWith("prediction market") || a.startsWith("outcome:") ? "?" : a.replace(/[^A-Za-z0-9]/g, "").slice(0, a.length > 4 ? 1 : 3).toUpperCase() || "?"}</span>} />)}
       {list.length > shown.length && <span className="sl-asset more">+{list.length - shown.length}</span>}
     </span>
   );

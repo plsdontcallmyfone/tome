@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, compactUsd, pct, price, usd } from "./api";
 import { PriceChart } from "./price-chart";
+import { CoinMark } from "./coin";
 import { ago, PerpTiles, Seg, SeriesLine, signed } from "./widgets";
 
 /** Sends a message as the user, so a card's button can start the next step. Null while a turn runs or outside a chat. */
@@ -20,11 +21,7 @@ function Avatar({ seed }: { seed: string }) {
 }
 /** A market's own logo as Hyperliquid serves it, or its first letter when there is none. */
 export function CoinLogo({ coin }: { coin: string }) {
-  const [bad, setBad] = useState(false);
-  useEffect(() => setBad(false), [coin]);
-  return bad
-    ? <Letter name={coin.replace(/^.*:/, "")} />
-    : <span className="wx-logo" aria-hidden><img src={`https://app.hyperliquid.xyz/coins/${encodeURIComponent(coin).replace("%3A", ":")}.svg`} alt="" referrerPolicy="no-referrer" onError={() => setBad(true)} /></span>;
+  return <CoinMark market={coin} className="wx-logo" fallback={<Letter name={coin.replace(/^.*:/, "")} />} />;
 }
 const Letter = ({ name }: { name: string }) => <span className="wx-logo letter" aria-hidden>{name.slice(0, 1).toUpperCase()}</span>;
 
