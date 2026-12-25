@@ -23,10 +23,13 @@ import { chargeOpen, closePracticePosition, inTx, practiceFeeUsd } from "./pract
 let client: MandateClient | null = null;
 export const solClient = () => (client ??= new MandateClient());
 
-/** Solana work runs on devnet only until the owner says otherwise (config sol.network). */
+/**
+ * This file is the Solana DEVNET path (testamm pool, mandate vault). Since Live = mainnet (owner 2026-12-25) new
+ * Solana trades go to mainnet through Jupiter (venues/jupiter.ts, config sol.network); this path is taken only when
+ * a trade names "devnet", which keeps older devnet positions closable and marked. Its RPC must not be a mainnet one.
+ */
 export async function assertDevnet(): Promise<"devnet"> {
-  const network = await config<string>("sol.network");
-  if (network !== "devnet") throw new Error(`Solana trading runs on devnet only (sol.network is ${network})`);
+  if (/mainnet/i.test(process.env.TOME_SOL_RPC ?? "")) throw new Error("the Solana devnet path refuses a mainnet RPC (TOME_SOL_RPC)");
   return "devnet";
 }
 

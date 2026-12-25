@@ -1,7 +1,7 @@
-// Hyperliquid prediction markets (HIP-4 outcome markets) as a venue plugin (venues.ts). Network "testnet" (the
-// default) or "mainnet", the owner's capped real-money test (2026-11-29): a live mainnet buy needs config
-// hl.mainnet_enabled, fits the per-trade and daily caps (mainnet.ts checkMainnetGate, at request and again at
-// prepare) and USDC in the account's spot balance; the relay to mainnet also needs HL_ALLOW_MAINNET=1 in the process.
+// Hyperliquid prediction markets (HIP-4 outcome markets) as a venue plugin (venues.ts). Network "mainnet" (the
+// default since the owner's Live = mainnet decision, 2026-12-25) or "testnet" (older positions): a live mainnet buy
+// needs the switch hl.mainnet_enabled (mainnet.ts checkMainnetGate, at request and again at prepare; tome adds no
+// caps) and USDC in the account's spot balance; the relay to mainnet also needs HL_ALLOW_MAINNET=1 in the process.
 // Every position records its network, and its closes, marks and settlement read that network.
 //
 // Market form "outcome:<id>:<yes|no>" on venue "hyperliquid". A position holds shares of one side, stored as
@@ -45,10 +45,10 @@ const outcomeSlipBps = async () => Number(await config<number>("hl.outcome_max_s
 const szDecimals = async () => Number(await config<number>("hl.outcome_sz_decimals"));
 const minUsd = async () => Number(await config<number>("hl.outcome_min_usd"));
 
-/** The network to read: "testnet" when none is given, "mainnet" when asked (reading mainnet moves nothing). */
+/** The network to read: "mainnet" when none is given, "testnet" when asked (older positions and reads). */
 export function outcomeNet(network: unknown): Network {
-  if (network === undefined || network === null || network === "" || network === "testnet") return "testnet";
-  if (network === "mainnet") return "mainnet";
+  if (network === undefined || network === null || network === "" || network === "mainnet") return "mainnet";
+  if (network === "testnet") return "testnet";
   throw new Error(`Hyperliquid prediction markets are on the testnet or mainnet, not ${String(network)}`);
 }
 
@@ -58,9 +58,7 @@ export function outcomeNet(network: unknown): Network {
  */
 async function tradeNet(network: unknown): Promise<Network> {
   const net = outcomeNet(network);
-  if (net === "mainnet" && (await config<boolean>("hl.mainnet_enabled").catch(() => false)) !== true) {
-    throw new Error("Hyperliquid mainnet is switched off. tome trades on the testnet there for now.");
-  }
+  if (net === "mainnet") await checkMainnetGate("hyperliquid");
   return net;
 }
 
@@ -90,7 +88,7 @@ function parse(market: string): { outcome: number; side: OutcomeSide } {
 
 const cache = new Map<Network, { url: string; at: number; markets: OutcomeMarket[] }>();
 /** The outcome list of a network, read again after hl.outcome_meta_cache_secs. */
-export async function outcomeMarkets(fresh = false, net: Network = "testnet"): Promise<OutcomeMarket[]> {
+export async function outcomeMarkets(fresh = false, net: Network = "mainnet"): Promise<OutcomeMarket[]> {
   const i = info(net);
   const ttl = Number(await config<number>("hl.outcome_meta_cache_secs").catch(() => 60)) * 1000;
   const c = cache.get(net);
@@ -140,8 +138,8 @@ function card(m: OutcomeMarket, prices: OutcomePrices, net: Network): OutcomeCar
 }
 
 /**
- * Current outcome markets matching a query (every word must appear) on `network` (testnet when not given;
- * reading mainnet is fine). Markets past their end, settled ones and ones with no price are left out; on the
+ * Current outcome markets matching a query (every word must appear) on `network` (mainnet when not given;
+ * reading the testnet is fine). Markets past their end, settled ones and ones with no price are left out; on the
  * testnet also ones with no end date and no trading in the last day (testnet keeps many stale ones). Soonest
  * to end first; markets without an end date last. `limit` defaults to 20.
  */
@@ -158,7 +156,7 @@ export async function findOutcomes(query: string, o: { network?: string; limit?:
 
 export interface OutcomeDetail extends OutcomeCard { open: boolean; settled: { settleFraction: number } | null; books: { yes: OutcomeBook; no: OutcomeBook } }
 
-/** One outcome market with both books and its settlement, on `network` (testnet when not given). */
+/** One outcome market with both books and its settlement, on `network` (mainnet when not given). */
 export async function outcomeDetail(id: number, o: { network?: string } = {}): Promise<OutcomeDetail> {
   const net = outcomeNet(o.network);
   const m = await marketById(id, net);
@@ -193,7 +191,6 @@ async function resolveOpen(x: ResolveInput) {
     slip = await practiceSlipBps();
   } else {
     const { acct } = await hlLiveAccount(x.userId, net);
-    if (net === "mainnet") await checkMainnetGate("hyperliquid", x.userId, usd);
     accountId = acct.id;
     account = String(acct.address);
     keyAddress = String(acct.key_address).toLowerCase();
@@ -298,7 +295,7 @@ type OutcomeSign = { venue: "hyperliquid"; network: Network; keyAddress: string;
 async function prepareOpen(row: any, fresh: number, expiresAt: string): Promise<PluginPrepared> {
   const o = row.order as Record<string, any>, a = o.action;
   const net = await tradeNet(o.network);
-  if (net === "mainnet") await checkMainnetGate("hyperliquid", row.user_id, Number(o.size_usd)); // the switch and caps again, at prepare
+  // tradeNet checked the switch again, at prepare
   const acct = await signer(o.account_id);
   const { outcome, side } = parse(a.market);
   const slip = await outcomeSlipBps();

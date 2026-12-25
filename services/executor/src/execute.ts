@@ -7,6 +7,7 @@
 // closes practice positions and says so for a live one; callers that must close live positions raise a
 // close request the device signs (request.ts closeOrAsk).
 import { pluginFor } from "./venues.ts";
+import { checkMainnetGate, withDefaultNetwork } from "./mainnet.ts";
 import type { Action, Limits, StrategyMode } from "@tome/core";
 import { one, q, config, db } from "@tome/db";
 import type { BuilderFee, Network } from "@tome/hl";
@@ -53,17 +54,15 @@ export async function hlAccount(userId: string, network?: Network | null) {
 }
 
 /**
- * The account for a live order, or the refusal the user reads. `network` "mainnet" is the capped real-money path
- * (owner 2026-11-29): its switch and caps are checked by the caller (mainnet.ts checkMainnetGate); anything else
- * that is not the testnet is refused here.
+ * The account for a live order, or the refusal the user reads. Live is Hyperliquid mainnet (owner 2026-12-25): its
+ * switch hl.mainnet_enabled is checked here and by the caller again at prepare (mainnet.ts checkMainnetGate; tome
+ * adds no caps). The testnet stays reachable only for keys registered before the switch.
  */
 export async function hlLiveAccount(userId: string, network?: Network | null) {
   const { net, acct } = await hlAccount(userId, network);
-  if (net !== "testnet" && net !== "mainnet") throw new Error("tome trades on the Hyperliquid testnet only for now");
-  if (net === "mainnet" && (await config<boolean>("hl.mainnet_enabled").catch(() => false)) !== true) {
-    throw new Error("Hyperliquid mainnet is switched off. tome trades on the testnet there for now.");
-  }
-  if (!acct || keyState(acct) !== "on") throw new Error(net === "mainnet" ? "Add a Hyperliquid mainnet key to your device vault and switch it on before trading on mainnet." : noKeyMessage("hyperliquid"));
+  if (net !== "testnet" && net !== "mainnet") throw new Error(`Hyperliquid trades run on mainnet, not ${String(net)}`);
+  if (net === "mainnet") await checkMainnetGate("hyperliquid");
+  if (!acct || keyState(acct) !== "on") throw new Error(net === "mainnet" ? "Add your Hyperliquid key to your device vault and switch it on in Keys before trading live." : noKeyMessage("hyperliquid"));
   return { net, acct };
 }
 
@@ -79,7 +78,8 @@ export async function hlBuilder(acct: any): Promise<BuilderFee | null> {
 }
 
 export async function execute(x: ExecInput): Promise<ExecResult> {
-  const a = x.action;
+  const a = await withDefaultNetwork(x.action);
+  x = { ...x, action: a };
   if (x.mode === "alerts") return { ok: true, status: "alert", detail: `alert: ${a.label}` };
   // Solana spot practice fills live in sol.ts; everything below is Hyperliquid perps
   const plugin = pluginFor({ venue: a.venue, network: a.network ?? null, market: a.market });

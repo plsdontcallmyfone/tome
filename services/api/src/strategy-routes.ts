@@ -104,7 +104,7 @@ export async function startCashRefusal(userId: string, draft: StrategyDraft): Pr
   try { usd = usdOf(a, draft.limits); } catch { return null; } // a size above the per-trade limit is refused when it fires, with its own reason
   let fee = 0;
   if (a.venue === "hyperliquid") fee = a.market.startsWith("outcome:") ? 0 : await practiceFeeUsd("hl_perp", usd * Math.min(a.leverage ?? 1, draft.limits.maxLeverage));
-  else if (a.venue === "solana") fee = await practiceFeeUsd(a.network === "mainnet" ? "jupiter" : "sol_devnet", usd);
+  else if (a.venue === "solana") fee = await practiceFeeUsd(a.network === "devnet" ? "sol_devnet" : "jupiter", usd); // left out = mainnet (Jupiter)
   else if (a.venue === "evm") fee = await practiceFeeUsd("evm", usd);
   const neededUsd = Math.round((usd + fee) * 1e6) / 1e6;
   const cashUsd = await cashOf(userId);

@@ -1,4 +1,5 @@
-// A user's Solana side (devnet only). Since docs/VAULT.md V2 the server holds no key: a live Solana trade
+// A user's Solana side. Live trades are mainnet through Jupiter since 2026-12-25 (solMainnetStatus); the rest is
+// devnet. Since docs/VAULT.md V2 the server holds no key: a live Solana trade
 // is a swap from a key in the user's device vault, prepared here and signed there (services/executor
 // sign.ts). This file reports where that stands (solStatus), quotes the pool, and still serves the OWNER'S
 // OWN transactions for a mandate vault opened before V2: deposit, withdraw, limits, pause, revoke. Those are
@@ -10,7 +11,7 @@
 import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
 import { one, q, config } from "@tome/db";
-import { KeyError, assertDevnet, keyState, liveAccount, noKeyMessage, solAccount, solClient, solUsd } from "@tome/executor";
+import { KeyError, assertDevnet, jupiterDeps, keyState, liveAccount, noKeyMessage, solAccount, solClient, solUsd } from "@tome/executor";
 import { cpOut, minOut, type Limits, type MandateState } from "@tome/sol";
 import { market } from "@tome/signals";
 
@@ -56,10 +57,35 @@ function view(m: MandateState, su: number | null) {
   };
 }
 
+const SOL_MINT = "So11111111111111111111111111111111111111112";
+
+/**
+ * Live = mainnet (owner 2026-12-25): live Solana trades go through Jupiter on mainnet from a registered key, signed
+ * on the device. `ready` means the kill switch is on, a key is on, and it holds more SOL than the fee reserve.
+ * Read only: nothing is sent.
+ */
+async function solMainnetStatus(userId: string) {
+  const network = "mainnet";
+  const enabled = (await config<boolean>("sol.mainnet_enabled").catch(() => false)) === true;
+  let live: any;
+  try { live = await liveAccount(userId, "solana", "mainnet"); } catch (e) {
+    if (!(e instanceof KeyError)) throw e;
+    return { network, enabled, connected: true, ready: false, why: e.message };
+  }
+  if (!live || keyState(live) !== "on") return { network, enabled, connected: false, ready: false, why: noKeyMessage("solana") };
+  const key = { id: live.trade_key_id, label: live.key_label, kind: live.key_kind, address: live.key_address, location: live.key_location };
+  let lamports: bigint;
+  try { lamports = await jupiterDeps.balance(String(live.address), SOL_MINT); } catch { return { network, enabled, connected: true, ready: false, why: "Solana is not reachable right now", owner: live.address, key }; }
+  const reserve = BigInt(Number(await config<number>("sol.jup_fee_reserve_lamports")));
+  const why = !enabled ? "Live trading on Solana is switched off right now. Practice still works." : lamports > reserve ? null : "this Solana key holds too little SOL to trade and pay fees";
+  return { network, enabled, connected: true, ready: why === null, why, owner: live.address, key, balanceLamports: String(lamports), balanceSol: Number(lamports) / 1e9 };
+}
+
 /** Where the user's vault stands. `ready` means a live Solana strategy can trade right now; `why` says what is missing. */
 export async function solStatus(userId: string) {
   const network = await config<string>("sol.network");
-  if (network !== "devnet") return { network, connected: false, ready: false, why: `Solana trading runs on devnet only (sol.network is ${network})` };
+  if (network === "mainnet") return solMainnetStatus(userId);
+  if (network !== "devnet") return { network, connected: false, ready: false, why: `Solana trading runs on mainnet (sol.network is ${network})` };
   // a registered Solana key trades from its own wallet; the device signs each swap
   let live: any;
   try { live = await liveAccount(userId, "solana", "devnet"); } catch (e) {

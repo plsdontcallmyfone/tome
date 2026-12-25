@@ -25,7 +25,7 @@ import { assertDevnet, markFor, poolFor, solLiveAccount, solPracticeAccount, sol
 import { KeyError, signRefusal } from "./live-account.ts";
 import { pluginFor, pluginNamed } from "./venues.ts";
 import { practiceFeeUsd, PracticeCashError } from "./practice-cash.ts";
-import { checkMainnetGate } from "./mainnet.ts";
+import { checkMainnetGate, withDefaultNetwork } from "./mainnet.ts";
 import { hlVenue, prepareClose, prepareOpen, submitClose, submitOpen, verifySubmission, SubmitError, type HlVenue, type Prepared, type SignPayload, type SubmitBody } from "./sign.ts";
 
 export type TradeNotify = (userId: string, event: Record<string, unknown>) => void;
@@ -83,10 +83,13 @@ const short = (s: string) => (s.length > 12 ? `${s.slice(0, 6)}...${s.slice(-4)}
 const money = (n: unknown) => (n !== null && Number.isFinite(Number(n)) ? `$${Number(Number(n).toFixed(2))}` : "an unset amount");
 const planText = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 400) || "No plan was given.";
 
+/** Display names of the EVM networks (config evm.<network>.name holds the same; this keeps summarize synchronous). */
+const EVM_NAMES: Record<string, string> = { arbitrum: "Arbitrum", base: "Base", ethereum: "Ethereum", sepolia: "Sepolia", "base-sepolia": "Base Sepolia" };
+
 /** One plain line for notifications: what is being asked. */
 export function summarize(kind: string, o: Record<string, any>): string {
   const spot = o.venue === "solana" || o.venue === "evm";
-  const where = o.venue === "evm" ? ` on ${o.network === "base-sepolia" ? "Base Sepolia" : "Sepolia"}` : o.venue === "solana" && o.network === "mainnet" ? " on Solana mainnet" : "";
+  const where = o.venue === "evm" ? ` on ${EVM_NAMES[String(o.network)] ?? String(o.network ?? "EVM")}` : o.venue === "solana" ? (o.network === "devnet" ? " on Solana devnet" : " on Solana") : "";
   const name = o.symbol ? String(o.symbol) : spot ? short(String(o.market)) : String(o.market);
   // prediction markets carry their own wording ("Yes on <question>"), set by their plugin
   if (String(o.market).startsWith("outcome:")) return kind === "close" ? `Sell ${o.label ?? name} (${o.mode})` : `${o.label ?? `Buy ${name}`} (${o.mode})`;
@@ -153,6 +156,7 @@ async function recordRefusal(x: RequestInput, why: string): Promise<void> {
 export async function requestTrade(x: RequestInput, deps: TradeDeps = {}): Promise<TradeView> {
   let row: any;
   try {
+    x = { ...x, action: await withDefaultNetwork(x.action) };
     const plugin = pluginFor({ venue: x.action.venue, network: x.action.network ?? null, market: x.action.market });
     const built = plugin
       ? await plugin.resolveOpen(x).then((r) => ({ ...r, order: { ...r.order, plugin: plugin.name } }))
@@ -196,7 +200,7 @@ async function resolveHl(x: RequestInput, deps: TradeDeps = {}) {
     feeNote = "Hyperliquid taker fee, paid from practice USDC";
   } else {
     const { net, acct } = await hlLiveAccount(x.userId, (a.network as Network | undefined) ?? null);
-    if (net === "mainnet") await checkMainnetGate("hyperliquid", x.userId, usd);
+    if (net === "mainnet") await checkMainnetGate("hyperliquid");
     accountId = acct.id;
     keyAddress = String(acct.key_address).toLowerCase();
     label = acct.key_label ? `${acct.key_label} (Hyperliquid ${short(String(acct.address))})` : `Hyperliquid ${short(String(acct.address))}`;

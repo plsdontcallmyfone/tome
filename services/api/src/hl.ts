@@ -7,21 +7,23 @@ import { InfoClient, type Network } from "@tome/hl";
 import { KeyError, keyState, liveAccount, noKeyMessage } from "@tome/executor";
 
 export async function hlStatus(userId: string) {
-  const net = await config<Network>("hl.network");
+  const net = await config<Network>("hl.network"); // mainnet since the owner's Live = mainnet decision (2026-12-25)
+  const enabled = net !== "mainnet" || (await config<boolean>("hl.mainnet_enabled").catch(() => false)) === true;
   // the account live orders would use: a registered signer that is on
   let a: any;
   try { a = await liveAccount(userId, "hyperliquid", net); } catch (e) {
     if (!(e instanceof KeyError)) throw e;
-    return { network: net, connected: true, ready: false, why: e.message };
+    return { network: net, enabled, connected: true, ready: false, why: e.message };
   }
-  if (!a || keyState(a) !== "on") return { network: net, connected: false, ready: false, why: noKeyMessage("hyperliquid") };
+  if (!a || keyState(a) !== "on") return { network: net, enabled, connected: false, ready: false, why: noKeyMessage("hyperliquid") };
   let accountValueUsd: number | null = null;
   try {
     const st = await InfoClient.forNetwork(net).clearinghouseState(a.address);
     accountValueUsd = Number(st?.marginSummary?.accountValue ?? 0);
   } catch { /* venue unreachable: report unknown, not zero */ }
   return {
-    network: net, connected: true, address: a.address, agent: a.agent_address, agentValidUntil: a.agent_valid_until, builderFee: a.builder_fee_approved, accountValueUsd, ready: true, why: null,
+    network: net, enabled, connected: true, address: a.address, agent: a.agent_address, agentValidUntil: a.agent_valid_until, builderFee: a.builder_fee_approved, accountValueUsd,
+    ready: enabled, why: enabled ? null : "Live trading on Hyperliquid is switched off right now. Practice still works.",
     key: { id: a.trade_key_id, label: a.key_label, kind: a.key_kind, address: a.key_address, location: a.key_location },
   };
 }

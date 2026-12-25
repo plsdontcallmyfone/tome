@@ -33,6 +33,14 @@ services:
       TOME_WEB_ORIGINS: ${TOME_WEB_ORIGINS:?set TOME_WEB_ORIGINS in deploy/.env}
       TOME_ADMIN: ${TOME_ADMIN:-}
       TOME_SOL_RPC: ${TOME_SOL_RPC:-https://api.devnet.solana.com}
+      # Live = mainnet (owner 2026-12-25, docs/MAINNET.md): the Hyperliquid client relays device-signed actions to
+      # mainnet only with this set. The admin kill switch is config hl.mainnet_enabled.
+      HL_ALLOW_MAINNET: "1"
+      # mainnet RPCs; empty uses the public default in config (evm.<network>.rpc) or api.mainnet-beta for Solana
+      TOME_SOL_MAINNET_RPC: ${TOME_SOL_MAINNET_RPC:-}
+      TOME_EVM_RPC_ARBITRUM: ${TOME_EVM_RPC_ARBITRUM:-}
+      TOME_EVM_RPC_BASE: ${TOME_EVM_RPC_BASE:-}
+      TOME_EVM_RPC_ETHEREUM: ${TOME_EVM_RPC_ETHEREUM:-}
       PRIVY_APP_ID: ${PRIVY_APP_ID:-}
       # Caddy on the host reaches the API through the docker bridge gateway; trust its X-Forwarded-For for per-IP limits
       TOME_TRUSTED_PROXY: ${TOME_TRUSTED_PROXY:-172.}

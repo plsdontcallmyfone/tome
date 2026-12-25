@@ -57,21 +57,22 @@ const shortAddr = (s: string) => (s.length > 12 ? `${s.slice(0, 6)}..${s.slice(-
 const num = (n: number, sig = 7) => String(+n.toPrecision(sig));
 const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
 
-/**
- * The Hyperliquid network of an order or a prepared payload: the testnet, or mainnet only while hl.mainnet_enabled is
- * on (owner 2026-11-29, capped). Anything else is refused. The relay to mainnet also needs HL_ALLOW_MAINNET=1.
- */
 /** The network for a CLOSE: testnet or mainnet whatever the switch says, so an open position can always be closed. */
 function hlCloseNet(network: unknown): Network {
   if (network === "testnet" || network === "mainnet") return network;
-  throw new Error("tome trades on the Hyperliquid testnet only for now");
+  throw new Error(`Hyperliquid trades run on mainnet (or the testnet for older positions), not ${String(network)}`);
 }
 
+/**
+ * The Hyperliquid network of an order or a prepared payload: mainnet (the default, owner 2026-12-25) while
+ * hl.mainnet_enabled is on, or the testnet for older keys. Anything else is refused. The relay to mainnet also needs
+ * HL_ALLOW_MAINNET=1.
+ */
 async function hlNet(network: unknown): Promise<Network> {
   const net = (network ?? (await config<Network>("hl.network"))) as Network;
   if (net === "testnet") return "testnet";
-  if (net === "mainnet" && (await config<boolean>("hl.mainnet_enabled").catch(() => false)) === true) return "mainnet";
-  throw new Error(net === "mainnet" ? "Hyperliquid mainnet is switched off. tome trades on the testnet there for now." : "tome trades on the Hyperliquid testnet only for now");
+  if (net === "mainnet") { await checkMainnetGate("hyperliquid"); return "mainnet"; }
+  throw new Error(`Hyperliquid trades run on mainnet, not ${String(net)}`);
 }
 
 async function signerFor(accountId: string): Promise<any> {
@@ -107,7 +108,6 @@ async function leverageNeedsUpdate(info: InfoClient, account: string, coin: stri
 async function prepareHlOpen(row: any, fresh: number, expiresAt: string, venue: HlVenue): Promise<Prepared> {
   const o = row.order as Record<string, any>, a = o.action;
   const net = await hlNet(o.network);
-  if (net === "mainnet") await checkMainnetGate("hyperliquid", row.user_id, Number(o.size_usd)); // the switch and caps again, at prepare
   const acct = await signerFor(o.account_id);
   const info = venue.info(net);
   const m = o.asset_index !== null && o.asset_index !== undefined && o.sz_decimals !== null && o.sz_decimals !== undefined
@@ -190,10 +190,10 @@ async function submitHlOpen(row: any, p: Prepared, body: SubmitBody, onSend: () 
   const onVenue = Boolean(c.exitsOnVenue) && statuses.length === wires && !childError;
   const local = exitPrices(entry, c.side, c.lev, o.action?.stopPct, o.action?.targetPct);
   const pos = await one<{ id: string }>(
-    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd, opened_at, exits_on_venue)
-     values ($1,$2,'live','hyperliquid',$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd, opened_at, exits_on_venue, network)
+     values ($1,$2,'live','hyperliquid',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
     // a partial fill commits margin in proportion to what filled; on-exchange exits sit at the prices that were signed
-    [row.strategy_id ?? null, acct.id, c.market, c.side, entry, got, onVenue ? c.stopPx : local.stop, onVenue ? c.targetPx : local.target, (c.usd * got) / c.sz, openedAt, onVenue],
+    [row.strategy_id ?? null, acct.id, c.market, c.side, entry, got, onVenue ? c.stopPx : local.stop, onVenue ? c.targetPx : local.target, (c.usd * got) / c.sz, openedAt, onVenue, acct.network ?? null],
   );
   const exits = onVenue ? "; stop and target rest on Hyperliquid"
     : c.exitsOnVenue ? `; Hyperliquid did not take the stop and target (${text(childError?.error ?? "no answer for them")}), so they only fire while a device holding this key is open`
@@ -349,8 +349,8 @@ async function submitSolOpen(row: any, p: Prepared, body: SubmitBody, onSend: ()
   );
   const { stop, target } = exitPrices(f.usd, "long", 1, a.stopPct, a.targetPct);
   const pos = await one<{ id: string }>(
-    `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd)
-     values ($1,$2,'live','solana',$3,'long',$4,$5,$6,$7,$8) returning id`,
+    `insert into positions (strategy_id, account_id, mode, venue, network, market, side, entry_px, size, stop_px, target_px, margin_usd)
+     values ($1,$2,'live','solana','devnet',$3,'long',$4,$5,$6,$7,$8) returning id`,
     [row.strategy_id ?? null, acct.id, x.market, f.usd, f.tokens, stop, target, f.usd * f.tokens],
   );
   return { ok: true, status: "filled", detail: `bought ${f.tokens} tokens for ${solAmount(lamports)} SOL at $${f.usd.toPrecision(6)} each on devnet (${signature})`, orderId: order!.id, positionId: pos!.id };
