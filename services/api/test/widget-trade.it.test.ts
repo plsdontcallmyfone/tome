@@ -66,7 +66,8 @@ test("the tools are offered, say when to use them, and carry no dashes", () => {
 test("quick_trade shows a ticket with unset fields null, and places and asks nothing", async () => {
   const out = await runTool("quick_trade", { market: "eth", side: "short", leverage: 3 }, { userId, chatId });
   expect(out.isError ?? false, JSON.stringify(out.result)).toBe(false);
-  expect(out.card).toEqual({ kind: "ticket", data: { market: "ETH", side: "short", sizeUsd: null, leverage: 3, stopPct: null, targetPct: null, mode: null } });
+  // no mode given: the default (live by default, owner 2026-12-25); this user has no wallet on, so practice and why
+  expect(out.card).toEqual({ kind: "ticket", data: { market: "ETH", side: "short", sizeUsd: null, leverage: 3, stopPct: null, targetPct: null, mode: "practice", modeNote: "Practice, because no wallet is switched on for Hyperliquid. Turn one on in Keys." } });
   expect((out.result as any).note).toMatch(/NOTHING HAS TRADED/);
   expect(await count("trade_requests where user_id = $1", [userId])).toBe(0);
   expect(await orders()).toBe(0);
@@ -238,21 +239,25 @@ test("portfolio: practice and live are separate, sums match the seeded positions
   const uid = (await call(who, "GET", "/api/me")).json.user.id as string;
   expect((await call(who, "GET", "/api/portfolio?mode=practice")).json).toEqual({ mode: "practice", realisedUsd: 0, unrealisedUsd: 0, closed: 0, points: [], open: [], activity: [], cashUsd: Number(await config("practice.starting_usd")), equityUsd: Number(await config("practice.starting_usd")) });
   const acct = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet','practice') returning id", [uid]))!.id;
+  // live is mainnet only (Live = mainnet): live rows sit on a mainnet account
+  const liveAcct = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','mainnet','0x4444444444444444444444444444444444444444') returning id", [uid]))!.id;
   const strat = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','stopped') returning id", [uid, JSON.stringify({ name: "Seeded strategy" })]))!.id;
-  const seed = (mode: string, strategyId: string | null, pnl: number | null, minsAgo: number | null, o: { market?: string; side?: string; stop?: number | null } = {}) =>
+  const seed = (mode: string, strategyId: string | null, pnl: number | null, minsAgo: number | null, o: { market?: string; side?: string; stop?: number | null; acct?: string } = {}) =>
     q(
       `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, opened_at, closed_at, exit_px, pnl_usd)
        values ($1,$2,$3,'hyperliquid',$6,$7,2000,0.01,$8, now() - interval '3 hours', case when $5::int is null then null else now() - make_interval(mins => $5::int) end, $9, $4)`,
-      [strategyId, acct, mode, pnl, minsAgo, o.market ?? "ETH", o.side ?? "long", o.stop ?? null, pnl === null ? null : 2000],
+      [strategyId, o.acct ?? (mode === "live" ? liveAcct : acct), mode, pnl, minsAgo, o.market ?? "ETH", o.side ?? "long", o.stop ?? null, pnl === null ? null : 2000],
     );
   await seed("practice", strat, 2.25, 10);
   await seed("practice", null, 1.5, 90); // a one-off trade: no strategy
   await seed("practice", strat, -0.75, 50);
   await seed("live", null, -4, 20);
   await seed("live", strat, 10, 5);
+  // an older live position on testnet: real money is mainnet only, so the live view leaves it out
+  await seed("live", null, 100, 30, { acct });
   await seed("practice", strat, null, null, { stop: 1500 });
   await seed("practice", null, null, null, { side: "short" });
-  await q("insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz) values ($1,$2,'practice','hyperliquid','ETH','long',20,2,'{}','practice',2000,0.01), (null,$2,'live','hyperliquid','ETH','short',30,3,'{}','filled',2000,0.015)", [strat, acct]);
+  await q("insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz) values ($1,$2,'practice','hyperliquid','ETH','long',20,2,'{}','practice',2000,0.01), (null,$3,'live','hyperliquid','ETH','short',30,3,'{}','filled',2000,0.015)", [strat, acct, liveAcct]);
   await q(`insert into trade_requests (user_id, source, strategy_id, kind, "order", plan, status, expires_at, result) values ($1,'ticket',null,'open',$2,'by hand','rejected', now(), $3)`, [uid, JSON.stringify({ venue: "hyperliquid", mode: "practice", market: "SOL", side: "long", size_usd: 15, leverage: 1 }), JSON.stringify({ ok: false, reason: "you said no" })]);
 
   const p = await call(who, "GET", "/api/portfolio?mode=practice");
@@ -295,7 +300,9 @@ test("portfolio: practice and live are separate, sums match the seeded positions
   expect(u.json.open[0]).toMatchObject({ market: "NOTAMARKET123", markPx: null, unrealisedUsd: null });
   expect(u.json.realisedUsd).toBe(6);
 
+  // no mode asked: the user's default, practice here (no wallet switched on)
   expect((await call(who, "GET", "/api/portfolio")).json.mode).toBe("practice");
+  expect(tool.card.data.wallets).toEqual([]);
   expect((await call(who, "GET", "/api/portfolio?mode=both")).status).toBe(400);
   // somebody else sees none of it
   expect((await call(OTHER, "GET", "/api/portfolio?mode=practice")).json).toMatchObject({ realisedUsd: 0, closed: 0, open: [], activity: [] });
