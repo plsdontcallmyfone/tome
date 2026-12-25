@@ -240,7 +240,7 @@ function Frame({ who, out, children }: { who: string; out: () => void; children:
 const SOLANA_CONNECTORS = toSolanaWalletConnectors();
 
 // pages anyone can open without signing in: they render outside the sign-in gate and the sidebar
-const PUBLIC = new Set(["/verify", "/privacy", "/terms", "/flows", "/embed/workflow"]);
+const PUBLIC = new Set(["/verify", "/privacy", "/terms", "/flows"]);
 
 // apiBase and privyAppId come from the server at request time (lib/runtime.ts via app/layout.tsx), so a
 // built image can be pointed at another API or sign-in app by changing its environment and restarting.
