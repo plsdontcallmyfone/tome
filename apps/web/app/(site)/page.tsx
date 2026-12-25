@@ -5,6 +5,7 @@ import { VenueMarquee } from "@lander/components/tome/VenueMarquee";
 import { FivePrompts } from "@lander/components/tome/five-prompts";
 import { MirrorFrame } from "@lander/components/tome/mirror-frame";
 import { WeftFrame } from "@lander/components/tome/weft-frame";
+import { Faq } from "@lander/components/tome/faq";
 import {
   Footer,
   FooterCta,
@@ -46,6 +47,7 @@ export default function LandingPage() {
       <div id="strategies">
         <WeftFrame part="demo" />
       </div>
+      <Faq />
       <FooterCta />
       <Footer />
     </div>

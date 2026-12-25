@@ -472,3 +472,16 @@ html[data-header-tone="dark"] .sp-nav__item.is-open .sp-nav__pill, html[data-hea
 html[data-header-tone="dark"] .sp-nav-cta a { background: #fff; color: #000; }
 html[data-header-tone="dark"] .sp-burger { background: #fff; }
 html[data-header-tone="dark"] .sp-burger span { background: #000; }
+
+/* FAQ (faq.tsx): open item on the page grey, not the template lilac. */
+.tm-faq .sp-faq__item.is-open { background: var(--grey); }
+.tm-faq .sp-faq__q { font-size: 1.125rem; }
+.tm-faq__wrap { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 64px; max-width: 1320px; margin: 0 auto; padding: 110px max(var(--gutter, 2vw), 24px) 110px; }
+.tm-faq__aside { position: sticky; top: 120px; align-self: start; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.tm-faq__aside .sp-small { max-width: 320px; color: #5f5e66; }
+.tm-faq .sp-faq { margin-top: 0; }
+.tm-faq.sp-section { padding-left: 0; padding-right: 0; }
+@media (max-width: 760px) {
+  .tm-faq__wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 60px 20px 70px; }
+  .tm-faq__aside { position: static; }
+}
