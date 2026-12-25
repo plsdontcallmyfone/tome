@@ -15,7 +15,7 @@ export function FooterCta() {
         <TomeButton href={APP_URL} variant="light">
           Open tome
         </TomeButton>
-        <p className="sp-small sp-cta__trial">Free while tome trades on testnets.</p>
+        <p className="sp-small sp-cta__trial">Start with practice USDC at real prices.</p>
       </div>
     </section>
   );

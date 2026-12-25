@@ -115,9 +115,10 @@ const { ctx, sw, extensionId } = await launchExtension({
 });
 const PANEL = `chrome-extension://${extensionId}/sidepanel.html`;
 const errors = [];
+let panel;
 const openPanel = async () => {
   const p = await ctx.newPage();
-  p.on('pageerror', e => errors.push(e.message));
+  p.on('pageerror', e => errors.push(e.message + ' @ ' + (e.stack ?? '').split('\n').slice(1, 4).join(' ')));
   p.on('console', m => {
     // the browser logs every failed request; the 401s here are the test's own
     if (m.type() === 'error' && !/status of 401/.test(m.text()))
@@ -137,7 +138,7 @@ const signOut = async p => {
 
 try {
   // 1. the opening screen, on a test API
-  let panel = await openPanel();
+  panel = await openPanel();
   await panel.getByRole('button', { name: 'Connect', exact: true }).waitFor({ timeout: 15000 });
   await sleep(1500);
   await panel.screenshot({ path: `${SHOTS}/open-idle.png` });
@@ -302,9 +303,13 @@ try {
     'Cancel returns to idle',
     (await phase(panel)) === 'idle' && (await panel.locator('.open-code').count()) === 0
   );
-  check('no page errors', errors.length === 0, errors.join(' | '));
+  // a browser without WebGL logs this from three.js; the face catches it and keeps the still logo
+  const real = errors.filter((x) => !/WebGL/.test(x));
+  check('no page errors', real.length === 0, real.join(' | '));
 } catch (e) {
   check('run finished', false, e.message.split('\n')[0]);
+  try { await panel?.screenshot({ path: `${SHOTS}/open-failed.png` }); } catch {}
+  if (errors.length) console.log('page errors:', errors.filter((x) => !/WebGL/.test(x)).join(' | ').slice(0, 1500));
   let k = 0;
   for (const p of ctx.pages())
     await p.screenshot({ path: `${SHOTS}/open-fail-${k++}.png` }).catch(() => {});

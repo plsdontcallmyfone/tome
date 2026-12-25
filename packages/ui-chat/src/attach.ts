@@ -9,7 +9,11 @@ export interface Attachment { id: string; name: string; mediaType: string; data:
 
 let limitsP: Promise<AttachLimits> | null = null;
 export function attachLimits(): Promise<AttachLimits> {
-  if (!limitsP) limitsP = api<AttachLimits>("/api/chat/limits").catch((e) => { limitsP = null; throw e; });
+  // an answer without a type list (an older server, a proxy page) counts as no limits, so the composer never breaks on it
+  if (!limitsP) limitsP = api<AttachLimits>("/api/chat/limits").then((l) => {
+    if (!l || !Array.isArray(l.types) || !Number.isFinite(l.max)) throw new Error("no attachment limits from the server");
+    return l;
+  }).catch((e) => { limitsP = null; throw e; });
   return limitsP;
 }
 

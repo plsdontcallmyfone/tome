@@ -186,7 +186,7 @@ export function App() {
                 className="icon-btn"
                 aria-label="Open the tome web app"
                 title="Open the tome web app"
-                href={WEB_BASE}
+                href={`${WEB_BASE}/chat`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -490,7 +490,7 @@ function SignIn({
                 ? 'Connecting'
                 : phase === 'ok'
                   ? 'Connected'
-                  : ' ')}
+                  : 'Connect signs you in, or makes your account if you are new.')}
         </p>
         <button className="open-go" onClick={() => void connect()} disabled={working}>
           Connect

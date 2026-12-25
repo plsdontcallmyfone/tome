@@ -1,5 +1,5 @@
 // Copy and links for the homepage. Every claim matches what tome does today
-// (testnets, one capped Solana mainnet path).
+// (practice USDC by default; live trades on mainnet, each approved and signed on your device).
 
 /** The tome web app: the chat, served by this same app behind the sign-in gate. */
 export const APP_URL = "/chat";
@@ -10,7 +10,9 @@ export const EXTENSION_URL = "";
 export const navLinks = [
   { label: "Product", href: "/#product" },
   { label: "Strategies", href: "/#strategies" },
-  { label: "Privacy", href: "/privacy-policy" },
+  { label: "Extension", href: "/extension" },
+  { label: "Rewards", href: "/rewards" },
+  { label: "Security", href: "/security" },
 ];
 
 export const footerColumns = [
@@ -18,8 +20,10 @@ export const footerColumns = [
     title: "Product",
     links: [
       { label: "Open tome", href: APP_URL },
-      { label: "On the web and in Chrome", href: "#product" },
-      { label: "Strategies", href: "#strategies" },
+      { label: "tome for Chrome", href: "/extension" },
+      { label: "Strategies", href: "/#strategies" },
+      { label: "Rewards", href: "/rewards" },
+      { label: "Security", href: "/security" },
     ],
   },
   {
