@@ -9,5 +9,6 @@ import { jupiter } from "./venues/jupiter.ts"; registerVenue(jupiter);
 export { searchTokens, tokenSafety, jupQuote, jupiterDeps, payOf, fillFromTx, type JupQuote, type JupiterDeps, type PayToken } from "./venues/jupiter.ts";
 // 2c EVM (Arbitrum, Base, Ethereum; older testnet positions) through Uniswap
 import { uniswap } from "./venues/uniswap.ts"; registerVenue(uniswap);
-export { evmQuote, evmTokens, evmNet, evmBuyQuote, evmSellQuote, setEvmEthUsd, ALLOWED_CHAINS as EVM_ALLOWED_CHAINS, EVM_EXITS_NOTICE, type EvmSign, type EvmTx } from "./venues/uniswap.ts";
+export { evmQuote, evmTokens, evmNet, evmBalances, evmBuyQuote, evmSellQuote, setEvmEthUsd, ALLOWED_CHAINS as EVM_ALLOWED_CHAINS, EVM_EXITS_NOTICE, type EvmSign, type EvmTx } from "./venues/uniswap.ts";
 export { registerVenue };
+export { SOL_MINT as SOL_NATIVE_MINT, USDC_MINT as SOL_USDC_MINT } from "@tome/route/jupiter";

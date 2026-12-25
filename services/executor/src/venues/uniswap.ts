@@ -123,6 +123,17 @@ async function ethUsd(): Promise<number> {
   return v;
 }
 
+/** What an address holds on one EVM network: ETH and USDC, read from the chain (read only, nothing is sent). */
+export async function evmBalances(network: string, owner: string): Promise<{ network: string; name: string; eth: number; usdc: number }> {
+  const net = await evmNet(network);
+  const c = await evmClient(net);
+  const [wei, usdcRaw] = await Promise.all([
+    c.getBalance({ address: owner as Hex }),
+    c.readContract({ address: net.usdc, abi: ERC20, functionName: "balanceOf", args: [owner as Hex] }),
+  ]);
+  return { network: net.network, name: net.name, eth: units(wei, 18), usdc: units(usdcRaw, 6) };
+}
+
 const tokenInfo = new Map<string, { decimals: number; symbol: string }>();
 async function token(net: EvmNet, address: string): Promise<{ decimals: number; symbol: string }> {
   const key = `${net.network}:${address.toLowerCase()}`;
