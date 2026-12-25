@@ -9,7 +9,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { api, getStream, usd } from "./api";
 import { fmtValue, TradeRequest, UNIT } from "./cards";
 import { PriceChart } from "./price-chart";
-import { CoinMark } from "./coin";
+import { CoinMark, isAddress, logoCoin } from "./coin";
 
 export type SignalItem = {
   id?: string; title: string; by?: string; url?: string; at: string;
@@ -84,6 +84,7 @@ export function marketName(m: string | null | undefined): string {
   if (o) return `prediction market ${o[1]}, ${o[2] === "yes" ? "Yes" : o[2] === "no" ? "No" : o[2]}`;
   const dex = /^([a-z]+):([A-Za-z0-9]+)$/.exec(s);
   if (dex) return dex[2]!;
+  if (isAddress(s)) { const known = logoCoin(s); if (known) return known; }
   if (/^0x[0-9a-fA-F]{40}$/.test(s)) return `${s.slice(0, 6)}\u2026${s.slice(-4)}`;
   if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) return `${s.slice(0, 4)}\u2026${s.slice(-4)}`;
   return s;

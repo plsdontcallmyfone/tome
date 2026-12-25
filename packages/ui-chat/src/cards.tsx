@@ -7,6 +7,7 @@ import { Detail, Workflow } from "./workflow";
 import { Ticket, Watch } from "./widgets";
 import { useChatActions } from "./chat-actions";
 import { refreshBalance } from "./cash";
+import { CoinMark, logoCoin } from "./coin";
 
 export type Card = { kind: string; data: any };
 
@@ -492,6 +493,54 @@ const shortAddr = (m: string) => (m.length > 12 ? `${m.slice(0, 4)}...${m.slice(
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const bps = (n: number) => `${(n / 100).toFixed(2)}%`;
 
+/** A token amount short enough to read at a glance; the exact one goes in the title. */
+const amount = (n: number) => n.toLocaleString("en-US", { maximumSignificantDigits: Math.abs(n) >= 1000 ? 7 : 5 });
+
+/** A safety check's value in words a person reads: the raw figure means little without its unit. */
+export function checkValue(c: { id?: string; value?: unknown }): string | null {
+  const v = c.value;
+  if (v == null || typeof v === "boolean") return null; // the tick or cross already says it
+  if (typeof v !== "number") return String(v);
+  switch (c.id) {
+    case "liquidity": return compactUsd(v);
+    case "organic_score": return `${v} of 100`;
+    case "top_holders": return `${v}%`;
+    case "age": return v >= 8760 ? `${(v / 8760).toFixed(1)} years` : v >= 48 ? `${Math.floor(v / 24)} days` : `${v} hours`;
+    default: return v.toLocaleString("en-US");
+  }
+}
+const CHECK_LABEL: Record<string, string> = { liquidity: "Liquidity", organic_score: "Organic trading score", top_holders: "Held by the top holders", age: "Age of its first pool" };
+
+/** The venue's safety checks: one line when all is well, opened when one fails. A noted check was not judged, and is not counted as passed. */
+function SafetyChecks({ checks }: { checks: any[] }) {
+  const state = (c: any) => (c.pass === false || c.ok === false ? "bad" : c.note ? "skip" : "good");
+  const count = (w: string) => checks.filter((c) => state(c) === w).length;
+  const bad = count("bad"), skip = count("skip"), good = count("good");
+  const parts = [bad ? `${bad} failed` : "", good ? `${good} passed` : "", skip ? `${skip} not checked` : ""].filter(Boolean);
+  return (
+    <details className="trade-checks" open={bad > 0} data-bad={bad > 0 || undefined}>
+      <summary>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3 5 5.6v5.6c0 4.4 2.9 8 7 9.8 4.1-1.8 7-5.4 7-9.8V5.6L12 3Z" />{bad ? <path d="M12 8.5v4M12 15.7v.1" /> : <path d="m9 12 2.2 2.2L15.2 10" />}</svg>
+        <span className="grow">Safety checks</span>
+        <span className="trade-checks-n">{parts.join(", ")}</span>
+        <svg className="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+      </summary>
+      <ul>
+        {checks.map((c: any, i: number) => {
+          const st = state(c), v = checkValue(c);
+          return (
+            <li key={i} className={st}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={st === "bad" ? "Fails" : st === "good" ? "Passes" : "Not checked"}>{st === "bad" ? <path d="M6 6l12 12M18 6 6 18" /> : st === "good" ? <path d="M20 6 9 17l-5-5" /> : <path d="M5 12h14" />}</svg>
+              <span className="grow">{CHECK_LABEL[c.id] ?? String(c.label ?? c.name ?? c.id)}{c.note ? <em>{String(c.note)}</em> : null}</span>
+              {v ? <span className="num">{v}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
 /**
  * What signs a live trade (docs/VAULT.md V2). tome's server holds no key: approving a live request returns
  * the exact payload to sign, a key in the vault on this device signs it, and the signed payload goes back.
@@ -611,54 +660,50 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
     : status === "rejected" ? <span className="chip">Rejected</span> : <span className="chip">Expired</span>;
   return (
     <div className="card trade" data-status={status}>
-      <div className="card-h">
-        <span className="card-t">{title}</span>
-        <span className={`chip ${o.mode === "live" ? "info" : ""}`}>{o.mode === "live" ? "Live" : "Practice"}</span>
-        <span className="faint small grow trade-from">{from}</span>
+      <div className="trade-h">
+        <CoinMark market={logoCoin(o.market) ? o.market : o.symbol} className="trade-logo" fallback={<span className="trade-logo letter" aria-hidden>{(outcome ? "?" : name.replace(/^[a-z]+:/, "")).slice(0, 1).toUpperCase()}</span>} />
+        <div className="grow trade-who">
+          <span className="trade-t">{title}</span>
+          <span className="trade-from">{o.mode === "live" ? <b>Live</b> : "Practice"}, {from[0]!.toLowerCase() + from.slice(1)}</span>
+        </div>
         {chip}
       </div>
       {realMoney && <div className="trade-real small">{realMoney}</div>}
-      <dl className="kv trade-kv">
+      <div className="trade-hero">
         {isClose ? (
           <>
-            {Number.isFinite(Number(o.size)) && <><dt>Size</dt><dd>{Number(o.size)} {unit}</dd></>}
-            {qt.entry_px != null && <><dt>Entry</dt><dd>{price(Number(qt.entry_px))}</dd></>}
-            {qt.px != null && <><dt>Price when asked</dt><dd>{price(Number(qt.px))}</dd></>}
-            {qt.est_pnl_usd != null && <><dt>Result if closed then</dt><dd className={Number(qt.est_pnl_usd) >= 0 ? "pos" : "neg"}>{usd(Number(qt.est_pnl_usd))}</dd></>}
+            {Number.isFinite(Number(o.size)) && <div><span>{sol ? "You sell" : "You close"}</span><b className="num">{Number(o.size)} <small>{unit}</small></b></div>}
+            {qt.est_pnl_usd != null && <div><span>Result if closed then</span><b className={`num ${Number(qt.est_pnl_usd) >= 0 ? "pos" : "neg"}`}>{usd(Number(qt.est_pnl_usd))}</b></div>}
           </>
         ) : (
           <>
-            <dt>{sol ? "Amount" : "Margin"}</dt><dd>{usd(Number(o.size_usd))}{o.pay ? <span className="faint"> in {String(o.pay)}</span> : null}</dd>
-            {!sol && <><dt>Position</dt><dd>{usd(Number(o.notional_usd))} at {o.leverage}x</dd></>}
-            {Number.isFinite(Number(o.size)) && <><dt>Size</dt><dd>{outcome ? "" : "about "}{Number(o.size)} {unit}</dd></>}
-            {qt.px != null && <><dt>Price when asked</dt><dd>{price(Number(qt.px))}</dd></>}
-            {ex.stop_pct != null && <><dt>Stop</dt><dd>-{ex.stop_pct}% on the position{ex.stop_px != null ? `, near ${price(Number(ex.stop_px))}` : ""}</dd></>}
-            {ex.target_pct != null && <><dt>Target</dt><dd>+{ex.target_pct}% on the position{ex.target_px != null ? `, near ${price(Number(ex.target_px))}` : ""}</dd></>}
+            <div><span>{sol ? "You pay" : "Margin"}</span><b className="num">{usd(Number(o.size_usd))}{o.pay ? <small> {String(o.pay)}</small> : null}</b></div>
+            {!sol ? <div><span>Position at {o.leverage}x</span><b className="num">{usd(Number(o.notional_usd))}</b>{Number.isFinite(Number(o.size)) && <em className="num" title={`${Number(o.size)} ${unit}`}>about {amount(Number(o.size))} {unit}</em>}</div>
+              : Number.isFinite(Number(o.size)) && <div><span>{outcome ? "You get" : "You get about"}</span><b className="num" title={`${Number(o.size)} ${unit}`}>{outcome ? Number(o.size) : amount(Number(o.size))} <small>{unit}</small></b></div>}
           </>
         )}
-        {netName && <><dt>Network</dt><dd>{netName}</dd></>}
-        {outcome && o.question && <><dt>Question</dt><dd>{String(o.question)}</dd></>}
-        {o.account_label && <><dt>Account</dt><dd>{o.account_label}</dd></>}
-        {qt.est_slippage_bps != null && <><dt>Estimated slippage</dt><dd>{bps(Number(qt.est_slippage_bps))}</dd></>}
-        {o.max_slippage_bps != null && qt.est_slippage_bps == null && <><dt>Slippage limit</dt><dd>{bps(Number(o.max_slippage_bps))}</dd></>}
-        {qt.est_fee_usd != null && <><dt>Estimated fee</dt><dd>{usd(Number(qt.est_fee_usd), 4)}{qt.fee_note ? <span className="faint"> ({qt.fee_note})</span> : null}</dd></>}
-        {!isClose && !live && fin(cashAfterUsd) && (status === "pending" || status === "approved") && <><dt>Cash after</dt><dd>{usd(cashAfterUsd)}<span className="faint"> practice USDC</span></dd></>}
-        {qt.route && <><dt>Route</dt><dd>{typeof qt.route === "string" ? qt.route : String(qt.route?.label ?? qt.route?.name ?? "")}</dd></>}
+      </div>
+      <div className="trade-px">
+        {isClose && qt.entry_px != null && <div><span>Entry</span><b className="num">{price(Number(qt.entry_px))}</b></div>}
+        {qt.px != null && <div><span>Price when asked</span><b className="num">{price(Number(qt.px))}</b></div>}
+        {!isClose && ex.stop_pct != null && <div className="stop"><span>Stop</span><b className="num">{ex.stop_px != null ? price(Number(ex.stop_px)) : `-${ex.stop_pct}%`}</b><em>-{ex.stop_pct}% on the position</em></div>}
+        {!isClose && ex.target_pct != null && <div className="target"><span>Target</span><b className="num">{ex.target_px != null ? price(Number(ex.target_px)) : `+${ex.target_pct}%`}</b><em>+{ex.target_pct}% on the position</em></div>}
+      </div>
+      <dl className="trade-kv">
+        {outcome && o.question && <div className="wide"><dt>Question</dt><dd>{String(o.question)}</dd></div>}
+        {netName && <div><dt>Network</dt><dd>{netName}</dd></div>}
+        {o.account_label && <div><dt>Account</dt><dd>{o.account_label}</dd></div>}
+        {qt.est_slippage_bps != null && <div><dt>Estimated slippage</dt><dd>{bps(Number(qt.est_slippage_bps))}</dd></div>}
+        {o.max_slippage_bps != null && qt.est_slippage_bps == null && <div><dt>Slippage limit</dt><dd>{bps(Number(o.max_slippage_bps))}</dd></div>}
+        {qt.est_fee_usd != null && <div><dt>Estimated fee</dt><dd>{usd(Number(qt.est_fee_usd), 4)}{qt.fee_note ? <span className="faint"> ({qt.fee_note})</span> : null}</dd></div>}
+        {!isClose && !live && fin(cashAfterUsd) && (status === "pending" || status === "approved") && <div><dt>Cash after</dt><dd>{usd(cashAfterUsd)}<span className="faint"> practice USDC</span></dd></div>}
+        {qt.route && <div><dt>Route</dt><dd>{typeof qt.route === "string" ? qt.route : String(qt.route?.label ?? qt.route?.name ?? "")}</dd></div>}
       </dl>
-      {checks.length > 0 && (
-        <div className="trade-checks small" aria-label="Safety checks">
-          {checks.map((c: any, i: number) => (
-            <div key={i} className="row" style={{ gap: 6 }}>
-              <span className={`chip ${c.pass === false || c.ok === false ? "bad" : "good"}`}>{c.pass === false || c.ok === false ? "Fails" : "Passes"}</span>
-              <span className="grow">{String(c.label ?? c.name ?? c.id)}{c.value != null ? <span className="faint"> ({String(c.value)})</span> : null}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      {checks.length > 0 && <SafetyChecks checks={checks} />}
       <div className="trade-plan" title={t.plan}>{t.plan}</div>
       {!isClose && (ex.stop_pct != null || ex.target_pct != null) && status === "pending" && left > 0 && (
         <div className="trade-note faint small">
-          {!live ? `Approving also approves the ${exitsWord} above. They act without asking again.`
+          {!live ? `Approving also approves the ${exitsWord} above. ${exitsWord === "stop and target" ? "They act" : "It acts"} without asking again.`
             : sol ? "Stops and targets on Solana only fire while a device holding this key is open."
             : ex.on_venue ? `Approving also places the ${exitsWord} above on Hyperliquid, so ${exitsWord === "stop and target" ? "they fire" : "it fires"} with this device off.`
             : `The ${exitsWord} above ${exitsWord === "stop and target" ? "are" : "is"} not placed on Hyperliquid: ${exitsWord === "stop and target" ? "they only fire" : "it only fires"} while a device holding this key is open.`}
@@ -677,7 +722,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
             {!sending && <button className="btn" disabled={busy !== null} onClick={() => act("reject")}>Reject</button>}
             <span className="grow" />
             {!sending && (
-              <span className="trade-count" role="timer" aria-label="Time left to answer">
+              <span className={`trade-count${left < 20_000 ? " soon" : ""}`} role="timer" aria-label="Time left to answer">
                 <span className="faint small">Expires in</span> <span className="num">{mmss(left)}</span>
                 <span className="trade-bar" aria-hidden><span style={{ transform: `scaleX(${total > 0 ? Math.max(0, Math.min(1, left / total)) : 0})` }} /></span>
               </span>

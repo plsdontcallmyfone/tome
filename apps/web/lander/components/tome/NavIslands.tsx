@@ -2,7 +2,7 @@
 
 import {
   Bell, Check, Compass, Database, FileText, Fingerprint, Gem, GraduationCap, KeyRound, LayoutGrid,
-  MessageCircle, PanelRight, Plus, Radio, ReceiptText, RefreshCw, ShieldCheck, Wallet, Workflow, Zap,
+  MessageCircle, PanelRight, Radio, ReceiptText, RefreshCw, ShieldCheck, Wallet, Workflow, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -19,14 +19,15 @@ const ICONS: Record<NavIcon, LucideIcon> = {
 const CLOSE_AFTER_MS = 140;
 
 /**
- * The desktop links. Each one opens an island of related links: on hover with a mouse, or with its plus
- * button by keyboard and touch. Escape, a click elsewhere or following a link closes it.
+ * The desktop links. Each one opens an island of related links: on hover with a mouse, with the
+ * down arrow from the keyboard, or with a first tap on a touch screen. Escape, a click elsewhere or following a link closes it.
  */
 export function NavIslands({ isCurrent, pathname }: { isCurrent: (href: string) => boolean; pathname: string }) {
   // `swap` is set when moving from one island straight to another: they change places without an animation.
   const [island, setIsland] = useState<{ open: number | null; swap: boolean }>({ open: null, swap: false });
   // The pictures load the first time someone reaches for the menu, not with the page.
   const [armed, setArmed] = useState(false);
+  const touch = useRef(false);
   const nav = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -47,9 +48,9 @@ export function NavIslands({ isCurrent, pathname }: { isCurrent: (href: string) 
     const close = () => setIsland({ open: null, swap: false });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // Focus inside a closing island would be lost: hand it back to the button that opened it.
+      // Focus inside a closing island would be lost: hand it back to the link it belongs to.
       const item = document.activeElement?.closest(".sp-nav__item");
-      if (item && nav.current?.contains(item)) item.querySelector<HTMLElement>(".sp-nav__more")?.focus();
+      if (item && nav.current?.contains(item)) item.querySelector<HTMLElement>(".sp-nav__pill > a")?.focus();
       close();
     };
     const onDown = (e: PointerEvent) => !nav.current?.contains(e.target as Node) && close();
@@ -87,21 +88,22 @@ export function NavIslands({ isCurrent, pathname }: { isCurrent: (href: string) 
               <a
                 href={l.href}
                 aria-current={isCurrent(l.href) ? (l.href === pathname ? "page" : "location") : undefined}
-                onClick={hide}
+                aria-expanded={open}
+                aria-controls={id}
+                onPointerDown={(e) => { touch.current = e.pointerType === "touch"; }}
+                onKeyDown={(e) => {
+                  touch.current = false;
+                  if (e.key !== "ArrowDown") return;
+                  e.preventDefault();
+                  show(i);
+                }}
+                onClick={(e) => {
+                  // no hover on a touch screen: the first tap opens the island, the second follows the link
+                  if (touch.current && !open) { e.preventDefault(); show(i); } else hide();
+                }}
               >
                 {l.label}
               </a>
-              <button
-                type="button"
-                className="sp-nav__more"
-                aria-label={`More about ${l.label}`}
-                aria-expanded={open}
-                aria-controls={id}
-                // A mouse has already opened it by hovering, so only keyboard and touch toggle.
-                onClick={(e) => (open && (e.nativeEvent as PointerEvent).pointerType !== "mouse" ? hide() : show(i))}
-              >
-                <Plus size={17} strokeWidth={1.9} aria-hidden />
-              </button>
             </div>
 
             <div id={id} className="sp-island" role="group" aria-label={l.label}>

@@ -31,8 +31,7 @@
 @media (prefers-reduced-motion: reduce) { .tome-face--alive .tome-face__eye { animation: none; } }
 .sp-nav { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 4px; }
 .sp-nav__pill { display: flex; align-items: center; border-radius: 100px; transition: background-color 0.2s ease, box-shadow 0.2s ease; }
-.sp-nav__pill > a { font-size: 1rem; line-height: 1; white-space: nowrap; padding: 11px 0 11px 16px; }
-.sp-nav__more { display: grid; place-items: center; padding: 8px 12px 8px 6px; border-radius: 100px; color: inherit; cursor: pointer; }
+.sp-nav__pill > a { font-size: 1rem; line-height: 1; white-space: nowrap; padding: 11px 16px; }
 /* The white pill marks the option whose island is open, else the section or page you are on; the soft shadow keeps it visible over white. */
 .sp-nav__item.is-open .sp-nav__pill, .sp-nav:not(.has-island) .sp-nav__pill[data-current] { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.04); }
 .sp-nav :focus-visible { outline: 2px solid #000; outline-offset: 2px; }
@@ -60,13 +59,7 @@
 .sp-island__name { left: 14px; right: 14px; bottom: 13px; font-size: 18px; line-height: 1.2; }
 @media (min-width: 768px) and (max-width: 900px) {
   .sp-nav { gap: 0; }
-  .sp-nav__pill > a { font-size: 15px; padding-left: 10px; }
-  .sp-nav__more { padding: 8px 8px 8px 4px; }
-}
-@media (min-width: 768px) and (max-width: 840px) {
-  .sp-nav__pill > a { font-size: 14px; padding-left: 8px; }
-  .sp-nav__more { padding: 8px 6px 8px 3px; }
-  .sp-nav__more svg { width: 14px; height: 14px; }
+  .sp-nav__pill > a { font-size: 15px; padding: 11px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .sp-island, .sp-nav__item.is-open .sp-island { transition: none; } }
 .sp-nav-cta a { display: flex; align-items: center; justify-content: center; height: 46px; padding: 0 22px; background: #000; color: #fff; border-radius: 300px; font-size: 1rem; white-space: nowrap; transition: opacity 0.1s linear; }

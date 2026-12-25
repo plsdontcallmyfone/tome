@@ -18,13 +18,16 @@ const BY_ADDRESS: Record<string, string> = {
 // Wrapped tokens share the logo of what they wrap.
 const ALIAS: Record<string, string> = { WETH: "ETH", WBTC: "BTC", CBBTC: "BTC", WSOL: "SOL", UBTC: "BTC", UETH: "ETH", USOL: "SOL" };
 
+/** A token named by its address (Solana or EVM), so a spot market. */
+export const isAddress = (m: string) => /^0x[0-9a-fA-F]{40}$/.test(m) || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m);
+
 /** The coin name to fetch a logo for, or null when the market has no logo to show. */
 export function logoCoin(market: string | null | undefined): string | null {
   const s = String(market ?? "").trim();
   if (!s || s.startsWith("outcome:")) return null;
   const addr = BY_ADDRESS[s] ?? BY_ADDRESS[s.toLowerCase()];
   if (addr) return addr;
-  if (/^0x[0-9a-fA-F]{40}$/.test(s) || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) return null;
+  if (isAddress(s)) return null;
   if (/^[a-z]+:[A-Za-z0-9]+$/.test(s)) return s; // a builder dex market (xyz:NVDA): Hyperliquid names its logo this way
   if (!/^[A-Za-z0-9]{1,15}$/.test(s)) return null;
   const up = s.toUpperCase();

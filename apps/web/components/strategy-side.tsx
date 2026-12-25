@@ -25,7 +25,7 @@ export function ago(iso: string) {
 
 /** Cumulative realised result, one step per closed position. */
 /** `from`: where the line starts at zero (the range start or when the strategy was made); it runs on to now. */
-export function PnlLine({ points, from }: { points: [number, number][]; from: number }) {
+export function PnlLine({ points, from, height = 120 }: { points: [number, number][]; from: number; height?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(300);
   const [at, setAt] = useState<number | null>(null);
@@ -34,7 +34,7 @@ export function PnlLine({ points, from }: { points: [number, number][]; from: nu
     const ro = new ResizeObserver(() => { if (el.clientWidth > 0) setW(el.clientWidth); });
     ro.observe(el); return () => ro.disconnect();
   }, []);
-  const H = 120, P = { l: 4, r: 52, t: 8, b: 8 };
+  const H = height, P = { l: 4, r: 52, t: 8, b: 8 };
   const g = useMemo(() => {
     const t1 = Math.max(Date.now(), points[points.length - 1]![0] + 1), t0 = Math.min(from, points[0]![0] - (t1 - points[0]![0]) * 0.15);
     let lo = 0, hi = 0;
@@ -46,7 +46,7 @@ export function PnlLine({ points, from }: { points: [number, number][]; from: nu
     for (const [t, v] of points) d += `H${x(t).toFixed(1)}V${y(v).toFixed(1)}`;
     d += `H${x(t1).toFixed(1)}`;
     return { x, y, d, hi: Math.max(...points.map((p) => p[1]), 0), lo: Math.min(...points.map((p) => p[1]), 0) };
-  }, [points, w, from]);
+  }, [points, w, from, H]);
   const cur = at !== null ? points[at] : null;
   const move = (e: React.PointerEvent<SVGSVGElement>) => {
     const px = e.clientX - e.currentTarget.getBoundingClientRect().left;

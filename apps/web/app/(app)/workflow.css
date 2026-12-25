@@ -42,7 +42,6 @@
 .wfp.narrow .wfp-err { margin: 0 12px 10px; }
 .wfp.narrow .wfp-body { padding: 0 12px 16px; gap: 12px; }
 .wfp.narrow .wfp-canvas { height: auto; box-shadow: none; }
-.wfp.narrow .wfp-pinned .trade-kv { grid-template-columns: auto minmax(0, 1fr); }
 .wfp.narrow .wfp-pinned .card-h { flex-wrap: wrap; }
 
 /* right column */
@@ -73,8 +72,6 @@
 .wfp-ask .composer-wrap { padding: 12px; }
 .wfp-ask .strategy-card { display: none; }   /* the graph beside it is the card */
 
-/* the approval card in the narrow right column: two columns, like on a phone */
-.wfp-side .trade-kv { grid-template-columns: auto minmax(0, 1fr); }
 .wfp-side .card-h { flex-wrap: wrap; }
 .wfp.narrow .wfp-mode-say { flex-basis: 100%; }
 .wfp.narrow .wfp-mode-say::before { content: none; }

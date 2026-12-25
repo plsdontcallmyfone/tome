@@ -8,6 +8,8 @@
   --panel: #ededed;      /* filled surfaces: inputs, bubbles, action cards */
   --panel-2: #e6e6e6;    /* their hover */
   --card: #fafafa;       /* data cards, with the ring */
+  --raised: #ffffff;     /* trade card and portfolio: white, one hairline */
+  --soft: #6b6b6b;       /* their quiet labels */
   --sunk: #dbdbdb;
   --inset: #f0f0f0;
   --line: #dbdbdb;
@@ -40,7 +42,7 @@
 @font-face { font-family: "bdoGrotesk Fallback"; src: local(Arial); ascent-override: 75.13%; descent-override: 18.78%; line-gap-override: 46.95%; size-adjust: 106.49%; }
 
 :root[data-theme="dark"] {
-  --page: #0e0e0e; --side: #141414; --panel: #212121; --panel-2: #3b3b3b; --card: #212121; --sunk: #3b3b3b; --inset: #2a2a2a;
+  --page: #0e0e0e; --side: #141414; --panel: #212121; --panel-2: #3b3b3b; --card: #212121; --raised: #1a1a1a; --soft: #a0a0a0; --sunk: #3b3b3b; --inset: #2a2a2a;
   --line: #3b3b3b; --line-soft: #212121; --hover: rgba(255, 255, 255, 0.08); --hover-2: rgba(255, 255, 255, 0.15);
   --text: #f4f4f4; --dim: #d3d3d3; --faint: #8a8a8a; --mute: #8a8a8a; --accent: #f4f4f4; --accent-hover: #d3d3d3; --on-accent: #141414;
   --good: #b9df5c; --warn: #f2c66d; --bad: #f1485a; --info: #7ca7ff; color-scheme: dark;
@@ -231,20 +233,91 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .hold .fill { position: absolute; inset: 0; background: var(--bad-soft); transform-origin: left; transform: scaleX(0); }
 .hold span { position: relative; }
 
-/* trade request: the ask before every trade */
-.trade-from { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trade-kv { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px 16px; padding: 14px 16px 4px; }
-.trade-kv dd { overflow-wrap: anywhere; }
-.trade-plan { padding: 8px 16px 0; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.trade-note { padding: 6px 16px 0; }
-.trade-real { padding: 8px 16px 0; color: var(--warn); font-weight: 550; }
-.trade .actions-row { margin-top: 12px; }
-.trade-count { display: inline-flex; align-items: baseline; gap: 6px; position: relative; padding-bottom: 6px; white-space: nowrap; }
-.trade-count .num { font-weight: 600; min-width: 34px; text-align: right; }
-.trade-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.trade-bar span { display: block; height: 100%; background: var(--warn); transform-origin: left; }
+/* trade request: the ask before every trade. White on the page with one hairline; colour only for the stop, the
+   target and the checks. It sizes to its own width (chat, side column, extension panel), not the window's. */
+.trade { --t-line: color-mix(in srgb, var(--text) 9%, transparent); --t-inset: color-mix(in srgb, var(--text) 3.5%, transparent); container-type: inline-size; background: var(--raised); border-radius: 18px; box-shadow: 0 0 0 1px var(--t-line), 0 1px 2px rgba(20, 20, 20, 0.04), 0 10px 28px -14px rgba(20, 20, 20, 0.14); font-size: 14px; line-height: 20px; overflow: hidden; }
+.msg-body > .card.trade { margin: 1px 1px 12px; overflow: visible; }
+.trade-h { display: flex; align-items: center; gap: 12px; padding: 16px 18px 14px; }
+.trade-logo { flex: none; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--t-inset); }
+.trade-logo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.trade-logo.letter { font-size: 16px; font-weight: 550; color: var(--dim); }
+.trade-who { display: flex; flex-direction: column; gap: 1px; }
+.trade-t { font-size: 17px; line-height: 22px; font-weight: 550; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.trade-from { font-size: 13px; line-height: 18px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trade-from b { font-weight: 550; color: var(--info); }
+.trade-h .chip { font-size: 12px; padding: 6px 10px; border-radius: 99px; }
+.trade-real { margin: 0 18px 12px; padding: 9px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-weight: 500; }
+
+.trade-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 0 18px; background: var(--t-inset); border-radius: 14px; }
+.trade-hero > div { display: flex; flex-direction: column; padding: 13px 16px 14px; min-width: 0; }
+.trade-hero > div + div { box-shadow: -1px 0 0 var(--t-line); }
+.trade-hero span, .trade-px span { font-size: 13px; line-height: 18px; color: var(--soft); }
+.trade-hero b { margin-top: 2px; font-size: 26px; line-height: 32px; font-weight: 500; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.trade-hero b small { font-size: 15px; letter-spacing: 0; color: var(--soft); font-weight: 450; }
+.trade em { font-style: normal; font-size: 12px; line-height: 16px; color: var(--soft); }
+
+.trade-px { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 12px 16px; padding: 14px 18px 0 34px; }
+.trade-px:empty { display: none; }
+.trade-px > div { display: flex; flex-direction: column; min-width: 0; }
+.trade-px b { font-size: 16px; line-height: 22px; font-weight: 500; }
+.trade-px .stop b { color: var(--bad); }
+.trade-px .target b { color: var(--good); }
+
+/* narrow (extension panel, side column, phone): one line each, the name left and the figure right */
+@container (max-width: 379px) {
+  .trade-hero, .trade-px { grid-template-columns: minmax(0, 1fr); }
+  .trade-hero { padding: 6px 0; }
+  .trade-hero > div, .trade-px > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 12px; }
+  .trade-hero > div { padding: 5px 14px; }
+  .trade-hero > div + div { box-shadow: none; }
+  .trade-hero b { margin: 0; font-size: 20px; line-height: 26px; text-align: right; }
+  .trade-px { padding: 12px 18px 0; gap: 8px; }
+  .trade-px b { text-align: right; }
+  .trade em { grid-column: 1 / -1; text-align: right; }
+  .trade-checks li em { text-align: left; }
+  .trade-from { white-space: normal; }
+}
+
+.trade-kv { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 32px; margin: 14px 18px 0; border-top: 1px solid var(--t-line); padding-top: 6px; }
+.trade-kv > div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; min-width: 0; }
+.trade-kv dt { flex: none; color: var(--soft); }
+.trade-kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@container (min-width: 560px) { .trade-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } .trade-kv .wide { grid-column: 1 / -1; } }
+
+.trade-checks { margin: 8px 18px 0; border-radius: 12px; background: color-mix(in srgb, var(--good) 7%, transparent); }
+.trade-checks[data-bad] { background: color-mix(in srgb, var(--bad) 7%, transparent); }
+.trade-checks summary { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 12px; cursor: pointer; list-style: none; font-weight: 500; }
+.trade-checks summary::-webkit-details-marker { display: none; }
+.trade-checks summary > svg:first-child { flex: none; color: var(--good); }
+.trade-checks[data-bad] summary > svg:first-child, .trade-checks[data-bad] .trade-checks-n { color: var(--bad); }
+.trade-checks-n { font-size: 13px; color: var(--good); }
+.trade-checks .chev { flex: none; color: var(--soft); transition: transform 0.2s ease; }
+.trade-checks[open] .chev { transform: rotate(180deg); }
+.trade-checks ul { list-style: none; margin: 0; padding: 0 12px 10px; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 32px; font-size: 13px; }
+@container (min-width: 560px) { .trade-checks ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.trade-checks li { display: flex; align-items: flex-start; gap: 10px; padding: 5px 0; min-width: 0; }
+.trade-checks li > svg { flex: none; margin: 3px 1px 0 2px; color: var(--good); }
+.trade-checks li.bad > svg { color: var(--bad); }
+.trade-checks li.skip > svg { color: var(--mute); }
+.trade-checks li em { display: block; }
+.trade-checks li .num { color: var(--dim); font-weight: 500; text-align: right; }
+
+.trade-plan { padding: 14px 18px 0; color: var(--dim); line-height: 21px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.trade-note { padding: 6px 18px 0; }
+.trade .trade-note.faint { color: var(--soft); }
+.trade .actions-row { margin-top: 16px; padding: 14px 18px; border-top: 1px solid var(--t-line); }
+.trade .actions-row > .btn { height: 40px; padding: 0 20px; border-radius: 12px; font-size: 14px; }
+.trade .actions-row > .btn:not(.primary) { background: var(--t-inset); color: var(--text); }
+.trade .actions-row > .btn:not(.primary):hover { background: var(--hover-2); }
+.trade .followups, .trade .followups-req { padding: 0 18px 16px; }
+.trade-count { display: inline-flex; align-items: baseline; gap: 6px; position: relative; padding-bottom: 7px; white-space: nowrap; }
+.trade-count .num { font-weight: 550; min-width: 34px; text-align: right; }
+.trade-count .faint { color: var(--soft); }
+.trade-count.soon .num { color: var(--bad); }
+.trade-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--t-line); border-radius: 3px; overflow: hidden; }
+.trade-bar span { display: block; height: 100%; background: var(--text); transform-origin: left; }
+.trade-count.soon .trade-bar span { background: var(--bad); }
 .trade-done { font-variant-numeric: tabular-nums; }
-@media (max-width: 560px) { .trade-kv { grid-template-columns: auto minmax(0, 1fr); } }
 
 /* settings */
 .setting { display: flex; gap: 16px; align-items: flex-start; padding: 16px; border-bottom: 1px solid var(--line-soft); }
@@ -485,7 +558,6 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .wf-refusal b { font-weight: 550; color: var(--bad); }
 .wf-req { display: flex; flex-direction: column; gap: 8px; }
 .wf-req .card { box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
-.wf-req .trade-kv { grid-template-columns: auto minmax(0, 1fr); }
 .wf-req .card-h { flex-wrap: wrap; }
 
 .wf-spark { display: flex; flex-direction: column; gap: 4px; background: var(--inset); border-radius: 8px; padding: 8px; font-size: 12px; }
