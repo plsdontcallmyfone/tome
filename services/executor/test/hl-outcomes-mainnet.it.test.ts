@@ -1,4 +1,4 @@
-// Hyperliquid prediction markets on MAINNET (the owner's capped real-money test, 2026-11-29), against real
+// Hyperliquid prediction markets on MAINNET (Live = mainnet, owner 2026-12-25; no tome caps), against real
 // Postgres (tome_test) and two fake exchanges: one stands in for the testnet (TOME_HL_API_URL, 12248) and one for
 // mainnet (12249), reached only through the plugin's outcomeVenue seam, so nothing here can reach the real
 // exchange. No real order, no real key: the "device" is the real vault code holding a throwaway key made here.
@@ -52,7 +52,7 @@ class LowSpot extends InfoClient {
 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
-  // real money is off by default (migration 0031); this test turns the switch on in tome_test only, and back off after
+  // the kill switch is on since migration 0036 (Live = mainnet); made sure here, turned off and on by a test, left on
   await setMainnet(true);
   testnet = await startFakeHl({ port: 12248 });
   mainnet = await startFakeHl({ port: 12249 });
@@ -76,33 +76,34 @@ test("mainnet switched off: a live buy is refused at request, and at prepare whe
   const r = await ask("live", buy(YES, 10)); // asked while the switch is on
   await setMainnet(false);
   try {
-    await expect(ask("live", buy(YES, 10))).rejects.toThrow(/mainnet is switched off/);
+    await expect(ask("live", buy(YES, 10))).rejects.toThrow(/Hyperliquid is switched off/);
     const v = (await approveTrade(r.id, userId)) as TradeView;
     expect(needsSignature(v as any)).toBe(false);
     expect(v.status).toBe("failed");
-    expect(JSON.stringify(v.result)).toMatch(/mainnet is switched off/);
+    expect(JSON.stringify(v.result)).toMatch(/Hyperliquid is switched off/);
   } finally {
     await setMainnet(true);
   }
   expect(mainnet.posts.length).toBe(0);
 });
 
-test("over the per-trade cap, or without enough spot USDC: refused at request", async () => {
-  const cap = Number(await config("hl.mainnet_max_trade_usd"));
-  await expect(ask("live", buy(YES, cap + 1))).rejects.toThrow(/capped at/);
-  // the cap is checked again at prepare: lowered after the request, the approve is refused
-  const r = await ask("live", buy(YES, 10));
-  await q("update config set value = '5' where key = 'hl.mainnet_max_trade_usd'");
-  try {
-    const v = (await approveTrade(r.id, userId)) as TradeView;
-    expect(v.status).toBe("failed");
-    expect(JSON.stringify(v.result)).toMatch(/capped at \$5/);
-  } finally {
-    await q("update config set value = $1 where key = 'hl.mainnet_max_trade_usd'", [JSON.stringify(cap)]);
-  }
-  expect(mainnet.posts.length).toBe(0);
+test("no tome cap: a large buy is asked and prepared (the user's own limits still apply); without enough spot USDC it is refused", async () => {
+  const big: Limits = { budgetUsd: 5000, maxPerTradeUsd: 5000, maxLeverage: 1, maxRuns: 1 };
+  const r = await requestTrade({ userId, source: "chat", mode: "live", action: buy(YES, 500), limits: big, plan: "A large buy." });
+  expect(r.order).toMatchObject({ network: "mainnet", size_usd: 500 });
+  const v = await approveSign(r.id);
+  expect(v.sign).toMatchObject({ network: "mainnet" });
+  expect(mainnet.posts.length).toBe(0); // prepared only; nothing sent
   spotUsdcOverride = 3;
   await expect(ask("live", buy(YES, 10))).rejects.toThrow(/Move USDC from perps to spot/);
+});
+
+test("a buy that leaves the network out goes to mainnet", async () => {
+  const { network: _n, ...noNet } = buy(YES, 10);
+  const r = await ask("live", noNet as Action);
+  expect(r.order).toMatchObject({ plugin: "hl-outcomes", network: "mainnet", account_id: accountId });
+  const p = await ask("practice", { ...(noNet as Action), id: "m-practice" });
+  expect(p.order).toMatchObject({ network: "mainnet", mode: "practice" });
 });
 
 test("live mainnet buy: prepared for mainnet, a testnet-hash signature is refused, the mainnet one fills, the position records mainnet", async () => {
@@ -165,7 +166,7 @@ test("settlement checks each position on its own network", async () => {
 });
 
 afterAll(async () => {
-  await setMainnet(false).catch(() => {}); // off by default since migration 0031
+  await setMainnet(true).catch(() => {}); // on by default since migration 0036 (Live = mainnet)
   Object.assign(outcomeVenue, orig);
   delete process.env.TOME_HL_API_URL;
   // leave nothing open in tome_test: the engine's watcher prices every open position

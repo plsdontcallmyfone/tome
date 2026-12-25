@@ -40,7 +40,7 @@ const filledAt = (px: number, sz: string, extra: unknown[] = []) => ({ status: "
 const newKey = () => { const privateKey = "0x" + Buffer.from(secp256k1.utils.randomPrivateKey()).toString("hex"); return { privateKey, address: privateKeyToAddress(privateKey).toLowerCase() }; };
 const signWith = (k: { privateKey: string }, s: { action: any; nonce: number }) => signL1Action(k.privateKey, s.action, null, s.nonce, null, false);
 
-const open = (over: Partial<Action> = {}): Action => ({ id: `t-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd: 20 }, leverage: 2, stopPct: 10, targetPct: 20, label: "Long ETH 2x with $20", ...over });
+const open = (over: Partial<Action> = {}): Action => ({ id: `t-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd: 20 }, leverage: 2, stopPct: 10, targetPct: 20, label: "Long ETH 2x with $20", network: "testnet", ...over });
 const limits: Limits = { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 5, maxRuns: 1 };
 const deps = { notify, venue, price: async () => PX };
 const ask = (over: Partial<Action> = {}) => requestTrade({ userId, source: "chat", mode: "live", action: open(over), limits, plan: "ETH held its range low twice today. Long with a stop and a target." }, deps);
@@ -389,4 +389,34 @@ test("a Solana payload: the notice is fixed, and only the prepared transaction s
   // not signed at all, and a Hyperliquid style body
   expect(() => verifySubmission(p, { signedTxBase64: txBase64 })).toThrow(/does not verify/);
   expect(() => verifySubmission(p, { signature: { r: "0x1", s: "0x1", v: 27 } })).toThrow(/signedTxBase64/);
+});
+
+test("Live = mainnet: a perp that leaves the network out is prepared for Hyperliquid mainnet, with no tome cap; the kill switch stops it", async () => {
+  // a mainnet key (what sign-up registers since 2026-12-25); the exchange is the mock, nothing is sent anywhere real
+  const mk = newKey();
+  const mkId = (await one<{ id: string }>("insert into trade_keys (user_id, kind, label, network, address, location, enabled, proven_at) values ($1,'evm_pk','Main key','hyperliquid:mainnet',$2,'extension',true,now()) returning id", [userId, mk.address]))!.id;
+  const mainAcct = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address, agent_address, trade_key_id) values ($1,'hyperliquid','mainnet',$2,$2,$3) returning id", [userId, mk.address, mkId]))!.id;
+  const { network: _n, ...noNet } = open({ size: { usd: 900 }, leverage: 1, stopPct: undefined, targetPct: undefined });
+  const big: Limits = { budgetUsd: 1000, maxPerTradeUsd: 1000, maxLeverage: 5, maxRuns: 1 };
+  const r = await requestTrade({ userId, source: "chat", mode: "live", action: noNet as Action, limits: big, plan: "A large live long with no tome cap." }, deps);
+  expect(r.order).toMatchObject({ network: "mainnet", account_id: mainAcct, key_address: mk.address, size_usd: 900 });
+  const a = await approve(r.id);
+  expect(a.sign).toMatchObject({ venue: "hyperliquid", network: "mainnet", keyAddress: mk.address });
+  // a testnet-hash signature does not recover to the key; the mainnet one does and is relayed as prepared
+  const s = a.sign as HlSign;
+  const sigTest = signL1Action(mk.privateKey, s.action, null, s.nonce, null, false);
+  await expect(submitTrade(r.id, userId, { signature: sigTest }, deps)).rejects.toThrow(SubmitError);
+  const sig = signL1Action(mk.privateKey, s.action, null, s.nonce, null, true);
+  const done = await submitTrade(r.id, userId, { signature: sig }, deps);
+  expect(done.status).toBe("executed");
+  expect(relayed.length).toBe(1);
+  const pos = await one<any>("select network from positions where account_id = $1", [mainAcct]);
+  expect(pos.network).toBe("mainnet");
+  // the kill switch (config hl.mainnet_enabled) refuses new live mainnet requests
+  await q("update config set value = 'false' where key = 'hl.mainnet_enabled'");
+  try {
+    await expect(requestTrade({ userId, source: "chat", mode: "live", action: { ...(noNet as Action), id: "t-off" }, limits: big, plan: "Asked while the switch is off." }, deps)).rejects.toThrow(/Hyperliquid is switched off/);
+  } finally {
+    await q("update config set value = 'true' where key = 'hl.mainnet_enabled'");
+  }
 });

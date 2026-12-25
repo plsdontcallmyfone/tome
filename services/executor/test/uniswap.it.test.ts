@@ -97,17 +97,19 @@ const approve = async (id: string, userId: string) => {
 const client = (network: Net) => createPublicClient({ transport: http(`http://127.0.0.1:${FORKS[network].port}`) });
 
 describe.skipIf(!hasAnvil)("EVM through Uniswap v3 on anvil forks", () => {
-  test("testnets only: a mainnet network or a config chain id that is not the testnet's is refused", async () => {
-    await expect(evmNet("mainnet")).rejects.toThrow(/Sepolia, Base Sepolia, and Arbitrum \(capped\) only/);
-    await expect(evmNet("ethereum")).rejects.toThrow(/Sepolia, Base Sepolia, and Arbitrum \(capped\) only/);
+  test("allowlisted chains only: an unknown network or a config chain id that is not the network's is refused", async () => {
+    await expect(evmNet("mainnet")).rejects.toThrow(/Arbitrum, Base and Ethereum only/);
+    await expect(evmNet("optimism")).rejects.toThrow(/Arbitrum, Base and Ethereum only/);
     const was = await config<number>("evm.sepolia.chain_id");
     await q("update config set value = '1' where key = 'evm.sepolia.chain_id'");
     try { await expect(evmNet("sepolia")).rejects.toThrow(/refusing/); } finally { await q("update config set value = $1 where key = 'evm.sepolia.chain_id'", [JSON.stringify(was)]); }
   });
 
   test("tokens and quotes for the chat tools", async () => {
+    // with no network named only the mainnets are offered (Live = mainnet); a testnet still answers when named
     const t = await evmTokens();
-    expect(t.map((n) => n.chainId)).toEqual([11155111, 84532]);
+    expect(t.map((n) => n.chainId)).toEqual([42161, 8453, 1]);
+    expect((await evmTokens("sepolia")).map((n) => n.chainId)).toEqual([11155111]);
     const sep = await evmNet("sepolia");
     const qd = await evmQuote({ network: "sepolia", token: sep.usdc, side: "buy", usd: 10 });
     expect(qd.tokens).toBeGreaterThan(0);

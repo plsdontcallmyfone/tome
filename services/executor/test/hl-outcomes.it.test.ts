@@ -1,5 +1,7 @@
 // Hyperliquid prediction markets (venue plugin hl-outcomes) against real Postgres (tome_test) and the fake
-// testnet exchange (packages/hl/test/fake-hl.ts on 12243). The "device" is the real vault code
+// testnet exchange (packages/hl/test/fake-hl.ts on 12243). Since Live = mainnet (2026-12-25) the default network is
+// mainnet; this file names "testnet" on purpose: it proves the machinery against the fake, which serves only the testnet URL.
+// The "device" is the real vault code
 // (packages/vault) holding a throwaway key made here; the server only ever sees its address.
 // Run: TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/executor test
 import { test, expect, beforeAll, afterAll, beforeEach } from "vitest";
@@ -22,7 +24,7 @@ let device: { vault: ReturnType<typeof createVault>; keyId: string; address: str
 
 const YES = "outcome:9001:yes", NO = "outcome:9001:no";
 const limits: Limits = { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 5, maxRuns: 1 };
-const buy = (market: string, usd = 10, over: Partial<Action> = {}): Action => ({ id: `o-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", kind: "buy", market, size: { usd }, label: `Buy ${market}`, ...over });
+const buy = (market: string, usd = 10, over: Partial<Action> = {}): Action => ({ id: `o-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", kind: "buy", market, size: { usd }, label: `Buy ${market}`, network: "testnet", ...over });
 const ask = (mode: "practice" | "live", a: Action) => requestTrade({ userId, source: "chat", mode, action: a, limits, plan: "The market looks mispriced." });
 const approveSign = async (id: string) => { const r = await approveTrade(id, userId); if (!needsSignature(r)) throw new Error(`expected a payload to sign, got ${r.status}: ${JSON.stringify((r as TradeView).result)}`); return r as SignRequest; };
 /** The device: the real vault signs exactly what the server prepared. */
@@ -61,9 +63,9 @@ beforeEach(async () => {
 });
 
 test("finding markets on the fake: question text, both sides with prices, ended markets left out", async () => {
-  const all = await findOutcomes("");
+  const all = await findOutcomes("", { network: "testnet" });
   expect(all.map((c) => c.id).sort()).toEqual([9001, 9002]); // 9003 expired in 2020
-  const btc = await findOutcomes("btc above");
+  const btc = await findOutcomes("btc above", { network: "testnet" });
   expect(btc).toHaveLength(1);
   expect(btc[0]).toMatchObject({ id: 9001, kind: "recurring", network: "testnet", question: "Will BTC be above 60000 at 2099-12-31 06:00 UTC? (1d market)" });
   expect(btc[0]!.sides.map((s) => [s.side, s.market, s.coin, s.assetId, s.mid])).toEqual([
@@ -71,7 +73,7 @@ test("finding markets on the fake: question text, both sides with prices, ended 
     ["no", NO, "#90011", 100_090_011, 0.38],
   ]);
   await expect(findOutcomes("btc", { network: "devnet" })).rejects.toThrow(/testnet or mainnet/);
-  const d = await outcomeDetail(9002);
+  const d = await outcomeDetail(9002, { network: "testnet" });
   expect(d).toMatchObject({ id: 9002, open: true, settled: null, question: "Will the test ceasefire hold through March?" });
   expect(d.books.yes.coin).toBe("#90020");
   expect(d.books.yes.bids[0]!.px).toBeLessThan(0.35);

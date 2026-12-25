@@ -19,6 +19,12 @@ test("info reads: perps, HIP-3 dex, outcomes and books", async () => {
   const info = InfoClient.forNetwork("testnet");
   expect((await info.post({ type: "meta" })).universe[0].name).toBe("BTC");
   expect((await info.post({ type: "meta", dex: "xyz" })).universe[0].name).toBe("xyz:NVDA");
+  // metaAndAssetCtxs per dex, as the market reader asks it for a HIP-3 stock perp
+  const [xm, xc] = await info.post({ type: "metaAndAssetCtxs", dex: "xyz" });
+  expect(xm.universe.map((u: any) => u.name)).toEqual(["xyz:NVDA", "xyz:TSLA"]);
+  expect(Number(xc[0].markPx)).toBe(180);
+  const [mm] = await info.post({ type: "metaAndAssetCtxs" });
+  expect(mm.universe[0].name).toBe("BTC");
   const mids = await info.post({ type: "allMids" });
   expect(Number(mids["#90010"]) + Number(mids["#90011"])).toBeCloseTo(1, 6);
   expect((await info.post({ type: "outcomeMeta" })).outcomes).toHaveLength(2);
