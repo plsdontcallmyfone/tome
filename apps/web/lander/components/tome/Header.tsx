@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { APP_URL, navLinks } from "./home-content";
+import { NavIslands } from "./NavIslands";
 import { TomeLogo } from "./TomeFace";
 
 /**
@@ -58,13 +59,7 @@ export function Header({ intro = false }: { intro?: boolean }) {
           <Link href="/" className="sp-logo" aria-label="Tome">
             <TomeLogo alive />
           </Link>
-          <nav className="sp-nav" aria-label="Main">
-            {navLinks.map((l) => (
-              <a key={l.href} href={l.href} aria-current={isCurrent(l.href) ? (l.href === pathname ? "page" : "location") : undefined}>
-                {l.label}
-              </a>
-            ))}
-          </nav>
+          <NavIslands isCurrent={isCurrent} pathname={pathname} />
           <div className="sp-nav-cta" data-intro={intro ? "header-cta" : undefined}>
             <a href={APP_URL}>Open tome</a>
           </div>

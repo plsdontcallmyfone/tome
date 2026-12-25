@@ -1,18 +1,15 @@
 // Shared shell for the lander's inner pages (Extension, Rewards, Security, Terms): the same header and
 // footer as the home page, a plain title block, then sections. No intro animation runs here, so the
 // header is shown at once (subpage.css).
-import { Inter } from "next/font/google";
 import { Header } from "./Header";
 import { Footer, FooterCta } from "./sections";
 import "./base.css";
 import "./tome.css";
 import "./subpage.css";
 
-const inter = Inter({ variable: "--font-tome", subsets: ["latin"] });
-
 export function SubPage({ title, lede, note, children }: { title: string; lede: string; note?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className={`sp-root tm-sub ${inter.variable}`}>
+    <div className="sp-root tm-sub">
       <Header />
       <main className="tm-sub__main">
         <div className="tm-sub__head">

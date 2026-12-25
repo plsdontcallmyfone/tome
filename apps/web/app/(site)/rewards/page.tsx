@@ -14,7 +14,7 @@ export default function RewardsPage() {
       lede="Trading is moving to AI agents, and agents learn from data. The data that matters most is the reasoning around a trade, and it only exists where you and tome work together. If you choose to share it, you earn for it."
       note={<span>The program is being set up. Rates are announced before anything is paid, and nothing is shared until you opt in.</span>}
     >
-      <Block title="Why this data is valuable">
+      <Block id="why" title="Why this data is valuable">
         <p>
           Prices, order books, fills and wallet histories are public. Every lab and every fund can download them, so
           nobody gets an edge from them.
@@ -31,7 +31,7 @@ export default function RewardsPage() {
         </p>
       </Block>
 
-      <Block title="How it works">
+      <Block id="how" title="How it works">
         <Steps
           items={[
             { title: "Opt in, once, on purpose", body: "Turn on Teach tome on the Data page. There are no pre-ticked boxes, and turning it off stops all future use at once." },
@@ -42,7 +42,7 @@ export default function RewardsPage() {
         />
       </Block>
 
-      <Block title="Why you can trust it">
+      <Block id="trust" title="Why you can trust it">
         <Facts
           items={[
             { title: "Your choice", body: "Nothing is used before you opt in, and you can withdraw at any time." },

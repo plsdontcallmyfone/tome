@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { Header } from "@lander/components/tome/Header";
 import { Hero } from "@lander/components/tome/Hero";
 import { VenueMarquee } from "@lander/components/tome/VenueMarquee";
@@ -13,7 +12,6 @@ import {
 import "@lander/components/tome/base.css";
 import "@lander/components/tome/tome.css";
 
-const inter = Inter({ variable: "--font-tome", subsets: ["latin"] });
 
 const DESCRIPTION =
   "A chat for markets that reads the page you are on, turns ideas into strategies and asks before every trade.";
@@ -29,7 +27,7 @@ export const metadata: Metadata = {
 
 export default function LandingPage() {
   return (
-    <div className={`sp-root ${inter.variable}`}>
+    <div className="sp-root">
       <noscript>
         <style>{`[data-intro],.sp-intro__svg{opacity:1!important}`}</style>
       </noscript>

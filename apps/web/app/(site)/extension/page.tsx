@@ -24,7 +24,7 @@ export default function ExtensionPage() {
         )
       }
     >
-      <Block title="What it does">
+      <Block id="what" title="What it does">
         <Facts
           items={[
             { title: "Reads the page you ask about", body: "The address, title and visible text of the tab, and a screenshot when it helps. Nothing runs on a page until you use tome there." },
@@ -52,7 +52,7 @@ export default function ExtensionPage() {
         </p>
       </Block>
 
-      <Block title="Getting started">
+      <Block id="start" title="Getting started">
         <Steps
           items={[
             { title: "Create your account", body: <>Sign up in the <a href={APP_URL} className="underline underline-offset-4">web app</a> with a name and a recovery phrase. Your trading accounts are created on every venue at once.</> },

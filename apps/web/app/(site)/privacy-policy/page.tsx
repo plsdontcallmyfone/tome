@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { Header } from "@lander/components/tome/Header";
 import "@lander/components/tome/tome.css";
 
-const inter = Inter({ variable: "--font-tome", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Tome | Privacy Policy",
@@ -25,7 +23,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function PrivacyPolicyPage() {
   return (
-    <main data-header-scroll className={`h-dvh overflow-y-auto bg-surface-background ${inter.variable}`}>
+    <main data-header-scroll className="h-dvh overflow-y-auto bg-surface-background">
       <Header />
       <div className="mx-auto w-full max-w-[720px] px-5 pt-28 pb-12 md:pt-36 md:pb-20">
         <h1 className="text-[34px] leading-tight font-medium tracking-[-0.02em] text-text-primary md:text-[44px]">

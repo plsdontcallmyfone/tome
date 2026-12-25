@@ -12,7 +12,7 @@ export default function SecurityPage() {
       title="Your keys never leave your device."
       lede="tome prepares trades. Your device signs them. Our server never receives a private key, so it cannot move your money, and a breach of our server exposes no keys."
     >
-      <Block title="The vault">
+      <Block id="vault" title="The vault">
         <p>
           Keys live in a password-locked vault in the extension or in your browser. They are encrypted with
           AES-256-GCM under a key made from your password with PBKDF2-SHA256 at 600,000 rounds, the same family of
@@ -29,7 +29,7 @@ export default function SecurityPage() {
         </p>
       </Block>
 
-      <Block title="How a trade is signed">
+      <Block id="signing" title="How a trade is signed">
         <Facts
           items={[
             { title: "1. tome prepares", body: "The server re-checks your limits and the price, then builds the exact order." },
@@ -40,7 +40,7 @@ export default function SecurityPage() {
         />
       </Block>
 
-      <Block title="Limits that hold">
+      <Block id="limits" title="Limits that hold">
         <ul>
           <li><strong>Asks every time.</strong> Strategies and agents propose trades. Each one waits for you, and unanswered requests expire.</li>
           <li><strong>Exits on the exchange.</strong> On Hyperliquid, the stop and target from an approved trade rest on the exchange, so they fire with your computer off.</li>
@@ -66,7 +66,7 @@ export default function SecurityPage() {
         </p>
       </Block>
 
-      <Block title="Your data">
+      <Block id="data" title="Your data">
         <p>
           Chats and account data travel over encrypted connections. Data shared for <a href="/rewards">Rewards</a> is
           shared only after you opt in, and its public receipts carry no content. The details are in the <a href="/privacy-policy">privacy policy</a>.

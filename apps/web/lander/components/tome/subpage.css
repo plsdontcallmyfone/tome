@@ -6,7 +6,7 @@
 .tm-sub__lede { margin-top: 22px; font-size: 22px; line-height: 1.35; color: #3b3b3f; font-weight: 500; }
 .tm-sub__note { margin-top: 26px; display: inline-flex; gap: 10px; align-items: baseline; padding: 14px 18px; border-radius: 16px; background: var(--pink-light); font-size: 15px; line-height: 1.45; font-weight: 500; }
 
-.tm-block { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 40px; padding: 44px 0; border-top: 1px solid #e6e5e8; }
+.tm-block { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 40px; padding: 44px 0; border-top: 1px solid #e6e5e8; scroll-margin-top: 84px; }
 .tm-block:first-of-type { margin-top: 72px; }
 .tm-block__title { font-size: 26px; line-height: 1.1; letter-spacing: -0.03em; }
 .tm-block__body { display: flex; flex-direction: column; gap: 14px; font-size: 17px; line-height: 1.55; color: #2b2b2f; font-weight: 480; max-width: 680px; }
