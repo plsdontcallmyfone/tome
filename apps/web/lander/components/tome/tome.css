@@ -464,3 +464,11 @@
 .tm-cta .sp-cta__title { width: auto; white-space: nowrap; }
 .tm-cta .sp-cta__content { padding-bottom: calc(max(12.5vw, 84px) + 48px); }
 .tm-cta .sp-cta__content > p:first-of-type { margin-top: clamp(20px, 2.4vw, 36px); }
+
+/* Over the dark prompt of "Follow what matters to you" (five-prompts.tsx sets html[data-header-tone]). */
+.sp-header, .sp-logo, .sp-nav a, .sp-nav-cta a, .sp-burger, .sp-burger span { transition: color 0.4s ease, background-color 0.4s ease, box-shadow 0.4s ease; }
+html[data-header-tone="dark"] .sp-header, html[data-header-tone="dark"] .sp-logo { color: #fff; }
+html[data-header-tone="dark"] .sp-nav__item.is-open .sp-nav__pill, html[data-header-tone="dark"] .sp-nav:not(.has-island) .sp-nav__pill[data-current] { background: rgba(255, 255, 255, 0.12); box-shadow: none; }
+html[data-header-tone="dark"] .sp-nav-cta a { background: #fff; color: #000; }
+html[data-header-tone="dark"] .sp-burger { background: #fff; }
+html[data-header-tone="dark"] .sp-burger span { background: #000; }

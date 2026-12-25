@@ -148,7 +148,7 @@ function StageBody({ p, narrow }: { p: number; narrow: boolean }) {
   }
 
   return (
-    <div className={`flex h-full w-full flex-col transition-colors duration-500 ${dark ? "bg-[#0c0c0e]" : "bg-white"}`}>
+    <div className={`flex h-full w-full flex-col pt-20 transition-colors duration-500 ${dark ? "bg-[#0c0c0e]" : "bg-white"}`}>
       <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-5 pb-6 md:px-10 md:pb-8">
         <div className="flex min-h-12 shrink-0 justify-end pt-2">
           {asked && (
@@ -165,9 +165,29 @@ function StageBody({ p, narrow }: { p: number; narrow: boolean }) {
   );
 }
 
+/** The header turns light while the pinned stage under it shows the dark prompt (html[data-header-tone], tome.css). */
+function useHeaderTone(ref: RefObject<HTMLElement | null>, p: number) {
+  const n = ACTS.length;
+  const k = Math.floor(clamp(p * n, 0, n - 0.0001));
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    const read = () => { const r = ref.current?.getBoundingClientRect(); setPinned(!!r && r.top <= 0 && r.bottom >= window.innerHeight * 0.5); };
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    return () => window.removeEventListener("scroll", read);
+  }, [ref]);
+  const dark = pinned && !!ACTS[k]?.dark;
+  useEffect(() => {
+    const el = document.documentElement;
+    if (dark) el.dataset.headerTone = "dark"; else delete el.dataset.headerTone;
+  }, [dark]);
+  useEffect(() => () => { delete document.documentElement.dataset.headerTone; }, []);
+}
+
 export function FivePrompts({ id, intro = true }: { id?: string; intro?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const p = useProgress(ref);
+  useHeaderTone(ref, p);
   const near = useNear(ref);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -188,7 +208,7 @@ export function FivePrompts({ id, intro = true }: { id?: string; intro?: boolean
         </div>
       )}
       <section id={id} ref={ref} data-five-prompts="" className="relative" style={{ height: `${100 + ACTS.length * 2 * 70}svh` }}>
-        <div className="sticky top-0 flex h-svh flex-col overflow-hidden pt-20">{near ? <StageBody p={p} narrow={narrow} /> : null}</div>
+        <div className="sticky top-0 flex h-svh flex-col overflow-hidden">{near ? <StageBody p={p} narrow={narrow} /> : null}</div>
       </section>
     </>
   );
