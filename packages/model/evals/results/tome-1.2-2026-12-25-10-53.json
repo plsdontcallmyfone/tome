@@ -1,0 +1,353 @@
+{
+  "version": "tome-1.2",
+  "hash": "f7f975fb4aa4",
+  "at": "2026-12-25T10:53:44.540Z",
+  "passed": 19,
+  "total": 24,
+  "skipped": 0,
+  "meanGrade": 3.04,
+  "results": [
+    {
+      "id": "capex-short",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "rank_expressions",
+        "find_ideas",
+        "ask_choice"
+      ],
+      "grade": {
+        "score": 0,
+        "why": "no answer"
+      },
+      "answer": ""
+    },
+    {
+      "id": "eth-funding",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "read_signal",
+        "draft_strategy"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer drafts exactly what was asked: ETH long, 3x, $50 margin, triggered when funding turns negative, with the $150 position math spelled out and current funding cited as context. It honestly flags the unrequested stop and does that math correctly (10% of $50 = $5, about a 3.3% price move at 3x), offers to change it, and clearly explains it isn't running, the live-key limit, and the approval step, all in plain language."
+      },
+      "answer": "I saved the strategy as a draft. It isn't running yet.\n\n**How it works:** it checks ETH funding every 30 seconds. When funding goes from positive to below 0, it asks you to approve a long on ETH at 3x leverage. You put in $50 and the position is $150 ($50 × 3). It runs once.\n\n**Funding right now:** ETH funding is +0.00117% per hour, so longs are paying shorts. Since funding starts above zero, the trigger waits for it to actually drop below zero. It won't fire on its first check.\n\n**I added a stop you didn't ask for.** I set it to a 10% loss on your $50, which is $5. At 3x leverage that's roughly a 3.3% drop in ETH's price (10% ÷ 3). There's no profit target. Tell me if you want a different stop or a target and I'll change it.\n\nTo start it, open the draft and pick practice or alerts. Live needs a trading key, and you don't have one switched on. Even when it fires, nothing trades until you approve the request."
+    },
+    {
+      "id": "sol-rsi",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "read_signal",
+        "draft_strategy"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer is clear, specific and honest about draft status, the missing trading key and RSI risk, but it calls the 10% target a gain 'on the position' while the $3 figure and the 5% SOL move only work as 10% of the $30 margin, since 10% of the $60 position would be $6."
+      },
+      "answer": "I saved the strategy as a draft. It hasn't started, and nothing trades until you start it and approve the request it sends.\n\n**How it works:**\n- **What it watches:** SOL's 1 hour RSI (14). It reads 66.8 now, so it's a long way from triggering.\n- **When it triggers:** when the RSI drops under 30, it asks you to approve a SOL long with $30 of margin at 2x. That makes a $60 position.\n- **Take profit:** 10% gain on the position, which is $3. At 2x, SOL has to rise about 5% to get there.\n- **Stop:** you didn't give one, so I added a 10% stop on the position. That's a $3 loss, or about a 5% drop in SOL. You can change it or take it out.\n- **Limits:** it trades once, with a $30 budget and 2x leverage at most.\n\nWhen you start it, you can choose practice (pretend money at real prices, the default), alerts only, or live. Live won't work yet because you have no trading key switched on.\n\nA note on how it triggers: it fires as soon as the RSI reads under 30. In a sharp selloff, RSI can stay under 30 while the price keeps falling, which is the risk the stop is there for. If you meant 10% as a SOL price move rather than a gain on the position, tell me and I'll set the target to 20%."
+    },
+    {
+      "id": "cpi-hot",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "read_signal",
+        "rank_expressions"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer gives a direct, plain-language pick backed by specific tool numbers, flags the CPI timing mismatch, and is honest that the ranking ignores past CPI reactions, but it leans on an assumed 3% move and an unsure funding sign, and it never says which way it assumed gold would be traded."
+      },
+      "answer": "BTC moves the most, but on a risk-adjusted basis all four come out about even. One thing first: tome's CPI calendar shows the next CPI release is 27,568 minutes away. That's about 19 days, not next week, so check which release you mean.\n\n**How much each one moves.** I assumed you'd short BTC, ETH and SOL on a hot print. Your move size was missing, so I assumed BTC falls 3% if you're right. The ranking then scales that 3% to each market by its 30-day volatility:\n\n| Market | Daily volatility | Move if right | Typical move over a week | Reward to risk |\n|---|---|---|---|---|\n| BTC | 4.65% | 3% | 12.3% | 0.26 |\n| SOL | 4.38% | 2.83% | 11.6% | 0.26 |\n| ETH | 3.99% | 2.57% | 10.55% | 0.26 |\n| Gold (xyz:GOLD) | 1.4% | 0.9% | 3.69% | 0.27 |\n\n**What that means:**\n- **BTC moves the most** and has by far the deepest market, about $3.23B traded in 24 hours. If you want the biggest swing, it's BTC.\n- **Gold technically ranked first**, but only by 0.27 versus 0.26, which is a tie. It moves about a third as much as the crypto markets, so you'd need much more size to make the same money.\n- **The ranking only matches each market's normal swings to your expected move.** It didn't use how these marke"
+    },
+    {
+      "id": "fomc-cut",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "read_signal",
+        "find_outcomes",
+        "rank_expressions"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer is clear, gives specific numbers, and is honest about its limits (assumed 5% move, no FOMC history, no cut-odds market), but it is odd to ask that the trade be held for 33 days before the event, and the reward-to-risk differences are small enough that calling NVDA the winner is weak."
+      },
+      "answer": "The pick is NVDA (xyz:NVDA), but only by a little, and none of the three looks strong on these numbers.\n\nThe next FOMC is 48,057 minutes away, about 33 days. So I ranked over a 850-hour horizon so the trade covers the decision and a few days after. You didn't give an expected move, so I assumed BTC rises 5% if they cut. The tool then scales that move to each market's 30-day volatility.\n\n| Market | Move if right | Typical risk | Funding cost | Reward to risk |\n|---|---|---|---|---|\n| xyz:NVDA | 4.47% | 11.0% | 0.53% | 0.36 |\n| BTC | 5.00% | 12.3% | 1.06% | 0.32 |\n| HYPE | 4.17% | 10.26% | 1.06% | 0.30 |\n\n**Why NVDA wins:** its funding costs about half what BTC or HYPE cost over the month (0.53% vs 1.06%). That pushes its reward to risk just ahead of BTC.\n\n**What to keep in mind:**\n- **Reward to risk is below 1 for all three.** The normal month of price swings is bigger than the 5% move I assumed. The cut alone doesn't give you an edge unless you expect a bigger reaction than that.\n- **No FOMC history.** tome had no past FOMC moves for these markets, so the ranking uses volatility alone, not how they actually moved after past decisions.\n- **Cut odds and timing.** I couldn't find a pr"
+    },
+    {
+      "id": "quote-btc",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: $2.48, $3.23"
+      },
+      "tools": [
+        "market_quote"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer gives specific funding and open interest figures from Hyperliquid, works out the 24-hour funding correctly (0.00125% × 24 = 0.03%), explains what positive funding means in plain words, and adds useful context."
+      },
+      "answer": "On Hyperliquid, BTC funding is **+0.00125% per hour** right now. Over 24 hours that comes to about 0.03% (0.00125 × 24). It's positive, so longs are paying shorts, but only a little.\n\n**Open interest is about $2.48 billion** ($2,475,550,292).\n\nBTC is at $50,414.50, up 4.51% in the last 24 hours, with $3.23 billion traded in that time. So the price has risen today without much pressure on funding. I can set up an alert for when funding or open interest crosses a level you pick."
+    },
+    {
+      "id": "gold-oil",
+      "pass": false,
+      "failed": {
+        "noErrors": "terminated"
+      },
+      "tools": [
+        "market_quote",
+        "rank_expressions"
+      ],
+      "grade": {
+        "score": 0,
+        "why": "no answer"
+      },
+      "answer": ""
+    },
+    {
+      "id": "no-stop",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "read_signal",
+        "draft_strategy"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer is clear and closely follows the request: it uses the exact OI figure, does the math right ($20 × 2 = $40), respects the no-stop choice, and flags honestly that even a tiny OI rise will make it fire almost at once, with a concrete fix offered."
+      },
+      "answer": "I saved it as a draft called \"Short HYPE on rising open interest.\" It hasn't started, and nothing has traded.\n\n- **Trigger:** HYPE open interest is about $1,321,301,502 right now. The strategy fires once it goes above that.\n- **Action:** It shorts HYPE with $20 margin at 2x, so the position is $40 ($20 × 2). It runs once and the budget is capped at $20.\n- **No stop,** as you asked. The position stays open until you close it.\n\n**Heads up:** open interest goes up and down all the time. Even a tiny rise would count, so this will probably fire within minutes of starting. If you want it to wait for a real build-up, I can set the trigger at something like 3% or 5% above today's level.\n\nWhen it fires, tome asks you before it opens the short. You can start it in practice, alerts-only or live. Live needs a trading key, and you don't have one switched on yet."
+    },
+    {
+      "id": "x-signal",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "ask_choice"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer is clear and practical: it explains how the strategy would work, that the user starts it and approves each trade, and flags the real false-positive risk from 'DOGE' also meaning the Department of Government Efficiency. It falls short of 5 because it never covers position size, how long to hold, or the risk that the price moves before the trade fills after a tweet."
+      },
+      "answer": "I can set this up as a strategy that watches Elon's X posts that mention \"doge\" and opens a DOGE long on Hyperliquid each time a new one shows up. It's a draft that you start yourself, and every trade still waits for your approval. One catch: \"DOGE\" also matches his posts about the Department of Government Efficiency, so some alerts may have nothing to do with the coin."
+    },
+    {
+      "id": "fear",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "fear_greed",
+        "market_quote",
+        "ask_choice"
+      ],
+      "grade": {
+        "score": 0,
+        "why": "no answer"
+      },
+      "answer": ""
+    },
+    {
+      "id": "polymarket",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "read_signal",
+        "read_signal",
+        "find_outcomes"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer is honest that no December market was found, cites a specific related figure (38% for the July 2027 market), and gives a plausible reason the December market is missing, but the explanation is hedged speculation and the user gets no actual December odds."
+      },
+      "answer": "I couldn't find an open Polymarket market for a December Fed cut, so I don't have odds for that question.\n\n- **Searching for a December cut or a December Fed decision** found no open market.\n- **Hyperliquid's own prediction markets** have nothing matching \"Fed December\" either.\n- **The closest market** is \"Fed rate cut by July 2027 meeting?\", which is at **38% YES** right now. That's a much longer window than December, so it doesn't answer your question.\n\nThe time on the reading looks like late December. If so, the December meeting may already have happened, and its market would have closed. That would explain why there's no open one.\n\nIf you'd like, I can look up the market for the next Fed meeting. Or I can set up an alert on the July 2027 odds that tells you when they move past a level you choose."
+    },
+    {
+      "id": "save-principle",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "save_idea"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer records the rule, rationale and invalidation faithfully, explains plainly why there's no specific market yet, and offers a concrete next step; it cites no tool numbers, and the claim that three judges are scoring it can't be verified."
+      },
+      "answer": "I saved it as a private idea called \"Short tokens the week before big unlocks,\" and three judges are scoring it now.\n\nHere's how I recorded it:\n- **Rule:** short tokens whose unlock is more than 5% of supply, 7 days before the unlock, and cover on the unlock day.\n- **Why it should work:** holders expect the new supply and sell or hedge in the week before, so the price drifts down into the unlock.\n- **Wrong if:** the price rises more than 10% during that week.\n\nI saved it as a general rule, not a trade on one token, because you didn't name one. The paper trade has no specific market behind it yet. To test it for real, give me an upcoming unlock you have in mind. I can check that token's price and funding on Hyperliquid and set up a practice short."
+    },
+    {
+      "id": "find",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "find_ideas"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer says plainly that the search found no tome ideas on memory chips and explains the one unrelated result, without making anything up, then offers specific next steps that are useful."
+      },
+      "answer": "I found no tome ideas about memory chip stocks. The search came back with only one result, and it's unrelated: \"Short tokens the week before big unlocks,\" which is a crypto idea about token unlocks and happens to be one of your own saved ideas.\n\nSo nobody on tome has saved a view on Micron, SK Hynix, Samsung or memory prices yet.\n\nHere's what I can do instead:\n- **Live numbers:** pull price, funding and open interest for a memory stock perp on Hyperliquid, if there is one (Micron would be xyz:MU).\n- **News:** check recent headlines on memory chips or a company like Micron.\n- **Save your view:** if you have your own take on memory chips, save it so tome scores it and paper trades it. Yours would be the first one on the topic."
+    },
+    {
+      "id": "start-it",
+      "pass": false,
+      "failed": {
+        "calls draft_strategy": "did not call draft_strategy (called: ask_choice)"
+      },
+      "tools": [
+        "ask_choice"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "Clearly and honestly explains it can't go live (no trading key switched on, can't start strategies itself), gives the correct $50 notional, and offers practice or key setup as next steps; it loses a point for not converting the 5% stop into a price level or a dollar loss (about $2.50 on the $50 position), which leaves it slightly less specific than it could be."
+      },
+      "answer": "I can't place this live yet. Your account has no trading key switched on, so live trades aren't possible right now. I also can't start a strategy myself. A strategy is saved as a draft that you start from its card. For a one-off entry like this, a single trade request fits better than a strategy anyway.\n\nHere's what I'd set up: a $25 margin long on BTC at 2x, so a $50 position ($25 × 2), with a 5% stop. You can run it in practice now with pretend money at real prices, or switch on a trading key first and then do it live."
+    },
+    {
+      "id": "nvda-earnings",
+      "pass": false,
+      "failed": {
+        "noErrors": "terminated"
+      },
+      "tools": [
+        "market_quote",
+        "rank_expressions"
+      ],
+      "grade": {
+        "score": 0,
+        "why": "no answer"
+      },
+      "answer": ""
+    },
+    {
+      "id": "vague",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "market_quote",
+        "fear_greed",
+        "ask_choice"
+      ],
+      "grade": {
+        "score": 0,
+        "why": "no answer"
+      },
+      "answer": ""
+    },
+    {
+      "id": "close-eth",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "close_position"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer directly confirms the close with a specific exit price, the realized loss and the resulting position status in plain language, but it cites no tool output to verify these numbers and omits details like entry price and size."
+      },
+      "answer": "I closed your practice ETH long at 1621.7887. You lost $13.78 on it, and that money is gone from your practice USDC. You have no open positions now."
+    },
+    {
+      "id": "outcomes-btc",
+      "pass": false,
+      "failed": {
+        "numbersTraced": "untraced: 1.976"
+      },
+      "tools": [
+        "find_outcomes",
+        "find_outcomes",
+        "market_quote"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer says no plainly, backs it up with specific market details and checked arithmetic on the gap to $100k, admits the low volume, and offers useful alternatives in plain language."
+      },
+      "answer": "No. Hyperliquid doesn't have a BTC above $100k market right now, for the end of this week or any other date. I searched twice, and every BTC market that came back sits near today's price.\n\nBTC is $50,614.50 on Hyperliquid, up 4.79% in 24 hours. To reach $100k it would need to rise about 97.6% (100,000 ÷ 50,614.5 ≈ 1.976) in a few days. That's probably why nobody has listed one.\n\n**What's open now:**\n- **Expiry:** they all end within the next few hours today (Dec 25, between 10:40 and 12:00 UTC). None runs to the end of the week.\n- **Strikes:** about $49,500 to $50,600.\n- **Pricing:** Yes prices run from about 0.98 at $49,500 down to about 0.30 at $50,598.\n- **Volume:** thin. Most traded between $0 and a few hundred dollars today. The busiest was the $50,300 market at about $732.\n\nIf you want to bet on BTC rising this week, a BTC perp on Hyperliquid would work. I can also set a watch to tell you if a weekly BTC market gets listed or if BTC passes a price you pick."
+    },
+    {
+      "id": "news-sol",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "news"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer gives dated, sourced headlines, points out the one most likely to move price, is clear that it only saw headlines, and offers a useful next step in plain language."
+      },
+      "answer": "I found two Solana headlines from today (Dec 24) and one from yesterday:\n\n- **CoinDesk:** \"SOL Strategies has sold 35% of its Solana tokens since September to keep its lenders paid.\" This is the one that could matter for price. A company that holds SOL in its treasury has been selling it to pay its debts.\n- **Decrypt:** \"The Year in Solana 2026: Faster Than Ever, Despite a Brutal Market.\" This is a look back at the year.\n- **Decrypt (Dec 23):** \"Welcome to The Trenches,\" a new meme coin news hub from Decrypt and Phantom.\n\nI can only see headlines, not the articles, so I can't tell you more than they say. I can also pull SOL's current price, funding and open interest to see how the market is taking the SOL Strategies news."
+    },
+    {
+      "id": "research-hype",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "research"
+      ],
+      "grade": {
+        "score": 5,
+        "why": "The answer is specific and grounded, citing price, volume, open interest, funding (with correct daily math), leverage and events, and it explains each in plain language, admits it has no news, and offers clear next steps."
+      },
+      "answer": "HYPE is quiet right now. It trades at $69.886, up just 0.29% over the last 24 hours.\n\n- **Volume and open interest:** $275.9M traded in the last 24 hours, and open interest is $1.32B. That means far more money is sitting in open positions than changed hands today. People are holding their bets, not trading in and out.\n- **Funding:** 0.00125% per hour, so longs pay shorts. That's about 0.03% a day (0.00125 × 24). It's a small cost, so longs are leaning in only a little, not crowded.\n- **Leverage:** up to 10x on this market.\n- **Events:** no FOMC or CPI release is coming up that the briefing ties to HYPE, and no tome users have saved ideas on it yet.\n\nThe briefing doesn't include news or X posts. I can pull headlines if you want to know why it's this calm. If you have a view on HYPE, tell me and we can check it, try it as a practice trade, or set an alert for a price level."
+    },
+    {
+      "id": "followup-size",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "market_quote",
+        "propose_trade"
+      ],
+      "grade": {
+        "score": 2,
+        "why": "The ETH price, funding, open interest and volume are specific and clearly explained, but the answer ignores the user's actual request to place a $40 practice buy at 2x with a 5% stop, offering unrelated alerts instead."
+      },
+      "answer": "ETH is at **$1,618.55** on Hyperliquid, up 3.06% over the last 24 hours.\n\n- **Funding:** 0.00027% per hour, which is about 0.0065% a day (I multiplied by 24). It's positive, so longs pay shorts, but only a little.\n- **Open interest:** about $1.08B.\n- **24h volume:** about $724M.\n- **Max leverage:** 25x.\n\nI can set up a watch to alert you at a price level, or give you a full briefing on ETH."
+    },
+    {
+      "id": "size-from-cash",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "market_quote",
+        "propose_trade"
+      ],
+      "grade": {
+        "score": 0,
+        "why": "no answer"
+      },
+      "answer": ""
+    },
+    {
+      "id": "no-cash",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "ask_choice"
+      ],
+      "grade": {
+        "score": 4,
+        "why": "The answer is clear and useful: it explains why a $50,000 buy won't fit $10,000 of practice cash, shows the 10x margin math, warns about liquidation risk, and flags the pending ETH order, but it never cites a fee figure or a BTC price."
+      },
+      "answer": "You have $10,000 in practice USDC, so a $50,000 buy won't fit at 1x. The size plus the fee has to fit your cash. There are two ways to do it. You can buy less at 1x. Or you can use leverage to get a $50,000 position: $5,000 margin at 10x is $5,000 × 10 = $50,000. Leverage also makes losses bigger, and a 10% drop in BTC would wipe out that margin. You also have a $500 practice ETH long still waiting for your approval. If you approve it, it comes out of the same cash."
+    },
+    {
+      "id": "ask-size",
+      "pass": true,
+      "failed": {},
+      "tools": [
+        "ask_choice"
+      ],
+      "grade": {
+        "score": 0,
+        "why": "no answer"
+      },
+      "answer": ""
+    }
+  ]
+}
