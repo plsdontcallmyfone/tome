@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@lander/components/tome/Header";
 import { Hero } from "@lander/components/tome/Hero";
 import { VenueMarquee } from "@lander/components/tome/VenueMarquee";
-import { SiteWidgets } from "@lander/components/widgets/widgets";
+import { FivePrompts } from "@lander/components/tome/five-prompts";
 import { MirrorFrame } from "@lander/components/tome/mirror-frame";
 import { WeftFrame } from "@lander/components/tome/weft-frame";
 import {
@@ -38,8 +38,8 @@ export default function LandingPage() {
       </main>
       <div id="product">
         <MirrorFrame />
-        <div className="bg-surface-background pt-16 font-sans font-normal leading-5 tracking-normal text-text-primary">
-          <SiteWidgets />
+<div className="bg-surface-background font-sans font-normal leading-5 tracking-normal text-text-primary">
+          <FivePrompts />
         </div>
       </div>
       <WeftFrame part="graph" />
