@@ -484,7 +484,7 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
                   {k.label}
                 </span>
                 <span className="faint small num">
-                  {KIND_WORDS[k.kind]}, {networkWords(k.network)}, {short(k.address)}
+                  {KIND_WORDS[k.kind]}, {k.kind === 'hl_api' ? (k.network.split(':')[1] ?? k.network) : networkWords(k.network)}, {short(k.address)}
                 </span>
               </span>
               {st.unlocked && isKnown(k.address, k.network) === false && (

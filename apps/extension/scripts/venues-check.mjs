@@ -242,7 +242,11 @@ try {
       (await asUser('/api/keys/trading')).keys?.find(x => x.label === 'Arbitrum test key') ?? null;
     if (!k2) await sleep(500);
   }
-  check('an Arbitrum key is imported and registered', k2?.network === 'evm:arbitrum', k2 ? `${k2.network}` : '');
+  check(
+    'an Arbitrum key is imported and registered',
+    k2?.network === 'evm:arbitrum',
+    k2 ? `${k2.network}` : ''
+  );
   let forkUp = false;
   for (let i = 0; i < 40 && !forkUp; i++) {
     forkUp = await forkRpc('eth_chainId', []).then(
@@ -269,10 +273,15 @@ try {
     await panel.getByRole('button', { name: 'Import', exact: true }).click();
     let k3 = null;
     for (let i = 0; i < 40 && !k3; i++) {
-      k3 = (await asUser('/api/keys/trading')).keys?.find(x => x.label === 'Solana test key') ?? null;
+      k3 =
+        (await asUser('/api/keys/trading')).keys?.find(x => x.label === 'Solana test key') ?? null;
       if (!k3) await sleep(500);
     }
-    check('a Solana mainnet key is imported and registered', k3?.network === 'solana:mainnet', k3 ? k3.network : '');
+    check(
+      'a Solana mainnet key is imported and registered',
+      k3?.network === 'solana:mainnet',
+      k3 ? k3.network : ''
+    );
   }
   await panel.screenshot({ path: `${SHOT_DIR}/venues-ext-keys.png`, fullPage: true });
   await panel.getByRole('button', { name: 'Back to chat' }).click();
@@ -280,17 +289,21 @@ try {
   /** Raise a live request with no model, then approve it in the panel's waiting list and wait for the fill. */
   const approveSeeded = async (name, args, want = 'Real money on Hyperliquid') => {
     const seed = JSON.parse(
-      execFileSync('node', ['--import', 'tsx', '--import', PRELOAD, 'evals/venue-seed.ts', user, ...args], {
-        cwd: path.join(REPO, 'services/api'),
-        env: {
-          ...baseEnv,
-          ...hlEnv,
-          TOME_EVM_RPC_ARBITRUM: `http://127.0.0.1:${FORK_PORT}`,
-          TOME_DATABASE_URL: DB,
-          TOME_TELEGRAM_ENV: '/nonexistent/telegram.env',
-        },
-        stdio: ['ignore', 'pipe', 'ignore'],
-      })
+      execFileSync(
+        'node',
+        ['--import', 'tsx', '--import', PRELOAD, 'evals/venue-seed.ts', user, ...args],
+        {
+          cwd: path.join(REPO, 'services/api'),
+          env: {
+            ...baseEnv,
+            ...hlEnv,
+            TOME_EVM_RPC_ARBITRUM: `http://127.0.0.1:${FORK_PORT}`,
+            TOME_DATABASE_URL: DB,
+            TOME_TELEGRAM_ENV: '/nonexistent/telegram.env',
+          },
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }
+      )
         .toString()
         .trim()
         .split('\n')
@@ -308,7 +321,11 @@ try {
     const approve = panel.locator('.waiting-list').getByRole('button', { name: 'Approve' });
     await approve.waitFor({ timeout: 10000 });
     const real =
-      (await panel.locator('.waiting-list .card.trade .trade-real').first().textContent().catch(() => '')) ?? '';
+      (await panel
+        .locator('.waiting-list .card.trade .trade-real')
+        .first()
+        .textContent()
+        .catch(() => '')) ?? '';
     check(`${name}: the card says ${want}`, real.trim() === want, real.trim());
     const slug = name.toLowerCase().replace(/[^a-z]+/g, '-');
     await panel.screenshot({ path: `${SHOT_DIR}/venues-${slug}-ask.png` });
@@ -327,7 +344,11 @@ try {
       status === 'executed',
       `${status} ${JSON.stringify(t.result ?? t.error ?? '').slice(0, 200)}`
     );
-    check(`${name}: a mainnet order`, ['mainnet', 'arbitrum'].includes(t.order?.network), String(t.order?.network));
+    check(
+      `${name}: a mainnet order`,
+      ['mainnet', 'arbitrum'].includes(t.order?.network),
+      String(t.order?.network)
+    );
     // close the list so the next request starts from a clean list
     await strip.click();
   };
@@ -336,7 +357,11 @@ try {
   await approveSeeded('Hyperliquid stock', ['hyperliquid', 'xyz:NVDA', 'mainnet']);
   await approveSeeded('Prediction market', ['hyperliquid', 'outcome:9001:yes', 'mainnet', '12']);
   if (forkUp && k2)
-    await approveSeeded('Arbitrum swap', ['evm', ARB_USDC, 'arbitrum', '5'], 'Real money on Arbitrum');
+    await approveSeeded(
+      'Arbitrum swap',
+      ['evm', ARB_USDC, 'arbitrum', '5'],
+      'Real money on Arbitrum'
+    );
   const submit = sent.find(s => /\/api\/trades\/[^/]+\/submit/.test(s)) ?? '';
   check(
     'the panel sent a signature back, not a key',
