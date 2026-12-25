@@ -237,6 +237,7 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .trade-kv dd { overflow-wrap: anywhere; }
 .trade-plan { padding: 8px 16px 0; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .trade-note { padding: 6px 16px 0; }
+.trade-real { padding: 8px 16px 0; color: var(--warn); font-weight: 550; }
 .trade .actions-row { margin-top: 12px; }
 .trade-count { display: inline-flex; align-items: baseline; gap: 6px; position: relative; padding-bottom: 6px; white-space: nowrap; }
 .trade-count .num { font-weight: 600; min-width: 34px; text-align: right; }

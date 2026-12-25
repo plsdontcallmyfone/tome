@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import { api, usd } from "@/lib/api";
-import { Composer, HoldButton, StatusChip, Thread, TradeRequest, Workflow, placePending, useChat, usePracticeBalance, useStrategyLive, type WorkflowEdit } from "@tome/ui-chat";
+import { Composer, HoldButton, StatusChip, Thread, TradeRequest, Workflow, keyNetworkLabel, placePending, useChat, usePracticeBalance, useStrategyLive, type WorkflowEdit } from "@tome/ui-chat";
 import { StrategySide, ago } from "@/components/strategy-side";
 import { friendlyError } from "@/components/friendly";
 import "../../workflow.css";
@@ -16,8 +16,8 @@ const MODE_SAY: Record<Mode, string> = {
   alerts: "Tells you when the triggers hold. Never trades.",
   live: "Asks before every trade, and your device signs it with your own key.",
 };
-const DEFAULT_NET: Record<string, string> = { hyperliquid: "testnet", solana: "devnet", evm: "sepolia" };
-const NET_NAME: Record<string, string> = { "hyperliquid:testnet": "Hyperliquid testnet", "hyperliquid:mainnet": "Hyperliquid mainnet", "solana:devnet": "Solana devnet", "solana:mainnet": "Solana mainnet", "evm:sepolia": "Sepolia", "evm:base-sepolia": "Base Sepolia", "evm:arbitrum": "Arbitrum" };
+// an action that names no network goes to mainnet (Live = mainnet, docs/MAINNET.md); EVM defaults to Arbitrum
+const DEFAULT_NET: Record<string, string> = { hyperliquid: "mainnet", solana: "mainnet", evm: "arbitrum" };
 
 function useNarrow(px = 700) {
   const [n, setN] = useState(false);
@@ -108,7 +108,7 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
   }, [m, running]);
   const needs = useMemo(() => {
     const out = new Set<string>();
-    for (const a of st?.draft?.actions ?? []) out.add(`${a.venue}:${a.network ?? DEFAULT_NET[a.venue] ?? "testnet"}`);
+    for (const a of st?.draft?.actions ?? []) out.add(`${a.venue}:${a.network ?? DEFAULT_NET[a.venue] ?? "mainnet"}`);
     return [...out];
   }, [st?.draft]);
   const missingKeys = keys ? needs.filter((n) => !keys.some((k) => k.network === n && k.enabled && !k.removed_at)) : null;
@@ -207,8 +207,8 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
           {short && <div className="wfp-note warn">The budget ({usd(budget!)}) is more than your practice cash ({usd(cash!)}). Trades past your cash are refused.</div>}
           {raised && <div className="wfp-note"><span className="grow">{raised}</span><button className="btn small" onClick={() => setRaised(null)}>OK</button></div>}
           {m === "live" && !running && missingKeys && (missingKeys.length === 0
-            ? <div className="wfp-note good">Ready for live: a key is on for {needs.map((n) => NET_NAME[n] ?? n).join(" and ")}.</div>
-            : <div className="wfp-note warn"><span className="grow">Live needs a key switched on for {missingKeys.map((n) => NET_NAME[n] ?? n).join(" and ")}.</span><Link className="btn small" href="/keys">Open Keys</Link></div>)}
+            ? <div className="wfp-note good">Ready for live: a key is on for {needs.map(keyNetworkLabel).join(" and ")}.</div>
+            : <div className="wfp-note warn"><span className="grow">Live needs a key switched on for {missingKeys.map(keyNetworkLabel).join(" and ")}.</span><Link className="btn small" href="/keys">Open Keys</Link></div>)}
         </div>
       )}
       {(fail || lastError) && (

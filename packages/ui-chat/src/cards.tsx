@@ -1,4 +1,5 @@
 // Live cards the assistant answers with. Every number here comes from a tool result or the API.
+import { keyNetworkLabel, networkLabel, realMoneyLine } from "./networks";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd, webLink } from "./api";
 import { PriceChart } from "./price-chart";
@@ -82,7 +83,7 @@ function AccountCard({ data }: { data: any }) {
       ) : null}
       <div className="card-b brief-sec">
         <div className="brief-k">Live trading</div>
-        <div className="small">{data?.live?.possible ? `Keys switched on: ${keys.map((k) => `${k.label} (${k.network})`).join(", ")}.` : <span className="faint">No trading key is switched on, so only practice works.</span>}</div>
+        <div className="small">{data?.live?.possible ? `Keys switched on: ${keys.map((k) => `${k.label} (${keyNetworkLabel(String(k.network))})`).join(", ")}.` : <span className="faint">No trading key is switched on, so only practice works.</span>}</div>
       </div>
       <div className="actions-row"><a className="btn small" {...webLink("/portfolio")}>Portfolio</a>{!data?.live?.possible ? <a className="btn small" {...webLink("/keys")}>Keys</a> : null}</div>
     </div>
@@ -322,7 +323,7 @@ function Outcomes({ data }: { data: any }) {
   const vol = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? `$${Math.round(v).toLocaleString()} traded today` : null);
   return (
     <div className="card">
-      <div className="card-h"><span className="card-t grow">Prediction markets</span><span className="faint small">Hyperliquid {data?.network ?? "testnet"}, {rows.length} found</span></div>
+      <div className="card-h"><span className="card-t grow">Prediction markets</span><span className="faint small">{networkLabel("hyperliquid", data?.network)}, {rows.length} found</span></div>
       {rows.length === 0 ? <div className="card-b faint small">No open prediction market matches this yet.</div> : rows.map((m) => (
         <div key={m.id} className="strip-row" style={{ alignItems: "flex-start", gap: 10 }}>
           <span className="grow" style={{ minWidth: 0 }}>
@@ -621,9 +622,11 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
   const sol = o.venue === "solana" || o.venue === "evm" || outcome;
   const name = o.symbol ? String(o.symbol) : outcome ? String(o.side_name ?? o.market) : sol ? shortAddr(String(o.market)) : String(o.market);
   const unit = outcome ? "shares" : sol ? (o.symbol ? String(o.symbol) : "tokens") : name;
-  const netName = o.venue === "evm" ? (o.network === "base-sepolia" ? "Base Sepolia" : "Sepolia")
-    : o.venue === "solana" ? (o.network === "mainnet" ? "Solana mainnet" : "Solana devnet")
-    : outcome ? "Hyperliquid prediction market (testnet)" : null;
+  const netName = outcome ? `${networkLabel("hyperliquid", o.network)} prediction market`
+    : o.venue === "evm" || o.venue === "solana" ? networkLabel(o.venue, o.network)
+    : o.mode === "live" ? networkLabel("hyperliquid", o.network) : null;
+  // live on a mainnet: one plain line that says real money moves
+  const realMoney = realMoneyLine(o.venue ?? "hyperliquid", o.network, o.mode);
   // safety checks a venue ran before asking (Solana tokens through Jupiter): each one named, its value, pass or fail
   const checks: any[] = Array.isArray(qt.checks) ? qt.checks : Array.isArray(qt.safety?.checks) ? qt.safety.checks : [];
   const left = new Date(t.expiresAt).getTime() - (now + skew.current);
@@ -671,6 +674,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
         <span className="faint small grow trade-from">{from}</span>
         {chip}
       </div>
+      {realMoney && <div className="trade-real small">{realMoney}</div>}
       <dl className="kv trade-kv">
         {isClose ? (
           <>
@@ -689,7 +693,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
             {ex.target_pct != null && <><dt>Target</dt><dd>+{ex.target_pct}% on the position{ex.target_px != null ? `, near ${price(Number(ex.target_px))}` : ""}</dd></>}
           </>
         )}
-        {netName && <><dt>Network</dt><dd>{netName}{o.venue === "solana" && o.network === "mainnet" ? <span className="chip warn" style={{ marginLeft: 6 }}>Real money</span> : null}</dd></>}
+        {netName && <><dt>Network</dt><dd>{netName}</dd></>}
         {outcome && o.question && <><dt>Question</dt><dd>{String(o.question)}</dd></>}
         {o.account_label && <><dt>Account</dt><dd>{o.account_label}</dd></>}
         {qt.est_slippage_bps != null && <><dt>Estimated slippage</dt><dd>{bps(Number(qt.est_slippage_bps))}</dd></>}

@@ -128,7 +128,7 @@ export function StrategySide({ id, live, pending, cashUsd }: { id: string; live:
             <>
               <div className="ss-total">
                 <span className={`num ${total! > 0 ? "pos" : total! < 0 ? "neg" : ""}`}>{total === 0 ? usd(0) : signed(total!)}</span>
-                <span className="faint small">{m === "practice" ? "practice USDC" : "testnet"}{net !== null ? ", after fees" : ", before fees"}</span>
+                <span className="faint small">{m === "practice" ? "practice USDC" : "live"}{net !== null ? ", after fees" : ", before fees"}</span>
               </div>
               <dl className="kv">
                 <dt>Closed trades</dt><dd>{signed(pnl.realisedUsd)} over {pnl.closed}</dd>

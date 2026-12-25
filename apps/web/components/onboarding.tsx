@@ -229,7 +229,7 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
         </button>
         <button type="button" className="ob-choice" disabled={busy} onClick={() => { setPhrase(makeMnemonic()); setSaved(false); setCopied(false); setPhase("phrase"); }}>
           <strong>Make wallets for me</strong>
-          <span>One recovery phrase for an EVM and a Solana wallet, ready on Hyperliquid, Solana and EVM testnets.</span>
+          <span>One recovery phrase for an EVM and a Solana wallet, ready on Hyperliquid, Solana, Arbitrum, Base and Ethereum. Practice first; live trades use real money.</span>
         </button>
       </div>
     </Page>
