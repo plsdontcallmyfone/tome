@@ -163,12 +163,12 @@ const routes: [string, RegExp, Handler][] = [
     const R: Record<string, [string, number]> = { "1H": ["1m", 3600e3], "6H": ["5m", 6 * 3600e3], "1D": ["5m", 86400e3], "1W": ["1h", 7 * 86400e3], "1M": ["4h", 30 * 86400e3], "ALL": ["1d", 1500 * 86400e3] };
     if (!/^[A-Za-z0-9:_-]{1,32}$/.test(coin) || !R[range]) return json(res, 400, { error: "coin and range (1H, 6H, 1D, 1W, 1M, ALL) are required" });
     // A prediction market side ("outcome:<id>:yes|no") has Hyperliquid candles under its book coin "#<enc>" (candleSnapshot
-    // answers for it, checked on testnet 2026-12-24). Outcomes live on their own network (testnet unless ?network=mainnet,
+    // answers for it, checked on testnet 2026-12-24). Outcomes live on their own network (mainnet unless ?network=testnet,
     // read only), not on the perp market data network, so they are read there.
     const oc = parseOutcomeMarket(coin);
     let rows: { t: number; o: number; h: number; l: number; c: number }[], source = `hyperliquid ${market.network}`;
     if (oc) {
-      const net = u.searchParams.get("network") === "mainnet" ? "mainnet" : "testnet";
+      const net = u.searchParams.get("network") === "testnet" ? "testnet" : "mainnet";
       const end = Date.now();
       const got: any[] = await InfoClient.forNetwork(net).post({ type: "candleSnapshot", req: { coin: outcomeCoin(oc.outcome, oc.side), interval: R[range]![0], startTime: end - R[range]![1], endTime: end } });
       rows = (Array.isArray(got) ? got : []).map((r) => ({ t: r.t, o: +r.o, h: +r.h, l: +r.l, c: +r.c }));

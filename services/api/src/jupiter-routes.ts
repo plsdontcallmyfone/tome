@@ -1,11 +1,11 @@
-// Solana mainnet through Jupiter (lane 2b): token search, the safety checks, a quote and the caps, for the chat and
+// Solana mainnet through Jupiter (lane 2b): token search, the safety checks, a quote and the switch, for the chat and
 // the ticket. Read only: nothing here places, prepares or signs anything; a trade is a trade request like any other
 // (propose_trade, POST /api/trades), and the executor's jupiter plugin does the rest (services/executor/src/venues/jupiter.ts).
 // server.ts spreads jupiterRoutes(json) in; chat tools call the same functions (re-exported below).
 import type http from "node:http";
 import { z } from "zod";
 import { config } from "@tome/db";
-import { jupQuote, mainnetCaps, searchTokens, tokenSafety, type JupQuote } from "@tome/executor";
+import { jupQuote, searchTokens, tokenSafety, type JupQuote } from "@tome/executor";
 
 export { jupQuote, searchTokens, tokenSafety };
 
@@ -47,10 +47,10 @@ export function jupiterRoutes(json: Json): [string, RegExp, Handler][] {
       }).parse({ mint: p.get("mint"), side: p.get("side") ?? undefined, usd: p.get("usd") ?? undefined, tokens: p.get("tokens") ?? undefined, pay: p.get("pay")?.toUpperCase() ?? undefined });
       json(res, 200, quoteView(await jupQuote(b)));
     })],
-    // the mainnet switch and caps, and what the caller has used today (UTC)
-    ["GET", /^\/api\/jupiter\/caps$/, guard(async (_req, res, c) => {
+    // the mainnet switch (an admin kill switch). tome adds no caps (owner 2026-12-25), so there are none to report.
+    ["GET", /^\/api\/jupiter\/caps$/, guard(async (_req, res) => {
       const enabled = (await config<boolean>("sol.mainnet_enabled").catch(() => false)) === true;
-      json(res, 200, { enabled, ...(await mainnetCaps(c.userId)) });
+      json(res, 200, { enabled });
     })],
   ];
 }

@@ -97,10 +97,11 @@ export async function placeTicket(userId: string, input: unknown, deps: { notify
   const p = TicketBody.safeParse(input);
   if (!p.success) throw new TicketError("That ticket cannot be read. Check the market, side, size and leverage.", issues(p.error));
   const t = p.data;
-  // testnets only: a live ticket is refused here when the venue is set to anything else (the executor refuses it too)
+  // Live = Hyperliquid mainnet (owner 2026-12-25). The executor checks the kill switch (hl.mainnet_enabled), the
+  // user's own limits and the key; this only refuses a network the venue does not trade on.
   if (t.mode === "live") {
     const net = await (deps.hlNetwork ?? (() => config<string>("hl.network")))();
-    if (net !== "testnet") throw new TicketError("tome trades on the Hyperliquid testnet only for now");
+    if (net !== "mainnet" && net !== "testnet") throw new TicketError(`Hyperliquid trades run on mainnet, not ${net}`);
   }
   const lev = t.leverage;
   const exits = [t.stopPct ? `a ${t.stopPct}% stop` : null, t.targetPct ? `a ${t.targetPct}% target` : null].filter(Boolean).join(" and ");

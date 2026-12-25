@@ -65,7 +65,7 @@ afterAll(() => { vi.unstubAllGlobals(); });
 
 const ask = (id: string) => requestTrade({
   userId, source: "chat", mode: "live", limits: { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 5, maxRuns: 1 },
-  action: { id, venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd: 20 }, leverage: 2, stopPct: 10, targetPct: 20, label: "Long ETH 2x with $20" },
+  action: { id, venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd: 20 }, leverage: 2, stopPct: 10, targetPct: 20, label: "Long ETH 2x with $20", network: "testnet" },
   plan: "ETH held its range low twice today. Long with a stop and a target.",
 }, { notify });
 const signIt = (s: { action: any; nonce: number }, key = device) => signL1Action(key.privateKey, s.action, null, s.nonce, null, false);

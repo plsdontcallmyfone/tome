@@ -18,7 +18,7 @@ export function outcomeRoutes(json: Json, _body?: (req: http.IncomingMessage) =>
       json(res, 400, { error: (e as Error).message });
     }
   };
-  const net = (u: URL) => z.enum(["testnet", "mainnet"]).default("testnet").parse(u.searchParams.get("network") || undefined);
+  const net = (u: URL) => z.enum(["testnet", "mainnet"]).default("mainnet").parse(u.searchParams.get("network") || undefined); // mainnet unless asked (Live = mainnet, 2026-12-25)
   const r: [string, RegExp, H][] = [
     ["GET", /^\/api\/outcomes\/search(?:\?.*)?$/, guard(async (req, res) => {
       const u = new URL(req.url ?? "/", "http://x");

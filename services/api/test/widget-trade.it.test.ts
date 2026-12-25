@@ -135,11 +135,11 @@ test("POST /api/trades answers 400 on bad input and on a limit, and asks nothing
   expect((await call(null, "POST", "/api/trades", ticket())).status).toBe(401);
 }, 60_000);
 
-test("a live ticket is refused when the venue is not the testnet, and without a key that is switched on", async () => {
+test("a live ticket goes to Hyperliquid mainnet: refused on a network the venue does not trade on, and without a key that is switched on", async () => {
   const before = await count("trade_requests where user_id = $1 and status in ('pending','approved','executed')", [userId]);
-  await expect(placeTicket(userId, ticket({ mode: "live" }), { hlNetwork: async () => "mainnet" })).rejects.toThrow(/testnet only/);
-  await expect(placeTicket(userId, ticket({ mode: "live" }), { hlNetwork: async () => "mainnet" })).rejects.toBeInstanceOf(TicketError);
-  // on the testnet the executor's own refusal stands: no registered key, no request
+  await expect(placeTicket(userId, ticket({ mode: "live" }), { hlNetwork: async () => "devnet" })).rejects.toThrow(/run on mainnet, not devnet/);
+  await expect(placeTicket(userId, ticket({ mode: "live" }), { hlNetwork: async () => "devnet" })).rejects.toBeInstanceOf(TicketError);
+  // on mainnet (the default since 2026-12-25) the executor's own refusal stands: no registered key, no request
   const r = await call(NAME, "POST", "/api/trades", ticket({ mode: "live" }));
   expect(r.status).toBe(400);
   expect(await count("trade_requests where user_id = $1 and status in ('pending','approved','executed')", [userId])).toBe(before);

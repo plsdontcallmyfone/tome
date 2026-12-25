@@ -24,8 +24,8 @@ test("a practice firing the cash cannot pay for: one notice, a refusal, a hold, 
     name: "broke", thesis: "always fires",
     signals: [{ id: "p", kind: "price", label: "price", params: { market: "ETH" } }],
     triggers: [{ id: "t", signal: "p", op: "gt", value: 0, label: "price above 0" }],
-    // a Solana devnet buy: the cash check runs before any quote, so nothing here reaches the network
-    actions: [{ id: "buy", venue: "solana", kind: "buy", market: MINT, size: { usd: 20 }, label: "Buy" }],
+    // a Solana devnet buy (named: the default is mainnet since 2026-12-25): the cash check runs before any quote, so nothing here reaches the network
+    actions: [{ id: "buy", venue: "solana", network: "devnet", kind: "buy", market: MINT, size: { usd: 20 }, label: "Buy" }],
     limits: { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 1, maxRuns: 1 },
     checkEverySecs: 15,
   };

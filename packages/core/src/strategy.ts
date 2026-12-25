@@ -71,7 +71,7 @@ export const Action = z.object({
   kind: z.enum(["open", "close", "buy", "sell"]),
   market: z.string().min(1), // HL coin (e.g. "ETH", "xyz:NVDA"), HL outcome ("outcome:<id>:yes|no"), Solana mint, or EVM token address
   pay: z.enum(["SOL", "USDC"]).optional(), // Solana mainnet buys: what is spent (default SOL)
-  network: z.string().min(1).optional(), // which network of the venue: Solana "devnet" | "mainnet", EVM "sepolia" | "base-sepolia"; left out = the venue's default
+  network: z.string().min(1).optional(), // which network of the venue: Hyperliquid "mainnet", Solana "mainnet", EVM "arbitrum" | "base" | "ethereum"; left out = the venue's default (mainnet); older testnet names stay for existing positions
   side: z.enum(["long", "short"]).optional(), // perps only
   size: Size,
   leverage: z.number().positive().max(1000).optional(),

@@ -20,10 +20,13 @@ export interface Pg { query: (text: string, params?: any[]) => Promise<{ rows: a
 let client: MandateClient | null = null;
 export const chain = () => (client ??= new MandateClient());
 
-/** Royalty settlement on Solana runs on devnet only until the owner says otherwise. */
+/**
+ * Royalty settlement on Solana runs on devnet only until the owner says otherwise. Read from sol.services_network
+ * (tome's own Solana services), not sol.network, which is where users' live trades go (mainnet since 2026-12-25).
+ */
 export async function assertDevnet(): Promise<void> {
-  const network = await config<string>("sol.network");
-  if (network !== "devnet") throw new Error(`royalty settlement runs on devnet only (sol.network is ${network})`);
+  const network = await config<string>("sol.services_network").catch(() => "devnet");
+  if (network !== "devnet") throw new Error(`royalty settlement runs on devnet only (sol.services_network is ${network})`);
 }
 
 let attestorKey: Keypair | null = null;

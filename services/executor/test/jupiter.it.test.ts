@@ -82,11 +82,11 @@ async function simulate(b64: string, o: { sigVerify: boolean; replaceRecentBlock
 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
-  // real money is off by default (migration 0031): on in tome_test for this file only, off again after
+  // the kill switch is on since migration 0036 (Live = mainnet); made sure here, and left on after
   await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
 });
 afterAll(async () => {
-  await one("update config set value = 'false'::jsonb where key = 'sol.mainnet_enabled' returning key");
+  await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
 });
 beforeEach(async () => {
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`jp${Date.now()}${Math.floor(Math.random() * 1e6)}`]))!.id;
@@ -96,12 +96,12 @@ beforeEach(async () => {
 });
 afterEach(() => { jupiterDeps.balance = realBalance; });
 
-test("live buy: request (rug checks, caps in the quote) -> approve -> a real mainnet v0 swap the vault signs and verify accepts; tampered and wrong-key copies are refused", async () => {
+test("live buy: request (rug checks in the quote, no tome caps) -> approve -> a real mainnet v0 swap the vault signs and verify accepts; tampered and wrong-key copies are refused", async () => {
   const r = await ask("live");
   expect(r.order).toMatchObject({ plugin: "jupiter", venue: "solana", network: "mainnet", mode: "live", account_id: accountId, key_address: device.publicKey.toBase58(), pay: "SOL" });
   expect(r.quote.safety).toMatchObject({ ok: true, stock: true, symbol: "TSLAx" });
   expect(r.quote.safety.checks.length).toBe(8);
-  expect(r.quote.caps).toMatchObject({ max_trade_usd: 5, max_daily_usd: 20, spent_today_usd: 0 });
+  expect(r.quote.caps).toBeUndefined(); // tome adds no caps (owner 2026-12-25)
   expect(r.quote.px).toBeGreaterThan(0);
   expect(r.quote.route).toMatch(/^Jupiter: /);
 
@@ -112,7 +112,7 @@ test("live buy: request (rug checks, caps in the quote) -> approve -> a real mai
   expect(s).toMatchObject({ venue: "solana", network: "mainnet", keyAddress: device.publicKey.toBase58() });
   expect(typeof s.lastValidBlockHeight).toBe("number");
   expect(a.summary[0]).toMatch(/^Solana MAINNET, real money: buy about [\d.]+ TSLAx with [\d.]+ SOL \(\$2\)\.$/);
-  expect(a.summary.join(" ")).toMatch(/Caps: \$5 a trade and \$20 a day/);
+  expect(a.summary.join(" ")).not.toMatch(/Caps?:|capped/);
 
   const unsigned = Buffer.from(s.txBase64, "base64");
   const tx = VersionedTransaction.deserialize(unsigned);
@@ -182,14 +182,29 @@ test("the same prepare for a wallet that holds SOL simulates cleanly on mainnet:
   expect(p.ctx.simErr).toBeNull(); // prepare sized the compute limit from its own simulation
 }, 180_000);
 
-test("caps and rug checks refuse at request time with a plain sentence", async () => {
-  await expect(ask("live", { size: { usd: 6 } })).rejects.toThrow(/capped at \$5; this one is \$6/);
-  // $19 already bought on mainnet today: $2 more does not fit the $20 day
-  await q(`insert into orders (account_id, mode, venue, market, side, size_usd, leverage, request, status) values ($1,'live','solana',$2,'long',19,1,'{}','filled')`, [accountId, TSLAX]);
-  await expect(ask("live")).rejects.toThrow(/\$20 a day; \$19 is used today/);
+test("no tome caps: a large buy and a busy day are asked (the user's own limits still apply); rug checks and the kill switch refuse", async () => {
+  const big: Limits = { budgetUsd: 5000, maxPerTradeUsd: 5000, maxLeverage: 1, maxRuns: 1 };
+  // $3000 already bought on mainnet today does not matter to tome
+  await q(`insert into orders (account_id, mode, venue, market, side, size_usd, leverage, request, status) values ($1,'live','solana',$2,'long',3000,1,'{}','filled')`, [accountId, TSLAX]);
+  const r = await requestTrade({ userId, source: "chat", mode: "live", action: buy({ size: { usd: 1000 } }), limits: big, plan: "A large TSLAx buy." });
+  expect(r.order).toMatchObject({ network: "mainnet", size_usd: 1000 });
+  // the user's own per-trade limit (the strategy or one-off limits) still refuses
+  await expect(ask("live", { size: { usd: 11 } })).rejects.toThrow(/per-trade limit/);
   await expect(ask("practice", { market: FAKE_TSLAX })).rejects.toThrow(/^tome will not buy TSLAx \(VPaS\.\.\.pump\): .*Jupiter flags it as suspicious/);
+  await one("update config set value = 'false'::jsonb where key = 'sol.mainnet_enabled' returning key");
+  try {
+    await expect(ask("live")).rejects.toThrow(/Solana is switched off/);
+  } finally {
+    await one("update config set value = 'true'::jsonb where key = 'sol.mainnet_enabled' returning key");
+  }
   const failed = await q<any>("select result from trade_requests where user_id = $1 and status = 'failed' order by created_at", [userId]);
   expect(failed.length).toBe(3);
+}, 120_000);
+
+test("a Solana buy that leaves the network out goes to mainnet through Jupiter", async () => {
+  const { network: _n, ...noNet } = buy();
+  const r = await requestTrade({ userId, source: "chat", mode: "live", action: noNet as Action, limits, plan: "No network named." });
+  expect(r.order).toMatchObject({ plugin: "jupiter", venue: "solana", network: "mainnet", account_id: accountId });
 }, 120_000);
 
 test("practice: fills at the Jupiter quote with no network writes, marks from Price v3, closes at a Jupiter sell quote", async () => {

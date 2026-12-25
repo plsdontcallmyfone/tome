@@ -1,4 +1,4 @@
-// Uniswap v3 provider ("uniswap-v3") for the EVM testnets (Sepolia, Base Sepolia). Lane 2c.
+// Uniswap v3 provider ("uniswap-v3") for the EVM networks (Arbitrum, Base, Ethereum; the testnets for older positions). Lane 2c.
 //
 // A quote asks QuoterV2.quoteExactInputSingle on every configured fee tier with eth_call (the quoter is not a
 // view function, it reverts inside and returns the result, so it must be called, never sent). Then:

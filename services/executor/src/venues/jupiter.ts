@@ -1,9 +1,9 @@
-// Solana MAINNET spot through Jupiter (lane 2b; owner 2026-11-29: small capped swaps). A venue plugin
-// (venues.ts): venue "solana", network "mainnet". Real money, so:
-//   - Live opens are refused unless config sol.mainnet_enabled is true, and each is capped by
-//     sol.mainnet_max_trade_usd and, per user per UTC day (today's filled live mainnet Solana buys plus this one),
-//     sol.mainnet_max_daily_usd. Checked when the request is made AND again when the swap is prepared.
-//     Closes are never refused by the switch or the caps: a user can always sell what they hold.
+// Solana MAINNET spot through Jupiter (lane 2b; since the owner's Live = mainnet decision of 2026-12-25 this is where
+// every new Solana trade goes, config sol.network). A venue plugin (venues.ts): venue "solana", network "mainnet".
+// Real money, so:
+//   - Live opens are refused unless config sol.mainnet_enabled (the admin kill switch) is true, checked when the
+//     request is made AND again when the swap is prepared. tome adds no caps of its own; the user's own account
+//     limits (guard.ts) still apply. Closes are never refused by the switch: a user can always sell what they hold.
 //   - A buy must pass the token safety checks (rugChecks in @tome/route/jupiter, thresholds in config sol.jup_*);
 //     the result goes into the request's quote so the card can show each check. A failed check refuses the request.
 //   - The server compiles the v0 message from Jupiter's /build instructions (checked against what a swap may do)
@@ -60,34 +60,8 @@ const toRaw = (amount: number, decimals: number) => BigInt(Math.floor(amount * 1
 /** The switch for live mainnet opens. */
 async function assertMainnetOpen(): Promise<void> {
   if ((await config<boolean>("sol.mainnet_enabled").catch(() => false)) !== true) {
-    throw new Error("Solana mainnet trading is switched off right now, so tome cannot place this trade.");
+    throw new Error("Live trading on Solana is switched off right now. Practice still works.");
   }
-}
-
-export interface MainnetCaps { maxTradeUsd: number; maxDailyUsd: number; spentTodayUsd: number }
-
-/** The caps and what this user has already bought on Solana mainnet today (UTC), from filled live orders. */
-export async function mainnetCaps(userId: string): Promise<MainnetCaps> {
-  const [maxTrade, maxDaily, spent] = await Promise.all([
-    config<number>("sol.mainnet_max_trade_usd"), config<number>("sol.mainnet_max_daily_usd"),
-    one<{ usd: string | null }>(
-      `select coalesce(sum(o.size_usd), 0) as usd from orders o join accounts a on a.id = o.account_id
-        where a.user_id = $1 and a.network = 'mainnet' and o.venue = 'solana' and o.mode = 'live' and o.side = 'long' and o.status = 'filled'
-          and o.created_at >= (date_trunc('day', now() at time zone 'utc') at time zone 'utc')`,
-      [userId],
-    ),
-  ]);
-  return { maxTradeUsd: Number(maxTrade), maxDailyUsd: Number(maxDaily), spentTodayUsd: Number(spent?.usd ?? 0) };
-}
-
-/** Refuse a live mainnet buy over either cap. */
-export async function checkMainnetCaps(userId: string, usd: number): Promise<MainnetCaps> {
-  const c = await mainnetCaps(userId);
-  if (!(usd <= c.maxTradeUsd)) throw new Error(`A Solana mainnet trade is capped at $${c.maxTradeUsd}; this one is $${num(usd)}. Make it smaller.`);
-  if (!(c.spentTodayUsd + usd <= c.maxDailyUsd)) {
-    throw new Error(`Solana mainnet buys are capped at $${c.maxDailyUsd} a day; $${num(c.spentTodayUsd)} is used today, so $${num(usd)} more does not fit. The cap resets at 00:00 UTC.`);
-  }
-  return c;
 }
 
 export async function safetyThresholds(): Promise<SafetyThresholds> {
@@ -319,11 +293,9 @@ async function resolveOpen(x: ResolveInput): Promise<Resolved> {
   if (a.market === payMintOf(pay)) throw new Error("that is the token the trade pays with; pick another token");
   const usd = usdOf(a, x.limits);
   await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1, feeUsd: x.mode === "practice" ? await practiceFeeUsd("jupiter", usd) : 0 });
-  let caps: MainnetCaps | null = null;
   let accountId: string, label: string, keyAddress: string | null = null;
   if (x.mode === "live") {
     await assertMainnetOpen();
-    caps = await checkMainnetCaps(x.userId, usd);
     const acct = await mainnetLiveAccount(x.userId);
     accountId = acct.id; keyAddress = String(acct.key_address);
     label = `${acct.key_label} (Solana mainnet ${short(String(acct.address))})`;
@@ -346,7 +318,7 @@ async function resolveOpen(x: ResolveInput): Promise<Resolved> {
       px: qd.spotPx, route_px: qd.routePx, at: new Date().toISOString(), source: "Jupiter Price v3; route from Jupiter Swap API v2",
       est_fee_usd: fee.bps > 0 && fee.account ? (usd * fee.bps) / 10_000 : null, fee_note: fee.bps > 0 && fee.account ? "tome platform fee" : null,
       est_slippage_bps: qd.priceImpactBps, route: `Jupiter: ${qd.hops.join(" > ")}`, tokens: qd.tokens, pay, network: "mainnet",
-      safety, caps: caps ? { max_trade_usd: caps.maxTradeUsd, max_daily_usd: caps.maxDailyUsd, spent_today_usd: caps.spentTodayUsd } : null,
+      safety,
     },
     exits: { stop_pct: a.stopPct ?? null, target_pct: a.targetPct ?? null, stop_px: ex.stop, target_px: ex.target, on_venue: false },
   };
@@ -409,15 +381,12 @@ async function prepareOpen(row: any, _fresh: number, expiresAt: string): Promise
   const wallet = String(acct.key_address);
   if (o.key_address && o.key_address !== wallet) throw new Error("the key on this account changed since the request was made");
   const usd = Number(o.size_usd);
-  const caps = await checkMainnetCaps(row.user_id, usd);
   const c = jupiterDeps.rpc();
   const payMint = String(o.pay_mint ?? SOL_MINT);
   const [px, slip, fee, reserve] = await Promise.all([prices([payMint, a.market], 3000), slippage(), platformFee(), config<number>("sol.jup_fee_reserve_lamports")]);
   const pp = px[payMint], tp = px[a.market];
   if (!pp || !tp) throw new Error("Jupiter has no price for this pair right now; nothing was traded");
   const amountIn = toRaw(usd / pp.usdPrice, pp.decimals);
-  // the amount sent in is what the cap is about: priced again here, it must still fit
-  if (units(amountIn, pp.decimals) * pp.usdPrice > caps.maxTradeUsd * 1.000001) throw new Error(`A Solana mainnet trade is capped at $${caps.maxTradeUsd}.`);
   const [held, lamports] = await Promise.all([jupiterDeps.balance(wallet, payMint), payMint === SOL_MINT ? Promise.resolve(null) : jupiterDeps.balance(wallet, SOL_MINT)]);
   const needSol = payMint === SOL_MINT ? amountIn + BigInt(reserve) : BigInt(reserve);
   const haveSol = payMint === SOL_MINT ? held : lamports!;
@@ -439,7 +408,6 @@ async function prepareOpen(row: any, _fresh: number, expiresAt: string): Promise
     ex.stop === null ? "Stop: none." : `Stop: sell if the price falls to about $${num(ex.stop)} per token.`,
     ex.target === null ? "Target: none." : `Target: sell if the price rises to about $${num(ex.target)} per token.`,
     SOL_EXITS_NOTICE,
-    `Caps: $${caps.maxTradeUsd} a trade and $${caps.maxDailyUsd} a day on Solana mainnet; $${num(caps.spentTodayUsd)} used today.`,
     `Signed and paid by ${short(wallet)}. ${payMint === SOL_MINT ? "SOL" : "USDC"} goes in and ${sym} comes out to the same wallet; nothing is sent anywhere else.`,
   ];
   return {
