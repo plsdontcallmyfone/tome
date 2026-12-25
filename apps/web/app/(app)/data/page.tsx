@@ -11,7 +11,7 @@ type State = { terms: { tos: Terms; privacy: Terms }; consent: { active: boolean
 type Row = { id: string; kind: string; content_sha256: string; metadata_root: string; seq: number; created_at: string; withdrawn: boolean; last_event: { reason: string; occurred_at: string }; anchors: { anchor: string; seq: number; ref: string; batch: string | null; explorer_url: string | null; current: boolean }[] };
 type List = { receipts: Row[]; next: string | null; counts: Record<string, number>; total: number; waiting: number };
 
-const KINDS: [string, string][] = [["idea", "Ideas"], ["trade", "Trades"], ["decision", "Decisions"], ["feedback", "Feedback"]];
+const KINDS: [string, string][] = [["idea", "Ideas"], ["trade", "Trades"], ["decision", "Decisions"], ["feedback", "Feedback"], ["activity", "Companion activity"]];
 
 export default function DataPage() {
   const [state, setState] = useState<State | null>(null);

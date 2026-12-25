@@ -6,7 +6,7 @@ import { one, db, config } from "@tome/db";
 import { metadataRoot, normalizeHash, isoSecs } from "./canonical.ts";
 import { anonId, sourceRecordId } from "./secret.ts";
 
-export type ReceiptKind = "idea" | "trade" | "decision" | "feedback";
+export type ReceiptKind = "idea" | "trade" | "decision" | "feedback" | "activity";
 export type UpdateReason = "payment_credited" | "consent_withdrawn" | "corrected";
 export type Metadata = Record<string, any>;
 
@@ -27,6 +27,8 @@ const PUBLIC_FIELDS: Record<ReceiptKind, readonly string[]> = {
   trade: ["venue", "network"],
   decision: ["outcome"],
   feedback: [],
+  // a batch of companion activity (docs/INCENTIVES.md): which parts it had, never a URL, a pair or a coordinate
+  activity: ["source", "pointer", "research"],
 };
 
 function publicPayload(kind: ReceiptKind, payload: Record<string, unknown> | undefined): Record<string, string | number | boolean> {
