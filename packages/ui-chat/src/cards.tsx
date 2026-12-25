@@ -21,7 +21,7 @@ export function CardView({ card }: { card: Card }) {
     case "outcomes": return <Outcomes data={card.data} />;
     case "idea": return <IdeaSaved data={card.data} />;
     case "rules": return <RulesProposal data={card.data} />;
-    case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} cashAfterUsd={card.data.cashAfterUsd} />;
+    case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} cashAfterUsd={card.data.cashAfterUsd} modeNote={card.data.modeNote ?? null} />;
     case "account": return <AccountCard data={card.data} />;
     case "choices": return <Choices data={card.data} />;
     case "ticket": return <Ticket data={card.data ?? {}} />;
@@ -322,10 +322,15 @@ export const UNIT: Record<string, string> = { price: "usd", funding: "pct_per_ho
 /** The strategy chain: Signal -> Trigger -> Action, live from the engine once it runs. */
 export function Strategy({ id, initial }: { id: string; initial?: any }) {
   const [s, setS] = useState<any>(null);
-  const [mode, setMode] = useState<"practice" | "alerts" | "live">("practice");
+  // null until the user picks: then the server's default (live when a wallet is on for every venue it trades on)
+  const [picked, setMode] = useState<"practice" | "alerts" | "live" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = async () => { try { setS(await api(`/api/strategies/${id}`)); } catch (e) { setErr((e as Error).message); } };
+  const st0 = s?.strategy;
+  const mode: "practice" | "alerts" | "live" = picked
+    ?? (st0 && st0.status !== "draft" && (st0.mode === "live" || st0.mode === "alerts" || st0.mode === "practice") ? st0.mode : s?.defaultMode?.mode ?? "practice");
+  const modeReason: string | null = !picked && mode === "practice" ? s?.defaultMode?.reason ?? null : null;
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [id]);
   // wide enough (the web chat): draw the graph; narrow (the panel, a phone): the chain
   const box = useRef<HTMLDivElement>(null);
@@ -415,7 +420,8 @@ export function Strategy({ id, initial }: { id: string; initial?: any }) {
               {(["practice", "alerts", "live"] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "practice" ? "Practice" : m === "alerts" ? "Alerts only" : "Live"}</button>)}
             </div>
             <button className="btn primary" disabled={busy} onClick={start}>Start</button>
-            <span className="faint small grow hint">{mode === "practice" ? "Pretend money at real prices." : mode === "alerts" ? "Tells you when it would trade." : "Trades from your own Hyperliquid account."}</span>
+            <span className="faint small grow hint">{mode === "practice" ? "Pretend money at real prices." : mode === "alerts" ? "Tells you when it would trade." : "Real money from your own wallet. Asks before every trade."}</span>
+            {modeReason && <ModeNote text={modeReason} className="wide" />}
           </>
         ) : <span className="faint small">This strategy finished.</span>}
         {err && <span className="err">{err}</span>}
@@ -581,7 +587,7 @@ const keyShort = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}..${a.slice(-2
 /** cashAfterUsd: practice USDC left after this request, as the server worked it out. cashUsd: the practice cash
  *  now, when the host has it and the server gave no figure (a strategy's request): the card then works out the
  *  same sum the chat tool does (cash minus the margin minus the quoted fee). */
-export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd: givenAfter, cashUsd }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null; cashUsd?: number | null }) {
+export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd: givenAfter, cashUsd, modeNote }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null; cashUsd?: number | null; modeNote?: string | null }) {
   const ctxSigner = useContext(SignerContext);
   const signer = signerProp === undefined ? ctxSigner : signerProp;
   const [t, setT] = useState<any>(initial ?? null);
@@ -671,6 +677,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
         {chip}
       </div>
       {realMoney && <div className="trade-real small">{realMoney}</div>}
+      {!live && !isClose && modeNote && <ModeNote text={modeNote} />}
       <div className="trade-hero">
         {isClose ? (
           <>
@@ -795,6 +802,21 @@ function FollowUps({ positionId, name, side }: { positionId: string; name: strin
       ) : null}
       <button type="button" className="btn small" disabled={busy} onClick={close}>{busy ? "Closing" : "Close"}</button>
       {err ? <span className="err small">{err}</span> : null}
+    </div>
+  );
+}
+
+/**
+ * Why a trade, ticket or strategy is practice when live is the default (owner 2026-12-25): one plain sentence from
+ * the server, with a link to Keys when it ends by pointing there.
+ */
+export function ModeNote({ text, className = "" }: { text: string; className?: string }) {
+  const keys = /Keys\.?$/.test(text.trim());
+  const body = keys ? text.trim().replace(/\s*Turn (one|it) on in Keys\.?$/, "") : text;
+  return (
+    <div className={`mode-note small ${className}`.trim()} role="note">
+      <span>{body}</span>
+      {keys && <> <a {...webLink("/keys")}>{/Turn it on/.test(text) ? "Turn it on in Keys" : "Turn one on in Keys"}</a>.</>}
     </div>
   );
 }

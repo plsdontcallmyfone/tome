@@ -101,3 +101,11 @@
   .pf-acts li > .grow { flex-basis: calc(100% - 150px); }
   .pf-acts .chip { min-width: 0; margin-left: 46px; }
 }
+
+/* live by default: why it is practice, and the live wallets as read now */
+.pf-why { display: flex; align-items: center; gap: 12px; margin: -8px 0 18px; padding: 10px 14px; border-radius: 12px; background: var(--p-inset); color: var(--soft); font-size: 14px; }
+.pf-why .btn { flex: none; text-decoration: none; }
+.pf-wallet { display: flex; flex-direction: column; gap: 4px; }
+.pf-line.sub { font-size: 13px; padding-left: 10px; }
+.pf-line.sub > span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
+.pf-addr { color: var(--faint); font-size: 13px; }

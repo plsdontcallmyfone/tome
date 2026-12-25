@@ -3,7 +3,7 @@
 // not be read is shown as missing, never filled in. The ticket only ever creates a request to approve.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, compactUsd, pct, price, usd } from "./api";
-import { fmtValue, UNIT, TradeRequest } from "./cards";
+import { fmtValue, UNIT, TradeRequest, ModeNote } from "./cards";
 
 export function ago(iso: string | number) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -95,7 +95,7 @@ export function PerpTiles({ coin, quote }: { coin: string; quote?: Quote }) {
   );
 }
 
-type TicketData = { market: string | null; side: "long" | "short" | null; sizeUsd: number | null; leverage: number | null; stopPct: number | null; targetPct: number | null; mode: "practice" | "live" | null };
+type TicketData = { market: string | null; side: "long" | "short" | null; sizeUsd: number | null; leverage: number | null; stopPct: number | null; targetPct: number | null; mode: "practice" | "live" | null; modeNote?: string | null };
 
 /**
  * Hyperliquid's own formula for an isolated position: liq = px - side * px * (1/lev - l) / (1 - l * side),
@@ -118,6 +118,7 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
   const [lev, setLev] = useState(data.leverage ?? 2);
   const [stop, setStop] = useState(data.stopPct ? String(data.stopPct) : "");
   const [target, setTarget] = useState(data.targetPct ? String(data.targetPct) : "");
+  // the server picked the default (live when a Hyperliquid wallet is on, else practice with modeNote)
   const [mode, setMode] = useState<"practice" | "live">(data.mode ?? "practice");
   const [perp, setPerp] = useState<Perp | null>(null);
   const [info, setInfo] = useState<{ slippageBps: { practice: number; live: number }; userMaxLeverage: number | null; maxExposureUsd: number | null } | null>(null);
@@ -167,6 +168,7 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
         <Seg label="Money" value={mode} onChange={setMode} options={[["practice", "Practice"], ["live", "Live"]] as const} />
       </div>
       {mode === "live" && <div className="trade-real small">Real money on Hyperliquid</div>}
+      {mode === "practice" && data.modeNote && <ModeNote text={data.modeNote} className="ticket-mode" />}
       <div className="ticket-b">
         <div className="ticket-mkt">
           <input className="input" value={q} placeholder={`Market: ${market}`} aria-label="Search markets" onChange={(e) => setQ(e.target.value)} />

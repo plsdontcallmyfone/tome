@@ -43,9 +43,12 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
   const st = s?.strategy;
   const status: string = st?.status ?? "draft";
   const running = status === "running";
-  // the mode it last ran in, or practice for a new draft
+  // the mode it last ran in; a new draft opens on the server's default: live when a wallet is switched on for
+  // every venue it trades on, else practice with the reason (defaultMode.reason, shown under the controls)
   const [mode, setMode] = useState<Mode | null>(null);
-  const m: Mode = mode ?? (st?.mode === "live" || st?.mode === "alerts" ? st.mode : "practice");
+  const dm: { mode: Mode; reason: string | null } | null = s?.defaultMode ?? null;
+  const m: Mode = mode ?? (status !== "draft" && (st?.mode === "live" || st?.mode === "alerts" || st?.mode === "practice") ? st.mode : dm?.mode ?? "practice");
+  const modeReason = mode === null && m === "practice" && status === "draft" ? dm?.reason ?? null : null;
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState<{ text: string; retry?: () => void } | null>(null);
   const [raised, setRaised] = useState<string | null>(null);
@@ -202,8 +205,9 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
           </dl>
         </div>
       )}
-      {(short || raised || (m === "live" && !running && missingKeys)) && (
+      {(short || raised || modeReason || (m === "live" && !running && missingKeys)) && (
         <div className="wfp-notes">
+          {modeReason && !running && <div className="wfp-note" role="note"><span className="grow">{modeReason.replace(/\s*Turn (one|it) on in Keys\.?$/, "")}</span>{/Keys\.?$/.test(modeReason) && <Link className="btn small" href="/keys">Open Keys</Link>}</div>}
           {short && <div className="wfp-note warn">The budget ({usd(budget!)}) is more than your practice cash ({usd(cash!)}). Trades past your cash are refused.</div>}
           {raised && <div className="wfp-note"><span className="grow">{raised}</span><button className="btn small" onClick={() => setRaised(null)}>OK</button></div>}
           {m === "live" && !running && missingKeys && (missingKeys.length === 0

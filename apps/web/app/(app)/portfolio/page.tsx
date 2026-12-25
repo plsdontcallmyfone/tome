@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, price, usd } from "@/lib/api";
-import { CoinMark, isAddress, marketName, refreshBalance, usePracticeBalance } from "@tome/ui-chat";
+import { CoinMark, isAddress, marketName, refreshBalance, usePracticeBalance, useTradeMode, type TradeModeView, type LiveWallet } from "@tome/ui-chat";
 import { PnlLine, ago, signed } from "@/components/strategy-side";
 import "../workflow.css";
 import "./portfolio.css";
@@ -23,12 +23,16 @@ const gain = (v: number) => (v === 0 ? usd(0) : signed(v));
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function PortfolioPage() {
-  const [mode, setMode] = useState<Mode>("practice");
+  // live by default: the page opens on Live when a wallet is switched on for any venue, else on Practice and says why
+  const [picked, setMode] = useState<Mode | null>(null);
+  const { view } = useTradeMode();
+  const mode: Mode | null = picked ?? view?.mode ?? null;
   const [b, setB] = useState<Book | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const { balance } = usePracticeBalance();
   useEffect(() => {
+    if (!mode) return;
     let on = true;
     const load = () => api<Book>(`/api/portfolio?mode=${mode}`).then((r) => { if (on) { setB(r); setErr(null); } }).catch((e) => { if (on) setErr((e as Error).message); });
     load(); const t = setInterval(load, 10000);
@@ -40,16 +44,17 @@ export default function PortfolioPage() {
       <div className="pf-head">
         <div className="grow">
           <h1 className="h1">Portfolio</h1>
-          <p className="sub">{mode === "practice" ? "Practice money at real prices." : "Your own accounts, real money."}</p>
+          <p className="sub">{mode === null ? "\u00a0" : mode === "practice" ? "Practice money at real prices." : "Your own wallets, real money on mainnet."}</p>
         </div>
         <span className="pf-seg" role="group" aria-label="Money">
-          {(["practice", "live"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{cap(m)}</button>)}
+          {(["live", "practice"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} disabled={mode === null} onClick={() => setMode(m)}>{cap(m)}</button>)}
         </span>
       </div>
+      {mode === "practice" && view?.mode === "practice" && view.reason && <Why text={view.reason} />}
       {err && <p className="err">{err}</p>}
-      {!b ? !err && <p className="faint">Loading.</p> : (
+      {!b || !mode ? !err && <p className="faint">Loading.</p> : (
         <div className="pf-stack">
-          <Overview b={b} balance={mode === "practice" ? balance : null} onReset={() => { refreshBalance(); setTick((x) => x + 1); }} />
+          <Overview b={b} balance={mode === "practice" ? balance : null} wallets={mode === "live" ? view : null} onReset={() => { refreshBalance(); setTick((x) => x + 1); }} />
           <Positions open={b.open} />
           <Activity key={mode} rows={b.activity} />
         </div>
@@ -59,7 +64,7 @@ export default function PortfolioPage() {
 }
 
 /** What it is worth and how it has done; beside it, where the money sits. Live has no single balance, so it leads with the result. */
-function Overview({ b, balance, onReset }: { b: Book; balance: Balance | null; onReset: () => void }) {
+function Overview({ b, balance, wallets, onReset }: { b: Book; balance: Balance | null; wallets: TradeModeView | null; onReset: () => void }) {
   const practice = b.mode === "practice";
   const total = b.unrealisedUsd === null ? null : b.realisedUsd + b.unrealisedUsd;
   const held = balance?.inPositionsUsd ?? null;
@@ -92,6 +97,7 @@ function Overview({ b, balance, onReset }: { b: Book; balance: Balance | null; o
             <hr />
           </>
         )}
+        {!practice && <Wallets view={wallets} />}
         <div className="pf-line"><span>Open result</span><b className={`num ${tone(b.unrealisedUsd)}`}>{b.open.length === 0 ? "nothing open" : b.unrealisedUsd === null ? "no price for some" : gain(b.unrealisedUsd)}</b></div>
         <div className="pf-line"><span>Closed result</span><b className={`num ${tone(b.realisedUsd)}`}>{b.closed === 0 ? "none closed" : gain(b.realisedUsd)}</b></div>
         {b.closed > 0 && <div className="pf-line"><span>Closed trades</span><b className="num">{b.closed}</b></div>}
@@ -134,6 +140,40 @@ function Reset({ onReset }: { onReset: () => void }) {
       )}
       {err ? <p className="err">{err}</p> : null}
     </div>
+  );
+}
+
+/** Why the page opened on practice when live is the default: the server's sentence, with a way to Keys. */
+function Why({ text }: { text: string }) {
+  const keys = /Keys\.?$/.test(text.trim());
+  return (
+    <div className="pf-why" role="note">
+      <span className="grow">{keys ? text.trim().replace(/\s*Turn (one|it) on in Keys\.?$/, "") : text}</span>
+      {keys && <Link className="btn small" href="/keys">{/Turn it on/.test(text) ? "Turn it on in Keys" : "Turn one on in Keys"}</Link>}
+    </div>
+  );
+}
+
+const amt = (n: number, unit: string) => (unit === "USD" || unit === "USDC" ? `${usd(n)}${unit === "USDC" ? " USDC" : ""}` : `${n.toLocaleString("en-US", { maximumFractionDigits: n >= 1 ? 4 : 6 })} ${unit}`);
+const addrShort = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
+
+/** What the live wallets hold, read from each venue now. A wallet that could not be read says so and has no figure. */
+function Wallets({ view }: { view: TradeModeView | null }) {
+  if (!view) return <p className="pf-small">Reading your wallets.</p>;
+  if (view.balances.length === 0) return <><p className="pf-small">No wallet is switched on for live trading. <Link href="/keys">Turn one on in Keys</Link>.</p><hr /></>;
+  return (
+    <>
+      <div className="pf-line"><span>In your wallets</span><b className="num" data-testid="pf-live-total">{view.totalUsd === null ? "not all readable" : usd(view.totalUsd)}</b></div>
+      {view.balances.map((w: LiveWallet) => (
+        <div key={`${w.venue}:${w.network}:${w.address}`} className="pf-wallet">
+          <div className="pf-line"><span>{w.name} <span className="pf-addr" title={w.address}>{addrShort(w.address)}</span></span><b className="num">{w.usd === null ? "n/a" : usd(w.usd)}</b></div>
+          {w.lines.map((l) => <div key={l.label} className="pf-line sub"><span>{l.label}</span><span className="num">{amt(l.amount, l.unit)}</span></div>)}
+          {w.error && <p className="pf-small">{w.error}</p>}
+        </div>
+      ))}
+      <p className="pf-small">SOL and ETH are valued at the Hyperliquid price.</p>
+      <hr />
+    </>
   );
 }
 
