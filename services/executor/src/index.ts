@@ -11,3 +11,4 @@ export * from "./venues.ts";
 export * from "./plugins.ts";
 export * from "./mainnet.ts";
 export * from "./practice-cash.ts";
+export * from "./default-mode.ts";

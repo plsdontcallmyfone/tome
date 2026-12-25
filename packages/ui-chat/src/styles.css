@@ -247,6 +247,11 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .trade-from b { font-weight: 550; color: var(--info); }
 .trade-h .chip { font-size: 12px; padding: 6px 10px; border-radius: 99px; }
 .trade-real { margin: 0 18px 12px; padding: 9px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-weight: 500; }
+/* why this is practice when live is the default: one quiet line, a link to Keys */
+.mode-note { padding: 9px 12px; border-radius: 10px; background: var(--sunk); color: var(--dim); line-height: 1.4; }
+.mode-note a { color: var(--text); font-weight: 550; text-decoration: underline; text-underline-offset: 2px; }
+.card.trade > .mode-note, .card.ticket > .mode-note { margin: 0 18px 12px; }
+.actions-row > .mode-note.wide { flex-basis: 100%; }
 
 .trade-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 0 18px; background: var(--t-inset); border-radius: 14px; }
 .trade-hero > div { display: flex; flex-direction: column; padding: 13px 16px 14px; min-width: 0; }

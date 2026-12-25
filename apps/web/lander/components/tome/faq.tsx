@@ -34,7 +34,7 @@ const QA: { q: string; a: string[] }[] = [
   {
     q: "Can I try it without real money?",
     a: [
-      "Yes. Every account starts with practice USDC at real prices, with each venue's real fees. Switch to live when you are ready.",
+      "Yes. Every account also has practice USDC at real prices, with each venue's real fees. tome trades live once a wallet is switched on, and practice stays one switch away.",
     ],
   },
   {

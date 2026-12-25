@@ -160,7 +160,8 @@ function OutcomeDetail({ m, network, back }: { m: OutcomeView; network: string; 
   }, [m.id, network, range]);
   const q = splitQuestion(live.question), yes = live.sides[0], no = live.sides[1], v = sidePx(yes);
   const prev = yes?.prevDayPx, move = v !== null && prev ? (v - prev) * 100 : null;
-  const buy = (s: OutcomeSideView) => send?.(`I want to buy ${s.name} on "${live.question}" (${s.market}, ${network}) in practice.`);
+  // no mode in the message: tome uses live when a Hyperliquid wallet is switched on, else practice and says why
+  const buy = (s: OutcomeSideView) => send?.(`I want to buy ${s.name} on "${live.question}" (${s.market}, ${network}).`);
   return (
     <div className="wx-pane in">
       <Head back={{ label: "Back to the list", go: back }} icon={mark(m)} title={q.label} caption={q.event ?? ends(live.expiry)} />
@@ -313,7 +314,7 @@ function TraderTrades({ r, venue, period, back }: { r: TraderRow; venue: string;
 // ---- portfolio
 
 type Held = { id: string; market: string; side: string; size: number | null; entryPx: number | null; markPx: number | null; unrealisedUsd: number | null; openedAt: string };
-type Portfolio = { mode: "practice" | "live"; realisedUsd: number; unrealisedUsd: number | null; closed: number; points: [number, number][]; open: Held[]; activity: any[] };
+type Portfolio = { mode: "practice" | "live"; realisedUsd: number; unrealisedUsd: number | null; closed: number; points: [number, number][]; open: Held[]; activity: any[]; wallets?: { name: string; usd: number | null }[] | null };
 const SLICES = ["#ee7b00", "#e8b93a", "#a568f9", "#6fa82a", "#f1424e", "#ed50a7", "#4181ff"];
 /** What a position is worth now, or null when it cannot be priced. */
 const worth = (p: Held) => (p.size === null || p.markPx === null ? null : Math.abs(p.size) * p.markPx);
@@ -354,6 +355,9 @@ export function PortfolioCard({ data }: { data: Portfolio }) {
           <div className="wx-tiles">
             <div><span>Open</span><b className={`num ${!p.unrealisedUsd ? "" : p.unrealisedUsd > 0 ? "pos" : "neg"}`}>{p.unrealisedUsd === null ? "n/a" : signed(p.unrealisedUsd)}</b></div>
             <div><span>{p.closed} closed</span><b className={`num ${!p.realisedUsd ? "" : p.realisedUsd > 0 ? "pos" : "neg"}`}>{p.closed === 0 ? "none yet" : signed(p.realisedUsd)}</b></div>
+            {mode === "live" && Array.isArray(data.wallets) && (
+              <div><span>In your wallets</span><b className="num">{data.wallets.length === 0 ? "no wallet on" : data.wallets.every((w) => typeof w.usd === "number") ? usd(data.wallets.reduce((a, w) => a + (w.usd as number), 0)) : "n/a"}</b></div>
+            )}
           </div>
           <div className="wx-tabs" role="group" aria-label="Show">
             <button type="button" aria-pressed={tab === "held"} onClick={() => setTab("held")}>Holdings</button>

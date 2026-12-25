@@ -9,7 +9,7 @@ import { market, readSignal } from "@tome/signals";
 import { manifest } from "@tome/model";
 import { betasFor, findIdeas, saveIdeaFromChat } from "@tome/ideas";
 import { myTrading, flagsFor, proposeRules, SetRulesInput, researchTicker } from "@tome/coach-service";
-import { requestTrade, requestClose, LimitError, findOutcomes, PracticeCashError, cashOf, usd6 } from "@tome/executor";
+import { requestTrade, requestClose, LimitError, findOutcomes, PracticeCashError, cashOf, usd6, defaultModeFor } from "@tome/executor";
 import type { Action, Limits } from "@tome/core";
 import { checkDraft, saveRevision, StrategyEditError } from "./strategy-routes.ts";
 import { closeOwnPosition } from "./trade-routes.ts";
@@ -64,7 +64,7 @@ const TradeInput = z.object({
   leverage: z.number().positive().max(1000).optional().describe("Hyperliquid only, default 1"),
   stopPct: z.number().positive().max(100).optional().describe("loss on the position (margin) that closes it; pre-approved with the trade"),
   targetPct: z.number().positive().optional().describe("gain on the position that closes it; pre-approved with the trade"),
-  mode: z.enum(["practice", "live"]).describe("practice = pretend money at real prices (the default unless the user asked for live)"),
+  mode: z.enum(["practice", "live"]).optional().describe("leave out unless the user asked for one: tome then uses live (real money, the user's own wallet) when a wallet is switched on for this venue, else practice (practice USDC at real prices) and says why"),
   plan: z.string().min(10).max(400).describe("your plan in at most two short sentences: why this trade, and what closes it"),
 });
 
@@ -287,13 +287,18 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
       };
       // a one-off trade is its own budget; the user's account limits still apply (guard.ts)
       const limits: Limits = { budgetUsd: t.sizeUsd, maxPerTradeUsd: t.sizeUsd, maxLeverage: lev, maxRuns: 1 };
+      // live by default (owner 2026-12-25): live when a wallet is switched on for this venue and network, else
+      // practice with the reason the card shows. The user still approves, and a live trade is still signed on their device.
+      const chosen = t.mode ? null : await defaultModeFor(ctx.userId, t.venue, t.network ?? null);
+      const mode = t.mode ?? chosen!.mode;
+      const modeNote = chosen && chosen.mode === "practice" ? chosen.reason : null;
       try {
-        const req = await requestTrade({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, mode: t.mode, action, limits, plan: t.plan, meta: { name: "tome" } }, { notify: toolNotify });
+        const req = await requestTrade({ userId: ctx.userId, source: "chat", chatId: ctx.chatId, mode, action, limits, plan: t.plan, meta: { name: "tome" } }, { notify: toolNotify });
         // practice: what the cash will be once this fills (cash now, less the amount, less the quoted fee)
-        const cashAfterUsd = t.mode === "practice" ? await practiceCashAfter(ctx.userId, req) : null;
+        const cashAfterUsd = mode === "practice" ? await practiceCashAfter(ctx.userId, req) : null;
         return {
-          result: { requested: true, requestId: req.id, status: "pending", expiresAt: req.expiresAt, quotedPrice: req.quote?.px, cashAfterUsd, note: "The user now sees a card with Approve and Reject. NOTHING HAS TRADED. Do not say it was placed, filled or opened. Your turn is over." },
-          card: { kind: "trade", data: { id: req.id, request: req, cashAfterUsd } },
+          result: { requested: true, requestId: req.id, status: "pending", mode, modeNote, expiresAt: req.expiresAt, quotedPrice: req.quote?.px, cashAfterUsd, note: `The user now sees a card with Approve and Reject. NOTHING HAS TRADED. Do not say it was placed, filled or opened.${modeNote ? " The card already says why this is practice; do not repeat it." : ""} Your turn is over.` },
+          card: { kind: "trade", data: { id: req.id, request: req, cashAfterUsd, modeNote } },
         };
       } catch (e) {
         if (e instanceof PracticeCashError) {
@@ -369,7 +374,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promi
          insert into strategy_revisions (strategy_id, n, draft, source) select id, 1, draft, 'created' from s returning strategy_id as id`,
         [ctx.userId, ctx.chatId, JSON.stringify(p.draft)],
       );
-      return { result: { saved: true, strategyId: row!.id, note: "Saved as a draft. The user reviews it and chooses practice, alerts or live." }, card: { kind: "strategy", data: { id: row!.id, draft: p.draft } } };
+      return { result: { saved: true, strategyId: row!.id, note: "Saved as a draft. The user reviews it and starts it; Start opens on live when a wallet is switched on for every venue it trades on, else on practice with the reason. They can still pick practice, alerts or live." }, card: { kind: "strategy", data: { id: row!.id, draft: p.draft } } };
     }
     case "revise_strategy": {
       const p = ReviseInput.safeParse(input);

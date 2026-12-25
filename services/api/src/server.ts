@@ -14,6 +14,7 @@ import { chatTurn, ensureChat, resumeTurn, ClientResults } from "./chat.ts";
 import { chatError } from "./chat-errors.ts";
 import { AttachmentIn, AttachmentError, attachLimits, publicLimits, toBlocks } from "./attachments.ts";
 import { hlStatus } from "./hl.ts";
+import { tradeModeRoutes } from "./trade-mode.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
@@ -33,7 +34,7 @@ import { startAgentLoops } from "@tome/agents";
 import { royaltyRoutes } from "./royalty-routes.ts";
 import { startSettleLoops } from "@tome/settle";
 import { makeNotifier, startTelegram } from "@tome/notify";
-import { startRefusal } from "@tome/executor";
+import { startRefusal, defaultModeForDraft } from "@tome/executor";
 import { coachRoutes } from "./coach-routes.ts";
 import { opsRoutes, allow, requestLimits, applyAdminEnv } from "./ops.ts";
 import { startCoachLoops, coachExtraRoutes } from "@tome/coach-service";
@@ -191,7 +192,9 @@ const routes: [string, RegExp, Handler][] = [
     // actionId: the action of the draft each request is for (the node it belongs on)
     const pending = await q(`select id, "order"->'action'->>'id' as "actionId" from trade_requests where strategy_id = $1 and user_id = $2 and status = 'pending' order by created_at`, [m[1], c.userId]);
     const { refusal, ...strategy } = s;
-    json(res, 200, { strategy, lastEval, positions, orders, pending, spend: await spendOf(s), lastCheckedAt: s.last_eval_at ?? null, refusal: refusal ?? null });
+    // the mode the Start control opens on: live when every venue it trades on has a key switched on, else practice and why
+    const defaultMode = await defaultModeForDraft(c.userId, s.draft ?? {}).catch(() => ({ mode: "practice" as const, reason: null }));
+    json(res, 200, { strategy, lastEval, positions, orders, pending, spend: await spendOf(s), lastCheckedAt: s.last_eval_at ?? null, refusal: refusal ?? null, defaultMode });
   }],
   ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/start$/, async (req, res, c, m) => {
     const { mode } = z.object({ mode: StrategyMode }).parse(await body(req));
@@ -252,6 +255,7 @@ const routes: [string, RegExp, Handler][] = [
   ...strategyRoutes(json, body),
   ...dataWidgetRoutes(json, body, notify),
   ...tradeWidgetRoutes(json, body, notify),
+  ...tradeModeRoutes(json),
   ...practiceRoutes(json, notify),
   ...agentRoutes(json, body, notify),
   ...royaltyRoutes(json, body),

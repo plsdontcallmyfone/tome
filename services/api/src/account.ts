@@ -4,7 +4,7 @@
 // prompt prefix, so caching still works) and the my_account tool, which returns the same data and an
 // `account` card. Every figure comes from the database or a venue mark; nothing here is estimated.
 import { one, q } from "@tome/db";
-import { cashOf, listTrades, markFor, pnlUsd } from "@tome/executor";
+import { cashOf, defaultModes, listTrades, markFor, pnlUsd } from "@tome/executor";
 
 export interface AccountPosition {
   id: string;
@@ -31,6 +31,8 @@ export interface AccountSnapshot {
   keys: { network: string; kind: string; label: string; address: string }[];
   /** live trading needs at least one registered key that is switched on */
   live: { possible: boolean; networks: string[] };
+  /** the money a new trade uses when the user does not say, per venue at its default network (live by default, owner 2026-12-25) */
+  defaults: { venue: string; name: string; mode: "practice" | "live"; reason: string | null }[];
   at: string;
 }
 
@@ -46,7 +48,7 @@ async function markOrNull(p: { venue: string; market: string; size: string | num
 }
 
 export async function accountSnapshot(userId: string): Promise<AccountSnapshot> {
-  const [user, cashUsd, rows, waiting, keys] = await Promise.all([
+  const [user, cashUsd, rows, waiting, keys, modes] = await Promise.all([
     one<{ display_name: string | null; username: string | null }>("select display_name, username from users where id = $1", [userId]),
     cashOf(userId),
     q<any>(
@@ -57,6 +59,7 @@ export async function accountSnapshot(userId: string): Promise<AccountSnapshot> 
     ),
     listTrades(userId, { status: "waiting", limit: 10 }),
     q<any>("select kind, label, network, address from trade_keys where user_id = $1 and removed_at is null and enabled order by created_at", [userId]),
+    defaultModes(userId),
   ]);
   const positions: AccountPosition[] = await Promise.all(rows.map(async (p): Promise<AccountPosition> => {
     const size = Number(p.size), entry = Number(p.entry_px);
@@ -85,6 +88,7 @@ export async function accountSnapshot(userId: string): Promise<AccountSnapshot> 
     waiting: waiting.map((t) => ({ id: t.id, summary: t.summary, mode: String((t.order as any)?.mode ?? ""), kind: t.kind, status: t.status, expiresAt: new Date(t.expiresAt).toISOString(), awaitingSignature: t.awaitingSignature })),
     keys: keys.map((k) => ({ network: k.network, kind: k.kind, label: k.label, address: k.address })),
     live: { possible: keys.length > 0, networks },
+    defaults: Object.values(modes.venues).map((c) => ({ venue: c.venue, name: c.name, mode: c.mode, reason: c.reason })),
     at: new Date().toISOString(),
   };
 }
@@ -118,6 +122,11 @@ export function accountSummaryText(s: AccountSnapshot): string {
   lines.push(s.live.possible
     ? `- Trading keys switched on: ${s.keys.map((k) => `${k.network} (${k.label})`).join(", ")}. Live is possible on those networks.`
     : "- Trading keys switched on: none, so live trading is not possible; practice works.");
+  if (s.defaults?.length) {
+    const live = s.defaults.filter((d) => d.mode === "live").map((d) => d.name);
+    const practice = s.defaults.filter((d) => d.mode === "practice").map((d) => d.name);
+    lines.push(`- A trade with no mode set is ${[live.length ? `live on ${live.join(", ")}` : "", practice.length ? `practice on ${practice.join(", ")} (no wallet switched on there, or live is off)` : ""].filter(Boolean).join("; ")}.`);
+  }
   return lines.join("\n");
 }
 

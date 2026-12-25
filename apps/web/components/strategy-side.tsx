@@ -81,7 +81,9 @@ function actLine(a: Act): string {
 export function StrategySide({ id, live, pending, cashUsd }: { id: string; live: StrategyLive | null; pending?: PendingRef[]; cashUsd?: number | null }) {
   const stratMode = live?.strategy?.mode;
   const [mode, setMode] = useState<Mode | null>(null);
-  const m: Mode = mode ?? (stratMode === "live" ? "live" : "practice");
+  // a draft has not run in any mode yet: its results open on the mode Start opens on (live by default)
+  const draftMode = live?.strategy?.status === "draft" ? live?.defaultMode?.mode : null;
+  const m: Mode = mode ?? ((draftMode ?? stratMode) === "live" ? "live" : "practice");
   const [range, setRange] = useState<Range>("ALL");
   const [pnl, setPnl] = useState<Pnl | null>(null);
   const [acts, setActs] = useState<Act[] | null>(null);

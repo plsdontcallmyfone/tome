@@ -1,5 +1,5 @@
 // Copy and links for the homepage. Every claim matches what tome does today
-// (practice USDC by default; live trades on mainnet, each approved and signed on your device).
+// (live trades on mainnet by default once a wallet is on, each approved and signed on your device; practice USDC stays a switch).
 
 /** The tome web app: the chat, served by this same app behind the sign-in gate. */
 export const APP_URL = "/chat";
@@ -25,7 +25,7 @@ export const navLinks: NavLink[] = [
     href: "/#product",
     rows: [
       { icon: "chat", title: "Chat about markets", body: "Ask about a coin, a stock or a headline.", href: APP_URL },
-      { icon: "wallet", title: "Practice first", body: "Trade practice USDC at real prices.", href: APP_URL },
+      { icon: "wallet", title: "Live or practice", body: "Trade from your own wallet, or practice USDC at real prices.", href: APP_URL },
       { icon: "check", title: "Approve every trade", body: "See the exact order and fee before you say yes.", href: "/security#signing" },
       { icon: "list", title: "Every market in one place", body: "Perps, stocks, predictions and tokens.", href: "/#product" },
     ],

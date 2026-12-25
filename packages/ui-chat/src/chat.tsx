@@ -66,7 +66,7 @@ export function cardFrom(name: string, input: any, result: any): Card | null {
     case "revise_strategy": return result.strategyId ? { kind: "strategy", data: { id: result.strategyId, draft: input?.draft, revision: result.revision } } : null;
     case "save_idea": return result.ideaId ? { kind: "idea", data: { id: result.ideaId, title: input?.title, status: result.status } } : null;
     case "set_rules": return result.proposalId ? { kind: "rules", data: result } : null;
-    case "propose_trade": return result.requestId ? { kind: "trade", data: { id: result.requestId, cashAfterUsd: typeof result.cashAfterUsd === "number" ? result.cashAfterUsd : null } } : null;
+    case "propose_trade": return result.requestId ? { kind: "trade", data: { id: result.requestId, cashAfterUsd: typeof result.cashAfterUsd === "number" ? result.cashAfterUsd : null, modeNote: typeof result.modeNote === "string" ? result.modeNote : null } } : null;
     case "my_account": return ok && result.practice ? { kind: "account", data: result } : null;
     case "ask_choice": return ok && Array.isArray(result.options) ? { kind: "choices", data: { question: result.question, options: result.options, allowCustom: Boolean(result.allowCustom) } } : null;
     case "close_position": return result.requestId ? { kind: "trade", data: { id: result.requestId } } : null;

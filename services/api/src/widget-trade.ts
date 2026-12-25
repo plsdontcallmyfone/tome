@@ -11,10 +11,11 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { Signal, TriggerOp, type Action, type Limits } from "@tome/core";
 import { q, one, config } from "@tome/db";
 import { market, type PerpCtx } from "@tome/signals";
-import { requestTrade, LimitError, getAccountLimits, markFor, pnlUsd, type TradeSource, type TradeView } from "@tome/executor";
+import { requestTrade, LimitError, getAccountLimits, markFor, pnlUsd, defaultModeFor, defaultModes, type TradeSource, type TradeView } from "@tome/executor";
 import { rulesFor } from "@tome/coach-service";
 import { checkDraft } from "./strategy-routes.ts";
 import { practiceBalance } from "./practice-routes.ts";
+import { tradeMode } from "./trade-mode.ts";
 import type { ToolCtx, ToolOutput } from "./tools.ts";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
@@ -222,10 +223,10 @@ const TicketInput = z.object({
   leverage: z.number().positive().max(1000).optional(),
   stopPct: z.number().positive().max(100).optional().describe("loss on the position that closes it, only if the user gave it"),
   targetPct: z.number().positive().optional().describe("gain on the position that closes it, only if the user gave it"),
-  mode: z.enum(["practice", "live"]).optional(),
+  mode: z.enum(["practice", "live"]).optional().describe("only if the user asked; left out, live when a Hyperliquid wallet is switched on, else practice"),
 });
 
-const PortfolioInput = z.object({ mode: z.enum(["practice", "live"]).optional().describe("practice (default) or live") });
+const PortfolioInput = z.object({ mode: z.enum(["practice", "live"]).optional().describe("leave out: live when the user has a wallet switched on, else practice") });
 
 /** Tool definitions the model sees. */
 export const tradeToolDefs: Anthropic.Beta.BetaTool[] = [
@@ -257,7 +258,10 @@ export async function runTradeTool(name: string, input: unknown, ctx: ToolCtx): 
     const c = await market.perp(p.data.market).catch(() => null);
     if (!c) return { result: { error: `${p.data.market} is not a Hyperliquid perp. No ticket was shown.` }, isError: true };
     const t = p.data;
-    const data = { market: c.coin, side: t.side ?? null, sizeUsd: t.sizeUsd ?? null, leverage: t.leverage ?? null, stopPct: t.stopPct ?? null, targetPct: t.targetPct ?? null, mode: t.mode ?? null };
+    // live by default when a Hyperliquid wallet is switched on; else practice, and the ticket says why
+    const chosen = t.mode ? null : await defaultModeFor(ctx.userId, "hyperliquid");
+    const modeNote = chosen && chosen.mode === "practice" ? chosen.reason : null;
+    const data = { market: c.coin, side: t.side ?? null, sizeUsd: t.sizeUsd ?? null, leverage: t.leverage ?? null, stopPct: t.stopPct ?? null, targetPct: t.targetPct ?? null, mode: t.mode ?? chosen!.mode, modeNote };
     return {
       result: { shown: true, ticket: data, note: "The user now sees a ticket they fill in and review themselves. NOTHING HAS TRADED and nothing was asked: pressing Review on it makes the usual trade request they then approve or reject." },
       card: { kind: "ticket", data },
@@ -266,10 +270,14 @@ export async function runTradeTool(name: string, input: unknown, ctx: ToolCtx): 
   if (name === "my_portfolio") {
     const p = PortfolioInput.safeParse(input ?? {});
     if (!p.success) return { result: { error: "invalid input", issues: issues(p.error) }, isError: true };
-    const data = await portfolio(ctx.userId, p.data.mode ?? "practice", Number(await config<number>("strategy.activity_limit")));
+    const mode = p.data.mode ?? (await defaultModes(ctx.userId)).mode;
+    const data = await portfolio(ctx.userId, mode, Number(await config<number>("strategy.activity_limit")));
     // the chart's points stay on the card: the model needs the figures, not the series
     const { points, activity, ...rest } = data;
-    return { result: { ...rest, activity: activity.slice(0, 10) }, card: { kind: "portfolio", data: { ...rest, points, activity } } };
+    // live: what the user's own wallets hold, read from the venues (none read is said, never guessed)
+    const wallets = mode === "live" ? (await tradeMode(ctx.userId).catch(() => null))?.balances ?? null : undefined;
+    const extra = wallets === undefined ? {} : { wallets };
+    return { result: { ...rest, ...extra, activity: activity.slice(0, 10) }, card: { kind: "portfolio", data: { ...rest, ...extra, points, activity } } };
   }
   if (name === "watch") {
     const p = WatchInput.safeParse(input);
@@ -292,15 +300,20 @@ export async function runTradeTool(name: string, input: unknown, ctx: ToolCtx): 
 
 // ---- portfolio
 
+/** The networks live money sits on (Live = mainnet). A fixed list in code, as in trade-keys.ts: not a limit. */
+const MAINNETS = "('mainnet', 'arbitrum', 'base', 'ethereum')";
+
 /**
  * Everything the user holds and did in one mode, across strategies, agents and one-off trades (a one-off
  * position has no strategy, so ownership goes through the position's account). Practice and live are
  * never mixed. The sums are the per-strategy pnl route's, over the whole account.
  */
 export async function portfolio(userId: string, mode: "practice" | "live", limit: number) {
+  // live is real money: mainnet only (Live = mainnet, owner 2026-12-25). Older testnet live rows are not shown here.
+  const net = mode === "live" ? ` and coalesce(p.network, a.network) in ${MAINNETS}` : "";
   const closed = await q<{ ms: string; pnl_usd: string }>(
     `select (extract(epoch from p.closed_at) * 1000)::bigint as ms, p.pnl_usd from positions p join accounts a on a.id = p.account_id
-      where a.user_id = $1 and p.mode = $2 and p.closed_at is not null and p.pnl_usd is not null order by p.closed_at, p.id`,
+      where a.user_id = $1 and p.mode = $2 and p.closed_at is not null and p.pnl_usd is not null${net} order by p.closed_at, p.id`,
     [userId, mode],
   );
   let sum = 0;
@@ -308,7 +321,7 @@ export async function portfolio(userId: string, mode: "practice" | "live", limit
   const held = await q<any>(
     `select p.id, p.strategy_id, s.draft->>'name' as strategy_name, p.venue, coalesce(p.network, a.network) as network, p.market, p.side, p.size, p.entry_px, p.stop_px, p.target_px, p.opened_at
        from positions p join accounts a on a.id = p.account_id left join strategies s on s.id = p.strategy_id
-      where a.user_id = $1 and p.mode = $2 and p.closed_at is null order by p.opened_at desc, p.id`,
+      where a.user_id = $1 and p.mode = $2 and p.closed_at is null${net} order by p.opened_at desc, p.id`,
     [userId, mode],
   );
   // priced now, from the venue; a position that cannot be priced has no figure, and then neither has the total
@@ -329,14 +342,14 @@ export async function portfolio(userId: string, mode: "practice" | "live", limit
   const orders = await q<any>(
     `select o.id, o.strategy_id, s.draft->>'name' as strategy_name, o.mode, o.market, o.side, o.size_usd, o.leverage, o.status, o.fill_px, o.fill_sz, o.created_at
        from orders o join accounts a on a.id = o.account_id left join strategies s on s.id = o.strategy_id
-      where a.user_id = $1 and o.mode = $2 order by o.created_at desc limit $3`,
+      where a.user_id = $1 and o.mode = $2${mode === "live" ? ` and a.network in ${MAINNETS}` : ""} order by o.created_at desc limit $3`,
     [userId, mode, limit],
   );
   const requests = await q<any>(
     `select t.id, t.strategy_id, s.draft->>'name' as strategy_name, t.kind, t.status, t.created_at, t."order"->>'market' as market, t."order"->>'side' as side, t."order"->>'size_usd' as size_usd,
             t."order"->>'leverage' as leverage, t."order"->>'mode' as mode, t.result->>'reason' as reason
        from trade_requests t left join strategies s on s.id = t.strategy_id
-      where t.user_id = $1 and t."order"->>'mode' = $2 order by t.created_at desc limit $3`,
+      where t.user_id = $1 and t."order"->>'mode' = $2${mode === "live" ? ` and coalesce(t."order"->>'network', 'mainnet') in ${MAINNETS}` : ""} order by t.created_at desc limit $3`,
     [userId, mode, limit],
   );
   const activity = [
@@ -384,7 +397,8 @@ export function tradeWidgetRoutes(json: Json, body: Body, notify: Notify): [stri
     }],
     ["GET", /^\/api\/portfolio$/, async (req, res, c) => {
       const u = new URL(req.url ?? "/", "http://x");
-      const mode = u.searchParams.get("mode") ?? "practice";
+      // no mode asked: the user's default (live when a wallet is switched on, else practice)
+      const mode = u.searchParams.get("mode") ?? (await defaultModes(c.userId)).mode;
       if (mode !== "practice" && mode !== "live") return json(res, 400, { error: "mode must be practice or live" });
       json(res, 200, await portfolio(c.userId, mode, await limitOf(u, "strategy.activity_limit", "strategy.activity_max")));
     }],

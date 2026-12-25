@@ -33,6 +33,8 @@ export type StrategyLive = {
   pending?: PendingRef[];
   /** the lanes contract (docs/WORKFLOW-POLISH.md); absent on an older API */
   spend?: StrategySpend | null; lastCheckedAt?: string | null; refusal?: StrategyRefusal;
+  /** the mode Start opens on for a draft (live by default when a wallet is on for every venue; else practice and why) */
+  defaultMode?: { mode: "practice" | "alerts" | "live"; reason: string | null };
 };
 
 /** One strategy, kept current from the events stream (the engine says when it evaluated or acted). */
