@@ -30,7 +30,7 @@ export default function ExtensionPage() {
             { title: "Reads the page you ask about", body: "The address, title and visible text of the tab, and a screenshot when it helps. Nothing runs on a page until you use tome there." },
             { title: "Explore", body: "Ask it to follow the links on a page and read them too, for a fuller picture before you decide." },
             { title: "Turns ideas into strategies", body: "Say what you think will happen. tome writes it as a signal, a trigger and an action you can read, edit and start." },
-            { title: "Trades in dollars", body: "Hyperliquid perps, stock perps and prediction markets, plus Solana and EVM swaps, from one practice USDC balance." },
+            { title: "Trades in dollars", body: "Hyperliquid perps, stock perps and prediction markets, plus Solana and EVM swaps, live from your own wallets or from one practice USDC balance." },
             { title: "Files and photos", body: "Paste a screenshot or drop in a PDF or a spreadsheet, and ask about it in the same chat." },
             { title: "Same account as the web", body: "Connect once from the web app. Chats, strategies and positions are the same in both places." },
           ]}
@@ -58,7 +58,7 @@ export default function ExtensionPage() {
             { title: "Create your account", body: <>Sign up in the <a href={APP_URL} className="underline underline-offset-4">web app</a> with a name and a recovery phrase. Your trading accounts are created on every venue at once.</> },
             { title: "Add the extension", body: "Install it from the Chrome Web Store and pin it, then open the side panel from the toolbar." },
             { title: "Connect", body: "Press Connect in the panel and approve it in the web app. The panel signs in to the same account." },
-            { title: "Ask about the page", body: "Open a post or a chart and ask what you would trade. Practice USDC is ready, so you can try it at real prices first." },
+            { title: "Ask about the page", body: "Open a post or a chart and ask what you would trade. Practice USDC is there if you want to try it at real prices first." },
           ]}
         />
       </Block>

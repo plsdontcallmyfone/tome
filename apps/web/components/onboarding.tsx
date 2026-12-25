@@ -264,7 +264,7 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
         </button>
         <button type="button" className="ob-choice" disabled={busy} onClick={() => { setPhrase(makeMnemonic()); setSaved(false); setCopied(false); setPhase("phrase"); }}>
           <strong>Make wallets for me</strong>
-          <span>One recovery phrase for an EVM and a Solana wallet, ready on Hyperliquid, Solana, Arbitrum, Base and Ethereum. Practice first; live trades use real money.</span>
+          <span>One recovery phrase for an EVM and a Solana wallet, ready on Hyperliquid, Solana, Arbitrum, Base and Ethereum. Trades go live from these wallets with real money; practice USDC is there when you want to try first.</span>
         </button>
       </div>
     </Page>
@@ -390,7 +390,7 @@ function Where({ name, extensionUrl, onOpenWeb }: { name: string; addresses: Add
           </button>
         </div>
         {/* the amount is the user's own practice balance from the API, never a constant; left out until it is read */}
-        {cash !== null ? <p className="ob-note">You have {usd(cash)} in practice USDC to try trades at real prices.</p> : null}
+        {cash !== null ? <p className="ob-note">Trades go live from your own wallet once it is switched on. You also have {usd(cash)} in practice USDC to try trades at real prices.</p> : null}
         {/* the incentives program in one line; the reasoning is docs/INCENTIVES.md */}
         <p className="ob-note">Trade with the extension and earn rewards for the trading data you choose to share.</p>
       </div>

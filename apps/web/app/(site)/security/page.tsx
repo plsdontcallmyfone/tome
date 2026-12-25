@@ -45,7 +45,7 @@ export default function SecurityPage() {
           <li><strong>Asks every time.</strong> Strategies and agents propose trades. Each one waits for you, and unanswered requests expire.</li>
           <li><strong>Exits on the exchange.</strong> On Hyperliquid, the stop and target from an approved trade rest on the exchange, so they fire with your computer off.</li>
           <li><strong>Stop everything.</strong> One button stops your strategies and agents and cancels waiting requests at once.</li>
-          <li><strong>Practice first.</strong> New accounts trade practice USDC at real prices. Live trades run on mainnet (Hyperliquid, Solana, Arbitrum, Base and Ethereum), only when you approve each one and your device signs it. You can set your own limits on top.</li>
+          <li><strong>Live, with practice one switch away.</strong> Every account also has practice USDC at real prices. Live trades run on mainnet (Hyperliquid, Solana, Arbitrum, Base and Ethereum), only when you approve each one and your device signs it. You can set your own limits on top.</li>
           <li><strong>No withdraw button.</strong> tome has no transfer or withdraw function for your funds.</li>
         </ul>
       </Block>
