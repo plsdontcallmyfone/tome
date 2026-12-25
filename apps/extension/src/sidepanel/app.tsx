@@ -20,6 +20,7 @@ import {
 } from '@tome/ui-chat';
 import { useVault } from '@tome/vault/react';
 
+import { type CollectState, useCollect } from './collect';
 import {
   CONNECT_POLL_MS,
   type PendingConnect,
@@ -157,6 +158,8 @@ export function App() {
     if (signedIn) void glowWatch(tabId);
     else void glowOffAll();
   }, [ready, signedIn, tabId]);
+  // the incentives program: collects only on allowed sites, only while Teach tome is on (collect.ts)
+  const collect = useCollect(ready && signedIn, tab);
 
   return (
     <SignerContext.Provider value={signer}>
@@ -234,6 +237,8 @@ export function App() {
                 <ChatView
                   key={chatKey}
                   tab={tab}
+                  collect={collect.state}
+                  onPause={collect.pause}
                   chatId={chatId}
                   onChatId={id => {
                     setChatId(id);
@@ -256,6 +261,7 @@ interface SeenTab {
   id: number;
   title: string;
   host: string;
+  origin: string | null;
 }
 
 /** The web tab tome sees (the one the user is looking at), kept current as tabs change. */
@@ -269,7 +275,10 @@ function useSeenTab(on: boolean): SeenTab | null {
     let live = true;
     const refresh = () => {
       targetTab()
-        .then(t => live && setTab({ id: t.id, title: t.title ?? '', host: new URL(t.url!).host }))
+        .then(t => {
+          const u = new URL(t.url!);
+          if (live) setTab({ id: t.id, title: t.title ?? '', host: u.host, origin: u.origin });
+        })
         .catch(() => live && setTab(null));
     };
     refresh();
@@ -293,11 +302,15 @@ function useSeenTab(on: boolean): SeenTab | null {
 
 function ChatView({
   tab,
+  collect,
+  onPause,
   chatId,
   onChatId,
   onRunEnd,
 }: {
   tab: SeenTab | null;
+  collect: CollectState;
+  onPause(on: boolean): void;
   chatId: string | null;
   onChatId(id: string): void;
   onRunEnd(): void;
@@ -350,7 +363,16 @@ function ChatView({
       ) : (
         <Thread chat={chat} />
       )}
-      <Composer chat={chat} placeholder="Ask tome, or tell it what to do here" below={sees} />
+      <Composer
+        chat={chat}
+        placeholder="Ask tome, or tell it what to do here"
+        below={
+          <>
+            {sees}
+            <CollectLine state={collect} onPause={onPause} />
+          </>
+        }
+      />
       {chat.turns.length === 0 && (
         <div className="examples">
           {[pageStarter(tab), ...EXAMPLES].map(e => (
@@ -360,6 +382,78 @@ function ChatView({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Whether the companion is collecting for the incentives program, said plainly, with one-click pause.
+ * The dot pulses only when the page script has kept new pointer samples (real events, read every 1.5 s).
+ */
+function CollectLine({ state, onPause }: { state: CollectState; onPause(on: boolean): void }) {
+  const [pulse, setPulse] = useState(0);
+  const beat = state.kind === 'collecting' ? state.beat + state.samples : 0;
+  const last = useRef(0);
+  useEffect(() => {
+    if (beat > last.current) setPulse(p => p + 1);
+    last.current = beat;
+  }, [beat]);
+  if (state.kind === 'loading') return null;
+  const learn = (
+    <a href={`${WEB_BASE}/incentives`} target="_blank" rel="noreferrer">
+      How it works
+    </a>
+  );
+  if (state.kind === 'collecting')
+    return (
+      <div className="collect" data-state="collecting">
+        <span key={pulse} className={pulse ? 'dot beat' : 'dot'} aria-hidden />
+        <span className="what">
+          Collecting on <b>{state.host}</b>
+          <span className="faint">
+            {' '}
+            {state.batches > 0
+              ? `${state.samples} samples in ${state.batches} ${state.batches === 1 ? 'batch' : 'batches'}`
+              : 'for rewards'}
+          </span>
+        </span>
+        <button className="btn small" onClick={() => onPause(true)}>
+          Pause
+        </button>
+      </div>
+    );
+  if (state.kind === 'paused')
+    return (
+      <div className="collect" data-state="paused">
+        <span className="dot off" aria-hidden />
+        <span className="what">Collection paused</span>
+        <button className="btn small" onClick={() => onPause(false)}>
+          Resume
+        </button>
+      </div>
+    );
+  if (state.kind === 'blocked')
+    return (
+      <div className="collect" data-state="blocked">
+        <span className="what faint">
+          Not collecting{state.host ? ` on ${state.host}` : ''}: only on sites you allowed. {learn}
+        </span>
+      </div>
+    );
+  if (state.kind === 'program_off')
+    return (
+      <div className="collect" data-state="program_off">
+        <span className="what faint">Collection is paused for everyone right now.</span>
+      </div>
+    );
+  return (
+    <div className="collect" data-state="consent">
+      <span className="what faint">
+        Not collecting. Turn on Teach tome to join rewards.{' '}
+        <a href={`${WEB_BASE}/data`} target="_blank" rel="noreferrer">
+          Data page
+        </a>
+      </span>
     </div>
   );
 }

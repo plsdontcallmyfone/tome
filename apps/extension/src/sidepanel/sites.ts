@@ -188,6 +188,17 @@ export async function mayListTabs(ui: RunnerUi): Promise<boolean> {
   return tabsThisPanel === 'once';
 }
 
+/**
+ * The sites the user allowed tome to see: "always" sites plus this panel's "Allow for now" ones, each only
+ * while Chrome still gives tome access to it. The companion's collection runs on these and nowhere else
+ * (the tab tome was opened on through activeTab is not one of them).
+ */
+export async function allowedOrigins(): Promise<string[]> {
+  const all = [...new Set([...(await grants()).map(g => g.origin), ...once])];
+  const ok = await Promise.all(all.map(o => hasHostAccess(o)));
+  return all.filter((_, i) => ok[i]);
+}
+
 /** Test hook: forget the panel's in-memory answers. */
 export function resetPanelGrants() {
   once.clear();
