@@ -8,6 +8,8 @@
 import { GLOW_PORT, type GlowMode, pageGlow } from '@shared/tome/page-glow';
 
 const lit = new Set<number>();
+// the tab the companion's capture runs in (collect.ts); the worker stops it if the panel closes
+let capturing: number | null = null;
 let port: chrome.runtime.Port | null = null;
 
 function tell() {
@@ -16,10 +18,10 @@ function tell() {
       port = chrome.runtime.connect({ name: GLOW_PORT });
       port.onDisconnect.addListener(() => {
         port = null;
-        if (lit.size > 0) tell();
+        if (lit.size > 0 || capturing !== null) tell();
       });
     }
-    port.postMessage({ tabs: [...lit] });
+    port.postMessage({ tabs: [...lit], capture: capturing === null ? [] : [capturing] });
   } catch {
     port = null;
   }
@@ -32,6 +34,13 @@ async function run(tabId: number, mode: GlowMode) {
     // a site the user has not allowed, or a page no extension may run in (browser pages, the web
     // store): no glow there
   }
+}
+
+/** Tell the worker which tab captures now (null: none), so closing the panel stops it there. */
+export function setCaptureTab(tabId: number | null) {
+  if (capturing === tabId) return;
+  capturing = tabId;
+  tell();
 }
 
 /** Mark a tab as watched: a white blink and two green pulses the first time, nothing if already watched. */

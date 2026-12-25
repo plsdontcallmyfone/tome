@@ -45,19 +45,66 @@ It reuses what tome already has (CLAUDE.md, "Data receipts and consent"):
 - Keys never leave the person's device, and tome still asks before every trade. The program adds nothing that
   could move money.
 
+## The program as built (owner 2026-12-25)
+
+Owner's decisions: collection is opt-in and only on allowed sites; rewards are a weekly pool split by share;
+the program has its own page, `/incentives` (the Rewards menu entry and footer link point to it, `/rewards`
+redirects there), and the essay `/incentives/live-trading-data`.
+
+**What the companion collects** (apps/extension `src/shared/tome/page-capture.ts`, `src/sidepanel/collect.ts`),
+only while the panel is open and signed in, Teach tome is in force (`GET /api/consent`), the program switch
+`incentives.capture_enabled` is on, the user has not paused it (`tome:collect-paused`), and the tab is on a site
+the user allowed (tome's "always" sites and this panel's "Allow for now" ones, with Chrome's access):
+
+- pointer samples: `t` (ms since the batch began), `x`, `y` (share of the viewport, 3 decimals), `over`
+  (price, chart, order_form, button, link, text, other; decided in the page, from tags, roles and class names
+  and the element's own short text matched against a price pattern; nothing of it is sent). At most one per
+  `incentives.capture_sample_ms`, at most `limits.contrib_max_points` per batch.
+- page research: `origin`, `path` (no query or fragment; id, address, hash and email segments become `*`),
+  `title` (addresses, hashes and emails become `*`), `pairs` (pairs like BTC/USDC, ETH-USD, SOL-PERP and
+  cashtags like $SOL matched in the title, path and visible text nodes; only the matches leave the page, at
+  most `limits.contrib_max_pairs`), `dwellMs` (time the page was visible since the last batch).
+- `allowedSites`: the user's allowed origins, which the server checks the batch's origin against.
+
+Never: keystrokes, any field's value, password or hidden fields (not even classified), page text, cookies or
+storage, anything from a site not allowed. A batch is sent every `incentives.capture_flush_secs`.
+
+**Server** (`services/api/src/incentives-routes.ts`, migration 0037, table `contributions`):
+`POST /api/contributions` (access token or web sign-in; 400 for anything that looks like a key, with the signer
+registry's sentence; 409 without consent in force or with the program switch off; 403 when the origin is not in
+the reported allowed list; 400 off-shape, including a query in the path or any extra field; 413 over
+`limits.contrib_max_body_kb`; 429 over `limits.contrib_per_min`). Each stored batch gets an `activity` receipt
+whose public fields are only `source`, `pointer`, `research` (no URL, pair or coordinate). `GET /api/incentives`
+(public, `limits.incentives_public_per_min` per IP): pool (null until `incentives.pool_amount` is set; currency
+`incentives.pool_currency`), weights (`incentives.weights.<idea|trade|decision|feedback|activity>`), this week's
+window (`incentives.week_starts` {weekday, hour_utc}, UTC) and how many people have counted receipts, plus the
+capture settings the extension reads. `GET /api/incentives/me`: the caller's counted receipts this week by kind,
+weighted points, everyone's total and the share (null while nobody has any). A receipt whose consent was
+withdrawn is not counted. There is no payout code.
+
+**Shown in the panel:** a line under "Sees": "Collecting on <site>" with a Pause button (the dot pulses when the
+page script has kept new samples), "Collection paused" with Resume, "Not collecting on <site>: only on sites you
+allowed", or "Not collecting. Turn on Teach tome". The Sees dot is grey on a site not allowed.
+
+Checks: `services/api/test/incentives.it.test.ts` (11), the receipts test for the new kind,
+`apps/extension/src/sidepanel/collect.spec.ts` (9), `apps/extension/scripts/collect-check.mjs` (38, headless:
+watching glow, collecting, pause, a never-allowed site, consent withdrawn, panel close).
+
 ## Built and open
 
-Built: consent and withdrawal, receipts for ideas, trade fingerprints and royalty credits, public verify,
-the sign-up flow's explanation.
+Built: consent and withdrawal, receipts for ideas, trade fingerprints, royalty credits and companion activity,
+public verify, the sign-up flow's explanation, the weekly pool's state and shares, the incentives page and essay.
 
 Open, for the owner to decide before the program pays anything:
 
-- **What a reward is:** the currency or token, and where it is paid.
-- **How much:** a rate per contribution, a pool split by share, or both. Like every fee and split, this must be
-  an admin-editable config value, never hardcoded, and the UI must not show a figure until one is set.
-- **What counts and how much each kind weighs:** for example whether a decision with an outcome is worth more
-  than a bare idea, and how extension contributions are weighted against web ones.
+- **What a reward is:** the currency or token, and where it is paid (`incentives.pool_currency`).
+- **How much:** `incentives.pool_amount` per week (null: the page says the first pool size is announced at launch).
+- **Weights:** every kind counts 1 until the admin changes `incentives.weights.*`.
+- **Payout:** nothing pays yet; a payout would credit each receipt (`payment_credited`) and send the share.
+- **Store disclosure:** the Chrome Web Store data answers and an in-product disclosure are drafted in
+  `apps/extension/store-listing/LISTING.md`; Chrome's single-purpose policy should be read against the program.
 - **Receipts not built yet:** decisions (D3) and chat feedback (D4) are designed in docs/DATA.md but not issued.
-- **Terms:** the data terms are still "draft-1". They need the owner's approval, and probably a line on rewards,
-  before anyone is paid.
+- **Terms:** the data terms are still "draft-1" and do not yet name the companion's cursor and page-research
+  collection or the pool. A new terms version (a new `terms_versions` row) should say so before launch; the Data
+  page's accept step already lists it.
 - **Trace write access:** by invitation from the DATA Foundation (ask for provider keys, staging first).

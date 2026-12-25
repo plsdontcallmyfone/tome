@@ -11,7 +11,7 @@ type State = { terms: { tos: Terms; privacy: Terms }; consent: { active: boolean
 type Row = { id: string; kind: string; content_sha256: string; metadata_root: string; seq: number; created_at: string; withdrawn: boolean; last_event: { reason: string; occurred_at: string }; anchors: { anchor: string; seq: number; ref: string; batch: string | null; explorer_url: string | null; current: boolean }[] };
 type List = { receipts: Row[]; next: string | null; counts: Record<string, number>; total: number; waiting: number };
 
-const KINDS: [string, string][] = [["idea", "Ideas"], ["trade", "Trades"], ["decision", "Decisions"], ["feedback", "Feedback"]];
+const KINDS: [string, string][] = [["idea", "Ideas"], ["trade", "Trades"], ["decision", "Decisions"], ["feedback", "Feedback"], ["activity", "Companion activity"]];
 
 export default function DataPage() {
   const [state, setState] = useState<State | null>(null);
@@ -150,6 +150,7 @@ function Consent({ state, receipts, onChange, onError }: { state: State | null; 
         <div className="dt-confirm" role="group" aria-label="Confirm accepting">
           <ul>
             <li><b>From now on</b> tome may learn from ideas you publish or save, trading history from addresses you proved, your approve and reject decisions, and your feedback.</li>
+            <li><b>The tome companion</b> (the extension), on sites you allowed it to see, also collects sampled mouse position and the kind of thing under it (a price, a chart, an order form), the site, page path and title, the trading pairs on the page and time on page, for training and the weekly rewards pool. Never keystrokes, field values, private fields, page text or cookies. Pause it in the side panel at any time. <a href="/incentives" target="_blank" rel="noreferrer">How it works</a></li>
             <li><b>A public receipt</b> is written for each item: a fingerprint, its type, a pseudonymous id, the terms version and timestamps. Never content, amounts, addresses or names.</li>
             <li><b>Receipts cannot be erased</b> once anchored. You can withdraw at any time, which marks them and stops future use.</li>
           </ul>

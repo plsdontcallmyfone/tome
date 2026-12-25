@@ -91,6 +91,16 @@ test("fields that could carry something private are refused", async () => {
   await expect(issueReceipt({ kind: "trade", recordId: `bad3-${stamp}`, contentSha256: "nope", sizeBytes: 1, userId: alice })).rejects.toThrow(/sha256/);
 });
 
+test("an activity receipt carries only which parts the batch had: no URL, pair or coordinate", async () => {
+  const r = await issueReceipt({ kind: "activity", recordId: `act-${stamp}`, contentSha256: hash("act"), sizeBytes: 900, userId: alice, payload: { source: "extension", pointer: true, research: true } });
+  expect(r?.created).toBe(true);
+  const row = await one<{ kind: string; metadata: any }>("select kind, metadata from data_receipts where id = $1", [r!.id]);
+  expect(row!.kind).toBe("activity");
+  expect(row!.metadata.provider_payload).toEqual({ kind: "activity", schema: "tome-activity-v1", source: "extension", pointer: true, research: true });
+  for (const [i, bad] of [{ url: "https://app.hyperliquid.xyz/trade" }, { origin: "https://x.y" }, { pairs: "BTC/USDC" }, { x: 0.5 }, { title: "BTC" }].entries())
+    await expect(issueReceipt({ kind: "activity", recordId: `actbad${i}-${stamp}`, contentSha256: hash(`actbad${i}`), sizeBytes: 1, userId: alice, payload: bad })).rejects.toThrow(/not a public field/);
+});
+
 test("the legal entity and terms links appear once the owner sets them", async () => {
   const [legal, base] = [await config("receipts.legal_entity"), await config("receipts.public_base")];
   try {
