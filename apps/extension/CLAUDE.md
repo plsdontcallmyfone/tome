@@ -2,7 +2,7 @@
 
 Chrome MV3 extension: a side panel with tome's chat that can read and act on the page you are on
 (per-site permission, asked in the chat). No content scripts: the panel injects small scripts
-(chrome.scripting) only into sites the user allowed: the page tools, the glow, and Explore's cursors. It holds the user's own
+(chrome.scripting) only into sites the user allowed: the page tools, the glow, Explore's cursors, and (opt-in) the incentives capture. It holds the user's own
 password-locked key vault (packages/vault; Settings > Keys) and signs the user's live trades on the device when
 they press Approve; tome's server never receives a key. Trades waiting for the user (from any source) are listed
 above the chat (src/sidepanel/pending.tsx). Repo rules: ~/tome/CLAUDE.md. Plan: ~/tome/docs/KEYS.md (N2, N3).
@@ -47,7 +47,7 @@ Never edit ~/cadre-extension-rebuild (another project).
   (Always: `tome:see-tabs`, removable in Settings > Sites; Allow for now; Only this tab, remembered for the
   panel). Until then it returns only the tab the user is on, with a note saying why.
 - Shortcut: Ctrl+Shift+Y (mac Control+Shift+Y); Ctrl+Shift+B is Chrome's bookmarks bar.
-- Storage: chrome.storage.local `tome:session` {token, who}, `tome:dev-user`, `tome:agent-sites`, `tome:see-tabs`;
+- Storage: chrome.storage.local `tome:session` {token, who}, `tome:dev-user`, `tome:agent-sites`, `tome:see-tabs`, `tome:collect-paused`;
   chrome.storage.session `tome:connect`, `tome:panel-chat`.
 - Page glow (src/shared/tome/page-glow.ts, src/sidepanel/glow.ts): means "tome is on and watching
   this page". While the panel is open and signed in, the tab tome sees (the "Sees" line) blinks
@@ -59,6 +59,20 @@ Never edit ~/cadre-extension-rebuild (another project).
   white, turns red and fades. It does not turn off when a chat run ends. Hidden during screenshots.
 - Explore's pointer tracker (explore-page.ts trackPointer) is injected only when Explore runs, never on
   merely watched pages; the cursors start from the pointer if it moved over the page, else the middle.
+  The one other script that listens to the pointer is the incentives capture below, under its own rules.
+- Incentives capture (src/shared/tome/page-capture.ts, src/sidepanel/collect.ts, docs/INCENTIVES.md): runs
+  only while the panel is open and signed in AND Teach tome is in force (`GET /api/consent`) AND the program
+  switch is on (`GET /api/incentives` capture.enabled) AND the user has not paused it (chrome.storage.local
+  `tome:collect-paused`) AND the tab is on an allowed site (`allowedOrigins()` in sites.ts: "always" sites and
+  this panel's "Allow for now" ones, with Chrome's access; the activeTab tab is NOT one). It keeps sampled
+  pointer positions (share of the viewport) with the kind of element under them, and at drain time the path,
+  title, pairs matched on the page and visible time; the panel scrubs ids out of path and title and sends one
+  batch per flush to `POST /api/contributions`. Never keystrokes, field values, password or hidden fields,
+  page text, cookies. Leaving the site, Pause, sign-out, consent gone (a 409) or the panel closing (the worker
+  stops it through the glow port's `capture` list) stops it and drops what was not sent; a capture nobody
+  drained for 3 flushes stops itself. The panel shows the state in a line under "Sees" (`.collect`,
+  data-state collecting | paused | blocked | consent | program_off) with Pause/Resume; the dot pulses only
+  when the page script kept new samples. The Sees dot is grey on a site not allowed.
 - Private fields are never read or typed (page-scripts.ts). Page text reaches the model fenced in
   `<page>` tags (page-text.ts).
 - Fonts: BDO Grotesk. Logo: the owner's TOME face (logo pack "TOME Face v1"). The still mark is
@@ -90,7 +104,9 @@ is added.
 `node scripts/face-panel-look.mjs` and `node scripts/face-look.mjs` (screenshots of the live face in the
 panel and on the web app), `node scripts/explore-check.mjs` (Explore cursors and the panel windows, mock API on 12228 playing the model, test site on 12229; no model or credits needed),
 `node scripts/panel-check.mjs` (side panel e2e: live model, test page on 12224, its own API on
-12226 against tome_test). explore-check and panel-check build with `TOME_CHECK_HOSTS=1`, which adds
+12226 against tome_test). `node scripts/collect-check.mjs` (incentives capture and the watching glow per state: mock API on
+12225, test exchange on 12224 reached as 127.0.0.1 (allowed) and localhost (never allowed); `SHOTS=` sets the
+screenshot folder). explore-check and panel-check build with `TOME_CHECK_HOSTS=1`, which adds
 `host_permissions: http://127.0.0.1/*` (Chrome's permission prompt cannot be answered headless); the
 in-chat ask still runs and its chrome.permissions.request still needs the click's gesture. open-check
 builds the real manifest and checks it. The checks build their own copy of the extension, run headless Chromium with a
