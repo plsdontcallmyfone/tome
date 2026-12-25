@@ -14,8 +14,9 @@ export async function launchExtension({
   viewport = { width: 1200, height: 800 },
   extraArgs = [],
 }) {
+  // PW_CHROMIUM: a full Chromium binary when the one this Playwright version expects is not installed
   const ctx = await chromium.launchPersistentContext(profileDir, {
-    channel: 'chromium',
+    ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : { channel: 'chromium' }),
     headless: true,
     viewport,
     args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--no-first-run', ...extraArgs],
