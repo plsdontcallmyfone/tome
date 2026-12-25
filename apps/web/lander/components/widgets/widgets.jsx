@@ -4316,3 +4316,4 @@ export function StockCard() {
 }
 export { CXM_ as TopTradersCard, CXs_ as OptionsFlowCard };
 export { CY4_ as RangeTabs };
+export { xN as WIDGETS };
