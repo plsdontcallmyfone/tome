@@ -27,7 +27,7 @@ export default function ExtensionPage() {
       <Block id="what" title="What it does">
         <Facts
           items={[
-            { title: "Reads the page you ask about", body: "The address, title and visible text of the tab, and a screenshot when it helps. Nothing runs on a page until you use tome there." },
+            { title: "Reads the page you ask about", body: "The address, title and visible text of the tab, and a screenshot when it helps. Nothing runs on a site until you allow tome there." },
             { title: "Explore", body: "Ask it to follow the links on a page and read them too, for a fuller picture before you decide." },
             { title: "Turns ideas into strategies", body: "Say what you think will happen. tome writes it as a signal, a trigger and an action you can read, edit and start." },
             { title: "Trades in dollars", body: "Hyperliquid perps, stock perps and prediction markets, plus Solana and EVM swaps, from one practice USDC balance." },
@@ -65,8 +65,9 @@ export default function ExtensionPage() {
 
       <Block title="Rewards">
         <p>
-          The extension sees the whole loop of a trade: the page, the ask, your decision and the result. If you choose
-          to share that data, you earn rewards for it. Read how it works on <a href="/rewards">Rewards</a>.
+          The extension sees the whole loop of a trade: the page, the ask, your decision and the result. If you turn on
+          Teach tome, it also counts your cursor movement and page research on the sites you allowed, and you earn a
+          share of a weekly reward pool. Read exactly what is collected on <a href="/incentives">Incentives</a>.
         </p>
       </Block>
     </SubPage>

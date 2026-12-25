@@ -68,7 +68,7 @@ export default function SecurityPage() {
 
       <Block id="data" title="Your data">
         <p>
-          Chats and account data travel over encrypted connections. Data shared for <a href="/rewards">Rewards</a> is
+          Chats and account data travel over encrypted connections. Data shared for <a href="/incentives">Rewards</a> is
           shared only after you opt in, and its public receipts carry no content. The details are in the <a href="/privacy-policy">privacy policy</a>.
         </p>
       </Block>
