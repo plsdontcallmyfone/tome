@@ -3,7 +3,7 @@ import { Keypair } from "@solana/web3.js";
 import { base58 } from "@scure/base";
 import { recoverMessageAddress } from "viem";
 import { deriveKeys, isMnemonic, makeMnemonic, signTextWithPhrase } from "../src/mnemonic";
-import { createVault, memoryStorage } from "../src";
+import { PHRASE_VENUES, createVault, importPhrase, memoryStorage } from "../src";
 
 // The standard BIP-39 test phrase; its first accounts are published by every wallet that supports it.
 const TEST = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -49,5 +49,29 @@ describe("recovery phrase", () => {
     const s = await v.importKey({ kind: "sol_pk", label: "Solana", network: "solana:devnet", secret: k.sol.secret });
     expect(e.address.toLowerCase()).toBe(k.evm.address.toLowerCase());
     expect(s.address).toBe(k.sol.address);
+  });
+
+  it("importPhrase adds one key per mainnet venue and leaves an older testnet key alone", async () => {
+    expect(PHRASE_VENUES.map((v) => v.network)).toEqual(["hyperliquid:mainnet", "evm:arbitrum", "evm:base", "evm:ethereum", "solana:mainnet"]);
+    const v = createVault(memoryStorage());
+    await v.create("a long enough password");
+    const k = deriveKeys(TEST);
+    const old = await v.importKey({ kind: "evm_pk", label: "Sepolia", network: "evm:sepolia", secret: k.evm.secret });
+    const first = await importPhrase(v, TEST);
+    expect(first.ids).toHaveLength(5);
+    expect(first.ids).not.toContain(old.id);
+    const st = await v.status();
+    expect(st.keys.map((x) => x.network).sort()).toEqual(["evm:arbitrum", "evm:base", "evm:ethereum", "evm:sepolia", "hyperliquid:mainnet", "solana:mainnet"]);
+    // twice is the same (deduped by address and network)
+    const again = await importPhrase(v, TEST);
+    expect(again.ids.sort()).toEqual(first.ids.sort());
+    expect((await v.status()).keys).toHaveLength(6);
+    // the Hyperliquid mainnet key never signs a testnet order, and the mainnet Solana key never signs devnet
+    const hl = st.keys.find((x) => x.network === "hyperliquid:mainnet")!;
+    const order = { type: "order", orders: [{ a: 0, b: true, p: "1", s: "1", r: false, t: { limit: { tif: "Ioc" } } }], grouping: "na" };
+    await expect(v.signHlAction({ keyId: hl.id, action: order as any, nonce: 1, network: "testnet" })).rejects.toThrow();
+    expect((await v.signHlAction({ keyId: hl.id, action: order as any, nonce: 1, network: "mainnet" })).v).toBeGreaterThanOrEqual(27);
+    const sol = st.keys.find((x) => x.network === "solana:mainnet")!;
+    await expect(v.signSolanaTx({ keyId: sol.id, txBase64: "AA==", network: "devnet" })).rejects.toThrow(/solana:mainnet/);
   });
 });

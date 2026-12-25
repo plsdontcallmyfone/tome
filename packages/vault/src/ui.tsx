@@ -26,25 +26,34 @@ export const KIND_WORDS = {
 } as const;
 export type KeyKind = keyof typeof KIND_WORDS;
 
-/** Networks a key of each kind can be imported for (test networks only for now). */
+/** Networks a key of each kind can be imported for. Live = mainnet (owner 2026-12-25): every one is real money. */
 export const NETWORKS: Record<KeyKind, { id: string; label: string }[]> = {
-  hl_api: [
-    { id: 'hyperliquid:testnet', label: 'Hyperliquid testnet' },
-    { id: 'hyperliquid:mainnet', label: 'Hyperliquid mainnet (real money, small capped trades)' },
-  ],
+  hl_api: [{ id: 'hyperliquid:mainnet', label: 'Hyperliquid' }],
   evm_pk: [
-    { id: 'hyperliquid:testnet', label: 'Hyperliquid testnet' },
-    { id: 'hyperliquid:mainnet', label: 'Hyperliquid mainnet (real money, small capped trades)' },
-    { id: 'evm:arbitrum', label: 'Arbitrum (real money, small capped swaps)' },
-    { id: 'evm:sepolia', label: 'Sepolia' },
-    { id: 'evm:base-sepolia', label: 'Base Sepolia' },
+    { id: 'hyperliquid:mainnet', label: 'Hyperliquid' },
+    { id: 'evm:arbitrum', label: 'Arbitrum' },
+    { id: 'evm:base', label: 'Base' },
+    { id: 'evm:ethereum', label: 'Ethereum' },
   ],
-  // mainnet is accepted by tome only while the owner's switch is on (small capped swaps); the server refuses otherwise
-  sol_pk: [
-    { id: 'solana:devnet', label: 'Solana devnet' },
-    { id: 'solana:mainnet', label: 'Solana mainnet (real money, small capped swaps)' },
-  ],
+  sol_pk: [{ id: 'solana:mainnet', label: 'Solana' }],
 };
+
+/** True when a vault key is on a network tome trades live on today (the networks above). */
+export const isLiveNetwork = (network: string) =>
+  Object.values(NETWORKS).some(list => list.some(n => n.id === network));
+
+/** "evm:base" -> "Base", "solana:devnet" -> "Solana devnet": the words people see for a key's network. */
+export function networkWords(network: string): string {
+  for (const list of Object.values(NETWORKS)) for (const n of list) if (n.id === network) return n.label;
+  const [venue, net] = network.split(':');
+  const old: Record<string, string> = {
+    'hyperliquid:testnet': 'Hyperliquid testnet',
+    'solana:devnet': 'Solana devnet',
+    'evm:sepolia': 'Sepolia testnet',
+    'evm:base-sepolia': 'Base Sepolia testnet',
+  };
+  return old[network] ?? (net ? `${venue} ${net}` : network);
+}
 
 export const short = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
 
@@ -145,13 +154,23 @@ function Forget({ onForget, disabled }: { onForget(): void; disabled: boolean })
 }
 
 /** The recovery phrase from sign-up (or any 12 or 24 words): adds its EVM and Solana keys for every venue. */
-function FromPhrase({ busy, onPhrase }: { busy: boolean; onPhrase(phrase: string): void }) {
+function FromPhrase({
+  busy,
+  onPhrase,
+  label = 'Add from a recovery phrase',
+  primary = false,
+}: {
+  busy: boolean;
+  onPhrase(phrase: string): void;
+  label?: string;
+  primary?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [phrase, setPhrase] = useState('');
   if (!open)
     return (
-      <button className="btn" onClick={() => setOpen(true)}>
-        Add from a recovery phrase
+      <button className={primary ? 'btn primary' : 'btn'} onClick={() => setOpen(true)}>
+        {label}
       </button>
     );
   const ready = isMnemonic(phrase);
@@ -177,8 +196,8 @@ function FromPhrase({ busy, onPhrase }: { busy: boolean; onPhrase(phrase: string
         onChange={e => setPhrase(e.target.value)}
       />
       <p className="muted small" style={{ margin: 0 }}>
-        Adds the phrase&apos;s keys for Hyperliquid, Solana, Sepolia and Base Sepolia (testnets) and connects them to tome.
-        The words are not kept.
+        Adds the phrase&apos;s keys for Hyperliquid, Solana, Arbitrum, Base and Ethereum and connects them to tome.
+        These trade real money, and only after you approve each trade here. The words are not kept.
       </p>
       <div className="row">
         <button className="btn primary" disabled={!ready || busy}>
@@ -292,7 +311,7 @@ function Import({
       />
       <p className="muted small" style={{ margin: 0 }}>
         Encrypted here and never sent anywhere. tome can only ask this vault to sign orders, cancels
-        and leverage changes; it refuses transfers and withdrawals. Test networks only for now.
+        and leverage changes; it refuses transfers and withdrawals. Live trades use real money.
       </p>
       <div className="row">
         <button className="btn primary" disabled={!ready || busy}>
@@ -361,7 +380,7 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
         if (!k) throw new Error('This device does not hold the key for this trade.');
         if (sign.venue === 'solana') {
           // the key of this trade's network: a devnet key with the same address never signs a mainnet swap
-          const net = String(sign.network ?? 'devnet');
+          const net = String(sign.network ?? 'mainnet');
           const sk = keys.find(x => x.kind === 'sol_pk' && x.network === `solana:${net}` && same(x.address, String(sign.keyAddress)));
           if (!sk) throw new Error(`This device does not hold a Solana ${net} key for this trade.`);
           return {
@@ -417,9 +436,24 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
         .catch(() => setKnown(null));
     }, []);
     useEffect(reload, [reload, st?.keys.length]);
-    const isKnown = (address: string) =>
-      known?.some(r => r.address.toLowerCase() === address.toLowerCase() && r.enabled) ?? null;
+    // per network: the same address may be connected on a testnet and not yet on mainnet
+    const isKnown = (address: string, network: string) =>
+      known?.some(r => r.address.toLowerCase() === address.toLowerCase() && r.network === network && r.enabled) ?? null;
     if (!st) return null;
+    // keys from before live moved to mainnet (testnet or devnet only): offer the phrase again for mainnet keys
+    const onlyTestnet = st.unlocked && st.keys.length > 0 && !st.keys.some(k => isLiveNetwork(k.network));
+    const addFromPhrase = (phrase: string) =>
+      run(async () => {
+        const { ids } = await importPhrase(vault, phrase);
+        const have = await registered();
+        const now = (await vault.status()).keys;
+        const done = (id: string) => {
+          const k = now.find(x => x.id === id);
+          return !!k && have.some(r => r.address.toLowerCase() === k.address.toLowerCase() && r.network === k.network);
+        };
+        for (const id of ids) if (!done(id)) await register(id).catch(() => {});
+        reload();
+      });
 
     return (
       <section className="set">
@@ -450,10 +484,10 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
                   {k.label}
                 </span>
                 <span className="faint small num">
-                  {KIND_WORDS[k.kind]}, {k.network.split(':')[1] ?? k.network}, {short(k.address)}
+                  {KIND_WORDS[k.kind]}, {networkWords(k.network)}, {short(k.address)}
                 </span>
               </span>
-              {st.unlocked && isKnown(k.address) === false && (
+              {st.unlocked && isKnown(k.address, k.network) === false && (
                 <button
                   className="btn small primary"
                   disabled={busy}
@@ -463,7 +497,7 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
                   Connect
                 </button>
               )}
-              {isKnown(k.address) && <span className="chip good">Connected</span>}
+              {isKnown(k.address, k.network) && <span className="chip good">Connected</span>}
               {st.unlocked && (
                 <Forget
                   disabled={busy}
@@ -485,23 +519,16 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
           </div>
         )}
 
-        {st.unlocked && (
-          <FromPhrase
-            busy={busy}
-            onPhrase={phrase =>
-              run(async () => {
-                const { ids } = await importPhrase(vault, phrase);
-                const have = await registered();
-                const done = (id: string) => {
-                  const k = st.keys.find(x => x.id === id);
-                  return !!k && have.some(r => r.address.toLowerCase() === k.address.toLowerCase() && r.network === k.network);
-                };
-                for (const id of ids) if (!done(id)) await register(id).catch(() => {});
-                reload();
-              })
-            }
-          />
+        {onlyTestnet && (
+          <div className="set-form">
+            <p className="small" style={{ margin: 0 }}>
+              Live trades now go to mainnet with real money. The keys here are for test networks, which tome no
+              longer trades live. Add mainnet keys from your recovery phrase to keep trading live.
+            </p>
+            <FromPhrase busy={busy} primary label="Add mainnet keys from your recovery phrase" onPhrase={addFromPhrase} />
+          </div>
         )}
+        {st.unlocked && !onlyTestnet && <FromPhrase busy={busy} onPhrase={addFromPhrase} />}
 
         {st.unlocked && (
           <Import

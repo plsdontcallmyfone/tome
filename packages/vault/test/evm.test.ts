@@ -1,4 +1,4 @@
-// signEvmTx: the device signs Uniswap swaps through the testnet router and approvals of it, nothing else.
+// signEvmTx: the device signs Uniswap swaps through the chain's own router and approvals of it, nothing else.
 import { describe, expect, test } from "vitest";
 import { encodeFunctionData, parseAbi, parseTransaction, recoverTransactionAddress, type Hex } from "viem";
 import { EVM_NETWORKS } from "../src/index";
@@ -54,8 +54,9 @@ describe("signEvmTx", () => {
   });
 
   const refusals: [string, (k: { address: string }) => any[], string?][] = [
-    ["mainnet chain id", (k) => [tx({ chainId: 1, data: swapData(k.address) })]],
-    ["Base mainnet chain id", (k) => [tx({ chainId: 8453, data: swapData(k.address) })]],
+    ["Ethereum's chain id on a Sepolia key", (k) => [tx({ chainId: 1, data: swapData(k.address) })]],
+    ["Base's chain id on a Sepolia key", (k) => [tx({ chainId: 8453, data: swapData(k.address) })]],
+    ["an unlisted chain id (Optimism)", (k) => [tx({ chainId: 10, data: swapData(k.address) })]],
     ["the other testnet's chain id", (k) => [tx({ chainId: 84532, data: swapData(k.address) })]],
     ["a target that is not the router", (k) => [tx({ to: OTHER, data: swapData(k.address) })]],
     ["value to a non-router address", () => [tx({ to: USDC, value: "0x1", data: encodeFunctionData({ abi: ERC20, functionName: "approve", args: [SEP.router as Hex, 1n] }) })]],
@@ -74,6 +75,32 @@ describe("signEvmTx", () => {
       expect(await codeOf(vault.signEvmTx({ keyId: pub.id, network: "sepolia", txs: make(k) }))).toBe("bad_input");
     });
   }
+
+  // Live = mainnet (2026-12-25): Arbitrum, Base and Ethereum keys sign through their own chain's SwapRouter02
+  for (const net of ["arbitrum", "base", "ethereum"] as const) {
+    test(`signs a swap on ${net} with an evm:${net} key`, async () => {
+      const { vault, k, pub } = await setup(`evm:${net}`);
+      const n = EVM_NETWORKS[net];
+      const signed = await vault.signEvmTx({ keyId: pub.id, network: net, txs: [tx({ chainId: n.chainId, to: n.router, data: swapData(k.address) })] });
+      const p = parseTransaction(signed[0] as Hex);
+      expect(p.chainId).toBe(n.chainId);
+      expect(p.to?.toLowerCase()).toBe(n.router);
+    });
+  }
+
+  test("mainnet routers are the ones checked on chain", () => {
+    expect(EVM_NETWORKS.arbitrum).toMatchObject({ chainId: 42161, router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45" });
+    expect(EVM_NETWORKS.base).toMatchObject({ chainId: 8453, router: "0x2626664c2603336e57b271c5c0b26f421741e481" });
+    expect(EVM_NETWORKS.ethereum).toMatchObject({ chainId: 1, router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45" });
+  });
+
+  test("a Base key refuses Ethereum's chain, and a Base swap sent to another router", async () => {
+    const { vault, k, pub } = await setup("evm:base");
+    const eth = EVM_NETWORKS.ethereum, base = EVM_NETWORKS.base;
+    expect(await codeOf(vault.signEvmTx({ keyId: pub.id, network: "ethereum", txs: [tx({ chainId: eth.chainId, to: eth.router, data: swapData(k.address) })] }))).toBe("bad_input");
+    expect(await codeOf(vault.signEvmTx({ keyId: pub.id, network: "base", txs: [tx({ chainId: eth.chainId, to: eth.router, data: swapData(k.address) })] }))).toBe("bad_input");
+    expect(await codeOf(vault.signEvmTx({ keyId: pub.id, network: "base", txs: [tx({ chainId: base.chainId, to: eth.router, data: swapData(k.address) })] }))).toBe("bad_input");
+  });
 
   test("refuses a network other than the key's", async () => {
     const { vault, k, pub } = await setup("evm:sepolia");
