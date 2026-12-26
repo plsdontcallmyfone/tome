@@ -24,6 +24,7 @@ import {
   isAddress,
   keccak256,
   parseAbi,
+  serializeTransaction,
   type Hex,
   type TransactionSerializableEIP1559,
 } from "viem";
@@ -316,6 +317,19 @@ async function evmFees(f: Fetch, rpcUrl: string): Promise<{ maxFeePerGas: bigint
   return { maxFeePerGas: base * 2n + maxPriorityFeePerGas, maxPriorityFeePerGas };
 }
 
+// Base is an OP Stack chain: besides gas it charges a data fee for posting the transaction to Ethereum, taken from the
+// balance on top of gas * price. Its GasPriceOracle predeploy prices it (docs.optimism.io, "Transaction fees").
+// Arbitrum's estimateGas already includes its L1 part; Ethereum has none.
+const OP_GAS_PRICE_ORACLE = "0x420000000000000000000000000000000000000F";
+const ORACLE_ABI = parseAbi(["function getL1Fee(bytes data) view returns (uint256)"]);
+async function l1DataFee(f: Fetch, chain: WithdrawEvmChain, rpcUrl: string, t: { chainId: number; nonce: number; to: string; data: Hex; value: bigint; gas: bigint; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }): Promise<bigint> {
+  if (chain !== "base") return 0n;
+  const unsigned = serializeTransaction({ type: "eip1559", chainId: t.chainId, nonce: t.nonce, to: t.to as Hex, data: t.data, value: t.value, gas: t.gas, maxFeePerGas: t.maxFeePerGas, maxPriorityFeePerGas: t.maxPriorityFeePerGas });
+  const r = await evmCall(f, rpcUrl, OP_GAS_PRICE_ORACLE, encodeFunctionData({ abi: ORACLE_ABI, functionName: "getL1Fee", args: [unsigned] }));
+  // a signed transaction is about 68 bytes longer than the unsigned one priced here: add a quarter for room
+  return (BigInt(r) * 5n) / 4n;
+}
+
 function evmTxOf(plan: Extract<WithdrawPlan, { kind: "evm_native" | "evm_erc20" }>): TransactionSerializableEIP1559 {
   const amount = BigInt(plan.amountRaw);
   const common = {
@@ -519,10 +533,11 @@ async function quoteEvm(req: WithdrawRequest, to: string, cfg: WalletConfig, f: 
   }
   const callTo = isToken ? c.usdc : to;
   const data = isToken ? erc20TransferData(to, amount) : "0x";
-  // a native send is estimated with 1 wei so that sending the whole balance can still be estimated
-  const estimate = BigInt(await rpc<string>(f, c.rpc, "eth_estimateGas", [{ from: req.from, to: callTo, data, value: isToken ? "0x0" : "0x1" }]));
+  // a native send is estimated with no value, so that sending the whole balance can still be estimated (same gas)
+  const estimate = BigInt(await rpc<string>(f, c.rpc, "eth_estimateGas", [{ from: req.from, to: callTo, data, value: "0x0" }]));
   const gas = isToken ? (estimate * 12n) / 10n : estimate; // a token transfer can cost a little more than estimated
-  const feeMax = gas * fees.maxFeePerGas;
+  const l1 = await l1DataFee(f, chain, c.rpc, { chainId: c.chainId, nonce: Number(BigInt(nonceHex)), to: callTo, data, value: isToken ? 0n : amount, gas, ...fees });
+  const feeMax = gas * fees.maxFeePerGas + l1;
   if (isToken && feeMax > ethBal) refuse(`Not enough ETH on ${words[chain]} to pay the network fee (up to ${fromRaw(feeMax, 18)} ETH).`);
   if (!isToken && amount + feeMax > ethBal) refuse(`The amount plus the network fee (up to ${fromRaw(feeMax, 18)} ETH) is more than this wallet holds. Use Max.`);
   if (req.purpose === "hl_deposit") notes.push("Hyperliquid credits it to this same address, usually in under a minute.");
@@ -651,9 +666,10 @@ export async function maxWithdrawal(p: { chain: WithdrawChain; asset: WithdrawAs
   const [bal, fees, gasHex] = await Promise.all([
     rpc<string>(f, c.rpc, "eth_getBalance", [p.from, "latest"]).then(BigInt),
     evmFees(f, c.rpc),
-    rpc<string>(f, c.rpc, "eth_estimateGas", [{ from: p.from, to: PRICE_CHECK_EVM, value: "0x1" }]),
+    rpc<string>(f, c.rpc, "eth_estimateGas", [{ from: p.from, to: PRICE_CHECK_EVM, value: "0x0" }]),
   ]);
-  const max = bal - BigInt(gasHex) * fees.maxFeePerGas;
+  const l1 = await l1DataFee(f, p.chain, c.rpc, { chainId: c.chainId, nonce: 0, to: PRICE_CHECK_EVM, data: "0x", value: bal, gas: BigInt(gasHex), ...fees });
+  const max = bal - BigInt(gasHex) * fees.maxFeePerGas - l1;
   return fromRaw(max > 0n ? max : 0n, 18);
 }
 // only used to price a transfer for Max; nothing is ever sent to these
