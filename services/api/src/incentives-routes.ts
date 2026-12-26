@@ -55,7 +55,7 @@ export async function weights(): Promise<Record<string, number>> {
 }
 
 /** Receipts counted in a window, per user and kind. A receipt whose consent was withdrawn is not counted. */
-async function counted(start: Date, end: Date) {
+export async function counted(start: Date, end: Date) {
   return q<{ user_id: string; kind: string; n: number }>(
     `select r.user_id, r.kind, count(*)::int as n from data_receipts r
       where r.created_at >= $1 and r.created_at < $2

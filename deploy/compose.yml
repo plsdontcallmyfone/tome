@@ -42,6 +42,8 @@ services:
       TOME_EVM_RPC_BASE: ${TOME_EVM_RPC_BASE:-}
       TOME_EVM_RPC_ETHEREUM: ${TOME_EVM_RPC_ETHEREUM:-}
       PRIVY_APP_ID: ${PRIVY_APP_ID:-}
+      # read only to look up a user's linked X account (Connect X); empty turns Connect X off
+      PRIVY_APP_SECRET: ${PRIVY_APP_SECRET:-}
       # Caddy on the host reaches the API through the docker bridge gateway; trust its X-Forwarded-For for per-IP limits
       TOME_TRUSTED_PROXY: ${TOME_TRUSTED_PROXY:-172.}
       # key files, mounted read-only from ./secrets (never baked into the image)

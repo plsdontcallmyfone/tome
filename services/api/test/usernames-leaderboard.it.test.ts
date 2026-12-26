@@ -1,0 +1,301 @@
+// Usernames (check, suggest, set, cooldown, reserved, backfill), the public rewards leaderboard (ordering, points,
+// payout from the payouts table, privacy) and Connect X (server reads Privy, mocked at fetch). Migration 0038.
+// Run: TOME_DATABASE_URL=postgres:///tome_test TOME_SETTLE=0 TOME_AGENTS=0 npx vitest run test/usernames-leaderboard.it.test.ts
+import { test, expect, beforeAll, afterAll, vi } from "vitest";
+import { spawn, type ChildProcess } from "node:child_process";
+import crypto from "node:crypto";
+import path from "node:path";
+
+// fake Privy credentials for the in-process X checks (the real ones are never read by this test)
+process.env.PRIVY_APP_ID = "test-app";
+process.env.PRIVY_APP_SECRET = "test-secret";
+process.env.TOME_PRIVY_ENV = "/nonexistent";
+
+import { q, one, config, setConfig } from "@tome/db";
+import { backfillUsernames, candidate, setUsername, shapeProblem, usernameRules, UsernameError } from "../src/usernames.ts";
+import { leaderboard } from "../src/leaderboard.ts";
+import { linkX, XError, NO_X, USE_WEB, X_TAKEN } from "../src/x-link.ts";
+import { weekWindow } from "../src/incentives-routes.ts";
+
+const PORT = 12236;
+const BASE = `http://127.0.0.1:${PORT}`;
+const stamp = Date.now().toString(36).slice(-6);
+let api: ChildProcess;
+let ip = 0;
+const saved: Record<string, unknown> = {};
+
+async function call(who: string | null, method: string, route: string, body?: unknown) {
+  const headers: Record<string, string> = { "content-type": "application/json", "x-forwarded-for": `10.8.${Math.floor(++ip / 250)}.${ip % 250}` };
+  if (who) headers["x-tome-user"] = who;
+  const r = await fetch(BASE + route, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  let json: any = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: r.status, json, text };
+}
+const mkUser = async (username: string | null, extra: Record<string, unknown> = {}) => {
+  const cols = ["username", ...Object.keys(extra)], vals = [username, ...Object.values(extra)];
+  return (await one<{ id: string }>(`insert into users (${cols.join(",")}) values (${cols.map((_, i) => `$${i + 1}`).join(",")}) returning id`, vals))!.id;
+};
+const receipts = async (userId: string, kind: string, n: number, at = new Date()) => {
+  for (let i = 0; i < n; i++) {
+    await q(`insert into data_receipts (user_id, kind, source_record_id, content_sha256, metadata, metadata_root, created_at)
+             values ($1, $2, $3, $4, '{}', $5, $6)`, [userId, kind, `lb-${crypto.randomUUID()}`, crypto.randomBytes(32).toString("hex"), `sha256:${crypto.randomBytes(32).toString("hex")}`, at]);
+  }
+};
+
+beforeAll(async () => {
+  if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
+  for (const k of ["username.change_cooldown_secs", "incentives.weights.activity", "incentives.weights.idea", "incentives.leaderboard_max_rows"]) saved[k] = await config(k);
+  api = spawn("npx", ["tsx", "src/server.ts"], {
+    cwd: path.join(import.meta.dirname, ".."),
+    env: { ...process.env, TOME_API_PORT: String(PORT), TOME_DEV_AUTH: "1", TOME_ENGINE: "0", TOME_IDEAS: "0", TOME_COACH: "0", TOME_AGENTS: "0", TOME_SETTLE: "0", TOME_TELEGRAM: "0", TOME_RECEIPTS: "0", PRIVY_APP_ID: "", PRIVY_APP_SECRET: "" },
+    stdio: "ignore",
+  });
+  for (let i = 0; i < 120; i++) {
+    try { if ((await fetch(`${BASE}/api/health`)).ok) break; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 500));
+    if (i === 119) throw new Error("the API did not start");
+  }
+}, 90_000);
+afterAll(async () => {
+  for (const [k, v] of Object.entries(saved)) await setConfig(k, v, null).catch(() => {});
+  api?.kill();
+});
+
+// ---- usernames
+
+test("the shape rules: length from config, lowercase letters, digits, underscore, reserved words and prefixes", async () => {
+  const r = await usernameRules();
+  expect(r.min).toBe(3);
+  expect(r.max).toBe(20);
+  expect(shapeProblem("ab", r)).toMatch(/3 to 20/);
+  expect(shapeProblem("a".repeat(21), r)).toMatch(/3 to 20/);
+  expect(shapeProblem("Has_Caps", r)).toMatch(/lowercase/);
+  expect(shapeProblem("dash-name", r)).toMatch(/lowercase/);
+  expect(shapeProblem("1234", r)).toMatch(/letter/);
+  expect(shapeProblem("admin", r)).toBe("That name is reserved.");
+  expect(shapeProblem("support", r)).toBe("That name is reserved.");
+  expect(shapeProblem("tome_official", r)).toBe("That name is reserved.");
+  expect(shapeProblem("quiet_otter42", r)).toBeNull();
+});
+
+test("TOME_ADMIN names cannot be taken (admin is granted by username at start)", async () => {
+  const before = process.env.TOME_ADMIN;
+  process.env.TOME_ADMIN = "did:privy:abc,boss_person";
+  try { expect(shapeProblem("boss_person", await usernameRules())).toBe("That name is reserved."); }
+  finally { if (before === undefined) delete process.env.TOME_ADMIN; else process.env.TOME_ADMIN = before; }
+});
+
+test("autogenerated names are adjective, noun and 2 to 4 digits, and always fit the rules", async () => {
+  const r = await usernameRules();
+  for (let i = 0; i < 300; i++) {
+    const s = candidate(r);
+    expect(s).toMatch(/^[a-z_]+\d{2,4}$/);
+    expect(shapeProblem(s, r)).toBeNull();
+  }
+  // a tight max length still fits
+  for (let i = 0; i < 50; i++) expect(candidate({ min: 3, max: 8 }).length).toBeLessThanOrEqual(8);
+});
+
+test("check and suggest work before sign-in; taken names (case ignored) are refused", async () => {
+  const taken = `Lb_Taken_${stamp}`; // an older name with capitals
+  await mkUser(taken);
+  const s = await call(null, "GET", "/api/username/suggest");
+  expect(s.status).toBe(200);
+  expect(s.json.username).toMatch(/^[a-z_]+\d{2,4}$/);
+  const free = await call(null, "GET", `/api/username/check?u=${s.json.username}`);
+  expect(free.json).toMatchObject({ ok: true, min: 3, max: 20 });
+  const t = await call(null, "GET", `/api/username/check?u=${taken.toLowerCase()}`);
+  expect(t.json).toMatchObject({ ok: false, reason: "That name is taken." });
+  const res = await call(null, "GET", "/api/username/check?u=admin");
+  expect(res.json).toMatchObject({ ok: false, reason: "That name is reserved." });
+});
+
+test("setting a username: first pick is free, then the cooldown applies; taken and bad names are refused", async () => {
+  await setConfig("username.change_cooldown_secs", 3600, null);
+  const id = await mkUser(null);
+  const first = `lbpick_${stamp}`;
+  const r1 = await setUsername(id, first.toUpperCase()); // stored lowercase
+  expect(r1.username).toBe(first);
+  // the same name again is not a change
+  expect((await setUsername(id, first)).username).toBe(first);
+  await expect(setUsername(id, `lbpick2_${stamp}`)).rejects.toMatchObject({ code: 429 });
+  // after the cooldown it works
+  const later = new Date(Date.now() + 3601_000);
+  expect((await setUsername(id, `lbpick2_${stamp}`, later)).username).toBe(`lbpick2_${stamp}`);
+  const other = await mkUser(null);
+  await expect(setUsername(other, `lbpick2_${stamp}`)).rejects.toMatchObject({ code: 409, message: "That name is taken." });
+  await expect(setUsername(other, "x")).rejects.toBeInstanceOf(UsernameError);
+});
+
+test("POST /api/me/username through the API, and GET /api/me/username", async () => {
+  await setConfig("username.change_cooldown_secs", 0, null);
+  const who = `lbapi_${stamp}`;
+  const me = await call(who, "GET", "/api/me/username");
+  expect(me.json.username).toBe(who);
+  const bad = await call(who, "POST", "/api/me/username", { username: "no spaces" });
+  expect(bad.status).toBe(400);
+  expect(bad.json.error).toMatch(/lowercase/);
+  // the caller's own name reads as available to them
+  expect((await call(who, "GET", `/api/me/username/check?u=${who}`)).json.ok).toBe(true);
+});
+
+test("backfill names every user without a username, and is idempotent", async () => {
+  const a = await mkUser(null), b = await mkUser(null);
+  await backfillUsernames();
+  const rows = await q<{ id: string; username: string }>("select id, username from users where id = any($1::uuid[])", [[a, b]]);
+  for (const r of rows) expect(r.username).toMatch(/^[a-z_]+\d{2,4}$/);
+  expect(rows[0]!.username).not.toBe(rows[1]!.username);
+  const before = rows.map((r) => r.username).sort();
+  await backfillUsernames();
+  const after = (await q<{ username: string }>("select username from users where id = any($1::uuid[])", [[a, b]])).map((r) => r.username).sort();
+  expect(after).toEqual(before);
+  expect((await one<{ n: number }>("select count(*)::int as n from users where username is null"))!.n).toBe(0);
+});
+
+// ---- leaderboard
+
+test("the leaderboard ranks by weighted points, shows $0 payouts from the payouts table, and keeps X private unless chosen", async () => {
+  await setConfig("incentives.weights.activity", 1, null);
+  await setConfig("incentives.weights.idea", 3, null);
+  const top = await mkUser(`lbtop_${stamp}`, { x_subject: `s1${stamp}`, x_username: `topx_${stamp}`.slice(0, 15), x_public: true, evm_address: "0x" + "ab".repeat(20) });
+  const mid = await mkUser(`lbmid_${stamp}`, { x_subject: `s2${stamp}`, x_username: `hidden_${stamp}`.slice(0, 15), x_public: false });
+  const low = await mkUser(`lblow_${stamp}`);
+  const none = await mkUser(`lbnone_${stamp}`);
+  await receipts(top, "idea", 4);      // 12 points
+  await receipts(mid, "activity", 7);  // 7 points
+  await receipts(low, "activity", 2);  // 2 points
+  // last week's receipts count for all time only
+  const lastWeek = new Date(weekWindow(await config("incentives.week_starts")).start.getTime() - 86_400_000);
+  await receipts(low, "idea", 10, lastWeek); // +30 all time
+
+  const r = await call(null, "GET", "/api/incentives/leaderboard");
+  expect(r.status).toBe(200);
+  expect(r.json.scope).toBe("current");
+  const names = r.json.rows.map((x: any) => x.username);
+  const pos = (n: string) => names.indexOf(n);
+  expect(pos(`lbtop_${stamp}`)).toBeGreaterThanOrEqual(0);
+  expect(pos(`lbtop_${stamp}`)).toBeLessThan(pos(`lbmid_${stamp}`));
+  expect(pos(`lbmid_${stamp}`)).toBeLessThan(pos(`lblow_${stamp}`));
+  expect(names).not.toContain(`lbnone_${stamp}`);
+  const row = (n: string) => r.json.rows.find((x: any) => x.username === n);
+  expect(row(`lbtop_${stamp}`)).toMatchObject({ points: 12, payoutUsd: 0, x: `topx_${stamp}`.slice(0, 15) });
+  expect(row(`lbmid_${stamp}`)).toMatchObject({ points: 7, payoutUsd: 0, x: null });
+  expect(row(`lblow_${stamp}`).points).toBe(2);
+  // ranks are 1-based and never go down the list
+  for (let i = 1; i < r.json.rows.length; i++) expect(r.json.rows[i].rank).toBeGreaterThanOrEqual(r.json.rows[i - 1].rank);
+  expect(Object.keys(r.json.rows[0]).sort()).toEqual(["payoutUsd", "points", "rank", "username", "x"]);
+  // nothing that identifies an account beyond the username
+  for (const id of [top, mid, low, none]) expect(r.text).not.toContain(id);
+  expect(r.text).not.toContain("abab");
+  expect(r.text).not.toContain(`hidden_${stamp}`.slice(0, 15));
+  expect(r.text).not.toMatch(/email|evm_address|sol_address|user_id|"id"/);
+
+  const all = await call(null, "GET", "/api/incentives/leaderboard?week=all");
+  expect(all.json.scope).toBe("all");
+  expect(all.json.week).toBeNull();
+  expect(all.json.rows.find((x: any) => x.username === `lblow_${stamp}`).points).toBe(32);
+  const allNames = all.json.rows.map((x: any) => x.username);
+  expect(allNames.indexOf(`lblow_${stamp}`)).toBeLessThan(allNames.indexOf(`lbtop_${stamp}`));
+});
+
+test("a payout row is what the payout column shows (nothing is written in)", async () => {
+  const u = await mkUser(`lbpaid_${stamp}`);
+  await receipts(u, "activity", 1);
+  const { start } = weekWindow(await config("incentives.week_starts"));
+  await q("insert into incentive_payouts (user_id, week_start, amount_usd) values ($1, $2, 1.25)", [u, start]);
+  try {
+    const lb = await leaderboard("current", null);
+    expect(lb.rows.find((x) => x.username === `lbpaid_${stamp}`)!.payoutUsd).toBe(1.25);
+  } finally {
+    await q("delete from incentive_payouts where user_id = $1", [u]);
+  }
+  const lb = await leaderboard("current", null);
+  expect(lb.rows.find((x) => x.username === `lbpaid_${stamp}`)!.payoutUsd).toBe(0);
+});
+
+test("a signed-in caller's own row is marked, and only theirs", async () => {
+  const who = `lbme_${stamp}`;
+  const id = (await call(who, "GET", "/api/me")).json.user.id;
+  await receipts(id, "activity", 1);
+  const r = await call(who, "GET", "/api/incentives/leaderboard");
+  const mine = r.json.rows.filter((x: any) => x.you);
+  expect(mine.map((x: any) => x.username)).toEqual([who]);
+  expect(r.json.me.username).toBe(who);
+  expect((await call(null, "GET", "/api/incentives/leaderboard")).json.me).toBeNull();
+  // the caller's row comes back in `me` even past the row cap
+  await setConfig("incentives.leaderboard_max_rows", 1, null);
+  const capped = await call(who, "GET", "/api/incentives/leaderboard");
+  expect(capped.json.rows.length).toBe(1);
+  expect(capped.json.me.username).toBe(who);
+  await setConfig("incentives.leaderboard_max_rows", saved["incentives.leaderboard_max_rows"], null);
+});
+
+test("an empty window gives no rows, not made-up ones", async () => {
+  const lb = await leaderboard("current", null, new Date("2001-01-03T00:00:00Z"));
+  expect(lb.rows).toEqual([]);
+  expect(lb.people).toBe(0);
+});
+
+// ---- Connect X (Privy mocked at fetch)
+
+test("linking X reads the account from Privy with the app secret, never from the client", async () => {
+  const id = await mkUser(`lbx_${stamp}`);
+  const did = `did:privy:lbx${stamp}`;
+  const seen: { url: string; headers: Record<string, string> }[] = [];
+  let accounts: any[] = [{ type: "wallet", address: "0xabc" }];
+  const real = globalThis.fetch;
+  const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url: any, init?: any) => {
+    if (String(url).startsWith("https://auth.privy.io/")) {
+      seen.push({ url: String(url), headers: init?.headers ?? {} });
+      return new Response(JSON.stringify({ id: did, linked_accounts: accounts }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return real(url, init);
+  });
+  try {
+    // no X linked at Privy yet
+    await expect(linkX({ userId: id, privyDid: did })).rejects.toMatchObject({ code: 404, message: NO_X });
+    expect(seen[0]!.url).toBe(`https://auth.privy.io/api/v1/users/${encodeURIComponent(did)}`);
+    expect(seen[0]!.headers.authorization).toBe(`Basic ${Buffer.from("test-app:test-secret").toString("base64")}`);
+    expect(seen[0]!.headers["privy-app-id"]).toBe("test-app");
+
+    accounts = [...accounts, { type: "twitter_oauth", subject: `9${stamp.replace(/\D/g, "")}1`, username: "tome_trader", name: "T" }];
+    const linked = await linkX({ userId: id, privyDid: did });
+    expect(linked).toEqual({ username: "tome_trader", public: false });
+    const row = await one<any>("select x_username, x_subject, x_public from users where id = $1", [id]);
+    expect(row).toMatchObject({ x_username: "tome_trader", x_public: false });
+
+    // the same X account cannot be connected to a second tome account
+    const other = await mkUser(`lbx2_${stamp}`);
+    await expect(linkX({ userId: other, privyDid: `did:privy:other${stamp}` })).rejects.toMatchObject({ code: 409, message: X_TAKEN });
+
+    // Privy failing is a plain sentence, not a crash
+    spy.mockImplementationOnce(async () => new Response("nope", { status: 500 }));
+    await expect(linkX({ userId: id, privyDid: did })).rejects.toBeInstanceOf(XError);
+  } finally {
+    spy.mockRestore();
+    await q("update users set x_subject = null, x_username = null where id = $1", [id]);
+  }
+  // an access-token caller (the extension) is sent to the web app, and Privy is not asked
+  await expect(linkX({ userId: id, privyDid: null, tokenId: "t" })).rejects.toMatchObject({ code: 400, message: USE_WEB });
+});
+
+test("the X routes: link refuses a caller without a Privy sign-in, public needs a link, unlink clears it", async () => {
+  const who = `lbxr_${stamp}`;
+  const id = (await call(who, "GET", "/api/me")).json.user.id;
+  const st = await call(who, "GET", "/api/me/x");
+  expect(st.json).toMatchObject({ linked: false, username: null, public: false });
+  // this API has no Privy app: linking is not set up, and the handle in a body is ignored
+  const link = await call(who, "POST", "/api/me/x/link", { username: "elonmusk" });
+  expect(link.status).toBeGreaterThanOrEqual(400);
+  expect((await one<any>("select x_username from users where id = $1", [id])).x_username).toBeNull();
+  expect((await call(who, "POST", "/api/me/x/public", { public: true })).status).toBe(409);
+
+  await q("update users set x_subject = $2, x_username = 'shown_x' where id = $1", [id, `xr${stamp}`]);
+  const on = await call(who, "POST", "/api/me/x/public", { public: true });
+  expect(on.json).toMatchObject({ linked: true, username: "shown_x", public: true });
+  const off = await call(who, "POST", "/api/me/x/unlink");
+  expect(off.json).toMatchObject({ linked: false, username: null, public: false });
+  expect(await one<any>("select x_subject, x_public from users where id = $1", [id])).toEqual({ x_subject: null, x_public: false });
+});
