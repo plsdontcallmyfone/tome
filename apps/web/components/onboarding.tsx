@@ -50,20 +50,17 @@ function Bar({ step }: { step: number }) {
   return <div className="ob-bar" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step + 1}><span style={{ width: `${((step + 1) / STEPS) * 100}%` }} /></div>;
 }
 
-/** Where the flows page (/flows) opens a screen. A preview starts there and never stores anything. */
-export type Start = { step?: number; login?: boolean; wallet?: WalletPhase; logIn?: LogInPhase; name?: string; email?: string };
 export type WalletPhase = "pick" | "phrase" | "password" | "code";
 export type LogInPhase = "pick" | "email" | "code" | "phrase" | "name";
 
-export function Onboarding({ actions, signedIn, addresses, extensionUrl, onOpenWeb, preview }: {
-  actions: WalletActions; signedIn: boolean; addresses: Addresses; extensionUrl: string; onOpenWeb: () => void; preview?: Start;
+export function Onboarding({ actions, signedIn, addresses, extensionUrl, onOpenWeb }: {
+  actions: WalletActions; signedIn: boolean; addresses: Addresses; extensionUrl: string; onOpenWeb: () => void;
 }) {
   const [d, setD] = useState<Draft>({ step: 0, name: "", email: "" });
   const [loaded, setLoaded] = useState(false);
-  const [login, setLogin] = useState(!!preview?.login);
+  const [login, setLogin] = useState(false);
   useEffect(() => {
-    if (preview) setD({ step: preview.step ?? 0, name: preview.name ?? "", email: preview.email ?? "" });
-    else { const saved = readDraft(); if (saved) setD(saved); }
+    const saved = readDraft(); if (saved) setD(saved);
     setLoaded(true);
   }, []);
   // the flow never scrolls: every step fits the window
@@ -72,18 +69,18 @@ export function Onboarding({ actions, signedIn, addresses, extensionUrl, onOpenW
     el.style.overflow = "hidden";
     return () => { el.style.overflow = prev; };
   }, []);
-  const go = (next: Partial<Draft>) => setD((cur) => { const n = { ...cur, ...next }; if (!preview) writeDraft(n); return n; });
+  const go = (next: Partial<Draft>) => setD((cur) => { const n = { ...cur, ...next }; writeDraft(n); return n; });
   // signing in finishes the wallet step, wherever it happened (Privy's window, the email code, a guest account)
   useEffect(() => { if (loaded && signedIn && d.step === 2) go({ step: 3 }); }, [loaded, signedIn, d.step]);
   if (!loaded) return null;
-  if (login) return <div className="ob"><LogIn actions={actions} onSignUp={() => setLogin(false)} start={preview?.logIn} /></div>;
+  if (login) return <div className="ob"><LogIn actions={actions} onSignUp={() => setLogin(false)} /></div>;
   return (
     <div className="ob">
       <Bar step={d.step} />
-      {d.step === 0 && <Hello onNext={() => go({ step: 1 })} onLogIn={() => { if (!preview) clearDraft(); setLogin(true); }} />}
+      {d.step === 0 && <Hello onNext={() => go({ step: 1 })} onLogIn={() => { clearDraft(); setLogin(true); }} />}
       {d.step === 1 && <About draft={d} onBack={() => go({ step: 0 })} onNext={(name, email) => go({ step: 2, name, email })} />}
-      {d.step === 2 && <Wallets draft={d} actions={actions} onBack={() => go({ step: 1 })} start={preview?.wallet} />}
-      {d.step === 3 && <Where name={d.name} addresses={addresses} extensionUrl={extensionUrl} onOpenWeb={() => { if (!preview) clearDraft(); onOpenWeb(); }} />}
+      {d.step === 2 && <Wallets draft={d} actions={actions} onBack={() => go({ step: 1 })} />}
+      {d.step === 3 && <Where name={d.name} addresses={addresses} extensionUrl={extensionUrl} onOpenWeb={() => { clearDraft(); onOpenWeb(); }} />}
     </div>
   );
 }
