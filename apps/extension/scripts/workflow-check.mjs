@@ -1,4 +1,4 @@
-// The workflow page end to end on the web app (headless): graph, edit in place, revisions, practice run.
+// The workflow page end to end on the web app (headless): graph, edit in place, revisions, a run.
 // Needs the dev API on 12201 and the web app on 12200. Uses the newest draft strategy of test user owner
 // unless an id is given:  node scripts/workflow-check.mjs <shots dir> [strategy id]
 import { chromium } from '@playwright/test';
@@ -59,11 +59,11 @@ await p.getByRole('tab', { name: 'Transactions' }).click();
 await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/wf-3-side.png` });
 
-// run in practice and watch the graph go live
+// run it (alerts only unless a key is on for every venue) and watch the graph go live
 await p.getByRole('button', { name: 'Start' }).click();
 await p.getByText(/Running/).first().waitFor({ timeout: 15000 }).catch(() => {});
 const st = (await get(`/api/strategies/${id}`)).strategy.status;
-check('Start runs it in practice', st === 'running', st);
+check('Start runs it', st === 'running', st);
 await p.waitForTimeout(45000);     // one engine check (default every 30 s)
 const text = await p.locator('.wf-node.trigger').first().innerText();
 check('a trigger shows a live state', /Met|Not yet|No reading|Checking/.test(text), text.replace(/\n/g, ' | ').slice(0, 80));

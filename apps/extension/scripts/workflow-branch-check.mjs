@@ -1,5 +1,5 @@
-// Branches end to end (live model, headless): tome drafts a two-branch strategy, the graph fans out, and in
-// practice only the branch whose trigger holds asks to trade.
+// Branches end to end (live model, headless): tome drafts a two-branch strategy, the graph fans out, and only
+// the branch whose trigger holds asks to trade.
 import { chromium } from '@playwright/test';
 const out = process.argv[2] ?? 'screenshots';
 let pass = 0, fail = 0;

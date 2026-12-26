@@ -115,7 +115,7 @@ async function run([key, say]) {
         await c.locator('.wx-buy .up').click();
         check(
           'fed: Yes only sends a message',
-          /^I want to buy Yes on .* in practice\.$/.test(
+          /^I want to buy Yes on .*\.$/.test(
             await p.locator('.msg-u').last().innerText()
           )
         );

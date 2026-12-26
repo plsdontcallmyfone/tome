@@ -15,7 +15,7 @@ try {
   await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   await panel.getByRole('button', { name: 'Settings' }).waitFor({ timeout: 15000 });
   for (const [key, prompt, sel] of [
-    ['ticket', 'Give me a trade ticket to long ETH with $20 at 2x in practice.', '.card.ticket'],
+    ['ticket', 'Give me a trade ticket to long ETH with $20 at 2x.', '.card.ticket'],
     ['perp', 'Show me the BTC perp on Hyperliquid. One line.', '.card:has(.tiles):has(.pchart)'],
   ]) {
     await panel.getByRole('button', { name: 'New chat' }).click().catch(() => {});
