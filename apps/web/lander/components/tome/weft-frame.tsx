@@ -26,7 +26,7 @@ export function WeftFrame({ part }: { part: "graph" | "demo" }) {
       ref={ref}
       title="tome strategies"
       src={`/weft/index.html?part=${part}`}
-      loading="lazy"
+      // loaded with the page (not lazily) so the graph has started by the time it is scrolled to
       style={{ height }}
       className="block w-full border-0"
     />
