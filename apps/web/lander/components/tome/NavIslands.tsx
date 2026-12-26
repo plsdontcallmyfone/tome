@@ -79,6 +79,17 @@ export function NavIslands({ isCurrent, pathname }: { isCurrent: (href: string) 
       {navLinks.map((l, i) => {
         const open = island.open === i;
         const id = `nav-island-${l.label.toLowerCase()}`;
+        if (!l.rows?.length || !l.card) {
+          // a plain link: no island, and hovering it closes any island that is open
+          return (
+            <div key={l.href} className="sp-nav__item" onPointerEnter={(e) => e.pointerType !== "touch" && hide()}>
+              <div className="sp-nav__pill" data-current={isCurrent(l.href) || undefined}>
+                <a href={l.href} aria-current={isCurrent(l.href) ? (l.href === pathname ? "page" : "location") : undefined}>{l.label}</a>
+              </div>
+            </div>
+          );
+        }
+        const card = l.card;
         return (
           <div
             key={l.href}
@@ -124,12 +135,12 @@ export function NavIslands({ isCurrent, pathname }: { isCurrent: (href: string) 
                     );
                   })}
                 </div>
-                <a className="sp-island__card" href={l.card.href} onClick={hide}>
+                <a className="sp-island__card" href={card.href} onClick={hide}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {armed ? <img src={l.card.image} alt="" /> : null}
-                  <span className="sp-island__tag">{l.card.tag}</span>
+                  {armed ? <img src={card.image} alt="" /> : null}
+                  <span className="sp-island__tag">{card.tag}</span>
                   <span className="sp-island__logo" aria-hidden><TomeLogo /></span>
-                  <span className="sp-island__name">{l.card.title}</span>
+                  <span className="sp-island__name">{card.title}</span>
                 </a>
               </div>
             </div>

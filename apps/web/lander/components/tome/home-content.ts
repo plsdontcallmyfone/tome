@@ -17,7 +17,8 @@ export type NavIcon =
 /** The picture card on the right of an island. */
 export type NavCard = { tag: string; title: string; image: string; href: string };
 
-export type NavLink = { label: string; href: string; rows: NavRow[]; card: NavCard };
+// rows and card are left out for a plain link with no hover island (Docs)
+export type NavLink = { label: string; href: string; rows?: NavRow[]; card?: NavCard };
 
 // The picture cards are placeholders for now: swap the image, tag and title when there are real stories to show.
 export const navLinks: NavLink[] = [
@@ -77,17 +78,7 @@ export const navLinks: NavLink[] = [
     ],
     card: { tag: "How it works", title: "Your keys never leave your device", image: "/site/nav/security.webp", href: "/security" },
   },
-  {
-    label: "Docs",
-    href: "/docs",
-    rows: [
-      { icon: "start", title: "Getting started", body: "Sign up, pick a username, set up your wallets.", href: "/docs#start" },
-      { icon: "chat", title: "Chat and trading", body: "Say the trade, approve it, your device signs it.", href: "/docs#trading" },
-      { icon: "agent", title: "Strategies and agents", body: "Signal, trigger, action, and agents you brief.", href: "/docs#strategies" },
-      { icon: "help", title: "Rewards and points", body: "How points are counted and what pays out.", href: "/docs#rewards" },
-    ],
-    card: { tag: "Docs", title: "How tome works, start to finish", image: "/site/detail-workflow.webp", href: "/docs" },
-  },
+  { label: "Docs", href: "/docs" },
 ];
 
 export const footerColumns = [
