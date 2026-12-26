@@ -232,10 +232,12 @@ test("a signed-in caller's own row is marked, and only theirs", async () => {
   await setConfig("incentives.leaderboard_max_rows", saved["incentives.leaderboard_max_rows"], null);
 });
 
-test("an empty window gives no rows, not made-up ones", async () => {
+test("an empty window lists every account at 0 points and $0 paid, nothing made up", async () => {
   const lb = await leaderboard("current", null, new Date("2001-01-03T00:00:00Z"));
-  expect(lb.rows).toEqual([]);
-  expect(lb.people).toBe(0);
+  expect(lb.rows.length).toBeGreaterThan(0);
+  expect(lb.rows.every((r) => r.points === 0 && r.payoutUsd === 0 && r.rank === 1)).toBe(true);
+  expect(lb.totalPoints).toBe(0);
+  expect(lb.paidUsd).toBe(0);
 });
 
 // ---- Connect X (Privy mocked at fetch)

@@ -42,11 +42,10 @@ export async function leaderboard(scope: "current" | "all", callerId: string | n
     const p = r.n * (w[r.kind] ?? 0);
     if (p > 0) points.set(r.user_id, (points.get(r.user_id) ?? 0) + p);
   }
-  const ids = [...points.keys()];
-  if (ids.length === 0) return { scope, week: scope === "current" ? { start: win.start.toISOString(), end: win.end.toISOString() } : null, rows: [], people: 0, totalPoints: 0, paidUsd: 0, me: null };
-
+  // everyone with an account is on the board (owner 2026-12-26), at 0 points until they earn some
   const users = await q<{ id: string; username: string | null; x_username: string | null; x_public: boolean }>(
-    "select id, username, x_username, x_public from users where id = any($1::uuid[])", [ids]);
+    "select id, username, x_username, x_public from users");
+  const ids = users.map((u) => u.id);
   const paid = await q<{ user_id: string; usd: string }>(
     `select user_id, coalesce(sum(amount_usd), 0)::text as usd from incentive_payouts
       where user_id = any($1::uuid[]) and week_start >= $2 and week_start < $3 group by user_id`, [ids, start, end]);
@@ -55,7 +54,7 @@ export async function leaderboard(scope: "current" | "all", callerId: string | n
   for (const u of users) if (!u.username) u.username = await ensureUsername(u.id);
 
   const list = ids
-    .map((id) => ({ id, u: byId.get(id), points: points.get(id)! }))
+    .map((id) => ({ id, u: byId.get(id), points: points.get(id) ?? 0 }))
     .filter((r) => r.u?.username)
     .sort((a, b) => b.points - a.points || a.u!.username!.localeCompare(b.u!.username!));
 
