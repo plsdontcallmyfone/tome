@@ -1,8 +1,8 @@
-# Chrome Web Store listing: tome 0.1.0
+# Chrome Web Store listing: tome 0.1.3
 
 Everything the store form asks for, ready to paste. Drafted 2026-12-20 from the code and the draft privacy policy;
 the owner approves before submitting. Screenshots: `screenshots/` (1280x800, real data, made by
-`node scripts/store-shots.mjs`). Package: `store/tome-0.1.0.zip` (built by `scripts/build-store.sh`).
+`node scripts/store-shots.mjs`). Package: `store/tome-0.1.3.zip` (built by `scripts/build-store.sh`).
 
 ## Store listing tab
 
@@ -113,4 +113,4 @@ consent and the panel's collecting line carry it; this is the text to show at op
 - [ ] Privy allowed domains include the live web address (`node scripts/privy-check.mjs` says OK)
 - [ ] Privacy policy and terms approved, bracketed items filled, "draft" banner removed
 - [ ] The reviewer can sign in: give them an access key in the "Test instructions" field (make one on the Keys page of your account), with "Open tome, choose Use an access key, paste it"
-- [ ] `store/tome-0.1.0.zip` is the one built with the current server and the pointer (`scripts/build-store.sh`)
+- [ ] `store/tome-0.1.3.zip` is the one built with the current server and the pointer (`scripts/build-store.sh`)
