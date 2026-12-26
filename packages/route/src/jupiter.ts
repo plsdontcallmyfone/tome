@@ -33,7 +33,7 @@ const ROUTE_V2 = "bb64facc31c4af14";
 /** The most compute units a transaction may ask for. */
 export const MAX_CU_LIMIT = 1_400_000;
 /**
- * A quote needs a taker even when nobody will sign it (practice, a price check). This is the example wallet from
+ * A quote needs a taker even when nobody will sign it (a price check before anything is signed). This is the example wallet from
  * Jupiter's own API reference; it is only ever used to read a quote, never to build something that is signed.
  */
 export const QUOTE_TAKER = "GkwFnmMDvn3HGMpJpWBg8tgJxr3NxNvg3AXxvXVPbRGJ";

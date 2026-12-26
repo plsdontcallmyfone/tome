@@ -16,10 +16,8 @@ const LimitsBody = z.object({
 }).strict();
 
 async function limitsView(userId: string) {
-  const [view, practice, live, running] = await Promise.all([
-    getAccountLimits(userId), dayPnl({ userId, mode: "practice" }), dayPnl({ userId, mode: "live" }), runningStrategies(userId),
-  ]);
-  return { ...view, today: { practice, live, runningStrategies: running } };
+  const [view, live, running] = await Promise.all([getAccountLimits(userId), dayPnl({ userId }), runningStrategies(userId)]);
+  return { ...view, today: { live, runningStrategies: running } };
 }
 
 export function limitsRoutes(json: Json, body: (req: http.IncomingMessage) => Promise<any>, notify: Notify) {
@@ -33,7 +31,7 @@ export function limitsRoutes(json: Json, body: (req: http.IncomingMessage) => Pr
       json(res, 200, await limitsView(c.userId));
     }],
     ["POST", /^\/api\/kill$/, async (_q, res, c) => {
-      // strategies, agents and waiting requests stop here and now. Practice positions close at once; a live
+      // strategies, agents and waiting requests stop here and now. A
       // position needs a signature from a device that holds its key, so each becomes an urgent close request
       // (result.signRequests: approve, sign, submit). needsSignature says how many are still open on the venue.
       const result = await killAll(c.userId, { reason: "stopped by you", notify });

@@ -130,6 +130,12 @@ export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}
     if (!checked.ok || !checked.planned) return finish({ ...base, checks, outcome: "refused", detail: checks.filter((c) => !c.ok).map((c) => c.note).join(" ") || "The decision did not pass the checks." });
     const plan = checked.planned;
 
+    // alerts mode only tells the owner what it would do; it never asks for a trade (Live asks before every trade)
+    if (a.mode === "alerts") {
+      const what = plan.kind === "close" ? `close ${plan.market}` : `${plan.side ?? "buy"} ${plan.market}`;
+      return finish({ ...base, checks, outcome: "alert", detail: `Would ${what} (alerts only, nothing was asked or traded). ${decision.thesis}` });
+    }
+
     if (plan.kind === "close") {
       // closing early is the agent's own decision, not a stop or a target, so the owner is asked first
       const held = open.filter((p) => p.market.toLowerCase() === plan.market.toLowerCase());
@@ -171,7 +177,7 @@ export async function tickAgent(a: AgentRow, notify: Notify, deps: TickDeps = {}
     const limits: Limits = { budgetUsd: budget, maxPerTradeUsd: budget, maxLeverage: Number(a.max_leverage), dailyLossUsd: (budget * a.risk.dailyLossPct) / 100, maxRuns: 1 };
     let req;
     try {
-      req = await requestTrade({ userId: a.user_id, source: "agent", agentId: a.id, strategyId, mode: a.mode, action, limits, plan: decision.thesis, meta: { name: a.name, cites } }, { notify });
+      req = await requestTrade({ userId: a.user_id, source: "agent", agentId: a.id, strategyId, action, limits, plan: decision.thesis, meta: { name: a.name, cites } }, { notify });
     } catch (e) {
       const why = (e as Error).message;
       checks.push({ check: e instanceof LimitError ? "limit" : "venue", ok: false, note: why });

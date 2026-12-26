@@ -4,7 +4,7 @@
 // - Solana: the attestor signs `settle(attributed_bps)` on the user's vault; the program computes the
 //   royalty from the vault's own realised profit and moves it to the royalty pool. The amount recorded is
 //   what the chain actually moved (the change in the mandate's fees_royalty).
-// Practice positions never pay. Every dropped citation is kept as a void row with its reason.
+// Only live positions pay (positions from before 2026-12-26 marked practice never do). Every dropped citation is kept as a void row with its reason.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

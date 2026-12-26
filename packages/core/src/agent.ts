@@ -11,7 +11,7 @@ export const AgentRisk = z.object({
 });
 export type AgentRisk = z.infer<typeof AgentRisk>;
 
-export const AgentMode = z.enum(["practice", "live"]);
+export const AgentMode = z.enum(["alerts", "live"]);
 export type AgentMode = z.infer<typeof AgentMode>;
 
 /** What the owner sets. Risk fields left out take the defaults from config (agents.default_*). */
@@ -20,7 +20,7 @@ export const AgentSpec = z.object({
   brief: z.string().min(10).max(2000).describe("the owner's instructions in plain words"),
   markets: z.array(z.string().min(1).max(64)).min(1).max(12),
   venue: Venue.default("hyperliquid"),
-  mode: AgentMode.default("practice"),
+  mode: AgentMode.default("alerts"),
   budgetUsd: z.number().positive().max(10_000_000),
   maxLeverage: z.number().min(1).max(50).default(3),
   risk: AgentRisk.partial().default({}),

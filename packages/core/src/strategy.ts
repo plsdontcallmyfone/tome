@@ -154,7 +154,7 @@ export const StrategyDraft = z
   });
 export type StrategyDraft = z.infer<typeof StrategyDraft>;
 
-export const StrategyMode = z.enum(["practice", "alerts", "live"]);
+export const StrategyMode = z.enum(["alerts", "live"]);
 export type StrategyMode = z.infer<typeof StrategyMode>;
 
 /** Does this draft branch, that is, does any action name the triggers it waits on? Without branches every action waits on every trigger. */

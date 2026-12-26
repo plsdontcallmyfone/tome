@@ -23,7 +23,7 @@ export async function hlStatus(userId: string) {
   } catch { /* venue unreachable: report unknown, not zero */ }
   return {
     network: net, enabled, connected: true, address: a.address, agent: a.agent_address, agentValidUntil: a.agent_valid_until, builderFee: a.builder_fee_approved, accountValueUsd,
-    ready: enabled, why: enabled ? null : "Live trading on Hyperliquid is switched off right now. Practice still works.",
+    ready: enabled, why: enabled ? null : "Live trading on Hyperliquid is switched off right now, so this market isn't open for live trading yet.",
     key: { id: a.trade_key_id, label: a.key_label, kind: a.key_kind, address: a.key_address, location: a.key_location },
   };
 }

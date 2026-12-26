@@ -6,7 +6,7 @@ import { closeOrAsk, markFor, pnlUsd, cancelRequests } from "@tome/executor";
 import { market } from "@tome/signals";
 
 export interface AgentRow {
-  id: string; user_id: string; name: string; mandate: string; markets: string[]; venue: "hyperliquid" | "solana"; mode: "practice" | "live";
+  id: string; user_id: string; name: string; mandate: string; markets: string[]; venue: "hyperliquid" | "solana"; mode: "alerts" | "live";
   budget_usd: string; max_leverage: string; risk: AgentRisk; tick_secs: number; last_tick_at: Date | null; strategy_id: string | null;
   peak_equity_usd: string | null; use_idea_pool: boolean; royalty_bps: number; status: "stopped" | "running" | "halted"; halted_reason: string | null;
   created_at: Date; deleted_at: Date | null;
