@@ -28,7 +28,7 @@ export async function isMainnet(venue: string, network: string | null | undefine
 /** Throws unless the venue's mainnet switch is on. No caps: tome adds none (owner 2026-12-25). */
 export async function checkMainnetGate(venue: GatedVenue, _userId?: string, _usd?: number): Promise<void> {
   const on = (await config<boolean>(`${PREFIX[venue]}.mainnet_enabled`).catch(() => false)) === true;
-  if (!on) throw new Error(`Live trading on ${NAME[venue]} is switched off right now. Practice still works.`);
+  if (!on) throw new Error(`Live trading on ${NAME[venue]} is switched off right now, so this market isn't open for live trading yet.`);
 }
 
 /**

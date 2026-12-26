@@ -11,10 +11,9 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { Signal, TriggerOp, type Action, type Limits } from "@tome/core";
 import { q, one, config } from "@tome/db";
 import { market, type PerpCtx } from "@tome/signals";
-import { requestTrade, LimitError, getAccountLimits, markFor, pnlUsd, defaultModeFor, defaultModes, type TradeSource, type TradeView } from "@tome/executor";
+import { requestTrade, LimitError, getAccountLimits, markFor, pnlUsd, venueReady, spendableFor, type TradeSource, type TradeView } from "@tome/executor";
 import { rulesFor } from "@tome/coach-service";
 import { checkDraft } from "./strategy-routes.ts";
-import { practiceBalance } from "./practice-routes.ts";
 import { tradeMode } from "./trade-mode.ts";
 import type { ToolCtx, ToolOutput } from "./tools.ts";
 
@@ -24,8 +23,8 @@ type Caller = { userId: string };
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse, c: Caller, m: RegExpMatchArray) => Promise<void>;
 type Notify = (userId: string, ev: any) => void;
 
-/** What the start route answers when a watch is asked to run in practice or live. */
-export const WATCH_ALERTS_ONLY = "This is a watch: it only tells you when something happens and never trades, so it cannot run in practice or live. Start it in alerts mode.";
+/** What the start route answers when a watch is asked to run live. */
+export const WATCH_ALERTS_ONLY = "This is a watch: it only tells you when something happens and never trades, so it cannot run live. Start it in alerts mode.";
 
 const fin = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const num = (v: unknown): number | null => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -49,7 +48,6 @@ export interface OneOffTrade {
   leverage?: number;
   stopPct?: number;
   targetPct?: number;
-  mode: "practice" | "live";
 }
 
 /** The Action and limits of a one-off trade, exactly as propose_trade builds them. */
@@ -69,7 +67,7 @@ export function oneOffAction(t: OneOffTrade, idPrefix = "chat"): { action: Actio
 /** Ask the user to approve a one-off trade: a pending request through requestTrade, never an order. Throws the refusal. */
 export async function requestOneOff(userId: string, t: OneOffTrade, o: { source: TradeSource; plan: string; chatId?: string; notify?: Notify }): Promise<TradeView> {
   const { action, limits } = oneOffAction(t, o.source === "ticket" ? "ticket" : "chat");
-  return requestTrade({ userId, source: o.source, chatId: o.chatId, mode: t.mode, action, limits, plan: o.plan, meta: { name: o.source === "ticket" ? "Ticket" : "tome" } }, { notify: o.notify });
+  return requestTrade({ userId, source: o.source, chatId: o.chatId, action, limits, plan: o.plan, meta: { name: o.source === "ticket" ? "Ticket" : "tome" } }, { notify: o.notify });
 }
 
 const TicketBody = z.object({
@@ -80,7 +78,8 @@ const TicketBody = z.object({
   leverage: z.number().positive().max(1000),
   stopPct: z.number().positive().max(100).nullable().optional(),
   targetPct: z.number().positive().max(100_000).nullable().optional(),
-  mode: z.enum(["practice", "live"]),
+  /** every trade is live; an older client may still send this, and it is ignored */
+  mode: z.string().max(16).optional(),
 }).strict();
 
 /** A refusal the ticket shows as it is (400). */
@@ -100,15 +99,14 @@ export async function placeTicket(userId: string, input: unknown, deps: { notify
   const t = p.data;
   // Live = Hyperliquid mainnet (owner 2026-12-25). The executor checks the kill switch (hl.mainnet_enabled), the
   // user's own limits and the key; this only refuses a network the venue does not trade on.
-  if (t.mode === "live") {
-    const net = await (deps.hlNetwork ?? (() => config<string>("hl.network")))();
-    if (net !== "mainnet" && net !== "testnet") throw new TicketError(`Hyperliquid trades run on mainnet, not ${net}`);
-  }
+  const net = await (deps.hlNetwork ?? (() => config<string>("hl.network")))();
+  if (net !== "mainnet" && net !== "testnet") throw new TicketError(`Hyperliquid trades run on mainnet, not ${net}`);
   const lev = t.leverage;
   const exits = [t.stopPct ? `a ${t.stopPct}% stop` : null, t.targetPct ? `a ${t.targetPct}% target` : null].filter(Boolean).join(" and ");
   const plan = `You set this trade up yourself on the ticket: ${t.side} ${t.market} ${lev}x with $${t.sizeUsd} of margin${exits ? `, with ${exits} on the position` : ", with no stop or target"}.`;
   try {
-    const request = await requestOneOff(userId, { ...t, stopPct: t.stopPct ?? undefined, targetPct: t.targetPct ?? undefined }, { source: "ticket", plan, notify: deps.notify });
+    const { mode: _ignored, ...trade } = t;
+    const request = await requestOneOff(userId, { ...trade, stopPct: t.stopPct ?? undefined, targetPct: t.targetPct ?? undefined }, { source: "ticket", plan, notify: deps.notify });
     return { id: request.id, request };
   } catch (e) {
     // a limit, a market that is not listed, too much leverage, no key that is switched on: nothing was asked
@@ -120,24 +118,23 @@ export async function placeTicket(userId: string, input: unknown, deps: { notify
 
 /** GET /api/trades/ticket-info: what the ticket needs to show before the user presses Review. Unset is null. */
 export async function ticketInfo(userId: string) {
-  const [practice, live, acct, rules, bal, takerBps] = await Promise.all([
-    config<number>("hl.practice_slippage_bps").then(num, () => null),
+  const [live, acct, rules, mode] = await Promise.all([
     config<number>("hl.max_slippage_bps").then(num, () => null),
     getAccountLimits(userId).then((v) => v.limits, () => null),
     rulesFor(userId).catch(() => ({}) as Awaited<ReturnType<typeof rulesFor>>),
-    practiceBalance(userId).catch(() => null),
-    config<number>("fees.practice_hl_taker_bps").then(num, () => null),
+    tradeMode(userId).catch(() => null),
   ]);
+  const hl = mode?.venues.hyperliquid;
+  const spend = hl ? await spendableFor(userId, "hyperliquid", hl.network) : { usd: null };
   return {
-    slippageBps: { practice, live },
+    slippageBps: { live },
     // the user's own rule (set_rules, Coach page); null when they set none
     userMaxLeverage: fin(rules.maxLeverage),
     // the user's account limit on open position value (Limits page, else its config default); null when there is none
     maxExposureUsd: acct?.maxExposureUsd ?? null,
-    // practice USDC: the cash a practice open is paid from, the equity at live marks, and the taker fee a practice perp pays
-    cashUsd: bal?.cashUsd ?? null,
-    equityUsd: bal?.equityUsd ?? null,
-    practiceFeeBps: takerBps,
+    // what the margin is paid from: Hyperliquid withdrawable; and every wallet added up. Null when not read
+    spendableUsd: spend.usd,
+    totalUsd: mode?.totalUsd ?? null,
   };
 }
 
@@ -223,10 +220,9 @@ const TicketInput = z.object({
   leverage: z.number().positive().max(1000).optional(),
   stopPct: z.number().positive().max(100).optional().describe("loss on the position that closes it, only if the user gave it"),
   targetPct: z.number().positive().optional().describe("gain on the position that closes it, only if the user gave it"),
-  mode: z.enum(["practice", "live"]).optional().describe("only if the user asked; left out, live when a Hyperliquid wallet is switched on, else practice"),
 });
 
-const PortfolioInput = z.object({ mode: z.enum(["practice", "live"]).optional().describe("leave out: live when the user has a wallet switched on, else practice") });
+const PortfolioInput = z.object({});
 
 /** Tool definitions the model sees. */
 export const tradeToolDefs: Anthropic.Beta.BetaTool[] = [
@@ -238,7 +234,7 @@ export const tradeToolDefs: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: "my_portfolio",
-    description: "Show what the user holds in tome as a card: open positions at the live price, profit and loss, and recent activity. Use when the user asks about their portfolio, positions, balance of trades or how they are doing in tome. Practice and live are never mixed.",
+    description: "Show what the user holds in tome as a card: open positions at the live price, profit and loss, and recent activity. Use when the user asks about their portfolio, positions, balance of trades or how they are doing in tome.",
     input_schema: schema(PortfolioInput),
     eager_input_streaming: true,
   },
@@ -258,10 +254,9 @@ export async function runTradeTool(name: string, input: unknown, ctx: ToolCtx): 
     const c = await market.perp(p.data.market).catch(() => null);
     if (!c) return { result: { error: `${p.data.market} is not a Hyperliquid perp. No ticket was shown.` }, isError: true };
     const t = p.data;
-    // live by default when a Hyperliquid wallet is switched on; else practice, and the ticket says why
-    const chosen = t.mode ? null : await defaultModeFor(ctx.userId, "hyperliquid");
-    const modeNote = chosen && chosen.mode === "practice" ? chosen.reason : null;
-    const data = { market: c.coin, side: t.side ?? null, sizeUsd: t.sizeUsd ?? null, leverage: t.leverage ?? null, stopPct: t.stopPct ?? null, targetPct: t.targetPct ?? null, mode: t.mode ?? chosen!.mode, modeNote };
+    // every trade is live; when Hyperliquid is not ready (no key on, or not open yet) the ticket says why
+    const ready = await venueReady(ctx.userId, "hyperliquid");
+    const data = { market: c.coin, side: t.side ?? null, sizeUsd: t.sizeUsd ?? null, leverage: t.leverage ?? null, stopPct: t.stopPct ?? null, targetPct: t.targetPct ?? null, ready: ready.ready, reason: ready.reason };
     return {
       result: { shown: true, ticket: data, note: "The user now sees a ticket they fill in and review themselves. NOTHING HAS TRADED and nothing was asked: pressing Review on it makes the usual trade request they then approve or reject." },
       card: { kind: "ticket", data },
@@ -270,13 +265,11 @@ export async function runTradeTool(name: string, input: unknown, ctx: ToolCtx): 
   if (name === "my_portfolio") {
     const p = PortfolioInput.safeParse(input ?? {});
     if (!p.success) return { result: { error: "invalid input", issues: issues(p.error) }, isError: true };
-    const mode = p.data.mode ?? (await defaultModes(ctx.userId)).mode;
-    const data = await portfolio(ctx.userId, mode, Number(await config<number>("strategy.activity_limit")));
+    const data = await portfolio(ctx.userId, Number(await config<number>("strategy.activity_limit")));
     // the chart's points stay on the card: the model needs the figures, not the series
     const { points, activity, ...rest } = data;
-    // live: what the user's own wallets hold, read from the venues (none read is said, never guessed)
-    const wallets = mode === "live" ? (await tradeMode(ctx.userId).catch(() => null))?.balances ?? null : undefined;
-    const extra = wallets === undefined ? {} : { wallets };
+    // what the user's own wallets hold, read from the venues (none read is said, never guessed)
+    const extra = { wallets: (await tradeMode(ctx.userId).catch(() => null))?.balances ?? null };
     return { result: { ...rest, ...extra, activity: activity.slice(0, 10) }, card: { kind: "portfolio", data: { ...rest, ...extra, points, activity } } };
   }
   if (name === "watch") {
@@ -304,13 +297,14 @@ export async function runTradeTool(name: string, input: unknown, ctx: ToolCtx): 
 const MAINNETS = "('mainnet', 'arbitrum', 'base', 'ethereum')";
 
 /**
- * Everything the user holds and did in one mode, across strategies, agents and one-off trades (a one-off
- * position has no strategy, so ownership goes through the position's account). Practice and live are
- * never mixed. The sums are the per-strategy pnl route's, over the whole account.
+ * Everything the user holds and did, across strategies, agents and one-off trades (a one-off position has no
+ * strategy, so ownership goes through the position's account). Live only, mainnet only (Live = mainnet, owner
+ * 2026-12-25; older testnet rows and the practice rows from before 2026-12-26 are not shown). The sums are the
+ * per-strategy pnl route's, over the whole account.
  */
-export async function portfolio(userId: string, mode: "practice" | "live", limit: number) {
-  // live is real money: mainnet only (Live = mainnet, owner 2026-12-25). Older testnet live rows are not shown here.
-  const net = mode === "live" ? ` and coalesce(p.network, a.network) in ${MAINNETS}` : "";
+export async function portfolio(userId: string, limit: number) {
+  const mode = "live";
+  const net = ` and coalesce(p.network, a.network) in ${MAINNETS}`;
   const closed = await q<{ ms: string; pnl_usd: string }>(
     `select (extract(epoch from p.closed_at) * 1000)::bigint as ms, p.pnl_usd from positions p join accounts a on a.id = p.account_id
       where a.user_id = $1 and p.mode = $2 and p.closed_at is not null and p.pnl_usd is not null${net} order by p.closed_at, p.id`,
@@ -342,14 +336,14 @@ export async function portfolio(userId: string, mode: "practice" | "live", limit
   const orders = await q<any>(
     `select o.id, o.strategy_id, s.draft->>'name' as strategy_name, o.mode, o.market, o.side, o.size_usd, o.leverage, o.status, o.fill_px, o.fill_sz, o.created_at
        from orders o join accounts a on a.id = o.account_id left join strategies s on s.id = o.strategy_id
-      where a.user_id = $1 and o.mode = $2${mode === "live" ? ` and a.network in ${MAINNETS}` : ""} order by o.created_at desc limit $3`,
+      where a.user_id = $1 and o.mode = $2 and a.network in ${MAINNETS} order by o.created_at desc limit $3`,
     [userId, mode, limit],
   );
   const requests = await q<any>(
     `select t.id, t.strategy_id, s.draft->>'name' as strategy_name, t.kind, t.status, t.created_at, t."order"->>'market' as market, t."order"->>'side' as side, t."order"->>'size_usd' as size_usd,
             t."order"->>'leverage' as leverage, t."order"->>'mode' as mode, t.result->>'reason' as reason
        from trade_requests t left join strategies s on s.id = t.strategy_id
-      where t.user_id = $1 and t."order"->>'mode' = $2${mode === "live" ? ` and coalesce(t."order"->>'network', 'mainnet') in ${MAINNETS}` : ""} order by t.created_at desc limit $3`,
+      where t.user_id = $1 and t."order"->>'mode' = $2 and coalesce(t."order"->>'network', 'mainnet') in ${MAINNETS} order by t.created_at desc limit $3`,
     [userId, mode, limit],
   );
   const activity = [
@@ -361,9 +355,7 @@ export async function portfolio(userId: string, mode: "practice" | "live", limit
       at: t.created_at as Date, strategyId: t.strategy_id ?? null, strategyName: t.strategy_name ?? null,
     })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
-  // practice: the one practice USDC balance (cash, and cash plus the open positions at live marks); live has none here
-  const bal = mode === "practice" ? await practiceBalance(userId) : null;
-  return { mode, realisedUsd: sum, unrealisedUsd: unrealised, closed: closed.length, points, open, activity, cashUsd: bal?.cashUsd ?? null, equityUsd: bal?.equityUsd ?? null };
+  return { realisedUsd: sum, unrealisedUsd: unrealised, closed: closed.length, points, open, activity };
 }
 
 // ---- routes
@@ -397,10 +389,7 @@ export function tradeWidgetRoutes(json: Json, body: Body, notify: Notify): [stri
     }],
     ["GET", /^\/api\/portfolio$/, async (req, res, c) => {
       const u = new URL(req.url ?? "/", "http://x");
-      // no mode asked: the user's default (live when a wallet is switched on, else practice)
-      const mode = u.searchParams.get("mode") ?? (await defaultModes(c.userId)).mode;
-      if (mode !== "practice" && mode !== "live") return json(res, 400, { error: "mode must be practice or live" });
-      json(res, 200, await portfolio(c.userId, mode, await limitOf(u, "strategy.activity_limit", "strategy.activity_max")));
+      json(res, 200, await portfolio(c.userId, await limitOf(u, "strategy.activity_limit", "strategy.activity_max")));
     }],
   ];
 }

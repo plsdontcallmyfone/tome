@@ -3,7 +3,7 @@
 // throwaway certificate, mapped only inside this headless browser, because Chrome's site permission prompt cannot
 // be answered headless; the check build pre-grants that one host), live market
 // data and the live model, against a local API on tome_test with dev sign-in (no production data, no real money;
-// the trade card is a practice request).
+// the trade card is a request nobody approves, so nothing is placed).
 // Costs a few model turns on OpenRouter. Headless Chromium, throwaway profile.
 //
 //   node scripts/store-shots.mjs        -> store-listing/screenshots/*.png
@@ -122,8 +122,8 @@ try {
   await sleep(2500);
   await compose('3-live-market', site, panel);
 
-  // asks before every trade (practice: no real money)
-  await send('Propose a practice trade: long ETH with $50 of margin at 2x, stop 3% below entry. Practice mode, not live.');
+  // asks before every trade (the request is left waiting: nothing is placed)
+  await send('Propose a trade: long ETH with $50 of margin at 2x, stop 3% below entry.');
   await done();
   await sleep(2500);
   await compose('4-asks-before-trading', site, panel);

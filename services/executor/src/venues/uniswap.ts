@@ -30,7 +30,6 @@ import { guardOpenOrKill } from "../guard.ts";
 import { NEEDS_DEVICE, accountWithKey, keyState, liveAccount, markKeyUsed, signRefusal } from "../live-account.ts";
 import { SubmitError } from "../sign.ts";
 import { exitPrices, pnlUsd, usdOf } from "../sizing.ts";
-import { chargeOpen, closePracticePosition, inTx, practiceFeeUsd } from "../practice-cash.ts";
 import type { PluginPrepared, PluginSubmit, ResolveInput, Resolved, VenuePlugin } from "../venues.ts";
 
 export const EVM_EXITS_NOTICE = "Stops and targets on EVM networks only fire while a device holding this key is open.";
@@ -260,15 +259,6 @@ export async function evmTokens(network?: string) {
 
 // ---------------------------------------------------------------------------------------- accounts
 
-export async function evmPracticeAccount(userId: string, network: string): Promise<string> {
-  const row = await one<{ id: string }>(
-    `insert into accounts (user_id, venue, network, address) values ($1,'evm',$2,'practice')
-     on conflict (user_id, venue, network, address) do update set address = excluded.address returning id`,
-    [userId, network],
-  );
-  return row!.id;
-}
-
 async function evmLiveAccount(userId: string, net: EvmNet): Promise<any> {
   const acct = await liveAccount(userId, "evm", net.network);
   if (!acct || keyState(acct) !== "on") throw new Error(`Add an EVM key for ${net.name} to your device vault and switch it on before trading live.`);
@@ -288,7 +278,7 @@ async function signerOf(accountId: string, net: EvmNet): Promise<any> {
 /** How a sign summary names the chain: real money is said out loud. */
 const netTag = async (net: EvmNet) => ((await isMainnet("evm", net.network)) ? `${net.name} MAINNET, real money` : `${net.name} (test network)`);
 
-const slipBps = async (mode: string) => Number(await config<number>(mode === "practice" ? "evm.practice_slippage_bps" : "evm.max_slippage_bps"));
+const slipBps = async (_mode?: string) => Number(await config<number>("evm.max_slippage_bps"));
 
 // ----------------------------------------------------------------------------------- transactions
 
@@ -442,26 +432,20 @@ export const uniswap: VenuePlugin = {
     if (!isAddress(a.market)) throw new Error(`${a.market} is not a token address`);
     const net = await evmNet(a.network);
     const usd = usdOf(a, x.limits);
-    if (x.mode === "live" && (await isMainnet("evm", net.network))) await checkMainnetGate("evm");
-    await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1, feeUsd: x.mode === "practice" ? await practiceFeeUsd("evm", usd) : 0 });
-    const slip = await slipBps(x.mode);
+    if (await isMainnet("evm", net.network)) await checkMainnetGate("evm");
+    await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, limits: x.limits, usd, leverage: 1 });
+    const slip = await slipBps();
     const qd = await evmBuyQuote(net.network, a.market, usd, slip);
-    let accountId: string, label: string, keyAddress: string | null = null;
-    if (x.mode === "practice") {
-      accountId = await evmPracticeAccount(x.userId, net.network);
-      label = "Practice account";
-    } else {
-      const acct = await evmLiveAccount(x.userId, net);
-      accountId = acct.id;
-      keyAddress = lower(String(acct.key_address));
-      label = `${acct.key_label} (${net.name} ${short(String(acct.address))})`;
-    }
+    const acct = await evmLiveAccount(x.userId, net);
+    const accountId: string = acct.id;
+    const keyAddress: string = lower(String(acct.key_address));
+    const label = `${acct.key_label} (${net.name} ${short(String(acct.address))})`;
     let gasUsd: number | null = null;
     try { gasUsd = (Number(qd.gasEstimate) * Number(await (await evmClient(net)).getGasPrice()) * qd.ethUsd) / 1e18; } catch { gasUsd = null; }
     const ex = exitPrices(qd.px, "long", 1, a.stopPct, a.targetPct);
     return {
       order: {
-        venue: "evm", network: net.network, mode: x.mode, market: qd.market, symbol: qd.symbol, decimals: qd.decimals, pay: qd.pay, side: "long", size_usd: usd, leverage: 1, notional_usd: usd,
+        venue: "evm", network: net.network, mode: "live", market: qd.market, symbol: qd.symbol, decimals: qd.decimals, pay: qd.pay, side: "long", size_usd: usd, leverage: 1, notional_usd: usd,
         size: qd.tokens, account_id: accountId, account_label: label, key_address: keyAddress, max_slippage_bps: slip, fee_tier: qd.fee, action: { ...a, network: net.network }, limits: x.limits,
       },
       quote: resolvedQuote(net, qd, gasUsd),
@@ -471,7 +455,7 @@ export const uniswap: VenuePlugin = {
 
   async closeMeta(p0: any) {
     const net = await evmNet(p0.network);
-    return { venueName: net.name, network: net.network, maxSlippageBps: await slipBps(p0.mode), quoteSource: `Uniswap v3 QuoterV2 on ${net.name}` };
+    return { venueName: net.name, network: net.network, maxSlippageBps: await slipBps(), quoteSource: `Uniswap v3 QuoterV2 on ${net.name}` };
   },
 
   async livePrice(order) {
@@ -484,51 +468,6 @@ export const uniswap: VenuePlugin = {
     const raw = rawOf(Number(p.size), info.decimals);
     if (raw <= 0n) return 0;
     return (await evmSellQuote(net.network, p.market, raw)).px;
-  },
-
-  async executePractice(x: { userId: string; strategyId?: string; action: Action; limits: Limits }): Promise<ExecResult> {
-    const a = x.action;
-    if (a.side === "short") return { ok: false, status: "rejected", detail: "EVM networks are spot only: tome can buy and sell tokens there, not short them" };
-    if (!isAddress(a.market)) return { ok: false, status: "rejected", detail: `${a.market} is not a token address` };
-    const net = await evmNet(a.network);
-    const usd = usdOf(a, x.limits);
-    // the pool fee tier is inside the QuoterV2 quote; fees.practice_evm_bps adds nothing unless an admin sets it
-    const fee = await practiceFeeUsd("evm", usd);
-    await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: "practice", limits: x.limits, usd, leverage: 1, feeUsd: fee });
-    const slip = await slipBps("practice");
-    const qd = await evmBuyQuote(net.network, a.market, usd, slip);
-    const tokens = qd.tokens * (1 - slip / 10_000);
-    const px = usd / tokens;
-    const { stop, target } = exitPrices(px, "long", 1, a.stopPct, a.targetPct);
-    const accountId = await evmPracticeAccount(x.userId, net.network);
-    const { order, pos } = await inTx(async (c) => {
-      const order = (await c.query<{ id: string }>(
-        `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
-         values ($1,$2,'practice','evm',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
-        [x.strategyId ?? null, accountId, qd.market, usd, JSON.stringify({ action: a, network: net.network, pay: qd.pay, amountIn: qd.amountIn, quoteOut: qd.amountOut, feeTier: qd.fee, ethUsd: qd.ethUsd, priceSource: `Uniswap v3 QuoterV2 on ${net.name}`, feeUsd: fee }), px, tokens],
-      )).rows[0]!;
-      const pos = (await c.query<{ id: string }>(
-        `insert into positions (strategy_id, account_id, mode, venue, network, market, side, entry_px, size, stop_px, target_px, margin_usd, cost_usd)
-         values ($1,$2,'practice','evm',$3,$4,'long',$5,$6,$7,$8,$9,$9) returning id`,
-        [x.strategyId ?? null, accountId, net.network, qd.market, px, tokens, stop, target, usd],
-      )).rows[0]!;
-      await chargeOpen(c, { userId: x.userId, costUsd: usd, feeUsd: fee, positionId: pos.id, orderId: order.id });
-      return { order, pos };
-    });
-    return { ok: true, status: "practice", detail: `practice buy ${num(tokens)} ${qd.symbol} for $${usd} on ${net.name} at $${px.toPrecision(6)} each`, orderId: order.id, positionId: pos.id };
-  },
-
-  async closePosition(p: any, reason: string): Promise<string> {
-    const net = await evmNet(p.network);
-    const info = await token(net, p.market);
-    if (p.mode !== "practice") return `close ${info.symbol} not possible: ${NEEDS_DEVICE}`;
-    const size = Number(p.size), entry = Number(p.entry_px);
-    const slip = await slipBps("practice");
-    const s = await evmSellQuote(net.network, p.market, rawOf(size, info.decimals));
-    const px = s.px * (1 - slip / 10_000);
-    const pnl = pnlUsd("long", entry, px, size);
-    await closePracticePosition(p, px, pnl, { feeUsd: await practiceFeeUsd("evm", px * size) });
-    return `closed ${info.symbol} on ${net.name} (${reason}) at $${px.toPrecision(6)}, ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
   },
 
   async prepareOpen(row: any, _fresh: number, expiresAt: string): Promise<PluginPrepared> {

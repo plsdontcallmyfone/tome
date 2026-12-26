@@ -1,6 +1,6 @@
 // Hyperliquid market data for signals: mids, funding, open interest, mark, 24h volume and change.
 // Read-only and public. Market data comes from MAINNET by default (the real market, used for triggers
-// and practice fills) even while live orders go to testnet; set TOME_HL_DATA_NETWORK=testnet to change.
+// and prices); set TOME_HL_DATA_NETWORK=testnet to change.
 // Mids come from the websocket when startLive() was called and it is connected and fresh; everything
 // else (and mids otherwise) comes from REST snapshots.
 import { HlWs, InfoClient, type Network } from "@tome/hl";

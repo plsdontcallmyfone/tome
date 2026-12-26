@@ -6,7 +6,7 @@ import { closeOrAsk, markFor, pnlUsd, cancelRequests } from "@tome/executor";
 import { market } from "@tome/signals";
 
 export interface AgentRow {
-  id: string; user_id: string; name: string; mandate: string; markets: string[]; venue: "hyperliquid" | "solana"; mode: "practice" | "live";
+  id: string; user_id: string; name: string; mandate: string; markets: string[]; venue: "hyperliquid" | "solana"; mode: "alerts" | "live";
   budget_usd: string; max_leverage: string; risk: AgentRisk; tick_secs: number; last_tick_at: Date | null; strategy_id: string | null;
   peak_equity_usd: string | null; use_idea_pool: boolean; royalty_bps: number; status: "stopped" | "running" | "halted"; halted_reason: string | null;
   created_at: Date; deleted_at: Date | null;
@@ -183,7 +183,7 @@ export async function stopAgent(userId: string, id: string, opts: { close?: bool
   await cancelRequests({ agentId: id }, `the agent was ${opts.status ?? "stopped"}${opts.reason ? `: ${opts.reason}` : ""}`);
   const closed: string[] = [];
   if (opts.close) {
-    // practice positions close here; a live one needs a signature from the owner's device, so it becomes an urgent close request
+    // a live position needs a signature from the owner's device, so each becomes an urgent close request
     const r = await closeOrAsk(await openPositions(a), opts.reason ?? "agent stopped", { notify: opts.notify, agentId: id, meta: { name: a.name } });
     closed.push(...r.closed, ...r.failed.map((f) => `could not close: ${f}`));
     if (r.asked.length) closed.push(`${r.asked.length} live ${r.asked.length === 1 ? "position needs" : "positions need"} your signature on a device that holds the key`);

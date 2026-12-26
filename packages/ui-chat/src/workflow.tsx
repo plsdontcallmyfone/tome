@@ -33,8 +33,8 @@ export type StrategyLive = {
   pending?: PendingRef[];
   /** the lanes contract (docs/WORKFLOW-POLISH.md); absent on an older API */
   spend?: StrategySpend | null; lastCheckedAt?: string | null; refusal?: StrategyRefusal;
-  /** the mode Start opens on for a draft (live by default when a wallet is on for every venue; else practice and why) */
-  defaultMode?: { mode: "practice" | "alerts" | "live"; reason: string | null };
+  /** the mode Start opens on for a draft (live when a wallet is on for every venue it trades on; else alerts and why) */
+  defaultMode?: { mode: "alerts" | "live"; reason: string | null };
 };
 
 /** One strategy, kept current from the events stream (the engine says when it evaluated or acted). */
@@ -293,7 +293,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
   id: string; live: StrategyLive | null; draft?: any; onEdit?: (e: WorkflowEdit) => void; readOnly?: boolean; embedded?: boolean; mini?: boolean;
   /** show each waiting trade request inside its action node (the strategy page) */
   requestsInNodes?: boolean;
-  /** practice USDC not in a position, for "cash after" on a waiting request */
+  /** what the venue has to trade with now, for "cash after" on a waiting request */
   cashUsd?: number | null;
   /** draw vertical steps instead of the canvas (narrow pages) */
   steps?: boolean;
@@ -447,7 +447,7 @@ export function Workflow({ id, live, draft: shown, onEdit, readOnly = false, emb
   const metNow = (tid: string): boolean | null | undefined => ev?.met?.[tid];
   const metIn = (row: EvalRow | null, tid: string) => row?.met?.[tid];
   const missing: Record<string, string> = ev?.met?._missing ?? {};
-  const filled = (live?.orders ?? []).filter((o: any) => o.status === "filled" || o.status === "practice");
+  const filled = (live?.orders ?? []).filter((o: any) => o.status === "filled");
   const placed = old ? { byAction: new Map<string, PendingRef[]>(), loose: [] as PendingRef[] } : placePending(draft, live?.pending);
   const sigOf = new Map<string, any>(draft.signals.map((x: any) => [x.id, x]));
   const trigOf = new Map<string, any>(draft.triggers.map((x: any) => [x.id, x]));
@@ -679,8 +679,8 @@ function ActionBody({ a, ran, trigOf, whenOf, edit, embedded, maxRuns, reqs, ref
       </div>
       {refusal && (
         <div className="wf-refusal" role="status">
-          <b>{refusal.reason === "cash" ? "Not enough practice USDC" : "Held by a limit"}{refusal.at ? <span className="faint">, {stamp(refusal.at)}</span> : null}</b>
-          {!/^not enough practice usdc\.?$/i.test(refusal.message.trim()) && <span>{refusal.message}</span>}
+          <b>{refusal.reason === "cash" ? "Not enough funds" : "Held by a limit"}{refusal.at ? <span className="faint">, {stamp(refusal.at)}</span> : null}</b>
+          {!/^not enough funds\.?$/i.test(refusal.message.trim()) && <span>{refusal.message}</span>}
           {typeof refusal.cashUsd === "number" && typeof refusal.neededUsd === "number" && <span className="faint">You have {usd(refusal.cashUsd)}; this needs {usd(refusal.neededUsd)}.</span>}
         </div>
       )}

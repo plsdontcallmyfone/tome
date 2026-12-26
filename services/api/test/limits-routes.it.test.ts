@@ -1,8 +1,8 @@
 // The limits, kill-all and notification routes, called the way server.ts calls them, against tome_test
-// with live Hyperliquid prices in practice mode.
+// with live Hyperliquid mainnet prices. Nothing is sent: a live close needs a device signature nobody gives here.
 import { test, expect, beforeAll } from "vitest";
 import { q, one } from "@tome/db";
-import { execute } from "@tome/executor";
+import { addLiveHlKey } from "./live-key.ts";
 import { makeNotifier, flushNotifications } from "@tome/notify";
 import { limitsRoutes } from "../src/limits-routes.ts";
 
@@ -32,7 +32,8 @@ beforeAll(async () => {
 test("limits: read, set, clear, and bad values are refused", async () => {
   const a = await call("GET", "/api/limits");
   expect(a.body.yours.dailyLossUsd).toBeNull();
-  expect(a.body.today.practice.open).toBe(0);
+  expect(a.body.today.live.open).toBe(0);
+  expect(a.body.today.practice).toBeUndefined();
   const b = await call("POST", "/api/limits", { dailyLossUsd: 200, maxExposureUsd: 5000 });
   expect(b.body.limits.dailyLossUsd).toBe(200);
   expect(b.body.limits.maxRunningStrategies).toBe(b.body.defaults.maxRunningStrategies);
@@ -42,31 +43,36 @@ test("limits: read, set, clear, and bad values are refused", async () => {
   await expect(call("POST", "/api/limits", { nope: 1 })).rejects.toThrow();
 });
 
-test("kill: stops and closes everything, tells the user, and the notice can be listed and read", async () => {
+test("kill: stops everything, asks to close each live position, tells the user, and the notice can be listed and read", async () => {
+  const acct = await addLiveHlKey(userId);
   const limits = { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 3, maxRuns: 1 };
   const action = { id: "a", venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd: 20 }, leverage: 2, label: "Long ETH" } as const;
   const draft = { name: "t", thesis: "t", signals: [], triggers: [], actions: [action], limits, checkEverySecs: 30 };
-  for (let i = 0; i < 2; i++) {
-    const s = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning id", [userId, JSON.stringify(draft)]))!.id;
-    await execute({ strategyId: s, userId, mode: "practice", action, limits });
+  for (const market of ["ETH", "BTC"]) {
+    const s = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'live','running') returning id", [userId, JSON.stringify(draft)]))!.id;
+    await q("insert into positions (account_id, strategy_id, mode, venue, network, market, side, entry_px, size, margin_usd) values ($1,$2,'live','hyperliquid','mainnet',$3,'long',3000,0.01,15)", [acct, s, market]);
   }
-  expect((await call("GET", "/api/limits")).body.today.practice.open).toBe(2);
+  expect((await call("GET", "/api/limits")).body.today.live.open).toBe(2);
   const k = await call("POST", "/api/kill");
   expect(k.code).toBe(200);
   expect(k.body.strategiesStopped).toBe(2);
-  expect(k.body.closed.length).toBe(2);
+  expect(k.body.closed.length).toBe(0);
+  expect(k.body.needsSignature).toBe(2);
   expect(k.body.solana).toBeNull();
-  expect(k.body.detail).toBe("Stopped 2 strategies, closed 2 positions.");
+  expect(k.body.detail).toMatch(/^Stopped 2 strategies\. 2 live positions are still open: they need a signature/);
   expect((await q("select 1 from strategies where user_id = $1 and status = 'running'", [userId])).length).toBe(0);
   await flushNotifications();
   expect(live.some((e) => e.type === "kill")).toBe(true);
   expect(live.some((e) => e.type === "notification" && e.notification.kind === "kill")).toBe(true);
   const list = await call("GET", "/api/notifications?limit=10");
-  expect(list.body.unread).toBe(1);
-  expect(list.body.rows[0]).toMatchObject({ kind: "kill", title: "Everything stopped", body: "Stopped 2 strategies, closed 2 positions." });
-  expect((await call("POST", "/api/notifications/read", { ids: [String(list.body.rows[0].id)] })).body.unread).toBe(0);
+  // the kill notice, and one close request per position for the device to sign
+  expect(list.body.unread).toBe(3);
+  expect(list.body.rows.filter((r: any) => r.title === "Approve this close?")).toHaveLength(2);
+  const killRow = list.body.rows.find((r: any) => r.kind === "kill");
+  expect(killRow).toMatchObject({ kind: "kill", title: "Everything stopped", body: k.body.detail });
+  expect((await call("POST", "/api/notifications/read", { ids: [String(killRow.id)] })).body.unread).toBe(2);
   // a second kill has nothing to do and says so plainly
-  expect((await call("POST", "/api/kill")).body.detail).toBe("Stopped 0 strategies, closed 0 positions.");
+  expect((await call("POST", "/api/kill")).body.detail).toMatch(/^Stopped 0 strategies\./);
 }, 60_000);
 
 test("Telegram routes say it is not set up, and mute settings are kept", async () => {

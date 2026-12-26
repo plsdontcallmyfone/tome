@@ -35,7 +35,7 @@ export default function AgentsPage() {
         </div>
       )}
       {d && d.agents.length === 0 && !creating && (
-        <div className="card empty">No agents yet. Create one, give it a brief and a budget, and start it in practice to watch how it decides.</div>
+        <div className="card empty">No agents yet. Create one, give it a brief and a budget, and start it as alerts only to watch how it decides.</div>
       )}
       {d && d.agents.length > 0 && (
         <div className="card">

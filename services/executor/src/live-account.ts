@@ -5,7 +5,7 @@
 // registered signer and is only used while that signer is on. The server holds nothing that can sign: a
 // live order is prepared here and signed on the device (sign.ts). Rows from before the registry (a
 // Hyperliquid agent key tome made, a Solana vault with tome's trading key) have no signer and cannot trade;
-// their keys were wiped by migration 0018. The practice row (address 'practice') is never a live account.
+// their keys were wiped by migration 0018. An account with no signer is never a live account.
 import { one, q } from "@tome/db";
 
 export const KEY_OFF = "This key is switched off. Turn it on in Keys.";
@@ -32,7 +32,7 @@ export function keyState(a: any): "on" | "off" | "none" {
  * KeyError when signers exist but every one is off. Null when the user has nothing to trade with.
  */
 export async function liveAccount(userId: string, venue: string, network: string): Promise<any | null> {
-  const rows = await q<any>(`${SELECT} where a.user_id = $1 and a.venue = $2 and a.network = $3 and a.address <> 'practice' order by a.created_at desc`, [userId, venue, network]);
+  const rows = await q<any>(`${SELECT} where a.user_id = $1 and a.venue = $2 and a.network = $3 and a.trade_key_id is not null order by a.created_at desc`, [userId, venue, network]);
   const on = rows.filter((a) => keyState(a) === "on").sort((x, y) => new Date(y.key_created_at).getTime() - new Date(x.key_created_at).getTime());
   if (on[0]) return on[0];
   if (rows.some((a) => keyState(a) === "off")) throw new KeyError(KEY_OFF);

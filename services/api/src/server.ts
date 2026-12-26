@@ -23,10 +23,9 @@ import { tradeRoutes } from "./trade-routes.ts";
 import { outcomeRoutes } from "./outcome-routes.ts";
 import { evmRoutes } from "./evm-routes.ts";
 import { jupiterRoutes } from "./jupiter-routes.ts";
-import { strategyRoutes, spendOf, startCashRefusal } from "./strategy-routes.ts";
+import { strategyRoutes, spendOf, startFundsRefusal } from "./strategy-routes.ts";
 import { dataWidgetRoutes } from "./widget-data.ts";
 import { tradeWidgetRoutes, WATCH_ALERTS_ONLY } from "./widget-trade.ts";
-import { practiceRoutes } from "./practice-routes.ts";
 import { tradeKeyRoutes } from "./trade-keys.ts";
 import { setToolNotify } from "./tools.ts";
 import { agentRoutes, agentDeps } from "./agents-routes.ts";
@@ -196,8 +195,8 @@ const routes: [string, RegExp, Handler][] = [
     // actionId: the action of the draft each request is for (the node it belongs on)
     const pending = await q(`select id, "order"->'action'->>'id' as "actionId" from trade_requests where strategy_id = $1 and user_id = $2 and status = 'pending' order by created_at`, [m[1], c.userId]);
     const { refusal, ...strategy } = s;
-    // the mode the Start control opens on: live when every venue it trades on has a key switched on, else practice and why
-    const defaultMode = await defaultModeForDraft(c.userId, s.draft ?? {}).catch(() => ({ mode: "practice" as const, reason: null }));
+    // the mode the Start control opens on: live when every venue it trades on has a key switched on, else alerts and why
+    const defaultMode = await defaultModeForDraft(c.userId, s.draft ?? {}).catch(() => ({ mode: "alerts" as const, reason: null }));
     json(res, 200, { strategy, lastEval, positions, orders, pending, spend: await spendOf(s), lastCheckedAt: s.last_eval_at ?? null, refusal: refusal ?? null, defaultMode });
   }],
   ["POST", /^\/api\/strategies\/([0-9a-f-]{36})\/start$/, async (req, res, c, m) => {
@@ -221,9 +220,9 @@ const routes: [string, RegExp, Handler][] = [
     // account limits (max running strategies, a loss limit already hit today) can refuse a start
     const no = await startRefusal(c.userId);
     if (no) return json(res, 400, { error: no });
-    // practice pays from practice USDC: refuse a start whose first trade the balance cannot pay for
-    if (mode === "practice" && !draft.watch) {
-      const cash = await startCashRefusal(c.userId, draft);
+    // live: refuse a start whose first trade does not fit what the user can spend on its venue (an unread balance never blocks)
+    if (mode === "live" && !draft.watch) {
+      const cash = await startFundsRefusal(c.userId, draft);
       if (cash) return json(res, 400, cash);
     }
     // a watch started again counts its alerts from zero (it holds nothing, so there is nothing to carry over)
@@ -260,7 +259,6 @@ const routes: [string, RegExp, Handler][] = [
   ...dataWidgetRoutes(json, body, notify),
   ...tradeWidgetRoutes(json, body, notify),
   ...tradeModeRoutes(json),
-  ...practiceRoutes(json, notify),
   ...agentRoutes(json, body, notify),
   ...royaltyRoutes(json, body),
   ...coachRoutes(json, body, notify),

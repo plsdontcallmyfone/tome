@@ -11,7 +11,6 @@
 //   hl.outcome_max_slippage_bps of the mid, price kept inside (0, 1), a normal `order` L1 action (no grouping
 //   priority fee, no leverage, no builder fee), signed on the device by the account's registered key.
 // - sell: a close. It sells the shares held (capped by the account's balance), IOC within the same slippage.
-// - Practice: fills at the side's mid with hl.practice_slippage_bps, nothing is sent anywhere.
 // - Stops and targets: local only (the engine watches the side's mid; a live hit raises an urgent close
 //   request a device must sign, like Solana).
 // - Settlement: settleOutcomePositions() closes open positions of a settled outcome at settleFraction (Yes) or
@@ -25,12 +24,11 @@ import {
   type Action as HlAction, type Network, type OutcomeBook, type OutcomeMarket, type OutcomePrices, type OutcomeSide, type Signature,
 } from "@tome/hl";
 import { checkMainnetGate } from "../mainnet.ts";
-import { hlLiveAccount, practiceAccount, practiceSlipBps, type ExecResult } from "../execute.ts";
+import { hlLiveAccount, type ExecResult } from "../execute.ts";
 import { guardOpenOrKill } from "../guard.ts";
 import { NEEDS_DEVICE, accountWithKey, markKeyUsed, signRefusal } from "../live-account.ts";
 import { SubmitError } from "../sign.ts";
 import { exitPrices, pnlUsd, usdOf } from "../sizing.ts";
-import { chargeOpen, closePracticePosition, inTx, practiceFeeUsd } from "../practice-cash.ts";
 import type { PluginPrepared, PluginSubmit, ResolveInput, VenuePlugin } from "../venues.ts";
 
 export const OUTCOME_EXITS_NOTICE = "Stops and targets on prediction markets only fire while a device holding this key is open.";
@@ -189,8 +187,8 @@ async function resolveOpen(x: ResolveInput) {
   if (a.kind !== "buy" && a.kind !== "open") throw new Error("a prediction market trade request is a buy");
   if (a.side === "short") throw new Error("prediction markets have no shorts: buy the other side instead");
   if (a.leverage && a.leverage !== 1) throw new Error("prediction markets are fully paid in USDC: no leverage");
-  // practice reads the network's prices and moves nothing; a live order needs the network's switch (mainnet)
-  const net = x.mode === "live" ? await tradeNet(a.network) : outcomeNet(a.network);
+  // a live order needs the network's switch (mainnet)
+  const net = await tradeNet(a.network);
   const { outcome, side } = parse(a.market);
   const m = await marketById(outcome, net);
   if (!isOpenMarket(m)) throw new Error(`"${m.question}" has ended${m.expiry ? ` (${m.expiry.slice(0, 16).replace("T", " ")} UTC)` : ""}`);
@@ -199,25 +197,18 @@ async function resolveOpen(x: ResolveInput) {
   const least = await minUsd();
   if (usd < least) throw new Error(`a prediction market buy is at least $${least} (config hl.outcome_min_usd)`);
   const px = await sideMid(outcome, side, net);
-  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: x.mode, limits: x.limits, usd, leverage: 1 });
-  let accountId: string, accountLabel: string, keyAddress: string | null = null, slip: number, account: string | null = null;
-  if (x.mode === "practice") {
-    accountId = await practiceAccount(x.userId);
-    accountLabel = "Practice account";
-    slip = await practiceSlipBps();
-  } else {
-    const { acct } = await hlLiveAccount(x.userId, net);
-    accountId = acct.id;
-    account = String(acct.address);
-    keyAddress = String(acct.key_address).toLowerCase();
-    accountLabel = acct.key_label ? `${acct.key_label} (Hyperliquid ${shortAddr(String(acct.address))})` : `Hyperliquid ${shortAddr(String(acct.address))}`;
-    slip = await outcomeSlipBps();
-  }
+  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, limits: x.limits, usd, leverage: 1 });
+  const { acct } = await hlLiveAccount(x.userId, net);
+  const accountId: string = acct.id;
+  const account: string = String(acct.address);
+  const keyAddress: string = String(acct.key_address).toLowerCase();
+  const accountLabel = acct.key_label ? `${acct.key_label} (Hyperliquid ${shortAddr(String(acct.address))})` : `Hyperliquid ${shortAddr(String(acct.address))}`;
+  const slip = await outcomeSlipBps();
   const dec = await szDecimals();
   const worst = outcomeIocPrice(px, true, slip);
   const shares = outcomeShares(usd, worst, dec);
   if (!(shares > 0)) throw new Error(`$${usd} buys no whole share at ${num(worst)}`);
-  if (net === "mainnet" && account !== null) {
+  if (net === "mainnet") {
     // outcome shares are bought with the account's SPOT USDC; tome never moves funds, so the user does
     const need = shares * worst;
     let have: number;
@@ -228,72 +219,21 @@ async function resolveOpen(x: ResolveInput) {
   const coin = outcomeCoin(outcome, side);
   return {
     order: {
-      venue: "hyperliquid", network: net, mode: x.mode, market: a.market, resolved_market: coin, side: "long", outcome_id: outcome, outcome_side: side,
+      venue: "hyperliquid", network: net, mode: "live", market: a.market, resolved_market: coin, side: "long", outcome_id: outcome, outcome_side: side,
       side_name: sideName(m, side), question: m.question, expiry: m.expiry, label: label(m, side),
       size_usd: usd, leverage: 1, notional_usd: usd, size: shares, account_id: accountId, account_label: accountLabel, key_address: keyAddress,
       max_slippage_bps: slip, asset_index: outcomeAssetId(outcome, side), sz_decimals: dec, action: a, limits: x.limits,
     },
-    quote: { px, at: new Date().toISOString(), source: `Hyperliquid ${net} outcome mid`, est_fee_usd: null, fee_note: "Hyperliquid charges prediction market fees only on closing or settlement", est_slippage_bps: x.mode === "practice" ? slip : null, route: null, worst_px: worst, shares },
+    quote: { px, at: new Date().toISOString(), source: `Hyperliquid ${net} outcome mid`, est_fee_usd: null, fee_note: "Hyperliquid charges prediction market fees only on closing or settlement", est_slippage_bps: null, route: null, worst_px: worst, shares },
     exits: { stop_pct: a.stopPct ?? null, target_pct: a.targetPct ?? null, stop_px: ex.stop, target_px: ex.target, on_venue: false },
   };
 }
 
-// ---------------------------------------------------------------------------------------- practice
-
-async function executePractice(x: { userId: string; strategyId?: string; action: any; limits: any; order?: Record<string, any> }): Promise<ExecResult> {
-  const a = x.action;
-  const net = outcomeNet(x.order?.network ?? a.network);
-  const { outcome, side } = parse(a.market);
-  const m = await marketById(outcome, net);
-  const usd = usdOf(a, x.limits);
-  await guardOpenOrKill({ strategyId: x.strategyId, userId: x.userId, mode: "practice", limits: x.limits, usd, leverage: 1 });
-  const mid = await sideMid(outcome, side, net);
-  const px = roundOutcomePrice(mid * (1 + (await practiceSlipBps()) / 10_000));
-  const shares = outcomeShares(usd, px, await szDecimals());
-  if (!(shares > 0)) return { ok: false, status: "rejected", detail: `$${usd} buys no whole share at ${num(px)}` };
-  const { stop, target } = exitPrices(px, "long", 1, a.stopPct, a.targetPct);
-  const accountId = await practiceAccount(x.userId);
-  // the cost is what the whole shares cost at the fill price; Hyperliquid charges no fee on opening an outcome
-  const cost = shares * px;
-  const { order, pos } = await inTx(async (c) => {
-    const order = (await c.query<{ id: string }>(
-      `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz)
-       values ($1,$2,'practice','hyperliquid',$3,'long',$4,1,$5,'practice',$6,$7) returning id`,
-      [x.strategyId ?? null, accountId, a.market, cost, JSON.stringify({ action: a, priceSource: `Hyperliquid ${net} outcome mid`, question: m.question }), px, shares],
-    )).rows[0]!;
-    const pos = (await c.query<{ id: string }>(
-      `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, target_px, margin_usd, cost_usd, network)
-       values ($1,$2,'practice','hyperliquid',$3,'long',$4,$5,$6,$7,$8,$8,$9) returning id`,
-      [x.strategyId ?? null, accountId, a.market, px, shares, stop, target, cost, net],
-    )).rows[0]!;
-    await chargeOpen(c, { userId: x.userId, costUsd: cost, feeUsd: 0, positionId: pos.id, orderId: order.id });
-    return { order, pos };
-  });
-  return { ok: true, status: "practice", detail: `practice buy ${shares} ${label(m, side)} at ${num(px)} ($${cost.toFixed(2)})`, orderId: order.id, positionId: pos.id };
-}
-
-/**
- * Close one position at a price (a fill, a practice price or a settlement). A practice position pays its value
- * back into practice USDC, less the outcome close fee (Hyperliquid charges outcome fees on closing and settling).
- */
+/** Close one position at a price (a fill or a settlement). */
 async function closeAt(p: any, px: number, reason: string): Promise<string> {
   const pnl = pnlUsd("long", Number(p.entry_px), px, Number(p.size));
-  if (p.mode === "practice") {
-    await closePracticePosition(p, px, pnl, { kind: reason === "settled" ? "settle" : "close", feeUsd: await practiceFeeUsd("hl_outcome_close", px * Number(p.size)) });
-  } else {
-    await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1 and closed_at is null", [p.id, px, pnl]);
-  }
+  await q("update positions set closed_at = now(), exit_px = $2, pnl_usd = $3 where id = $1 and closed_at is null", [p.id, px, pnl]);
   return `closed ${p.market} (${reason}) at ${num(px)}, ${money(pnl)}`;
-}
-
-async function closePosition(p: any, reason: string): Promise<string> {
-  const { outcome, side } = parse(p.market);
-  if (p.mode !== "practice") return `close ${p.market} not possible: ${NEEDS_DEVICE}`;
-  const net = outcomeNet(p.network);
-  const settled = await loadSettledOutcome(info(net), outcome);
-  if (settled) return closeAt(p, settlePriceFor(side, settled.settleFraction), "settled");
-  const mid = await sideMid(outcome, side, net);
-  return closeAt(p, roundOutcomePrice(mid * (1 - (await practiceSlipBps()) / 10_000)), reason);
 }
 
 // -------------------------------------------------------------------------------------------- live
@@ -486,7 +426,7 @@ async function submitClose(row: any, p: PluginPrepared, body: PluginSubmit, onSe
 export interface SettledPosition { positionId: string; userId: string; strategyId: string | null; market: string; exitPx: number; pnlUsd: number; detail: string }
 
 /**
- * Close every open outcome position (practice and live), each checked on its own network, whose outcome Hyperliquid has settled: at
+ * Close every open outcome position, each checked on its own network, whose outcome Hyperliquid has settled: at
  * settleFraction for Yes, 1 - settleFraction for No, with the P&L. Hyperliquid converts the shares to USDC
  * itself, so there is nothing to sign. A close request still waiting for those positions is cancelled.
  */
@@ -553,7 +493,7 @@ export const hlOutcomes: VenuePlugin = {
     const net = outcomeNet(p0.network);
     return {
       venueName: OUTCOME_VENUE_NAME, network: net,
-      maxSlippageBps: p0.mode === "practice" ? await practiceSlipBps() : await outcomeSlipBps(),
+      maxSlippageBps: await outcomeSlipBps(),
       quoteSource: `Hyperliquid ${net} outcome mid`,
     };
   },
@@ -568,8 +508,6 @@ export const hlOutcomes: VenuePlugin = {
     if (settled) return settlePriceFor(side, settled.settleFraction);
     throw new Error(`no ${net} price for outcome ${outcome} ${side}`);
   },
-  executePractice,
-  closePosition,
   prepareOpen,
   prepareClose,
   verify,

@@ -5,6 +5,7 @@ import { test, expect, beforeAll, afterAll } from "vitest";
 import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 import { q, one } from "@tome/db";
+import { addLiveHlKey } from "./live-key.ts";
 
 const PORT = 12236;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -27,15 +28,18 @@ const draft = (over: Record<string, any> = {}) => ({
   checkEverySecs: 60,
   ...over,
 });
-const make = async (d: unknown, status = "draft", mode = "practice") =>
+const make = async (d: unknown, status = "draft", mode = "alerts") =>
   (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,$3,$4) returning id", [userId, JSON.stringify(d), mode, status]))!.id;
-/** A closed practice position with its ledger fees, as a fill and a close would have left them. */
+/** A closed live position and its orders with the builder fee each recorded, as a fill and a close would have left them. */
 async function closedPosition(strategyId: string, pnl: number, cost: number, fees: number[]) {
   const p = (await one<{ id: string }>(
     `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, margin_usd, cost_usd, closed_at, exit_px, pnl_usd)
-     values ($1,$2,'practice','hyperliquid','ETH','long',100,1,$3,$3,now(),110,$4) returning id`, [strategyId, accountId, cost, pnl],
+     values ($1,$2,'live','hyperliquid','ETH','long',100,1,$3,$3,now(),110,$4) returning id`, [strategyId, accountId, cost, pnl],
   ))!.id;
-  for (const f of fees) await q("insert into practice_ledger (user_id, kind, amount_usd, position_id, balance_after) values ($1,'fee',$2,$3,0)", [userId, -f, p]);
+  for (const f of fees) {
+    await q(`insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz, fee_builder)
+             values ($1,$2,'live','hyperliquid','ETH','long',$3,1,'{}','filled',100,1,$4)`, [strategyId, accountId, cost, f]);
+  }
   return p;
 }
 
@@ -53,6 +57,7 @@ beforeAll(async () => {
   }
   userId = (await call("GET", "/api/me")).json.user.id;
   accountId = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet',$2) returning id", [userId, `w1-${Date.now()}`]))!.id;
+  await addLiveHlKey(userId);
 }, 90_000);
 afterAll(() => { api?.kill(); });
 
@@ -60,7 +65,7 @@ test("GET /api/strategies/:id: pending carries actionId; spend, lastCheckedAt an
   const id = await make(draft(), "running");
   await q("update strategies set last_eval_at = now(), runs = 1 where id = $1", [id]);
   await q(`insert into trade_requests (user_id, source, strategy_id, kind, "order", plan, expires_at) values ($1,'strategy',$2,'open',$3,'p', now() + interval '2 minutes')`,
-    [userId, id, JSON.stringify({ mode: "practice", market: "ETH", action: { id: "a1" } })]);
+    [userId, id, JSON.stringify({ mode: "live", market: "ETH", action: { id: "a1" } })]);
   let r = await call("GET", `/api/strategies/${id}`);
   expect(r.status).toBe(200);
   expect(r.json.pending).toEqual([{ id: expect.any(String), actionId: "a1" }]);
@@ -68,24 +73,24 @@ test("GET /api/strategies/:id: pending carries actionId; spend, lastCheckedAt an
   expect(Date.parse(r.json.lastCheckedAt)).toBeGreaterThan(Date.now() - 60_000);
   expect(r.json.refusal).toBeNull();
   expect("refusal" in r.json.strategy).toBe(false);
-  await q("update strategies set refusal = $2 where id = $1", [id, JSON.stringify({ actionId: "a1", reason: "cash", message: "Not enough practice USDC", cashUsd: 1, neededUsd: 20, at: new Date().toISOString() })]);
+  await q("update strategies set refusal = $2 where id = $1", [id, JSON.stringify({ actionId: "a1", reason: "cash", message: "You have $1.00 on Hyperliquid. Deposit or size down.", cashUsd: 1, neededUsd: 20, at: new Date().toISOString() })]);
   r = await call("GET", `/api/strategies/${id}`);
   expect(r.json.refusal).toMatchObject({ actionId: "a1", reason: "cash", cashUsd: 1, neededUsd: 20 });
 });
 
-test("start in practice refuses when cash is below the first open's margin plus its fee; an edit clears a refusal", async () => {
-  const id = await make(draft());
-  await q("insert into practice_cash (user_id, balance_usd) values ($1, 1) on conflict (user_id) do update set balance_usd = 1", [userId]);
-  const r = await call("POST", `/api/strategies/${id}/start`, { mode: "practice" });
-  expect(r.status).toBe(400);
-  // $20 margin plus the taker fee on the $40 position at fees.practice_hl_taker_bps
-  const bps = Number((await one<{ value: unknown }>("select value from config where key = 'fees.practice_hl_taker_bps'"))!.value);
-  expect(r.json).toMatchObject({ cashUsd: 1, neededUsd: 20 + (40 * bps) / 10_000 });
-  expect(r.json.error).toMatch(/Not enough practice USDC/);
-  await q("update practice_cash set balance_usd = 10000 where user_id = $1", [userId]);
+test("start live refuses when the first open is more than the venue's balance can pay; an edit clears a refusal", async () => {
+  // the funded test wallet holds millions, so a first trade of ten billion cannot fit
+  const huge = 1e10;
+  const id = await make(draft({ actions: [{ ...draft().actions[0], size: { usd: huge } }], limits: { budgetUsd: huge, maxPerTradeUsd: huge, maxLeverage: 3, maxRuns: 2 } }));
+  const r = await call("POST", `/api/strategies/${id}/start`, { mode: "live" });
+  expect(r.status, JSON.stringify(r.json)).toBe(400);
+  expect(r.json).toMatchObject({ neededUsd: huge });
+  expect(r.json.cashUsd).toBeGreaterThan(0);
+  expect(r.json.error).toMatch(/^You have \$[\d.]+ on Hyperliquid and its first trade needs \$10000000000\.00\. Deposit or size down\.$/);
+  expect((await call("POST", `/api/strategies/${id}/draft`, { draft: draft() })).status).toBe(200);
   await q("update strategies set refusal = '{\"reason\":\"cash\"}' where id = $1", [id]);
-  const ok = await call("POST", `/api/strategies/${id}/start`, { mode: "practice" });
-  expect(ok.status).toBe(200);
+  const ok = await call("POST", `/api/strategies/${id}/start`, { mode: "live" });
+  expect(ok.status, JSON.stringify(ok.json)).toBe(200);
   expect((await one<any>("select refusal from strategies where id = $1", [id])).refusal).toBeNull();
   await call("POST", `/api/strategies/${id}/stop`, { close: false });
   await q("update strategies set refusal = '{\"reason\":\"limit\"}' where id = $1", [id]);
@@ -93,9 +98,9 @@ test("start in practice refuses when cash is below the first open's margin plus 
   expect((await one<any>("select refusal from strategies where id = $1", [id])).refusal).toBeNull();
 }, 30_000);
 
-test("stop {close: false} keeps positions open; {close: true} and no body close them as before", async () => {
+test("stop {close: false} keeps positions open; {close: true} and no body ask to close them", async () => {
   const id = await make(draft(), "running");
-  const pos = (await one<{ id: string }>("insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, margin_usd) values ($1,$2,'practice','hyperliquid','ETH','long',100,0.1,5) returning id", [id, accountId]))!.id;
+  const pos = (await one<{ id: string }>("insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, margin_usd) values ($1,$2,'live','hyperliquid','ETH','long',100,0.1,5) returning id", [id, accountId]))!.id;
   expect((await call("POST", `/api/strategies/${id}/stop`, { close: "no" })).status).toBe(400);
   const r = await call("POST", `/api/strategies/${id}/stop`, { close: false });
   expect(r.status).toBe(200);
@@ -106,15 +111,16 @@ test("stop {close: false} keeps positions open; {close: true} and no body close 
   expect(r2.json.closed).toBe(true);
 }, 30_000);
 
-test("pnl gains feesUsd (practice ledger fee rows of its positions) and netUsd", async () => {
+test("pnl gains feesUsd (the builder fees recorded on its orders) and netUsd", async () => {
   const id = await make(draft(), "stopped");
   await closedPosition(id, 10, 50, [0.5, 0.25]);
   const r = await call("GET", `/api/strategies/${id}/pnl`);
   expect(r.status).toBe(200);
-  expect(r.json).toMatchObject({ mode: "practice", realisedUsd: 10, unrealisedUsd: 0, feesUsd: 0.75, netUsd: 9.25 });
-  // live: nothing recorded, so no figure rather than a guess
-  const live = await call("GET", `/api/strategies/${id}/pnl?mode=live`);
-  expect(live.json).toMatchObject({ feesUsd: null, netUsd: null });
+  expect(r.json).toMatchObject({ mode: "live", realisedUsd: 10, unrealisedUsd: 0, feesUsd: 0.75, netUsd: 9.25 });
+  // nothing recorded: no figure rather than a guess
+  const bare = await make(draft(), "stopped");
+  const none = await call("GET", `/api/strategies/${bare}/pnl`);
+  expect(none.json).toMatchObject({ feesUsd: null, netUsd: null });
 });
 
 test("GET /api/strategies: description, assets, holdings, P&L after fees, and q / status / sort", async () => {

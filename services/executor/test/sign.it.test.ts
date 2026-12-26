@@ -286,20 +286,18 @@ test("an order the exchange does not fill fails with its reason, and exits it di
   expect(relayed.map((x) => x.action.type)).toEqual(["updateLeverage"]);
 });
 
-test("stop everything closes practice at once and returns how many live positions still need a device signature; signing closes them", async () => {
-  // one live position (signed), one practice position
+test("stop everything returns how many live positions still need a device signature; signing closes them", async () => {
+  // one live position (signed)
   const r = await ask();
   const a = await approve(r.id);
   const s = a.sign as HlSign;
   await submitTrade(r.id, userId, { signature: signWith(device, s), pre: [signWith(device, s.pre![0]!)] }, deps);
-  const pr = await requestTrade({ userId, source: "chat", mode: "practice", action: open({ id: "practice", size: { usd: 5 }, leverage: 1 }), limits, plan: "practice" }, { notify });
-  expect((await approveTrade(pr.id, userId, { notify })).status).toBe("executed");
   const waiting = await ask({ id: "waiting" });
   events = []; relayed = [];
 
   const k = await killAll(userId, { notify });
   expect(k.requestsCancelled).toBe(1);
-  expect(k.closed.length).toBe(1);        // the practice position
+  expect(k.closed).toEqual([]);           // the server closes nothing itself
   expect(k.failed).toEqual([]);
   expect(k.needsSignature).toBe(1);       // the live one: only its key can close it
   expect(k.signRequests.length).toBe(1);

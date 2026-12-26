@@ -16,7 +16,6 @@ import {
   setDevUser,
   setTokenGetter,
   useChat,
-  usePracticeBalance,
   useTradeMode,
 } from '@tome/ui-chat';
 import { useVault } from '@tome/vault/react';
@@ -146,9 +145,8 @@ export function App() {
   }, [verify]);
 
   const signedIn = Boolean(session || dev);
-  // the practice USDC cash for the header, read again on fills, closes, resets and when the panel shows
-  const { balance } = usePracticeBalance(ready && signedIn);
-  // live by default: the live wallets' total when a wallet is on (hidden when it cannot be read), else practice cash
+  // the balance for the header: what the user's wallets hold (hidden when it cannot be read), read again on
+  // fills, closes and when the panel shows
   const { view: tradeMode } = useTradeMode(ready && signedIn);
   // live trades are signed here, by the vault on this device; the cards get it through SignerContext
   const vaultState = useVault(vault);
@@ -187,7 +185,7 @@ export function App() {
                 <PanelIcon />
               </button>
               <span className="brand">
-                <CashPill balance={balance} view={tradeMode} />
+                <CashPill view={tradeMode} />
               </span>
               <a
                 className="icon-btn"

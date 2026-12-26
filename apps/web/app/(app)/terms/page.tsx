@@ -15,7 +15,7 @@ const DATED = "26 December 2026";
 const SECTIONS: [string, string][] = [
   ["agree", "Agreeing to these terms"],
   ["what", "What tome is"],
-  ["networks", "Practice and real money"],
+  ["networks", "Real money"],
   ["signing", "You approve and sign every trade"],
   ["advice", "Not financial advice"],
   ["custody", "No custody"],
@@ -61,9 +61,8 @@ export default function TermsPage() {
           </section>
 
           <section id="networks">
-            <h2>Practice and real money</h2>
-            <p>By default tome runs in <b>practice</b>: simulated fills against live prices, and no money moves.</p>
-            <p>A <b>live</b> trade uses real money on a main network: Hyperliquid (perps, stock perps and prediction markets), Solana spot through Jupiter, and Arbitrum, Base and Ethereum spot through Uniswap. Test networks are no longer used for live trades; a position opened on one earlier can still be closed.</p>
+            <h2>Real money</h2>
+            <p>Every trade on tome uses real money from your own wallets on a main network: Hyperliquid (perps, stock perps and prediction markets), Solana spot through Jupiter, and Arbitrum, Base and Ethereum spot through Uniswap. Test networks are no longer used for trades; a position opened on one earlier can still be closed.</p>
             <p>tome sets no per-trade or daily cap of its own. The limits you set yourself in Settings still apply to every trade. We may switch any venue off at any time. Every other network is refused.</p>
           </section>
 
@@ -101,7 +100,7 @@ export default function TermsPage() {
 
           <section id="fees">
             <h2>Fees</h2>
-            <p>Using tome in practice is free. Where tome charges a fee on a live trade, its rate is set in tome&apos;s configuration (keys starting with <code>fees.</code>) and can change. For example, a Hyperliquid order carries tome&apos;s builder fee only if you have already approved that fee on Hyperliquid. Network and venue fees are charged by those networks and venues, not by tome. Every trade request shows its estimated fees before you approve it.</p>
+            <p>Where tome charges a fee on a live trade, its rate is set in tome&apos;s configuration (keys starting with <code>fees.</code>) and can change. For example, a Hyperliquid order carries tome&apos;s builder fee only if you have already approved that fee on Hyperliquid. Network and venue fees are charged by those networks and venues, not by tome. Every trade request shows its estimated fees before you approve it.</p>
           </section>
 
           <section id="use">

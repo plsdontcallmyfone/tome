@@ -28,7 +28,7 @@ the owner approves before submitting. Screenshots: `screenshots/` (1280x800, rea
 1. `1-start.png`: the panel beside a page
 2. `2-reads-the-page.png`: tome asks before using a site, then answers from the page
 3. `3-live-market.png`: live market data in the chat
-4. `4-asks-before-trading.png`: a trade waiting for approval (practice)
+4. `4-asks-before-trading.png`: a trade waiting for approval
 
 **Small promo tile (440x280):** not made. Logo and brand visuals come from the owner's logo pack only; make it
 from the TOME face if the form requires one.

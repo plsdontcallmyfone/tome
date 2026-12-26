@@ -7,13 +7,13 @@ import { useChat, Thread, Composer, Hello, api } from "@tome/ui-chat";
 const STARTERS = ["Buy $100 of SOL", "What's moving today?", "What are prediction markets saying about the next Fed decision?", "Long ETH 3x with $50 if funding turns negative, stop at 15%"];
 const WITH_POSITIONS = ["Show my positions", "Buy $100 of SOL", "What's moving today?"];
 
-/** Starters from the user's state: whether any practice position is open (GET /api/practice/balance). */
+/** Starters from the user's state: whether any position is open (GET /api/portfolio). */
 function useStarters(active: boolean): string[] {
   const [open, setOpen] = useState(0);
   useEffect(() => {
     if (!active) return;
     let on = true;
-    api<{ open: number }>("/api/practice/balance").then((b) => { if (on) setOpen(Number(b.open) || 0); }).catch(() => {});
+    api<{ open: unknown[] }>("/api/portfolio").then((b) => { if (on) setOpen(Array.isArray(b.open) ? b.open.length : 0); }).catch(() => {});
     return () => { on = false; };
   }, [active]);
   return open > 0 ? WITH_POSITIONS : STARTERS;

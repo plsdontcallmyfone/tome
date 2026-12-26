@@ -8,7 +8,7 @@
 // Privy's own window (or a reload) carries on where you were, and the shell keeps showing the last step
 // after sign-in until you pick where to go.
 import { useEffect, useRef, useState } from "react";
-import { TomeFace, api, usd } from "@tome/ui-chat";
+import { TomeFace, api } from "@tome/ui-chat";
 import { MIN_PASSWORD_LENGTH, makeMnemonic } from "@tome/vault";
 import { vault } from "@/lib/vault";
 import "@/app/(app)/onboarding.css";
@@ -289,7 +289,7 @@ function Wallets({ draft, actions, onBack, start }: { draft: Draft; actions: Wal
         </button>
         <button type="button" className="ob-choice" disabled={busy} onClick={() => { setPhrase(makeMnemonic()); setSaved(false); setCopied(false); setPhase("phrase"); }}>
           <strong>Make wallets for me</strong>
-          <span>One recovery phrase for an EVM and a Solana wallet, ready on Hyperliquid, Solana, Arbitrum, Base and Ethereum. Trades go live from these wallets with real money; practice USDC is there when you want to try first.</span>
+          <span>One recovery phrase for an EVM and a Solana wallet, ready on Hyperliquid, Solana, Arbitrum, Base and Ethereum. Trades go live from these wallets with real money.</span>
         </button>
       </div>
     </Page>
@@ -379,19 +379,7 @@ function LogIn({ actions, onSignUp, start }: { actions: WalletActions; onSignUp:
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** The practice USDC the user starts with, read from the API once they are signed in; null until then (and in previews). */
-function usePracticeCash(): number | null {
-  const [cash, setCash] = useState<number | null>(null);
-  useEffect(() => {
-    let on = true;
-    api<{ cashUsd: number }>("/api/practice/balance").then((b) => { if (on && Number.isFinite(b.cashUsd)) setCash(b.cashUsd); }).catch(() => {});
-    return () => { on = false; };
-  }, []);
-  return cash;
-}
-
 function Where({ name, extensionUrl, onOpenWeb }: { name: string; addresses: Addresses; extensionUrl: string; onOpenWeb: () => void }) {
-  const cash = usePracticeCash();
   const chrome = (
     <>
       <img src="/brand/chrome.svg" alt="" width={44} height={44} />
@@ -414,8 +402,8 @@ function Where({ name, extensionUrl, onOpenWeb }: { name: string; addresses: Add
             <span>Open in this tab</span>
           </button>
         </div>
-        {/* the amount is the user's own practice balance from the API, never a constant; left out until it is read */}
-        {cash !== null ? <p className="ob-note">Trades go live from your own wallet once it is switched on. You also have {usd(cash)} in practice USDC to try trades at real prices.</p> : null}
+        {/* the Deposit sheet is opened from the balance in the header (wired with the deposit lane) */}
+        <p className="ob-note ob-deposit" data-slot="deposit"><strong>Deposit to start.</strong> Send USDC to your own wallets and tome adds what they hold into one balance. Every trade is real money and asks you first.</p>
         {/* the incentives program in one line; the reasoning is docs/INCENTIVES.md */}
         <p className="ob-note">Trade with the extension and earn rewards for the trading data you choose to share.</p>
       </div>

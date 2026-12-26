@@ -2,7 +2,7 @@
 // paths that are already proven (sign.ts, sol.ts, request.ts keep those as the built-in cases).
 //
 // A plugin claims a trade by venue, network and market form, and supplies every step that differs: resolving a
-// request (order, quote, exits), the live price approve compares with, practice fills and closes, marks, and the
+// request (order, quote, exits), the live price approve compares with, marks, and the
 // three live steps (prepare the exact payload, check what the device signed, relay it and record the fill).
 // Registered today: Hyperliquid outcome markets (market "outcome:<id>:<yes|no>"), Solana mainnet through Jupiter
 // (network "mainnet"), EVM testnets through Uniswap v3 (venue "evm").
@@ -22,7 +22,7 @@ export interface PluginSign { venue: string; network: string; keyAddress: string
 export interface PluginSubmit { signature?: unknown; pre?: unknown[]; post?: unknown[]; signedTxBase64?: string; signedTxs?: string[] }
 
 export interface ResolveInput {
-  userId: string; mode: "practice" | "live"; action: Action; limits: Limits; strategyId?: string;
+  userId: string; mode?: "live"; action: Action; limits: Limits; strategyId?: string;
 }
 /** What requestTrade stores: the order the executor will run, the quote shown on the card, and the exits. */
 export interface Resolved { order: Record<string, any>; quote: Record<string, any>; exits: Record<string, any> | null }
@@ -42,10 +42,6 @@ export interface VenuePlugin {
   livePrice(order: Record<string, any>): Promise<number>;
   /** the current price of an open position (stops, targets, P&L) */
   mark(p: { venue: string; market: string; size: string | number; network?: string | null }): Promise<number>;
-  /** a practice fill (no keys, no network writes) */
-  executePractice(x: { userId: string; strategyId?: string; action: Action; limits: Limits; order?: Record<string, any> }): Promise<ExecResult>;
-  /** close a practice position at the current price; live returns a note that a device must sign */
-  closePosition(p: any, reason: string): Promise<string>;
   prepareOpen(row: any, fresh: number, expiresAt: string): Promise<PluginPrepared>;
   prepareClose(row: any, open: any[], expiresAt: string): Promise<PluginPrepared | { done: string[] }>;
   /** throw SubmitError (sign.ts) when the registered key did not sign exactly what was prepared */

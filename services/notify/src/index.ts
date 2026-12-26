@@ -23,18 +23,17 @@ export function describe(e: Record<string, unknown>): Notice | null {
   switch (e.type) {
     case "action":
       if (e.status === "alert") return { kind: "alert", title: "Alert", body: detail };
-      if (e.status === "practice") return { kind: "trade", title: "Practice trade", body: detail };
       if (e.status === "filled") return { kind: "trade", title: "Trade filled", body: detail };
       return { kind: "rejected", title: "Trade not placed", body: detail };
     case "trade_request":
       // tome asks before every trade; the request reaches the bell and Telegram like any other notice
-      return { kind: "trade", title: e.kind === "close" ? "Approve this close?" : e.mode === "practice" ? "Approve this practice trade?" : "Approve this trade?", body: `${named}${detail}` };
+      return { kind: "trade", title: e.kind === "close" ? "Approve this close?" : "Approve this trade?", body: `${named}${detail}` };
     case "trade_expired":
       return { kind: "rejected", title: "Trade request expired", body: `${named}${detail}` };
     case "exit":
-      return { kind: "exit", title: e.reason === "stop" ? "Stop hit" : e.reason === "target" ? "Target hit" : e.reason === "liquidation" ? "Practice position liquidated" : "Position closed", body: detail };
+      return { kind: "exit", title: e.reason === "stop" ? "Stop hit" : e.reason === "target" ? "Target hit" : e.reason === "liquidation" ? "Position liquidated" : "Position closed", body: detail };
     case "limit":
-      return { kind: "limit", title: e.breach === "practice_cash" ? "Not enough practice USDC" : e.scope === "account" ? "Account limit reached" : "Strategy limit reached", body: `${named}${detail}` };
+      return { kind: "limit", title: e.breach === "funds" ? "Not enough funds" : e.scope === "account" ? "Account limit reached" : "Strategy limit reached", body: `${named}${detail}` };
     case "kill":
       return { kind: "kill", title: "Everything stopped", body: detail };
     case "coach": {

@@ -24,7 +24,7 @@ const venueFills = (network: Network, address: string, sinceMs: number) => InfoC
 export async function reconcileHl(deps: ReconcileDeps = {}): Promise<Reconciled[]> {
   const rows = await q<any>(
     `select p.*, a.user_id, a.address, a.network from positions p join accounts a on a.id = p.account_id
-      where p.closed_at is null and p.mode = 'live' and p.venue = 'hyperliquid' and a.address <> 'practice' order by p.opened_at`,
+      where p.closed_at is null and p.mode = 'live' and p.venue = 'hyperliquid' and a.trade_key_id is not null order by p.opened_at`,
   );
   const byAccount = new Map<string, any[]>();
   for (const p of rows) byAccount.set(p.account_id, [...(byAccount.get(p.account_id) ?? []), p]);

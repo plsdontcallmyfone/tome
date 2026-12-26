@@ -145,5 +145,5 @@ test("POST /api/kill says how many live positions still need a device signature 
   const done = await call("POST", `/api/trades/${req.id}/submit`, { signature: signIt(a.body.sign) });
   expect(done.body.status, JSON.stringify(done.body)).toBe("executed");
   expect((await q("select 1 from positions p join accounts a on a.id = p.account_id where a.user_id = $1 and p.closed_at is null", [userId])).length).toBe(0);
-  expect((await call("POST", "/api/kill", {})).body).toMatchObject({ needsSignature: 0, detail: "Stopped 0 strategies, closed 0 positions." });
+  expect((await call("POST", "/api/kill", {})).body).toMatchObject({ needsSignature: 0, detail: "Stopped 0 strategies." });
 });

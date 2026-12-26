@@ -5,16 +5,15 @@
 import Link from "next/link";
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import { api, usd } from "@/lib/api";
-import { Composer, HoldButton, StatusChip, Thread, TradeRequest, Workflow, keyNetworkLabel, placePending, useChat, usePracticeBalance, useStrategyLive, type WorkflowEdit } from "@tome/ui-chat";
+import { Composer, HoldButton, StatusChip, Thread, TradeRequest, Workflow, keyNetworkLabel, placePending, useChat, useStrategyLive, useTradeMode, type WorkflowEdit } from "@tome/ui-chat";
 import { StrategySide, ago } from "@/components/strategy-side";
 import { friendlyError } from "@/components/friendly";
 import "../../workflow.css";
 
-type Mode = "practice" | "alerts" | "live";
+type Mode = "alerts" | "live";
 const MODE_SAY: Record<Mode, string> = {
-  practice: "Trades your practice USDC at live prices. Nothing real moves.",
   alerts: "Tells you when the triggers hold. Never trades.",
-  live: "Asks before every trade, and your device signs it with your own key.",
+  live: "Real money. Asks you before every trade, and your device signs it with your own key.",
 };
 // an action that names no network goes to mainnet (Live = mainnet, docs/MAINNET.md); EVM defaults to Arbitrum
 const DEFAULT_NET: Record<string, string> = { hyperliquid: "mainnet", solana: "mainnet", evm: "arbitrum" };
@@ -39,16 +38,16 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
   const { id } = use(params);
   const { s, err, reload } = useStrategyLive(id);
   const narrow = useNarrow();
-  const { balance } = usePracticeBalance();
+  const { view: wallets } = useTradeMode();
   const st = s?.strategy;
   const status: string = st?.status ?? "draft";
   const running = status === "running";
   // the mode it last ran in; a new draft opens on the server's default: live when a wallet is switched on for
-  // every venue it trades on, else practice with the reason (defaultMode.reason, shown under the controls)
+  // every venue it trades on, else alerts with the reason (defaultMode.reason, shown under the controls)
   const [mode, setMode] = useState<Mode | null>(null);
   const dm: { mode: Mode; reason: string | null } | null = s?.defaultMode ?? null;
-  const m: Mode = mode ?? (status !== "draft" && (st?.mode === "live" || st?.mode === "alerts" || st?.mode === "practice") ? st.mode : dm?.mode ?? "practice");
-  const modeReason = mode === null && m === "practice" && status === "draft" ? dm?.reason ?? null : null;
+  const m: Mode = mode ?? (status !== "draft" && (st?.mode === "live" || st?.mode === "alerts") ? st.mode : dm?.mode === "live" ? "live" : "alerts");
+  const modeReason = mode === null && m !== "live" && status === "draft" ? dm?.reason ?? null : null;
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState<{ text: string; retry?: () => void } | null>(null);
   const [raised, setRaised] = useState<string | null>(null);
@@ -59,8 +58,8 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
     try { await api(`/api/strategies/${id}/${path}`, { body }); await reload(); }
     catch (e) {
       const b = (e as any).body;
-      // a practice start refused for cash says how much there is and how much the first trade needs
-      const money = b && typeof b.cashUsd === "number" && typeof b.neededUsd === "number" ? ` You have ${usd(b.cashUsd)} practice USDC; the first trade needs ${usd(b.neededUsd)}.` : "";
+      // a start refused for funds says how much there is and how much the first trade needs
+      const money = b && typeof b.cashUsd === "number" && typeof b.neededUsd === "number" ? ` You have ${usd(b.cashUsd)}; the first trade needs ${usd(b.neededUsd)}.` : "";
       setFail({ text: friendlyError((e as Error).message) + money, retry: () => void act(path, body) });
     } finally { setBusy(false); }
   };
@@ -137,9 +136,12 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
   const expires = sp?.expiresAt ?? d?.limits?.expiresAt ?? null;
   const checkSecs = sp?.checkEverySecs ?? d?.checkEverySecs ?? null;
   const lastChecked = s?.lastCheckedAt ?? st?.last_eval_at ?? s?.lastEval?.at ?? null;
-  const cash = balance && Number.isFinite(balance.cashUsd) ? balance.cashUsd : null;
-  const practiceNow = running ? st?.mode === "practice" : m === "practice";
-  const short = practiceNow && cash !== null && typeof budget === "number" && budget > cash;
+  // what the wallet of its first action's venue can trade with now (Hyperliquid withdrawable, Solana or EVM USDC)
+  const a0 = d?.actions?.[0];
+  const wallet = a0 ? wallets?.balances.find((w) => w.venue === a0.venue && w.network === (a0.network ?? DEFAULT_NET[a0.venue] ?? "mainnet")) ?? null : null;
+  const cash = wallet && typeof wallet.spendableUsd === "number" && Number.isFinite(wallet.spendableUsd) ? wallet.spendableUsd : null;
+  const liveNow = running ? st?.mode === "live" : m === "live";
+  const short = liveNow && cash !== null && typeof budget === "number" && budget > cash;
   const pending = s?.pending ?? [];
   const placed = placePending(d, pending);
   const lastError = st?.last_error ? friendlyError(st.last_error) : null;
@@ -152,7 +154,7 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
   ) : status === "draft" || status === "stopped" || status === "error" ? (
     <div className="wfp-run">
       <div className="seg" role="group" aria-label="Mode">
-        {(["practice", "alerts", "live"] as const).map((x) => <button key={x} aria-pressed={m === x} onClick={() => setMode(x)}>{x === "practice" ? "Practice" : x === "alerts" ? "Alerts only" : "Live"}</button>)}
+        {(["alerts", "live"] as const).map((x) => <button key={x} aria-pressed={m === x} onClick={() => setMode(x)}>{x === "alerts" ? "Alerts only" : "Live"}</button>)}
       </div>
       <button className="btn primary" disabled={busy || !st || (m === "live" && (missingKeys === null || missingKeys.length > 0))} onClick={() => void act("start", { mode: m })}>{status === "stopped" || status === "error" ? "Start again" : "Start"}</button>
     </div>
@@ -201,14 +203,14 @@ export default function StrategyPage({ params }: { params: Promise<{ id: string 
             {typeof maxRuns === "number" && <div><dt>Runs</dt><dd>{runsNow ?? 0} of {maxRuns}</dd></div>}
             {typeof dailyLoss === "number" && <div><dt>Daily loss stop</dt><dd>{usd(dailyLoss)}</dd></div>}
             {expires && <div><dt>Ends</dt><dd>{new Date(expires).toLocaleDateString([], { month: "short", day: "numeric" })}</dd></div>}
-            {practiceNow && cash !== null && <div className={short ? "warn" : ""}><dt>Practice cash</dt><dd>{usd(cash)}</dd></div>}
+            {liveNow && cash !== null && <div className={short ? "warn" : ""}><dt>On {wallet!.name}</dt><dd>{usd(cash)}</dd></div>}
           </dl>
         </div>
       )}
       {(short || raised || modeReason || (m === "live" && !running && missingKeys)) && (
         <div className="wfp-notes">
-          {modeReason && !running && <div className="wfp-note" role="note"><span className="grow">{modeReason.replace(/\s*Turn (one|it) on in Keys\.?$/, "")}</span>{/Keys\.?$/.test(modeReason) && <Link className="btn small" href="/keys">Open Keys</Link>}</div>}
-          {short && <div className="wfp-note warn">The budget ({usd(budget!)}) is more than your practice cash ({usd(cash!)}). Trades past your cash are refused.</div>}
+          {modeReason && !running && <div className="wfp-note" role="note"><span className="grow">{modeReason}</span>{/\bKeys\b/.test(modeReason) && <Link className="btn small" href="/keys">Open Keys</Link>}</div>}
+          {short && <div className="wfp-note warn">The budget ({usd(budget!)}) is more than you have on {wallet!.name} ({usd(cash!)}). Deposit, or trades past it are refused.</div>}
           {raised && <div className="wfp-note"><span className="grow">{raised}</span><button className="btn small" onClick={() => setRaised(null)}>OK</button></div>}
           {m === "live" && !running && missingKeys && (missingKeys.length === 0
             ? <div className="wfp-note good">Ready for live: a key is on for {needs.map(keyNetworkLabel).join(" and ")}.</div>

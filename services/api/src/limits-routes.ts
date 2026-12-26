@@ -16,10 +16,8 @@ const LimitsBody = z.object({
 }).strict();
 
 async function limitsView(userId: string) {
-  const [view, practice, live, running] = await Promise.all([
-    getAccountLimits(userId), dayPnl({ userId, mode: "practice" }), dayPnl({ userId, mode: "live" }), runningStrategies(userId),
-  ]);
-  return { ...view, today: { practice, live, runningStrategies: running } };
+  const [view, live, running] = await Promise.all([getAccountLimits(userId), dayPnl({ userId }), runningStrategies(userId)]);
+  return { ...view, today: { live, runningStrategies: running } };
 }
 
 export function limitsRoutes(json: Json, body: (req: http.IncomingMessage) => Promise<any>, notify: Notify) {
@@ -33,12 +31,12 @@ export function limitsRoutes(json: Json, body: (req: http.IncomingMessage) => Pr
       json(res, 200, await limitsView(c.userId));
     }],
     ["POST", /^\/api\/kill$/, async (_q, res, c) => {
-      // strategies, agents and waiting requests stop here and now. Practice positions close at once; a live
+      // strategies, agents and waiting requests stop here and now. A
       // position needs a signature from a device that holds its key, so each becomes an urgent close request
       // (result.signRequests: approve, sign, submit). needsSignature says how many are still open on the venue.
       const result = await killAll(c.userId, { reason: "stopped by you", notify });
       const n = result.needsSignature;
-      const detail = `Stopped ${result.strategiesStopped} ${result.strategiesStopped === 1 ? "strategy" : "strategies"}, closed ${result.closed.length} ${result.closed.length === 1 ? "position" : "positions"}${result.agentsHalted ? `, halted ${result.agentsHalted} ${result.agentsHalted === 1 ? "agent" : "agents"}` : ""}${result.failed.length ? `; ${result.failed.length} could not be closed: ${result.failed.join("; ")}` : ""}.${n ? ` ${n} live ${n === 1 ? "position is" : "positions are"} still open: ${n === 1 ? "it needs" : "they need"} a signature from a device that holds the key. Open tome there and approve the ${n === 1 ? "close" : "closes"}.` : ""}`;
+      const detail = `Stopped ${result.strategiesStopped} ${result.strategiesStopped === 1 ? "strategy" : "strategies"}${result.closed.length ? `, closed ${result.closed.length} ${result.closed.length === 1 ? "position" : "positions"}` : ""}${result.agentsHalted ? `, halted ${result.agentsHalted} ${result.agentsHalted === 1 ? "agent" : "agents"}` : ""}${result.failed.length ? `; ${result.failed.length} could not be closed: ${result.failed.join("; ")}` : ""}.${n ? ` ${n} live ${n === 1 ? "position is" : "positions are"} still open: ${n === 1 ? "it needs" : "they need"} a signature from a device that holds the key. Open tome there and approve the ${n === 1 ? "close" : "closes"}.` : ""}`;
       notify(c.userId, { type: "kill", reason: "stopped by you", detail, ...result });
       // `solana` stays in the answer as null for older clients (it used to carry a vault pause transaction)
       json(res, 200, { ...result, detail, solana: null });

@@ -30,10 +30,6 @@
 .pf-flat span { font-size: 13px; color: var(--soft); }
 
 .pf-split { display: flex; flex-direction: column; gap: 10px; padding: 22px; }
-.pf-bar { display: flex; gap: 3px; height: 10px; margin-bottom: 6px; border-radius: 5px; background: var(--p-inset); }
-.pf-bar i { flex: 0 1 0; min-width: 6px; border-radius: 5px; }
-.pf-bar .cash, .pf .dot.cash::before { background: var(--text); }
-.pf-bar .held, .pf .dot.held::before { background: var(--info); }
 .pf-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .pf-line > span { color: var(--soft); }
 .pf-line > b { font-weight: 500; font-size: 15px; text-align: right; }
@@ -41,11 +37,6 @@
 .pf .dot::before { content: ""; width: 8px; height: 8px; border-radius: 3px; }
 .pf-split hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--p-line); }
 .pf-small { margin: 0; font-size: 13px; line-height: 18px; color: var(--soft); }
-.pf-reset { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
-.pf-reset .btn { height: 36px; border-radius: 10px; background: var(--p-inset); color: var(--text); }
-.pf-reset .btn:hover { background: var(--hover-2); }
-.pf-reset .btn.danger { background: var(--bad-soft); color: var(--bad); }
-.pf-reset .row .btn { flex: 1; }
 
 .pf-h { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 12px 22px 8px; }
 .pf-h h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 550; letter-spacing: -0.01em; }
@@ -102,9 +93,9 @@
   .pf-acts .chip { min-width: 0; margin-left: 46px; }
 }
 
-/* live by default: why it is practice, and the live wallets as read now */
-.pf-why { display: flex; align-items: center; gap: 12px; margin: -8px 0 18px; padding: 10px 14px; border-radius: 12px; background: var(--p-inset); color: var(--soft); font-size: 14px; }
-.pf-why .btn { flex: none; text-decoration: none; }
+/* the wallets as read now; .pf-funds holds Deposit and Withdraw once they are wired */
+.pf-funds { display: flex; gap: 8px; }
+.pf-funds:empty { display: none; }
 .pf-wallet { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line-soft, #eee); }
 .pf-whead > b { font-size: 15px; }
 .pf-wname { display: flex; align-items: center; gap: 10px; color: var(--text) !important; }

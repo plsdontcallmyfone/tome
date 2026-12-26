@@ -247,7 +247,7 @@ button.card:hover, a.card:hover { background: var(--inset); }
 .trade-from b { font-weight: 550; color: var(--info); }
 .trade-h .chip { font-size: 12px; padding: 6px 10px; border-radius: 99px; }
 .trade-real { margin: 0 18px 12px; padding: 9px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-weight: 500; }
-/* why this is practice when live is the default: one quiet line, a link to Keys */
+/* why a venue cannot trade live right now: one quiet line, a link to Keys */
 .mode-note { padding: 9px 12px; border-radius: 10px; background: var(--sunk); color: var(--dim); line-height: 1.4; }
 .mode-note a { color: var(--text); font-weight: 550; text-decoration: underline; text-underline-offset: 2px; }
 .card.trade > .mode-note, .card.ticket > .mode-note { margin: 0 18px 12px; }
@@ -688,12 +688,11 @@ a.btn { text-decoration: none; }
 @keyframes xw-breathe { 50% { opacity: 0.45; } }
 @keyframes xw-blink { to { visibility: hidden; } }
 
-/* practice cash pill (headers), account card, choices chips, follow-ups after a fill */
-.cash-pill { display: inline-flex; align-items: baseline; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--sunk); color: var(--text); font-size: 13px; text-decoration: none; white-space: nowrap; line-height: 26px; transition: background-color 0.2s ease; }
+/* balance pill (headers), account card, choices chips, follow-ups after a fill */
+.cash-pill { border: 0; font-family: inherit; cursor: pointer; display: inline-flex; align-items: baseline; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--sunk); color: var(--text); font-size: 13px; text-decoration: none; white-space: nowrap; line-height: 26px; transition: background-color 0.2s ease; }
 .cash-pill:hover { background: var(--hover); }
 .cash-pill-k { color: var(--faint); }
 .cash-pill .num { font-weight: 550; font-variant-numeric: tabular-nums; }
-.tiles.three.account-tiles { padding: 12px 16px; }
 .account-row { gap: 8px; }
 .choices-b { display: flex; flex-direction: column; gap: 10px; }
 .choices-q { font-weight: 550; }

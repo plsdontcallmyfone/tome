@@ -1,4 +1,4 @@
-// Notifications against real Postgres (tome_test) and a local stand-in for Telegram's bot API (port 12247).
+// Notifications against real Postgres (tome_test) and a local stand-in for Telegram's bot API (port 12239).
 // Run: TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/notify test
 import { test, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import http from "node:http";
@@ -11,7 +11,7 @@ import {
   telegramStatus, telegramLink, telegramUnlink, telegramPollOnce, resetTelegram,
 } from "../src/index.ts";
 
-const PORT = 12247;
+const PORT = 12239;
 const TOKEN = "111:test-token-not-real";
 const sent: { chat_id: string | number; text: string }[] = [];
 let updates: any[] = [];
@@ -60,7 +60,7 @@ function turnOnTelegram() {
 
 test("which events are kept, and how they read", () => {
   expect(describeEvent({ type: "evaluation", fired: false })).toBeNull();
-  expect(describeEvent({ type: "action", status: "practice", detail: "practice long 0.01 ETH" })).toEqual({ kind: "trade", title: "Practice trade", body: "practice long 0.01 ETH" });
+  expect(describeEvent({ type: "action", status: "filled", detail: "long 0.01 ETH" })).toMatchObject({ kind: "trade", body: "long 0.01 ETH" });
   expect(describeEvent({ type: "action", ok: false, status: "rejected", detail: "no" })!.kind).toBe("rejected");
   expect(describeEvent({ type: "exit", reason: "stop", detail: "closed ETH" })!.title).toBe("Stop hit");
   expect(describeEvent({ type: "limit", scope: "strategy", name: "Dip buyer", detail: "at its budget" })).toEqual({ kind: "limit", title: "Strategy limit reached", body: "Dip buyer: at its budget" });
@@ -73,7 +73,7 @@ test("events are pushed live, stored once, listed in pages and marked read", asy
   const live: any[] = [];
   const notify = makeNotifier((u, e) => { if (u === userId) live.push(e); });
   notify(userId, { type: "evaluation", strategyId: "s", fired: false });
-  for (let i = 1; i <= 5; i++) notify(userId, { type: "action", status: "practice", detail: `trade ${i}`, strategyId: "s" });
+  for (let i = 1; i <= 5; i++) notify(userId, { type: "action", status: "filled", detail: `trade ${i}`, strategyId: "s" });
   notify(userId, { type: "limit", scope: "account", detail: "down $60.00 today" });
   await flushNotifications();
   // the raw events went out as before, plus one "notification" push per stored notice

@@ -1,15 +1,13 @@
 "use client";
 // The right column of a strategy page: results, what it holds, what it did. Every number is a stored
-// position, order or request for this strategy, or a live price of an open position; practice and live
-// are never mixed.
+// position, order or request for this strategy, or a live price of an open position. Every trade is live.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, price, usd } from "@/lib/api";
 import { TradeRequest, marketName, type PendingRef, type StrategyLive } from "@tome/ui-chat";
 import { statusWord } from "@/components/friendly";
 
-type Mode = "practice" | "live";
 /** feesUsd and netUsd come from the lanes contract (docs/WORKFLOW-POLISH.md); an older API leaves them out */
-type Pnl = { mode: Mode; points: [number, number][]; realisedUsd: number; unrealisedUsd: number | null; closed: number; open: number; feesUsd?: number | null; netUsd?: number | null };
+type Pnl = { points: [number, number][]; realisedUsd: number; unrealisedUsd: number | null; closed: number; open: number; feesUsd?: number | null; netUsd?: number | null };
 type Act = { kind: "order" | "request"; id: string; request_kind?: string; market: string; side: string | null; size_usd: number | null; leverage: number | null; status: string; fill_px?: number | null; mode: string; reason?: string | null; at: string };
 const RANGES = { "1D": 86400e3, "1W": 7 * 86400e3, "1M": 30 * 86400e3, ALL: Infinity } as const;
 type Range = keyof typeof RANGES;
@@ -69,21 +67,17 @@ export function PnlLine({ points, from, height = 120 }: { points: [number, numbe
   );
 }
 
-/** A request or order as a sentence: "Asked to open a long on ETH", "Practice short on BTC". */
+/** A request or order as a sentence: "Asked to open a long on ETH", "Short on BTC". */
 function actLine(a: Act): string {
   const side = a.side === "long" ? "a long" : a.side === "short" ? "a short" : a.side === "buy" ? "a buy" : a.side === "sell" ? "a sell" : "";
   const mk = marketName(a.market);
   if (a.kind === "request") return a.request_kind === "close" ? `Asked to close ${mk}` : `Asked to open ${side ? `${side} on ` : ""}${mk}`;
-  return `${a.mode === "practice" ? "Practice" : "Live"} ${side ? `${side.replace(/^a /, "")} on ` : "order on "}${mk}`;
+  const what = side ? `${side.replace(/^a /, "")} on ` : "order on ";
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)}${mk}`;
 }
 
-/** pending: the waiting requests to show here (the page puts the rest inside their action nodes). cashUsd: practice cash now. */
+/** pending: the waiting requests to show here (the page puts the rest inside their action nodes). cashUsd: what the venue can trade with now. */
 export function StrategySide({ id, live, pending, cashUsd }: { id: string; live: StrategyLive | null; pending?: PendingRef[]; cashUsd?: number | null }) {
-  const stratMode = live?.strategy?.mode;
-  const [mode, setMode] = useState<Mode | null>(null);
-  // a draft has not run in any mode yet: its results open on the mode Start opens on (live by default)
-  const draftMode = live?.strategy?.status === "draft" ? live?.defaultMode?.mode : null;
-  const m: Mode = mode ?? ((draftMode ?? stratMode) === "live" ? "live" : "practice");
   const [range, setRange] = useState<Range>("ALL");
   const [pnl, setPnl] = useState<Pnl | null>(null);
   const [acts, setActs] = useState<Act[] | null>(null);
@@ -94,12 +88,12 @@ export function StrategySide({ id, live, pending, cashUsd }: { id: string; live:
   useEffect(() => {
     let on = true;
     const load = () => {
-      api<Pnl>(`/api/strategies/${id}/pnl?mode=${m}`).then((r) => { if (on) { setPnl(r); setErr(null); } }).catch((e) => { if (on) setErr((e as Error).message); });
+      api<Pnl>(`/api/strategies/${id}/pnl`).then((r) => { if (on) { setPnl(r); setErr(null); } }).catch((e) => { if (on) setErr((e as Error).message); });
       api<{ rows: Act[] }>(`/api/strategies/${id}/activity?limit=50`).then((r) => { if (on) setActs(r.rows); }).catch(() => {});
     };
     load(); const t = setInterval(load, 20000);
     return () => { on = false; clearInterval(t); };
-  }, [id, m, stamp]);
+  }, [id, stamp]);
 
   const points = useMemo(() => {
     if (!pnl) return [];
@@ -110,34 +104,31 @@ export function StrategySide({ id, live, pending, cashUsd }: { id: string; live:
   // after fees when the API knows them (netUsd); null netUsd means fees unknown (live), so the result is before fees and says so
   const net = pnl && typeof pnl.netUsd === "number" && Number.isFinite(pnl.netUsd) ? pnl.netUsd : null;
   const total = pnl ? net ?? pnl.realisedUsd + (pnl.unrealisedUsd ?? 0) : null;
-  const open = (live?.positions ?? []).filter((p: any) => !p.closed_at && p.mode === m);
+  const open = (live?.positions ?? []).filter((p: any) => !p.closed_at && p.mode === "live");
   const exposure = open.map((p: any) => ({ market: p.market as string, usd: Math.abs(Number(p.size) * Number(p.entry_px)) }));
   const expTotal = exposure.reduce((a: number, e: { usd: number }) => a + e.usd, 0);
-  const rows = (acts ?? []).filter((a) => a.mode === m || !a.mode);
+  const rows = (acts ?? []).filter((a) => a.mode === "live" || !a.mode);
 
   return (
     <>
-      {(pending ?? live?.pending ?? []).map((p) => <TradeRequest key={p.id} id={p.id} cashUsd={m === "practice" ? cashUsd ?? null : null} />)}
+      {(pending ?? live?.pending ?? []).map((p) => <TradeRequest key={p.id} id={p.id} cashUsd={cashUsd ?? null} />)}
       <div className="card">
         <div className="card-h">
           <span className="card-t grow">Result</span>
-          <span className="seg" role="group" aria-label="Money">
-            {(["practice", "live"] as const).map((x) => <button key={x} type="button" aria-pressed={m === x} onClick={() => setMode(x)}>{x === "practice" ? "Practice" : "Live"}</button>)}
-          </span>
         </div>
         <div className="card-b ss-pnl">
           {err ? <div className="err">{err}</div> : !pnl ? <div className="faint small">Loading.</div> : (
             <>
               <div className="ss-total">
                 <span className={`num ${total! > 0 ? "pos" : total! < 0 ? "neg" : ""}`}>{total === 0 ? usd(0) : signed(total!)}</span>
-                <span className="faint small">{m === "practice" ? "practice USDC" : "live"}{net !== null ? ", after fees" : ", before fees"}</span>
+                <span className="faint small">{net !== null ? "after fees" : "before fees"}</span>
               </div>
               <dl className="kv">
                 <dt>Closed trades</dt><dd>{signed(pnl.realisedUsd)} over {pnl.closed}</dd>
                 <dt>Open now</dt><dd>{pnl.open === 0 ? "nothing open" : pnl.unrealisedUsd === null ? `${pnl.open} open, no live price` : `${signed(pnl.unrealisedUsd)} on ${pnl.open}`}</dd>
-                <dt>Fees</dt><dd>{fees !== null && net !== null ? (fees === 0 ? usd(0) : `-${usd(Math.abs(fees))}`) : <span className="faint">{m === "live" ? "not known for live trades yet" : "not reported"}</span>}</dd>
+                <dt>Fees</dt><dd>{fees !== null && net !== null ? (fees === 0 ? usd(0) : `-${usd(Math.abs(fees))}`) : <span className="faint">not known for live trades yet</span>}</dd>
               </dl>
-              {pnl.points.length === 0 ? <div className="ss-none faint small">No closed trades in {m === "practice" ? "practice" : "live"} yet, so there is no line to draw.</div> : (
+              {pnl.points.length === 0 ? <div className="ss-none faint small">No closed trades yet, so there is no line to draw.</div> : (
                 <>
                   <div className="seg ss-range" role="group" aria-label="Range">
                     {(Object.keys(RANGES) as Range[]).map((r) => <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)}>{r}</button>)}
@@ -158,7 +149,7 @@ export function StrategySide({ id, live, pending, cashUsd }: { id: string; live:
           </span>
         </div>
         {tab === "holdings" ? (
-          open.length === 0 ? <div className="card-b faint small">Nothing open in {m === "practice" ? "practice" : "live"}.</div> : (
+          open.length === 0 ? <div className="card-b faint small">Nothing open.</div> : (
             <div className="ss-list">
               {exposure.length > 1 && expTotal > 0 && (
                 <div className="ss-bar" role="img" aria-label={exposure.map((e: any) => `${e.market} ${Math.round((e.usd / expTotal) * 100)}%`).join(", ")}>

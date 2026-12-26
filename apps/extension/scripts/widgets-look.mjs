@@ -10,7 +10,7 @@ const CASES = [
   ['news', 'Show me the latest news headlines about bitcoin.', '.card:has(.items)'],
   ['traders', 'Who are the top Polymarket traders this week? Show the leaderboard.', '.card:has-text("Top traders")'],
   ['posts', 'Show me recent posts from @business on X.', '.card:has-text("Recent posts")'],
-  ['ticket', 'Give me a trade ticket to long SOL with $25 at 3x, stop 4%, in practice.', '.card.ticket'],
+  ['ticket', 'Give me a trade ticket to long SOL with $25 at 3x, stop 4%.', '.card.ticket'],
   ['watch', 'Tell me once when the BTC price is above 1 dollar. Just a watch, no trade.', '.card.watch'],
 ];
 const b = await chromium.launch();

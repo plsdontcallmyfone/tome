@@ -52,20 +52,19 @@ const IcoSearch = () => <svg viewBox="0 0 24 24" width="17" height="17" fill="no
 function Card({ r, onFigures }: { r: Row; onFigures: (id: string, f: { holdingsUsd: number | null; pnlUsd: number | null }) => void }) {
   const [live, setLive] = useState<StrategyLive | null>(null);
   const [pnl, setPnl] = useState<{ realisedUsd: number; unrealisedUsd: number | null; netUsd?: number | null; feesUsd?: number | null } | null>(null);
-  const money = r.mode === "live" ? "live" : "practice";
   const listHas = fin(r.holdingsUsd) || fin(r.pnlUsd);
   useEffect(() => {
     let on = true;
     const load = () => {
       api<StrategyLive>(`/api/strategies/${r.id}`).then((x) => { if (on) setLive(x); }).catch(() => {});
-      if (!listHas) api<any>(`/api/strategies/${r.id}/pnl?mode=${money}`).then((x) => { if (on) setPnl(x); }).catch(() => {});
+      if (!listHas) api<any>(`/api/strategies/${r.id}/pnl`).then((x) => { if (on) setPnl(x); }).catch(() => {});
     };
     load(); const t = setInterval(load, 30_000);
     return () => { on = false; clearInterval(t); };
-  }, [r.id, money, listHas]);
+  }, [r.id, listHas]);
   // the card's own figures when the list has none: the money put into what is open (margin, or the cost of a
   // paid-in-full buy) plus its unrealised result, which is what closing everything now would hand back
-  const mine = (live?.positions ?? []).filter((p: any) => p.mode === money);
+  const mine = (live?.positions ?? []).filter((p: any) => p.mode === "live");
   const put = (p: any) => { const m = Number(p.margin_usd ?? p.cost_usd); return Number.isFinite(m) && m > 0 ? m : Math.abs(Number(p.size) * Number(p.entry_px)); };
   const openCost = mine.filter((p: any) => !p.closed_at).reduce((a: number, p: any) => a + put(p), 0);
   const basis = mine.reduce((a: number, p: any) => a + put(p), 0);
@@ -94,7 +93,7 @@ function Card({ r, onFigures }: { r: Row; onFigures: (id: string, f: { holdingsU
           <b className="sl-v">{fin(holdings) ? <Money v={holdings} /> : holdings === null ? <span className="sl-none">No live price</span> : <span className="sl-none">{"\u00a0"}</span>}</b>
         </div>
         <div>
-          <span className="sl-k">All-time PnL{r.mode !== "alerts" ? `, ${money}` : ""}</span>
+          <span className="sl-k">All-time PnL</span>
           <b className={`sl-v ${fin(pnlUsd) ? (pnlUsd > 0 ? "pos" : pnlUsd < 0 ? "neg" : "pos") : ""}`}>
             {fin(pnlUsd) ? <><Money v={pnlUsd} signed />{fin(pnlPct) && <span className="sl-pct">{pnlPct > 0 ? "+" : pnlPct < 0 ? "-" : ""}{Math.abs(pnlPct).toFixed(2)}%</span>}</> : pnlUsd === null ? <span className="sl-none">No live price</span> : <span className="sl-none">{"\u00a0"}</span>}
           </b>

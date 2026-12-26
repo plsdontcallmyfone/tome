@@ -71,12 +71,12 @@ test("every time: alerts when the trigger starts to hold, not while it keeps hol
   expect(await traded(s.id)).toBe(0);
 }, 30_000);
 
-test("a watch whose trigger does not hold says nothing; and a watch never trades even if its row says practice or live", async () => {
+test("a watch whose trigger does not hold says nothing; and a watch never trades even if its row says live", async () => {
   const quiet = await make(watch({ triggers: [{ id: "t1", signal: "p", op: "lt", value: 0, label: "ETH below $0" }] }));
   await tickStrategy(quiet, notify);
   expect(alertsOf(quiet.id)).toHaveLength(0);
   expect(await fresh(quiet.id)).toMatchObject({ runs: 0, status: "running" });
-  for (const mode of ["practice", "live"]) {
+  for (const mode of ["live"]) {
     const s = await make(watch(), mode);
     await tickStrategy(s, notify);
     expect(alertsOf(s.id).map((e) => e.status)).toEqual(["alert"]);

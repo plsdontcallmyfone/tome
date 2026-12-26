@@ -1,6 +1,9 @@
 // Seeds one chat for the dev user "owner" on tome_test with a trade request in every state the card can
 // show (pending, sending, executed, failed, expired, rejected, a close), plus pending requests from a
-// strategy and an agent for the side bar strip. Practice mode, live prices. Prints the chat id.
+// strategy and an agent for the side bar strip. Live prices. Prints the chat id.
+// NEEDS REWORK since every trade is live (2026-12-26): requests now need a registered key that is on, a readable
+// balance, and approve returns a payload to sign instead of a fill, so the "executed" and "failed" states no
+// longer come from approveTrade alone. Run it against the fake Hyperliquid (TOME_HL_API_URL=http://127.0.0.1:12240).
 //   cd services/api && TOME_DATABASE_URL=postgres:///tome_test npx tsx evals/trade-seed.ts
 import { q, one, db, config } from "@tome/db";
 import { requestTrade, requestClose, approveTrade, rejectTrade } from "@tome/executor";
@@ -18,12 +21,12 @@ const limits = (usd: number, lev: number): Limits => ({ budgetUsd: usd, maxPerTr
 const act = (market: string, side: "long" | "short", usd: number, lev: number, stopPct?: number, targetPct?: number): Action =>
   ({ id: `seed-${market}-${Math.random().toString(36).slice(2, 8)}`, venue: "hyperliquid", kind: "open", market, side, size: { usd }, leverage: lev, stopPct, targetPct, label: `${side} ${market}` });
 const ask = (a: Action, plan: string, over: Record<string, unknown> = {}) =>
-  requestTrade({ userId, source: "chat", chatId, mode: "practice", action: a, limits: limits((a.size as { usd: number }).usd, a.leverage ?? 1), plan, ...over } as any);
+  requestTrade({ userId, source: "chat", chatId, action: a, limits: limits((a.size as { usd: number }).usd, a.leverage ?? 1), plan, ...over } as any);
 
 const made: { say: string; input: Record<string, unknown>; id: string }[] = [];
 const add = async (say: string, a: Action, plan: string) => {
   const r = await ask(a, plan);
-  made.push({ say, id: r.id, input: { venue: "hyperliquid", market: a.market, side: a.side, sizeUsd: (a.size as { usd: number }).usd, leverage: a.leverage, stopPct: a.stopPct, targetPct: a.targetPct, mode: "practice", plan } });
+  made.push({ say, id: r.id, input: { venue: "hyperliquid", market: a.market, side: a.side, sizeUsd: (a.size as { usd: number }).usd, leverage: a.leverage, stopPct: a.stopPct, targetPct: a.targetPct, plan } });
   return r;
 };
 
@@ -48,12 +51,12 @@ await rejectTrade(rej.id, userId);
 // 7. a close request on the BTC position that was opened above
 const pos = (await one<any>("select result from trade_requests where id = $1", [done.id]))!.result.positionId;
 const close = await requestClose({ userId, source: "chat", chatId, positionIds: [pos], reason: "closed early", plan: "The breakout failed back under yesterday's high, so the reason for the trade is gone. Close it before the stop." });
-made.push({ say: "Closing early asks too:", id: close!.id, input: { venue: "hyperliquid", market: "BTC", side: "long", sizeUsd: 100, mode: "practice", plan: close!.plan } });
+made.push({ say: "Closing early asks too:", id: close!.id, input: { venue: "hyperliquid", market: "BTC", side: "long", sizeUsd: 100, plan: close!.plan } });
 
 // requests from a strategy and an agent, for the strip in the side bar
 const draft = { name: "ETH dip buyer", thesis: "Buy ETH when it is oversold on the hour.", signals: [{ id: "p", kind: "price", label: "ETH price", params: { market: "ETH" } }], triggers: [{ id: "t", signal: "p", op: "gt", value: 0, label: "ETH hourly RSI below 30" }], actions: [act("ETH", "long", 20, 2, 10, 20)], limits: { budgetUsd: 100, maxPerTradeUsd: 20, maxLeverage: 3, maxRuns: 3 }, checkEverySecs: 60 };
-const sid = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','stopped') returning id", [userId, JSON.stringify(draft)]))!.id;
-await requestTrade({ userId, source: "strategy", strategyId: sid, mode: "practice", action: draft.actions[0]!, limits: draft.limits, plan: `Your strategy "${draft.name}" fired: ${draft.triggers[0]!.label}. ${draft.thesis}`, meta: { name: draft.name, fire: `${sid}:seed` } });
+const sid = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'live','stopped') returning id", [userId, JSON.stringify(draft)]))!.id;
+await requestTrade({ userId, source: "strategy", strategyId: sid, action: draft.actions[0]!, limits: draft.limits, plan: `Your strategy "${draft.name}" fired: ${draft.triggers[0]!.label}. ${draft.thesis}`, meta: { name: draft.name, fire: `${sid}:seed` } });
 
 // the chat history that rebuilds the cards (the same rows a real propose_trade turn stores)
 await q("insert into messages (chat_id, role, content) values ($1,'user',$2)", [chatId, JSON.stringify([{ type: "text", text: "Show me every state of the trade request card." }])]);

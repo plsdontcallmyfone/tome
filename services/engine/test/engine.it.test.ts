@@ -1,33 +1,54 @@
-// Integration: real Postgres (tome_test), real Hyperliquid mainnet prices, practice mode.
+// Integration: real Postgres (tome_test), real Hyperliquid mainnet prices. Every trade is live: a firing asks once,
+// an approve hands back the payload a device must sign, and nobody signs here, so nothing is ever sent. A position a
+// signed fill would leave is inserted with held() (test/live.ts); a stop or target that hits raises an urgent close.
 // Run: createdb tome_test (once); TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/engine test
-import { test, expect, beforeAll } from "vitest";
+import { test, expect, beforeAll, beforeEach } from "vitest";
 import { execSync } from "node:child_process";
 import { q, one, config } from "@tome/db";
-import { approveTrade as approveAny, rejectTrade, killAll, getTrade, type TradeView } from "@tome/executor";
+import { approveTrade, needsSignature, rejectTrade, killAll, getTrade } from "@tome/executor";
 import { tickStrategy, watchPositions, killStrategy, reconcilePositions } from "../src/engine.ts";
-
-// practice requests never ask for a signature, so approve answers with the request itself
-const approveTrade = async (...a: Parameters<typeof approveAny>) => (await approveAny(...a)) as TradeView;
+import { addLiveHlKey, held } from "./live.ts";
 
 const events: any[] = [];
 const notify = (_u: string, e: any) => events.push(e);
-let userId = "";
+let userId = "", acct = "";
 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
   execSync("node --experimental-strip-types ../../packages/db/src/migrate.ts", { env: process.env, stdio: "ignore" });
-  const u = await one<{ id: string }>("insert into users (username) values ($1) returning id", [`t${Date.now()}`]);
-  userId = u!.id;
+});
+// a fresh user per test, with a switched-on mainnet signer, so no request or position of one test reaches another
+beforeEach(async () => {
+  userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`t${Date.now()}${Math.floor(Math.random() * 1e6)}`]))!.id;
+  acct = await addLiveHlKey(userId);
 });
 
 const fresh = (id: string) => one<any>("select * from strategies where id = $1", [id]);
 const requests = (id: string, status?: string) => q<any>("select * from trade_requests where strategy_id = $1 and ($2::text is null or status = $2) order by created_at", [id, status ?? null]);
-/** The user's yes: approve whatever the strategy is asking for. */
+const closeRequests = (positionId: string) => q<any>(`select * from trade_requests where kind = 'close' and "order"->'position_ids' ? $1 order by created_at`, [positionId]);
+const live = (d: any, mode = "live") => one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,$3,'running') returning *", [userId, JSON.stringify(d), mode]);
+/** The user's yes: approve whatever the strategy is asking for. A live request comes back as a payload to sign, never a fill. */
 async function approve(id: string) {
   const out = [];
-  for (const r of await requests(id, "pending")) out.push(await approveTrade(r.id, userId, { notify }));
+  for (const r of await requests(id, "pending")) {
+    const a = await approveTrade(r.id, userId, { notify });
+    expect(needsSignature(a), JSON.stringify(a)).toBe(true);
+    out.push(r);
+  }
   return out;
 }
+/**
+ * What a device's signed fill would leave: the request executed, its run counted the way request.ts countRun
+ * counts it (per action, and once per firing), and the position held. Returns the position id.
+ */
+async function filled(r: any, o: Parameters<typeof held>[2] = {}) {
+  await q("update trade_requests set status = 'executed', executed_at = now() where id = $1", [r.id]);
+  await q("update strategies set action_runs = jsonb_set(action_runs, array[$2::text], to_jsonb(coalesce((action_runs->>($2::text))::int, 0) + 1)) where id = $1", [r.strategy_id, r.order.action.id]);
+  await q(`update strategies set runs = runs + 1 where id = $1 and not exists (
+     select 1 from trade_requests t where t.strategy_id = $1 and t.id <> $2 and t.status = 'executed' and coalesce(t.meta->>'fire', t.id::text) = $3)`, [r.strategy_id, r.id, String(r.meta?.fire ?? r.id)]);
+  return held(acct, r.strategy_id, { usd: Number(r.order.size_usd), leverage: Number(r.order.leverage ?? 1), market: r.order.market, side: r.order.side, ...o });
+}
+const closeAll = (strategyId: string) => q("update positions set closed_at = now() where strategy_id = $1 and closed_at is null", [strategyId]);
 
 function draft(over: any = {}) {
   return {
@@ -41,8 +62,8 @@ function draft(over: any = {}) {
   };
 }
 
-test("practice strategy fires once, asks, opens a position on approve, then closes at its target", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft())]);
+test("a live strategy fires once and asks; approve hands back a payload to sign; a hit target asks a device to close, urgently", async () => {
+  const s = await live(draft());
   await tickStrategy(s, notify);
   const ev = await one<any>("select * from evaluations where strategy_id = $1", [s.id]);
   expect(ev.fired).toBe(true);
@@ -54,71 +75,66 @@ test("practice strategy fires once, asks, opens a position on approve, then clos
   const asked = await requests(s.id);
   expect(asked.length).toBe(1);
   expect(asked[0]).toMatchObject({ source: "strategy", kind: "open", status: "pending" });
+  expect(asked[0].order).toMatchObject({ mode: "live", network: "mainnet", market: "ETH", side: "long" });
   expect(asked[0].plan).toMatch(/Your strategy "always" fired: ETH above \$0/);
-  expect(events.find((e) => e.type === "trade_request")?.requestId).toBe(asked[0].id);
+  expect(events.find((e) => e.type === "trade_request" && e.requestId === asked[0].id)?.mode).toBe("live");
   // the trigger keeps firing while the request waits: requests do not stack
   await tickStrategy(await fresh(s.id), notify);
   await tickStrategy(await fresh(s.id), notify);
   expect((await requests(s.id)).length).toBe(1);
-  const [done] = await approve(s.id);
-  expect(done!.status, JSON.stringify(done!.result)).toBe("executed");
-  expect(done!.latencyMs).toBeGreaterThanOrEqual(0);
+  // approve: a payload for a device to sign, and still nothing trades until one does
+  await approve(s.id);
+  expect((await requests(s.id))[0].status).toBe("approved");
+  expect(await one("select 1 from positions where strategy_id = $1", [s.id])).toBeNull();
+  expect((await fresh(s.id)).runs).toBe(0);
+  // while the payload waits for a device, a firing trigger does not ask again
+  await tickStrategy(await fresh(s.id), notify);
+  expect((await requests(s.id)).length).toBe(1);
+  // as if a device had signed and the order filled
+  const pos = await filled((await requests(s.id))[0]);
   expect((await fresh(s.id)).runs).toBe(1);
-  const pos = await one<any>("select * from positions where strategy_id = $1", [s.id]);
-  expect(pos.mode).toBe("practice");
-  expect(Number(pos.entry_px)).toBeGreaterThan(100);
-  expect(events.find((e) => e.type === "action")?.status).toBe("practice");
   // a second tick must not fire again (maxRuns 1)
-  await tickStrategy({ ...(await one<any>("select * from strategies where id = $1", [s.id])) }, notify);
-  expect((await q("select * from positions where strategy_id = $1", [s.id])).length).toBe(1);
-  // the target is 0.01% on the position, so make it already hit and let the watcher close it
-  await q("update positions set target_px = entry_px * 0.5 where id = $1", [pos.id]);
-  await watchPositions(notify);
-  const closed = await one<any>("select * from positions where id = $1", [pos.id]);
-  expect(closed.closed_at).not.toBeNull();
-  expect(events.some((e) => e.type === "exit" && e.reason === "target")).toBe(true);
-  expect((await one<any>("select status from strategies where id = $1", [s.id])).status).toBe("done");
-  // the target fired by itself: the only request this strategy ever made is the open
+  await tickStrategy(await fresh(s.id), notify);
   expect((await requests(s.id)).length).toBe(1);
-}, 30_000);
-
-test("a stop fires without asking", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft({ limits: { budgetUsd: 20, maxPerTradeUsd: 20, maxLeverage: 3, maxRuns: 2 } }))]);
-  await tickStrategy(s, notify);
-  await approve(s.id);
-  const pos = await one<any>("select * from positions where strategy_id = $1", [s.id]);
-  expect(pos.stop_px).not.toBeNull();
-  // as if the market had fallen through the stop
-  await q("update positions set stop_px = entry_px * 2, target_px = null where id = $1", [pos.id]);
+  // the target is already hit: the watcher asks a device to close, and the server closes nothing
+  await q("update positions set target_px = entry_px * 0.5 where id = $1", [pos]);
   const before = events.length;
   await watchPositions(notify);
-  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).not.toBeNull();
-  expect(events.slice(before).some((e) => e.type === "exit" && e.reason === "stop" && e.positionId === pos.id)).toBe(true);
-  expect(events.slice(before).some((e) => e.type === "trade_request")).toBe(false);
-  expect((await requests(s.id)).length).toBe(1);
+  expect((await one<any>("select closed_at from positions where id = $1", [pos])).closed_at).toBeNull();
+  const reqs = await closeRequests(pos);
+  expect(reqs.length).toBe(1);
+  expect(reqs[0]).toMatchObject({ status: "pending", urgent: true, source: "system", kind: "close" });
+  expect(reqs[0].order).toMatchObject({ mode: "live", reason: "target" });
+  expect(events.slice(before).some((e) => e.type === "exit" && e.positionId === pos)).toBe(false);
+  expect(events.slice(before).some((e) => e.type === "trade_request" && e.requestId === reqs[0].id && e.urgent)).toBe(true);
+  // the strategy is not done while its position waits for the signed close
+  expect((await fresh(s.id)).status).toBe("running");
+  await closeAll(s.id);
 }, 30_000);
 
-test("a practice perp at its liquidation price is liquidated by the watcher before its stop, and pays back what is left of the margin", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft({ limits: { budgetUsd: 20, maxPerTradeUsd: 20, maxLeverage: 3, maxRuns: 2 } }))]);
+test("a hit stop raises an urgent close request and closes nothing on the server", async () => {
+  const s = await live(draft({ limits: { budgetUsd: 20, maxPerTradeUsd: 20, maxLeverage: 3, maxRuns: 2 } }));
   await tickStrategy(s, notify);
-  await approve(s.id);
-  const pos = await one<any>("select * from positions where strategy_id = $1", [s.id]);
-  expect(Number(pos.cost_usd)).toBe(20);
-  expect(Number(pos.liq_px)).toBeLessThan(Number(pos.entry_px));
-  // as if the market had fallen through the liquidation price (and the stop): liquidation wins
-  await q("update positions set liq_px = entry_px * 2, stop_px = entry_px * 2 where id = $1", [pos.id]);
+  const [r] = await approve(s.id);
+  // as if a device had signed, and then the market had fallen through the stop
+  const pos = await filled(r);
+  await q("update positions set stop_px = entry_px * 2, target_px = null where id = $1", [pos]);
   const before = events.length;
   await watchPositions(notify);
-  const done = await one<any>("select * from positions where id = $1", [pos.id]);
-  expect(done.closed_at).not.toBeNull();
-  expect(Number(done.exit_px)).toBeCloseTo(Number(pos.entry_px) * 2, 6);
-  expect(events.slice(before).some((e) => e.type === "exit" && e.reason === "liquidation" && e.positionId === pos.id)).toBe(true);
-  const rows = await q<any>("select kind from practice_ledger where position_id = $1 order by id", [pos.id]);
-  expect(rows.map((r) => r.kind)).toEqual(["open", "fee", "liquidation", "fee"]);
+  await watchPositions(notify); // the next pass does not ask again
+  expect((await one<any>("select closed_at from positions where id = $1", [pos])).closed_at).toBeNull();
+  const reqs = await closeRequests(pos);
+  expect(reqs.length).toBe(1);
+  expect(reqs[0]).toMatchObject({ status: "pending", urgent: true, kind: "close" });
+  expect(reqs[0].order.reason).toBe("stop");
+  expect(events.slice(before).some((e) => e.type === "exit" && e.positionId === pos)).toBe(false);
+  // the strategy itself asked once: the close is the system's, not a new firing
+  expect((await requests(s.id)).filter((x) => x.kind === "open").length).toBe(1);
+  await closeAll(s.id);
 }, 30_000);
 
 test("a run is only counted when its request executes: reject and expiry count nothing, and the strategy waits before asking again", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft())]);
+  const s = await live(draft());
   await tickStrategy(s, notify);
   const [first] = await requests(s.id);
   await rejectTrade(first.id, userId, { notify });
@@ -143,8 +159,8 @@ test("a run is only counted when its request executes: reject and expiry count n
 }, 30_000);
 
 test("stopping a strategy, or everything, cancels the request it was waiting on", async () => {
-  const a = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft())]);
-  const b = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft())]);
+  const a = await live(draft());
+  const b = await live(draft());
   await tickStrategy(a, notify);
   await tickStrategy(b, notify);
   await killStrategy(a.id, userId);
@@ -158,7 +174,7 @@ test("stopping a strategy, or everything, cancels the request it was waiting on"
 }, 30_000);
 
 test("alerts mode never asks and never trades", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'alerts','running') returning *", [userId, JSON.stringify(draft())]);
+  const s = await live(draft(), "alerts");
   const before = events.length;
   await tickStrategy(s, notify);
   expect(events.slice(before).find((e) => e.type === "action")?.status).toBe("alert");
@@ -168,22 +184,29 @@ test("alerts mode never asks and never trades", async () => {
 }, 30_000);
 
 test("a strategy whose trigger is false records why and does not trade", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft({ triggers: [{ id: "t", signal: "p", op: "lt", value: 1, label: "ETH below $1" }] }))]);
+  const s = await live(draft({ triggers: [{ id: "t", signal: "p", op: "lt", value: 1, label: "ETH below $1" }] }));
   await tickStrategy(s, notify);
   const ev = await one<any>("select * from evaluations where strategy_id = $1", [s.id]);
   expect(ev.fired).toBe(false);
   expect(ev.met.t).toBe(false);
   expect(await one("select 1 from positions where strategy_id = $1", [s.id])).toBeNull();
+  expect((await requests(s.id)).length).toBe(0);
 }, 30_000);
 
-test("kill closes what the strategy holds and stops it", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft({ actions: [{ ...draft().actions[0], targetPct: undefined, stopPct: undefined }] }))]);
+test("kill stops the strategy and asks a device to sign the close of what it holds", async () => {
+  const s = await live(draft({ actions: [{ ...draft().actions[0], targetPct: undefined, stopPct: undefined }] }));
   await tickStrategy(s, notify);
-  await approve(s.id);
-  const note = await killStrategy(s.id, userId);
-  expect(note).toMatch(/closed ETH/);
-  expect((await one<any>("select status from strategies where id = $1", [s.id])).status).toBe("stopped");
-  expect(await one("select 1 from positions where strategy_id = $1 and closed_at is null", [s.id])).toBeNull();
+  const [r] = await approve(s.id);
+  const pos = await filled(r);
+  const note = await killStrategy(s.id, userId, notify);
+  expect(note).toMatch(/1 live position needs a signature from a device that holds the key/);
+  expect((await fresh(s.id)).status).toBe("stopped");
+  // nothing closes on the server: the position waits for its signed close
+  expect((await one<any>("select closed_at from positions where id = $1", [pos])).closed_at).toBeNull();
+  const [req] = await closeRequests(pos);
+  expect(req).toMatchObject({ kind: "close", urgent: true, status: "pending" });
+  expect(req.order.mode).toBe("live");
+  await closeAll(s.id);
 }, 30_000);
 
 // ---- docs/VAULT.md V2: the server holds no key, so the engine cannot close a live position itself
@@ -200,7 +223,6 @@ async function livePosition(over: { exitsOnVenue: boolean; stop: number | null; 
   );
   return { address, keyId: key!.id, accountId: acct!.id, pos };
 }
-const closeRequests = (positionId: string) => q<any>(`select * from trade_requests where kind = 'close' and "order"->'position_ids' ? $1 order by created_at`, [positionId]);
 
 test("a live Hyperliquid position with its exits on the exchange is never closed by the watcher; the reconciler records the exchange's fill", async () => {
   // a strategy that has used its only run and holds just this position
@@ -289,7 +311,7 @@ const setDraft = (id: string, d: any) => q("update strategies set draft = $2 whe
 const actionOf = (r: any) => r.order.action.id;
 
 test("branches: only the action whose trigger holds is asked for, its plan names that trigger, and an executed action is not asked again", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(branched({ up: true, down: false }))]);
+  const s = await live(branched({ up: true, down: false }));
   await tickStrategy(s, notify);
   const ev = await one<any>("select * from evaluations where strategy_id = $1", [s.id]);
   expect(ev.met).toMatchObject({ up: true, down: false });
@@ -298,13 +320,18 @@ test("branches: only the action whose trigger holds is asked for, its plan names
   expect(asked.length).toBe(1);
   expect(actionOf(asked[0])).toBe("long");
   expect(asked[0]).toMatchObject({ source: "strategy", kind: "open", status: "pending" });
+  expect(asked[0].order.mode).toBe("live");
   expect(asked[0].plan).toMatch(/Your strategy "branches" fired: Good news for ETH\. /);
   expect(asked[0].plan).not.toMatch(/Bad news/);
   // the trigger keeps holding while the request waits: nothing stacks
   await tickStrategy(await fresh(s.id), notify);
   expect((await requests(s.id)).length).toBe(1);
-  const [done] = await approve(s.id);
-  expect(done!.status, JSON.stringify(done!.result)).toBe("executed");
+  const [long] = await approve(s.id);
+  // approved, not signed: no run yet, and the long is still waited on
+  expect((await fresh(s.id)).action_runs ?? {}).toEqual({});
+  await tickStrategy(await fresh(s.id), notify);
+  expect((await requests(s.id)).length).toBe(1);
+  await filled(long);
   let cur = await fresh(s.id);
   expect(cur.action_runs).toEqual({ long: 1 });
   expect(cur.runs).toBe(1);
@@ -326,23 +353,25 @@ test("branches: only the action whose trigger holds is asked for, its plan names
   expect(asked[1].status).toBe("pending");
   expect(asked[1].plan).toMatch(/fired: Bad news for ETH\. /);
   expect(asked[1].plan).not.toMatch(/Good news/);
-  const [second] = await approve(s.id);
-  expect(second!.status, JSON.stringify(second!.result)).toBe("executed");
+  const [short] = await approve(s.id);
+  const pos = await filled(short);
   cur = await fresh(s.id);
   expect(cur.action_runs).toEqual({ long: 1, short: 1 });
   expect(cur.status).toBe("running"); // the short is still open
   await tickStrategy(cur, notify);
   expect((await requests(s.id)).length).toBe(2);
-  // every action has used its runs; once nothing is open the strategy is done
-  const pos = await one<any>("select * from positions where strategy_id = $1 and closed_at is null", [s.id]);
-  await q("update positions set stop_px = entry_px * 0.5 where id = $1", [pos.id]); // a short: the price is far above this stop
+  // every action has used its runs; its short hits its stop, and only a device can close it
+  await q("update positions set stop_px = entry_px * 0.5 where id = $1", [pos]); // a short: the price is far above this stop
   await watchPositions(notify);
-  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).not.toBeNull();
-  expect((await fresh(s.id)).status).toBe("done");
+  expect((await one<any>("select closed_at from positions where id = $1", [pos])).closed_at).toBeNull();
+  expect((await closeRequests(pos))[0]).toMatchObject({ urgent: true, status: "pending", kind: "close" });
+  // not done while that close waits (the executor finishes it when the signed close lands)
+  expect((await fresh(s.id)).status).toBe("running");
+  await closeAll(s.id);
 }, 60_000);
 
 test("branches: the hold is per action, and each action has its own runs", async () => {
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(branched({ up: true, down: true, maxRuns: 2 }))]);
+  const s = await live(branched({ up: true, down: true, maxRuns: 2 }));
   await tickStrategy(s, notify);
   let asked = await requests(s.id);
   expect(asked.map(actionOf).sort()).toEqual(["long", "short"]);
@@ -351,14 +380,17 @@ test("branches: the hold is per action, and each action has its own runs", async
   // the long is turned down: it waits out the cool-off, the short is unaffected
   await rejectTrade(asked.find((r) => actionOf(r) === "long").id, userId, { notify });
   const [short1] = await approve(s.id);
-  expect(short1!.status, JSON.stringify(short1!.result)).toBe("executed");
+  // while the short waits for a signature it is held; the long is cooling off
+  await tickStrategy(await fresh(s.id), notify);
+  expect((await requests(s.id, "pending")).length).toBe(0);
+  await filled(short1!);
   expect((await fresh(s.id)).action_runs).toEqual({ short: 1 });
   // next tick: the short asks for its second run, the long is still cooling off
   await tickStrategy(await fresh(s.id), notify);
   let pending = await requests(s.id, "pending");
   expect(pending.map(actionOf)).toEqual(["short"]);
   const [short2] = await approve(s.id);
-  expect(short2!.status, JSON.stringify(short2!.result)).toBe("executed");
+  await filled(short2!);
   // the short has used both runs; after the cool-off only the long asks
   const cool = Number(await config("trade.reask_cooldown_secs"));
   await q("update trade_requests set decided_at = now() - make_interval(secs => $2) where strategy_id = $1 and status = 'rejected'", [s.id, cool + 1]);
@@ -370,6 +402,7 @@ test("branches: the hold is per action, and each action has its own runs", async
   expect(cur.runs).toBe(2);
   expect(cur.status).toBe("running");
   await killStrategy(s.id, userId);
+  await closeAll(s.id);
 }, 60_000);
 
 test("branches in alerts mode: each action alerts once per run, never asks, and the strategy ends when every action has", async () => {
@@ -396,7 +429,7 @@ test("without when nothing changed: both actions are asked together when every t
     const d = branched({ up: true, down });
     return { ...d, actions: d.actions.map(({ when, ...rest }: any) => rest) };
   };
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(two(false))]);
+  const s = await live(two(false));
   await tickStrategy(s, notify);
   expect((await one<any>("select fired from evaluations where strategy_id = $1", [s.id])).fired).toBe(false);
   expect((await requests(s.id)).length).toBe(0);
@@ -406,23 +439,20 @@ test("without when nothing changed: both actions are asked together when every t
   expect(asked.map(actionOf)).toEqual(["long", "short"]);
   for (const r of asked) expect(r.plan).toMatch(/fired: Good news for ETH, Bad news for ETH\. /);
   // one firing, one run, however many of its requests execute; then it never asks again
-  await approve(s.id);
+  for (const r of await approve(s.id)) await filled(r);
   const cur = await fresh(s.id);
   expect(cur.runs).toBe(1);
   await tickStrategy(cur, notify);
   expect((await requests(s.id)).length).toBe(2);
   await killStrategy(s.id, userId);
+  await closeAll(s.id);
 }, 60_000);
 
 test("a strategy close asks once per market and side, never one order across markets", async () => {
-  // a strategy that holds three practice positions (ETH long, BTC long, BTC short) and fires a close
+  // a strategy that holds three live positions (ETH long, BTC long, BTC short) and fires a close
   const close = { id: "c", venue: "hyperliquid", kind: "close", market: "SOL", size: { usd: 20 }, label: "Close everything" };
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(draft({ name: "closer", actions: [close] }))]);
-  const acct = await one<{ id: string }>(
-    "insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet','practice') on conflict (user_id, venue, network, address) do update set address = excluded.address returning id", [userId]);
-  for (const [market, side] of [["ETH", "long"], ["BTC", "long"], ["BTC", "short"]]) {
-    await q("insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, margin_usd) values ($1,$2,'practice','hyperliquid',$3,$4,100,0.1,10)", [s.id, acct!.id, market, side]);
-  }
+  const s = await live(draft({ name: "closer", actions: [close] }));
+  for (const [market, side] of [["ETH", "long"], ["BTC", "long"], ["BTC", "short"]] as const) await held(acct, s.id, { market, side, usd: 10 });
   await tickStrategy(s, notify);
   const asked = (await requests(s.id)).filter((r) => r.kind === "close");
   // the action's own market (SOL) is not held, so it closes everything held: three groups, three requests
@@ -430,4 +460,6 @@ test("a strategy close asks once per market and side, never one order across mar
   const groups = asked.map((r) => `${r.order.market}:${r.order.side}`).sort();
   expect(groups).toEqual(["BTC:long", "BTC:short", "ETH:long"]);
   for (const r of asked) expect(r.order.position_ids).toHaveLength(1);
-});
+  for (const r of asked) expect(r.order.mode).toBe("live");
+  await closeAll(s.id);
+}, 30_000);

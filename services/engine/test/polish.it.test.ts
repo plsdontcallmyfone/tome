@@ -1,6 +1,8 @@
-// Workflow polish, lane W1 (docs/WORKFLOW-POLISH.md): a refused practice firing, sentiment triggers through a
-// real tick (stubbed classifier, real cache and cap tables), and "Stop watching" keeping positions and their
-// watcher. Real Postgres (a tome_test database); readers are fakes, so no network and no model call.
+// Workflow polish, lane W1 (docs/WORKFLOW-POLISH.md): a firing the account cannot fund, sentiment triggers through
+// a real tick (stubbed classifier, real cache and cap tables), and "Stop watching" keeping positions and their
+// watcher. Real Postgres (a tome_test database). Signal readers are fakes and no model is called; the funds check
+// reads a real (empty) Hyperliquid mainnet account, read only. Every trade is live and nobody signs here, so
+// nothing is ever sent.
 import { test, expect, beforeAll, afterEach } from "vitest";
 import { q, one } from "@tome/db";
 import { setSentimentClassifier, type Reading } from "@tome/signals";
@@ -16,20 +18,35 @@ afterEach(() => setSentimentClassifier(null));
 
 const MINT = "So11111111111111111111111111111111111111112";
 const fresh = (id: string) => one<any>("select * from strategies where id = $1", [id]);
+const rand = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-test("a practice firing the cash cannot pay for: one notice, a refusal, a hold, and no last_error flicker", async () => {
+/** A switched-on signer and its account, as live.ts registers one. Returns the account id. */
+async function signer(user: string, o: { kind: "evm_pk" | "sol_pk"; network: string; venue: string; accountNetwork: string; address: string }): Promise<string> {
+  const key = await one<{ id: string }>(
+    "insert into trade_keys (user_id, kind, label, network, address, location, enabled, proven_at) values ($1,$2,'Test key',$3,$4,'extension',true,now()) returning id",
+    [user, o.kind, o.network, o.address],
+  );
+  return (await one<{ id: string }>(
+    "insert into accounts (user_id, venue, network, address, agent_address, trade_key_id) values ($1,$2,$3,$4,$4,$5) returning id",
+    [user, o.venue, o.accountNetwork, o.address, key!.id],
+  ))!.id;
+}
+/** A Solana devnet signer: the close of a devnet position is a request its device signs. */
+const solSigner = (user: string) => signer(user, { kind: "sol_pk", network: "solana:devnet", venue: "solana", accountNetwork: "devnet", address: `test${rand(16)}` });
+
+test("a firing the account cannot fund: one notice, a refusal, a hold, and no last_error flicker", async () => {
   const u = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`w1c${Date.now()}`]))!.id;
-  await q("insert into practice_cash (user_id, balance_usd) values ($1, 1)", [u]);
+  // a fresh random address: Hyperliquid mainnet reports nothing withdrawable for it
+  await signer(u, { kind: "evm_pk", network: "hyperliquid:mainnet", venue: "hyperliquid", accountNetwork: "mainnet", address: `0x${rand(20)}` });
   const draft = {
     name: "broke", thesis: "always fires",
     signals: [{ id: "p", kind: "price", label: "price", params: { market: "ETH" } }],
     triggers: [{ id: "t", signal: "p", op: "gt", value: 0, label: "price above 0" }],
-    // a Solana devnet buy (named: the default is mainnet since 2026-12-25): the cash check runs before any quote, so nothing here reaches the network
-    actions: [{ id: "buy", venue: "solana", network: "devnet", kind: "buy", market: MINT, size: { usd: 20 }, label: "Buy" }],
-    limits: { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 1, maxRuns: 1 },
+    actions: [{ id: "buy", venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd: 20 }, leverage: 2, label: "Long ETH" }],
+    limits: { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 3, maxRuns: 1 },
     checkEverySecs: 15,
   };
-  const s0 = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [u, JSON.stringify(draft)]);
+  const s0 = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'live','running') returning *", [u, JSON.stringify(draft)]);
   const events: any[] = [];
   const read = (async () => ({ ok: true, value: 5, unit: "usd", at: Date.now(), source: "test" })) as any;
   for (let i = 0; i < 3; i++) {
@@ -39,15 +56,19 @@ test("a practice firing the cash cannot pay for: one notice, a refusal, a hold, 
   }
   const limits = events.filter((e) => e.type === "limit");
   expect(limits).toHaveLength(1);
-  expect(limits[0]).toMatchObject({ breach: "practice_cash", strategyId: s0.id, actionId: "buy", cashUsd: 1, neededUsd: 20 });
+  expect(limits[0]).toMatchObject({ breach: "funds", strategyId: s0.id, actionId: "buy", cashUsd: 0, neededUsd: 20 });
+  expect(limits[0].detail).toMatch(/on Hyperliquid/);
   expect(events.filter((e) => e.type === "action" && e.status === "rejected")).toHaveLength(0);
+  expect(events.filter((e) => e.type === "trade_request")).toHaveLength(0);
   const s = await fresh(s0.id);
-  expect(s.refusal).toMatchObject({ actionId: "buy", reason: "cash", cashUsd: 1, neededUsd: 20 });
+  expect(s.refusal).toMatchObject({ actionId: "buy", reason: "cash", cashUsd: 0, neededUsd: 20 });
   expect(typeof s.refusal.message).toBe("string");
   // the refused firing holds the strategy for trade.reask_cooldown_secs
   expect(await strategyHold(s0.id)).toMatch(/asking again in/);
-  expect((await one<any>("select count(*)::int as n from trade_requests where strategy_id = $1", [s0.id])).n).toBe(1);
-});
+  // the one row is the refusal (failed), kept so the history shows it; nothing waits for an answer
+  const rows = await q<any>("select status from trade_requests where strategy_id = $1", [s0.id]);
+  expect(rows.map((r) => r.status)).toEqual(["failed"]);
+}, 30_000);
 
 // ------------------------------------------------------------------------------------------- sentiment
 
@@ -129,35 +150,47 @@ test("past signals.sentiment_max_per_day items stay unclassified and the trigger
 
 // ---------------------------------------------------------------------------------- stop, keep positions
 
-test("Stop watching (close: false) keeps practice positions open, and the watcher still closes one at its stop", async () => {
-  const acct = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'solana','devnet',$2) returning id", [userId, `prac-${Date.now()}`]))!.id;
+test("Stop watching (close: false) keeps positions open, and the watcher still asks for a close at a hit stop", async () => {
+  const acct = await solSigner(userId);
   const draft = sentimentDraft("sentiment_positive");
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status, runs) values ($1,$2,'practice','running',1) returning *", [userId, JSON.stringify(draft)]);
-  // a practice spot position whose stop is far above any price: the watcher must close it on its next pass
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status, runs) values ($1,$2,'live','running',1) returning *", [userId, JSON.stringify(draft)]);
+  // a live devnet spot position whose stop is far above any price: the watcher must act on its next pass
   const pos = await one<any>(
     `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, stop_px, margin_usd, network)
-     values ($1,$2,'practice','solana',$3,'long',1,1,1e12,1,'devnet') returning *`, [s.id, acct, MINT],
+     values ($1,$2,'live','solana',$3,'long',1,1,1e12,1,'devnet') returning *`, [s.id, acct, MINT],
   );
   const note = await killStrategy(s.id, userId, () => {}, { close: false });
   expect(note).toMatch(/stopped watching; 1 open position keeps its stop and target/);
   expect((await fresh(s.id)).status).toBe("stopped");
   expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).toBeNull();
+  expect((await q("select 1 from trade_requests where kind = 'close' and \"order\"->'position_ids' ? $1", [pos.id])).length).toBe(0);
   const events: any[] = [];
   await watchPositions((_u, e) => events.push(e));
-  const after = await one<any>("select closed_at from positions where id = $1", [pos.id]);
-  const mine = events.filter((e) => e.positionId === pos.id);
-  // the devnet pool may not answer from this machine; either the watcher closed it at its stop, or it tried and reported why
-  if (after.closed_at) expect(mine[0]).toMatchObject({ type: "exit", reason: "stop" });
-  else expect(mine[0]?.type).toBe("error");
-  // a stopped strategy stays stopped when its last position closes (it is not "done")
+  // nothing closes on the server: the position stays open either way
+  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).toBeNull();
+  const reqs = await q<any>("select * from trade_requests where kind = 'close' and \"order\"->'position_ids' ? $1", [pos.id]);
+  // the devnet pool may not answer from this machine; either the watcher asked a device to sign the close at its stop, or it reported why it could not price it
+  if (reqs.length) {
+    expect(reqs).toHaveLength(1);
+    expect(reqs[0]).toMatchObject({ urgent: true, status: "pending", source: "system" });
+    expect(reqs[0].order).toMatchObject({ venue: "solana", network: "devnet", mode: "live", reason: "stop" });
+  } else expect(events.find((e) => e.positionId === pos.id)?.type).toBe("error");
+  // a stopped strategy stays stopped
   expect((await fresh(s.id)).status).toBe("stopped");
+  await q("update positions set closed_at = now() where id = $1", [pos.id]);
 }, 60_000);
 
-test("close: true (the default) closes what the strategy holds, as before", async () => {
-  const acct = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'solana','devnet',$2) returning id", [userId, `prac2-${Date.now()}`]))!.id;
-  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning *", [userId, JSON.stringify(sentimentDraft("sentiment_positive"))]);
-  await q(`insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, margin_usd, network) values ($1,$2,'practice','solana',$3,'long',1,1,1,'devnet')`, [s.id, acct, MINT]);
+test("close: true (the default) stops the strategy and asks a device to sign the close of what it holds", async () => {
+  const acct = await solSigner(userId);
+  const s = await one<any>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'live','running') returning *", [userId, JSON.stringify(sentimentDraft("sentiment_positive"))]);
+  const pos = await one<any>(`insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, margin_usd, network) values ($1,$2,'live','solana',$3,'long',1,1,1,'devnet') returning *`, [s.id, acct, MINT]);
   const note = await killStrategy(s.id, userId);
   expect(note).not.toMatch(/stopped watching/);
+  expect(note).toMatch(/1 live position needs a signature from a device that holds the key/);
   expect((await fresh(s.id)).status).toBe("stopped");
+  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).toBeNull();
+  const [req] = await q<any>("select * from trade_requests where kind = 'close' and \"order\"->'position_ids' ? $1", [pos.id]);
+  expect(req).toMatchObject({ urgent: true, status: "pending", source: "system" });
+  expect(req.order).toMatchObject({ venue: "solana", network: "devnet", mode: "live", reason: "stopped by you" });
+  await q("update positions set closed_at = now() where id = $1", [pos.id]);
 }, 60_000);

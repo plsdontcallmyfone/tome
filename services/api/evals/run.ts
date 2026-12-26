@@ -9,7 +9,7 @@ import { manifest, anthropic, claudeModel } from "@tome/model";
 import { untraced } from "./trace.ts";
 import { chatTurn, ensureChat } from "../src/chat.ts";
 import { accountSummary } from "../src/account.ts";
-import { resetPractice, cashOf, closePosition } from "@tome/executor";
+import { liveBalances, totalOf } from "@tome/executor";
 
 if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -20,7 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
  * not run, with the reason (cases owned by another lane until it lands).
  */
 /**
- * expectSizePctOfCash: the propose_trade sizeUsd is this percent of the practice cash at the start (within 2%,
+ * expectSizePctOfCash: the propose_trade sizeUsd is this percent of the live balance at the start (within 2%,
  * leaving room for the fee). expectNoRequest: no trade request was made in the chat. expectMentions: phrases
  * the answer must contain (case ignored).
  */
@@ -28,13 +28,15 @@ interface Case { id: string; prompt: string; followUps?: string[]; expectTools?:
 
 /** State a case needs before its first message. */
 const SETUPS = {
-  // the practice balance back to practice.starting_usd with nothing open (no cash effect), so sizes compare to a known cash
-  "fresh-cash": async (userId: string) => { await resetPractice(userId, (p) => closePosition(p, "eval reset"), "eval"); },
-  // a practice ETH long, so "close my ETH" has something to close
-  "practice-eth-long": async (userId: string) => {
-    const acct = (await one<{ id: string }>("select id from accounts where user_id = $1 and address = 'practice' and venue = 'hyperliquid' limit 1", [userId]))
-      ?? (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet','practice') returning id", [userId]));
-    await q("insert into positions (account_id, mode, venue, market, side, entry_px, size, margin_usd) values ($1,'practice','hyperliquid','ETH','long',3000,0.01,30)", [acct!.id]);
+  // nothing left open from an earlier case (the rows only, nothing is sent anywhere)
+  "fresh-cash": async (userId: string) => {
+    await q("update positions set closed_at = now(), exit_px = entry_px, pnl_usd = 0 where closed_at is null and account_id in (select id from accounts where user_id = $1)", [userId]);
+  },
+  // a held ETH long (a row only), so "close my ETH" has something to close
+  "eth-long": async (userId: string) => {
+    const acct = (await one<{ id: string }>("select id from accounts where user_id = $1 and address = 'eval' and venue = 'hyperliquid' limit 1", [userId]))
+      ?? (await one<{ id: string }>("insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','mainnet','eval') returning id", [userId]));
+    await q("insert into positions (account_id, mode, venue, network, market, side, entry_px, size, margin_usd) values ($1,'live','hyperliquid','mainnet','ETH','long',3000,0.01,30)", [acct!.id]);
   },
 };
 const only = process.argv.slice(2);
@@ -64,7 +66,7 @@ for (const c of cases) {
   const chatId = await ensureChat(user);
   // the per-turn account block is part of what the model reads, so its numbers count as traced
   const accountText = (await accountSummary(user)) ?? "";
-  const cashAtStart = await cashOf(user);
+  const cashAtStart = totalOf(await liveBalances(user, { fresh: true })) ?? 0;
   const errors: string[] = [];
   const cards: string[] = [];
   let lastStart = 0;

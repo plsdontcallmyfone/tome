@@ -2,17 +2,16 @@
 // (so the UI can say rule by rule why it has not traded), ask the user to approve its actions when every
 // trigger holds (or, with branches, each action when the triggers it names hold) (docs/KEYS.md N5: nothing opens without an approve), and look after open positions.
 //
-// Exits (docs/VAULT.md V2). The server holds no key, so what the engine can do depends on the position:
-// - practice: stops and targets are simulated here and fire without asking, as before.
-// - live Hyperliquid with its stop and target resting on the exchange: the exchange fires them, with
+// Exits (docs/VAULT.md V2). Every position is live (owner 2026-12-26) and the server holds no key:
+// - Hyperliquid with its stop and target resting on the exchange: the exchange fires them, with
 //   the computer off. The engine never closes these; it reads the account's fills (public, no key) and
 //   records what the exchange did (reconcilePositions).
-// - live Solana, and a live Hyperliquid position whose exits are not on the exchange: when a stop or
+// - Solana, EVM, prediction markets, and a Hyperliquid position whose exits are not on the exchange: when a stop or
 //   target hits, the engine raises an urgent close request, because only a device can sign the close.
 import { StrategyDraft, hasBranches, isSentimentOp, type Action } from "@tome/core";
 import { q, one } from "@tome/db";
 import { evaluate, judgeSentiment, readSignal, type Detail, type History, type Reading } from "@tome/signals";
-import { execute, closePosition, closeOrAsk, exitHit, markFor, liquidatePractice, LimitError, dayPnl, getAccountLimits, killAll, requestTrade, requestClose, strategyHold, runsUsed, expireTrades, cancelRequests, reconcileHl, reconcileHlDue, setRefusal, PracticeCashError, type KillResult, type ReconcileDeps } from "@tome/executor";
+import { execute, closeOrAsk, exitHit, markFor, LimitError, dayPnl, getAccountLimits, killAll, requestTrade, requestClose, strategyHold, runsUsed, expireTrades, cancelRequests, reconcileHl, reconcileHlDue, setRefusal, FundsError, type KillResult, type ReconcileDeps } from "@tome/executor";
 
 export type Notify = (userId: string, event: Record<string, unknown>) => void;
 
@@ -172,7 +171,7 @@ async function act(s: any, draft: StrategyDraft, action: Action, plan: string, f
       const r = await execute({ strategyId: s.id, userId: s.user_id, mode: s.mode, action, limits: draft.limits });
       notify(s.user_id, { type: "action", strategyId: s.id, actionId: action.id, ...r });
     } else if (action.kind === "open" || action.kind === "buy") {
-      await requestTrade({ userId: s.user_id, source: "strategy", strategyId: s.id, chatId: s.chat_id ?? undefined, mode: s.mode, action, limits: draft.limits, plan, meta: { name: draft.name, fire } }, { notify });
+      await requestTrade({ userId: s.user_id, source: "strategy", strategyId: s.id, chatId: s.chat_id ?? undefined, action, limits: draft.limits, plan, meta: { name: draft.name, fire } }, { notify });
     } else {
       // a close the strategy decides on is not a stop or a target, so it asks too. It closes the action's own
       // market when the strategy holds it, otherwise everything the strategy holds on that venue; either way one
@@ -190,12 +189,12 @@ async function act(s: any, draft: StrategyDraft, action: Action, plan: string, f
     }
   } catch (err) {
     const msg = (err as Error).message;
-    if (err instanceof PracticeCashError) {
+    if (err instanceof FundsError) {
       // treated like a limit: one notice, the page shows the refusal on the action, and the failed row the
       // request left (recordRefusal) holds the strategy for trade.reask_cooldown_secs, so it does not retry
       // every evaluation. last_error is not touched (each evaluation clears it, so it would flicker).
       await setRefusal(s.id, { actionId: action.id, reason: "cash", message: msg, cashUsd: err.haveUsd, neededUsd: err.needUsd });
-      notify(s.user_id, { type: "limit", scope: "strategy", breach: "practice_cash", strategyId: s.id, name: draft.name, actionId: action.id, cashUsd: err.haveUsd, neededUsd: err.needUsd, detail: msg });
+      notify(s.user_id, { type: "limit", scope: "strategy", breach: "funds", strategyId: s.id, name: draft.name, actionId: action.id, cashUsd: err.haveUsd, neededUsd: err.needUsd, detail: msg });
       return false;
     }
     if (err instanceof LimitError) {
@@ -207,7 +206,7 @@ async function act(s: any, draft: StrategyDraft, action: Action, plan: string, f
       // a limit said no: say which one, and when a loss limit or the expiry is already hit, stop the strategy
       notify(s.user_id, { type: "limit", scope: err.scope, breach: err.breach, strategyId: s.id, name: draft.name, actionId: action.id, detail: msg });
       const killed = (err as LimitError & { killed?: KillResult }).killed;
-      if (killed) notify(s.user_id, { type: "kill", reason: "account daily loss limit", mode: s.mode, detail: `Everything in ${s.mode} was stopped: ${msg}.${needsDevice(killed.needsSignature)}`, ...killed });
+      if (killed) notify(s.user_id, { type: "kill", reason: "account daily loss limit", detail: `Everything was stopped: ${msg}.${needsDevice(killed.needsSignature)}`, ...killed });
       if (err.breach === "strategy_daily_loss") await stopStrategy(s.id, true, "daily loss limit", notify);
       if (err.breach === "expired") await stopStrategy(s.id, false, "expired");
       return Boolean(err.breach);
@@ -235,29 +234,14 @@ export async function watchPositions(notify: Notify): Promise<void> {
   );
   for (const p of open) {
     // the exchange holds this position's stop and target and fires them itself; reconcilePositions records it
-    if (p.mode === "live" && p.venue === "hyperliquid" && p.exits_on_venue) continue;
+    if (p.venue === "hyperliquid" && p.exits_on_venue) continue;
     try {
       // Hyperliquid: the perp's mark. Solana: USD per token if the position were sold into the pool now.
       const mark = await markFor(p);
-      // a practice perp at its liquidation price is liquidated there first, so its loss stays inside the margin
-      if (p.mode === "practice" && p.liq_px !== null) {
-        const liq = await liquidatePractice(p, mark);
-        if (liq) {
-          notify(p.user_id, { type: "exit", strategyId: p.strategy_id, positionId: p.id, reason: "liquidation", detail: liq });
-          await finishIfDone(p.strategy_id);
-          continue;
-        }
-      }
       const hit = exitHit(p.side, mark, p.stop_px === null ? null : Number(p.stop_px), p.target_px === null ? null : Number(p.target_px));
       if (!hit) continue;
-      if (p.mode === "live") {
-        // only a device can sign the close: ask, urgently (one request at a time, and not again right after a no)
-        await closeOrAsk([p], hit, { notify, cooldown: true, plan: `The ${hit} on this position was reached at ${+mark.toPrecision(7)}. Only a device that holds its key can sign the close.` });
-        continue;
-      }
-      const note = await closePosition(p, hit);
-      notify(p.user_id, { type: "exit", strategyId: p.strategy_id, positionId: p.id, reason: hit, detail: note });
-      await finishIfDone(p.strategy_id);
+      // only a device can sign the close: ask, urgently (one request at a time, and not again right after a no)
+      await closeOrAsk([p], hit, { notify, cooldown: true, plan: `The ${hit} on this position was reached at ${+mark.toPrecision(7)}. Only a device that holds its key can sign the close.` });
     } catch (err) {
       notify(p.user_id, { type: "error", positionId: p.id, detail: (err as Error).message });
     }
@@ -291,8 +275,8 @@ async function stopStrategy(strategyId: string, close: boolean, reason: string, 
 /**
  * Limits that must act even when no new trade is asked for: a strategy past its expiry stops (its open
  * positions keep their stops and targets); a strategy at its daily loss limit stops and closes; an
- * account at its daily loss limit has everything in that mode stopped and closed. "Closed" means at once
- * for practice positions; a live position gets an urgent close request a device has to sign.
+ * account at its daily loss limit has everything stopped and closed. "Closed" means each position gets an
+ * urgent close request a device has to sign.
  */
 export async function enforceLimits(notify: Notify): Promise<void> {
   const running = await q<any>("select id, user_id, mode, draft from strategies where status = 'running'");
@@ -315,21 +299,21 @@ export async function enforceLimits(notify: Notify): Promise<void> {
       notify(s.user_id, { type: "error", strategyId: s.id, detail: `limit check: ${(err as Error).message}` });
     }
   }
-  // account daily loss: only users with something open, one mode at a time
-  const users = await q<{ user_id: string; mode: "practice" | "live" }>(
-    "select distinct a.user_id, p.mode from positions p join accounts a on a.id = p.account_id where p.closed_at is null and p.mode in ('practice','live')",
+  // account daily loss: only users with something open
+  const users = await q<{ user_id: string }>(
+    "select distinct a.user_id from positions p join accounts a on a.id = p.account_id where p.closed_at is null and p.mode = 'live'",
   );
   for (const u of users) {
     try {
       const { limits } = await getAccountLimits(u.user_id);
       if (limits.dailyLossUsd === null) continue;
-      const d = await dayPnl({ userId: u.user_id, mode: u.mode });
+      const d = await dayPnl({ userId: u.user_id });
       if (d.totalUsd > -limits.dailyLossUsd) continue;
       // while a close waits for a device there is nothing new to stop; do not raise the alarm again every tick
-      if (u.mode === "live" && !(await one("select 1 from strategies where user_id = $1 and status = 'running' and mode = 'live'", [u.user_id]))
+      if (!(await one("select 1 from strategies where user_id = $1 and status = 'running' and mode = 'live'", [u.user_id]))
         && (await one(`select 1 from trade_requests where user_id = $1 and urgent and kind = 'close' and (status in ('pending','approved') or coalesce(decided_at, created_at) > now() - interval '15 minutes')`, [u.user_id]))) continue;
-      const r = await killAll(u.user_id, { mode: u.mode, reason: "account daily loss limit", notify });
-      notify(u.user_id, { type: "kill", reason: "account daily loss limit", mode: u.mode, detail: `Your ${u.mode} account is down $${Math.abs(d.totalUsd).toFixed(2)} today, at your daily loss limit of $${limits.dailyLossUsd}. Everything in ${u.mode} was stopped${u.mode === "practice" ? " and closed" : ""}.${needsDevice(r.needsSignature)}`, ...r });
+      const r = await killAll(u.user_id, { reason: "account daily loss limit", notify });
+      notify(u.user_id, { type: "kill", reason: "account daily loss limit", detail: `Your account is down $${Math.abs(d.totalUsd).toFixed(2)} today, at your daily loss limit of $${limits.dailyLossUsd}. Everything was stopped.${needsDevice(r.needsSignature)}`, ...r });
     } catch (err) {
       notify(u.user_id, { type: "error", detail: `account limit check: ${(err as Error).message}` });
     }
@@ -339,10 +323,9 @@ export async function enforceLimits(notify: Notify): Promise<void> {
 /**
  * Hold-to-stop: stop the strategy and, by default, close what it holds (a live position asks for a device's
  * signature). With `close: false` ("Stop watching") it only stops: no new firing, waiting opens cancelled,
- * and every open position stays open with its stop and target still managed: practice ones by the engine's
- * position watcher (watchPositions reads every open position, whatever its strategy's status), live
- * Hyperliquid ones resting on the venue (reconciled as before), other live ones raising an urgent close
- * when they hit.
+ * and every open position stays open with its stop and target still managed: Hyperliquid ones resting on
+ * the venue (reconciled as before), the others raising an urgent close when they hit (watchPositions reads
+ * every open position, whatever its strategy's status).
  */
 export async function killStrategy(strategyId: string, userId: string, notify?: Notify, o: { close?: boolean } = {}): Promise<string> {
   const s = await one<any>("select * from strategies where id = $1 and user_id = $2", [strategyId, userId]);

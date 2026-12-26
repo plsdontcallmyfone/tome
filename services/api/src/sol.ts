@@ -44,7 +44,7 @@ async function toLimits(i: z.infer<typeof LimitsInput>, paused = false): Promise
 async function row(userId: string, owner?: string) {
   return owner
     ? one<any>("select * from accounts where user_id = $1 and venue = 'solana' and network = 'devnet' and address = $2", [userId, owner])
-    : one<any>("select * from accounts where user_id = $1 and venue = 'solana' and network = 'devnet' and address <> 'practice' and mandate is not null order by created_at desc limit 1", [userId]);
+    : one<any>("select * from accounts where user_id = $1 and venue = 'solana' and network = 'devnet' and mandate is not null order by created_at desc limit 1", [userId]);
 }
 
 function view(m: MandateState, su: number | null) {
@@ -77,7 +77,7 @@ async function solMainnetStatus(userId: string) {
   let lamports: bigint;
   try { lamports = await jupiterDeps.balance(String(live.address), SOL_MINT); } catch { return { network, enabled, connected: true, ready: false, why: "Solana is not reachable right now", owner: live.address, key }; }
   const reserve = BigInt(Number(await config<number>("sol.jup_fee_reserve_lamports")));
-  const why = !enabled ? "Live trading on Solana is switched off right now. Practice still works." : lamports > reserve ? null : "this Solana key holds too little SOL to trade and pay fees";
+  const why = !enabled ? "Live trading on Solana is switched off right now, so this market isn't open for live trading yet." : lamports > reserve ? null : "this Solana key holds too little SOL to trade and pay fees";
   return { network, enabled, connected: true, ready: why === null, why, owner: live.address, key, balanceLamports: String(lamports), balanceSol: Number(lamports) / 1e9 };
 }
 

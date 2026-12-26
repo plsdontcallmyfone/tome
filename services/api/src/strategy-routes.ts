@@ -6,7 +6,7 @@ import http from "node:http";
 import { StrategyDraft } from "@tome/core";
 import { db, q, one, config } from "@tome/db";
 import { market } from "@tome/signals";
-import { budgetUsed, cashOf, markFor, pnlUsd, practiceFeeUsd, usdOf } from "@tome/executor";
+import { budgetUsed, defaultNetworkFor, markFor, pnlUsd, spendableFor, usdOf } from "@tome/executor";
 
 type Json = (res: http.ServerResponse, code: number, body: unknown) => void;
 export type RevisionSource = "chat" | "edit" | "restore" | "created";
@@ -94,22 +94,19 @@ export async function spendOf(s: { id: string; runs: number; draft: any }) {
 }
 
 /**
- * Practice: the first open (or buy) of the draft must be payable from practice USDC, its margin plus the fee the
- * venue charges on it (the same fee rows a fill pays). Null when it is, or when there is no open to pay for.
+ * Live: the first open (or buy) of the draft must fit what the user can spend on its venue right now (Hyperliquid
+ * withdrawable, Solana USDC, EVM USDC). Null when it does, when there is no open, or when the balance could not be
+ * read (an unread balance never blocks; the venue refuses what it cannot fill).
  */
-export async function startCashRefusal(userId: string, draft: StrategyDraft): Promise<{ error: string; cashUsd: number; neededUsd: number } | null> {
+export async function startFundsRefusal(userId: string, draft: StrategyDraft): Promise<{ error: string; cashUsd: number; neededUsd: number } | null> {
   const a = draft.actions.find((x) => x.kind === "open" || x.kind === "buy");
-  if (!a) return null;
+  if (!a || (a.venue !== "hyperliquid" && a.venue !== "solana" && a.venue !== "evm")) return null;
   let usd: number;
   try { usd = usdOf(a, draft.limits); } catch { return null; } // a size above the per-trade limit is refused when it fires, with its own reason
-  let fee = 0;
-  if (a.venue === "hyperliquid") fee = a.market.startsWith("outcome:") ? 0 : await practiceFeeUsd("hl_perp", usd * Math.min(a.leverage ?? 1, draft.limits.maxLeverage));
-  else if (a.venue === "solana") fee = await practiceFeeUsd(a.network === "devnet" ? "sol_devnet" : "jupiter", usd); // left out = mainnet (Jupiter)
-  else if (a.venue === "evm") fee = await practiceFeeUsd("evm", usd);
-  const neededUsd = Math.round((usd + fee) * 1e6) / 1e6;
-  const cashUsd = await cashOf(userId);
-  if (cashUsd + 1e-9 >= neededUsd) return null;
-  return { error: `Not enough practice USDC to start: you have $${cashUsd.toFixed(2)} and its first trade needs $${neededUsd.toFixed(2)} (margin plus fee). Lower the size or reset practice USDC.`, cashUsd, neededUsd };
+  const network = a.network ?? (await defaultNetworkFor(a.venue));
+  const have = await spendableFor(userId, a.venue, network);
+  if (have.usd === null || have.usd + 1e-9 >= usd) return null;
+  return { error: `You have $${have.usd.toFixed(2)} on ${have.name} and its first trade needs $${usd.toFixed(2)}. Deposit or size down.`, cashUsd: have.usd, neededUsd: usd };
 }
 
 /** `?limit=` within the configured bounds; anything unreadable falls back to the default. */
@@ -120,18 +117,10 @@ async function limitOf(u: URL, defKey: string, maxKey: string): Promise<number> 
 }
 
 /**
- * Fees a strategy's positions paid, in USD (positive). Practice: the practice ledger's `fee` rows of its positions
- * (open and close fees, migration 0033). Live: only what was recorded on its orders (orders.fee_builder, tome's
- * builder fee); Hyperliquid's own fee is not recorded, so with nothing recorded the answer is null, never a guess.
+ * Fees a strategy's positions paid, in USD (positive): only what was recorded on its orders (orders.fee_builder,
+ * tome's builder fee); Hyperliquid's own fee is not recorded, so with nothing recorded the answer is null, never a guess.
  */
-export async function feesOf(strategyId: string, mode: "practice" | "live"): Promise<number | null> {
-  if (mode === "practice") {
-    const r = await one<{ s: string | null }>(
-      "select -sum(l.amount_usd) as s from practice_ledger l join positions p on p.id = l.position_id where p.strategy_id = $1 and p.mode = 'practice' and l.kind = 'fee'",
-      [strategyId],
-    );
-    return Number(r?.s ?? 0);
-  }
+export async function feesOf(strategyId: string): Promise<number | null> {
   const r = await one<{ s: string | null; n: number }>("select sum(fee_builder) as s, count(fee_builder)::int as n from orders where strategy_id = $1 and mode = 'live'", [strategyId]);
   return r && r.n > 0 ? Number(r.s) : null;
 }
@@ -191,10 +180,10 @@ export const LIST_STATUSES = ["draft", "running", "stopped", "done", "error"] as
  * GET /api/strategies: the user's strategies (not agents'), newest first, at most 100, with what the list cards
  * show. Filtering and sorting happen here: `q` (name, thesis or description, any case), `status`, `sort`.
  * - holdingsUsd: what its open positions are worth now (cost plus unrealised P&L, at the live mark), in the
- *   strategy's own mode (live, else practice); 0 with nothing open; null when any open position cannot be priced.
- * - pnlUsd: all time, realised plus unrealised, less fees (practice: the ledger's fee rows; live: only fees
- *   recorded on its orders); null when an open position cannot be priced. pnlPct: pnlUsd over the cost basis
- *   of every position it opened in that mode, times 100; null when it opened none.
+ *   live positions; 0 with nothing open; null when any open position cannot be priced.
+ * - pnlUsd: all time, realised plus unrealised, less the fees recorded on its orders; null when an open position
+ *   cannot be priced. pnlPct: pnlUsd over the cost basis of every live position it opened, times 100; null when
+ *   it opened none.
  * One query for every position; each Hyperliquid market is priced once for the whole list.
  */
 export async function strategyList(userId: string, o: { q?: string | null; status?: string | null; sort?: string | null } = {}) {
@@ -205,10 +194,7 @@ export async function strategyList(userId: string, o: { q?: string | null; statu
     : [];
   const fees = ids.length
     ? await q<{ strategy_id: string; mode: string; s: string }>(
-      `select p.strategy_id, 'practice' as mode, -sum(l.amount_usd) as s from practice_ledger l join positions p on p.id = l.position_id
-        where p.strategy_id = any($1::uuid[]) and p.mode = 'practice' and l.kind = 'fee' group by p.strategy_id
-       union all
-       select strategy_id, 'live' as mode, sum(fee_builder) as s from orders where strategy_id = any($1::uuid[]) and mode = 'live' and fee_builder is not null group by strategy_id`,
+      "select strategy_id, 'live' as mode, sum(fee_builder) as s from orders where strategy_id = any($1::uuid[]) and mode = 'live' and fee_builder is not null group by strategy_id",
       [ids],
     )
     : [];
@@ -223,7 +209,7 @@ export async function strategyList(userId: string, o: { q?: string | null; statu
   const byStrategy = new Map<string, any[]>();
   for (const p of positions) byStrategy.set(p.strategy_id, [...(byStrategy.get(p.strategy_id) ?? []), p]);
   const items = await Promise.all(rows.map(async (s) => {
-    const mode = s.mode === "live" ? "live" : "practice";
+    const mode = "live";
     const mine = (byStrategy.get(s.id) ?? []).filter((p) => p.mode === mode);
     let realised = 0, basis = 0, holdings: number | null = 0, unrealised: number | null = 0;
     for (const p of mine) {
@@ -308,9 +294,8 @@ export function strategyRoutes(json: Json, body: (req: http.IncomingMessage) => 
     ["GET", /^\/api\/strategies\/([0-9a-f-]{36})\/pnl$/, async (req, res, c, m) => {
       const s = await mine(m[1]!, c.userId);
       if (!s) return json(res, 404, { error: "not found" });
-      // practice and live are never mixed: one mode per answer, the strategy's own when none is asked for
-      const mode = new URL(req.url ?? "/", "http://x").searchParams.get("mode") ?? (s.mode === "live" ? "live" : "practice");
-      if (mode !== "practice" && mode !== "live") return json(res, 400, { error: "mode must be practice or live" });
+      // live positions only (any ?mode= is ignored: there is no other money)
+      const mode = "live";
       const closed = await q<{ ms: string; pnl_usd: string }>(
         "select (extract(epoch from closed_at) * 1000)::bigint as ms, pnl_usd from positions where strategy_id = $1 and mode = $2 and closed_at is not null and pnl_usd is not null order by closed_at, id",
         [s.id, mode],
@@ -324,7 +309,7 @@ export function strategyRoutes(json: Json, body: (req: http.IncomingMessage) => 
         try { unrealised = (unrealised as number) + pnlUsd(p.side, Number(p.entry_px), await markFor(p), Number(p.size)); }
         catch { unrealised = null; break; }
       }
-      const fees = await feesOf(s.id, mode);
+      const fees = await feesOf(s.id);
       // after fees: realised plus unrealised less every fee paid; null when the open part cannot be priced or no fee was recorded (live)
       const netUsd = fees === null || (unrealised === null && open.length > 0) ? null : sum + (unrealised ?? 0) - fees;
       json(res, 200, { mode, points, realisedUsd: sum, unrealisedUsd: unrealised, closed: closed.length, open: open.length, feesUsd: fees, netUsd });

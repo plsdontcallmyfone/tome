@@ -10,7 +10,7 @@ import { Onboarding, clearDraft, readDraft, type Addresses, type WalletActions }
 import { api, configure, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
 import { PendingTrades } from "@/components/pending-trades";
-import { CashPill, Logo, PixelField, SignerContext, TomeFace, usePracticeBalance, useTradeMode } from "@tome/ui-chat";
+import { CashPill, Logo, PixelField, SignerContext, TomeFace, useTradeMode } from "@tome/ui-chat";
 import { useVault } from "@tome/vault/react";
 import { signerFor, vault } from "@/lib/vault";
 import { PrivyOn } from "@/components/privy-on";
@@ -81,7 +81,7 @@ function Account({ who, onSignOut }: { who: string; onSignOut: () => void }) {
         <div className="acct-menu" role="menu">
           {MORE.map((m) => <Link key={m.href} href={m.href} role="menuitem" aria-current={path.startsWith(m.href) ? "page" : undefined}><Icon k={m.href} />{m.label}</Link>)}
           <button role="menuitem" onClick={onSignOut}><Icon k="out" />Sign out</button>
-          <div className="acct-note">Practice by default. Live trades use real money. <a href="/terms" style={NOTE_LINK}>Terms</a> and <a href="/privacy" style={NOTE_LINK}>Privacy</a>.</div>
+          <div className="acct-note">Trades use real money. <a href="/terms" style={NOTE_LINK}>Terms</a> and <a href="/privacy" style={NOTE_LINK}>Privacy</a>.</div>
         </div>
       )}
       <button className="acct" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -97,13 +97,12 @@ function Side({ who, onSignOut }: { who: string; onSignOut: () => void }) {
   const path = usePathname();
   const params = useSearchParams();
   const cur = (href: string) => ((href === "/chat" ? path === "/chat" && !params.get("c") : path.startsWith(href)) ? "page" : undefined);
-  // live by default: the live wallets' total when a wallet is on (hidden when it cannot be read), else the
-  // practice USDC cash; both read again on every fill, close and reset (events stream) and on focus
-  const { balance } = usePracticeBalance();
+  // the balance: what the user's wallets hold (hidden when it cannot be read), read again on every fill, close
+  // and stop (events stream) and on focus
   const { view } = useTradeMode();
   return (
     <aside className="side">
-      <div className="brand"><Logo live /><Notifications /><CashPill balance={balance} view={view} className="brand-cash" /></div>
+      <div className="brand"><Logo live /><Notifications /><CashPill view={view} className="brand-cash" /></div>
       <nav className="nav">
         {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={cur(n.href)}>{n.label}</Link>)}
         {MORE.map((n) => <Link key={n.href} href={n.href} className="nav-more" aria-current={cur(n.href)}>{n.label}</Link>)}

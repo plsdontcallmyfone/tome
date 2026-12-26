@@ -137,7 +137,7 @@ test("another user's strategy is 404 on every route", async () => {
     ["GET", `/api/strategies/${id}/revisions`, undefined],
     ["POST", `/api/strategies/${id}/revisions/1/restore`, undefined],
     ["GET", `/api/strategies/${id}/evaluations`, undefined],
-    ["GET", `/api/strategies/${id}/pnl?mode=practice`, undefined],
+    ["GET", `/api/strategies/${id}/pnl`, undefined],
     ["GET", `/api/strategies/${id}/activity`, undefined],
   ] as const) expect((await call(m, p, b, otherId)).code, `${m} ${p}`).toBe(404);
   await expect(saveRevision(otherId, id, draft(), { source: "chat" })).rejects.toMatchObject({ code: 404 });
@@ -165,51 +165,47 @@ test("revise_strategy saves a revision of the same strategy and returns the card
 }, 30_000);
 
 test("a strategy stored without a revision row still lists and numbers correctly", async () => {
-  const id = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','stopped') returning id", [userId, JSON.stringify(draft())]))!.id;
+  const id = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'alerts','stopped') returning id", [userId, JSON.stringify(draft())]))!.id;
   expect((await call("GET", `/api/strategies/${id}/revisions`)).body.revisions.map((r: any) => [r.n, r.source])).toEqual([[1, "created"]]);
   expect((await call("POST", `/api/strategies/${id}/draft`, { draft: draft({}, { stopPct: 6 }) })).body.revision).toBe(2);
 }, 30_000);
 
-test("pnl: one point per closed position, cumulative, practice and live kept apart", async () => {
+test("pnl: one point per closed live position, cumulative; positions from before every trade was live are left out", async () => {
   const id = await make();
-  const empty = await call("GET", `/api/strategies/${id}/pnl?mode=practice`);
-  expect(empty.body).toEqual({ mode: "practice", points: [], realisedUsd: 0, unrealisedUsd: 0, closed: 0, open: 0, feesUsd: 0, netUsd: 0 });
+  const empty = await call("GET", `/api/strategies/${id}/pnl`);
+  expect(empty.body).toEqual({ mode: "live", points: [], realisedUsd: 0, unrealisedUsd: 0, closed: 0, open: 0, feesUsd: null, netUsd: null });
   const seed = async (mode: string, pnl: number | null, minsAgo: number | null, market = "ETH") =>
     q(
       `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, opened_at, closed_at, exit_px, pnl_usd)
        values ($1,$2,$3,'hyperliquid',$6,'long',2000,0.01, now() - interval '3 hours', case when $5::int is null then null else now() - make_interval(mins => $5::int) end, $7, $4)`,
       [id, accountId, mode, pnl, minsAgo, market, pnl === null ? null : 2000],
     );
-  const practice = [1.5, -0.75, 2.25];
-  await seed("practice", practice[2]!, 10);
-  await seed("practice", practice[0]!, 90);
-  await seed("practice", practice[1]!, 50);
-  await seed("live", -4, 20);
-  await seed("live", 10, 5);
-  await seed("practice", null, null); // open, priced live
-  const p = await call("GET", `/api/strategies/${id}/pnl?mode=practice`);
+  const live = [1.5, -0.75, 2.25];
+  await seed("live", live[2]!, 10);
+  await seed("live", live[0]!, 90);
+  await seed("live", live[1]!, 50);
+  await seed("practice", -4, 20); // a row from before 2026-12-26: history only
+  await seed("live", null, null); // open, priced live
+  const p = await call("GET", `/api/strategies/${id}/pnl`);
   expect(p.code).toBe(200);
-  expect(p.body.mode).toBe("practice");
+  expect(p.body.mode).toBe("live");
   expect(p.body.closed).toBe(3);
   expect(p.body.open).toBe(1);
   expect(p.body.points.map((x: number[]) => x[1])).toEqual([1.5, 0.75, 3]);
   expect(p.body.points.map((x: number[]) => x[0])).toEqual([...p.body.points.map((x: number[]) => x[0])].sort((a, b) => a - b));
-  const stored = Number((await one<any>("select sum(pnl_usd) as s from positions where strategy_id = $1 and mode = 'practice'", [id])).s);
+  const stored = Number((await one<any>("select sum(pnl_usd) as s from positions where strategy_id = $1 and mode = 'live'", [id])).s);
   expect(p.body.realisedUsd).toBeCloseTo(stored, 9);
-  expect(p.body.points.at(-1)[1]).toBeCloseTo(practice.reduce((a, b) => a + b, 0), 9);
+  expect(p.body.points.at(-1)[1]).toBeCloseTo(live.reduce((a, b) => a + b, 0), 9);
   expect(typeof p.body.unrealisedUsd).toBe("number");
-  const l = await call("GET", `/api/strategies/${id}/pnl?mode=live`);
-  expect(l.body).toMatchObject({ mode: "live", realisedUsd: 6, unrealisedUsd: 0, closed: 2, open: 0 });
-  expect(l.body.points.map((x: number[]) => x[1])).toEqual([-4, 6]);
-  // no mode asked for: the strategy's own (practice here)
-  expect((await call("GET", `/api/strategies/${id}/pnl`)).body.mode).toBe("practice");
-  expect((await call("GET", `/api/strategies/${id}/pnl?mode=both`)).code).toBe(400);
+  // no fee recorded on its orders: no fee figure and no net, never a guess
+  expect(p.body.feesUsd).toBeNull();
+  // any ?mode= is ignored: there is only live money
+  expect((await call("GET", `/api/strategies/${id}/pnl?mode=practice`)).body).toMatchObject({ mode: "live", closed: 3 });
   // an open position that cannot be priced: there is no unrealised figure, not a made-up one
   await seed("live", null, null, "NOTAMARKET123");
-  const u = await call("GET", `/api/strategies/${id}/pnl?mode=live`);
+  const u = await call("GET", `/api/strategies/${id}/pnl`);
   expect(u.body.unrealisedUsd).toBeNull();
-  expect(u.body.open).toBe(1);
-  expect(u.body.realisedUsd).toBe(6);
+  expect(u.body.open).toBe(2);
 }, 30_000);
 
 test("activity merges orders and trade requests, newest first, with the reason on a refused request", async () => {
@@ -217,18 +213,18 @@ test("activity merges orders and trade requests, newest first, with the reason o
   const order = (minsAgo: number, status: string) =>
     q(
       `insert into orders (strategy_id, account_id, mode, venue, market, side, size_usd, leverage, request, status, fill_px, fill_sz, created_at)
-       values ($1,$2,'practice','hyperliquid','ETH','long',20,2,'{}',$3,2000.5,0.02, now() - make_interval(mins => $4::int))`,
+       values ($1,$2,'live','hyperliquid','ETH','long',20,2,'{}',$3,2000.5,0.02, now() - make_interval(mins => $4::int))`,
       [id, accountId, status, minsAgo],
     );
   const request = (minsAgo: number, kind: string, status: string, result: unknown) =>
     q(
       `insert into trade_requests (user_id, source, strategy_id, kind, "order", plan, status, expires_at, result, created_at)
        values ($1,'strategy',$2,$3,$4,'plan',$5, now(), $6, now() - make_interval(mins => $7::int))`,
-      [userId, id, kind, JSON.stringify({ mode: "practice", side: "long", venue: "hyperliquid", market: "ETH", leverage: 2, size_usd: 20, action: { id: `a${minsAgo}` } }), status, result === null ? null : JSON.stringify(result), minsAgo],
+      [userId, id, kind, JSON.stringify({ mode: "live", side: "long", venue: "hyperliquid", market: "ETH", leverage: 2, size_usd: 20, action: { id: `a${minsAgo}` } }), status, result === null ? null : JSON.stringify(result), minsAgo],
     );
-  await order(40, "practice");
+  await order(40, "filled");
   await request(30, "open", "rejected", { ok: false, reason: "rejected by you" });
-  await order(20, "practice");
+  await order(20, "filled");
   await request(10, "open", "executed", { ok: true, reason: "must not show", fill_px: 2000 });
   await request(5, "close", "expired", { ok: false, reason: "nobody answered in time" });
   const a = await call("GET", `/api/strategies/${id}/activity`);
@@ -236,10 +232,10 @@ test("activity merges orders and trade requests, newest first, with the reason o
   expect(a.body.rows.map((r: any) => r.kind)).toEqual(["request", "request", "order", "request", "order"]);
   const times = a.body.rows.map((r: any) => Date.parse(r.at));
   expect(times).toEqual([...times].sort((x, y) => y - x));
-  expect(a.body.rows[0]).toMatchObject({ kind: "request", request_kind: "close", market: "ETH", side: "long", size_usd: 20, leverage: 2, mode: "practice", status: "expired", reason: "nobody answered in time" });
+  expect(a.body.rows[0]).toMatchObject({ kind: "request", request_kind: "close", market: "ETH", side: "long", size_usd: 20, leverage: 2, mode: "live", status: "expired", reason: "nobody answered in time" });
   expect(a.body.rows[1]).toMatchObject({ request_kind: "open", status: "executed", reason: null });
   expect(a.body.rows[3]).toMatchObject({ status: "rejected", reason: "rejected by you" });
-  expect(a.body.rows[2]).toMatchObject({ kind: "order", market: "ETH", side: "long", size_usd: 20, leverage: 2, status: "practice", fill_px: 2000.5, fill_sz: 0.02, mode: "practice" });
+  expect(a.body.rows[2]).toMatchObject({ kind: "order", market: "ETH", side: "long", size_usd: 20, leverage: 2, status: "filled", fill_px: 2000.5, fill_sz: 0.02, mode: "live" });
   expect(Object.keys(a.body.rows[2]).sort()).toEqual(["at", "fill_px", "fill_sz", "id", "kind", "leverage", "market", "mode", "side", "size_usd", "status"]);
   const two = await call("GET", `/api/strategies/${id}/activity?limit=2`);
   expect(two.body.rows.map((r: any) => r.request_kind)).toEqual(["close", "open"]);

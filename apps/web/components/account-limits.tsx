@@ -7,11 +7,11 @@ import { api, usd } from "@/lib/api";
 
 type Three = { dailyLossUsd: number | null; maxExposureUsd: number | null; maxRunningStrategies: number | null };
 type Day = { realisedUsd: number; unrealisedUsd: number; totalUsd: number; exposureUsd: number; open: number; unpriced: number };
-type LimitsView = { limits: Three; yours: Three; defaults: Three; today: { practice: Day; live: Day; runningStrategies: number } };
+type LimitsView = { limits: Three; yours: Three; defaults: Three; today: { live: Day; runningStrategies: number } };
 type Telegram = { configured: boolean; linked: boolean; name: string | null; bot: string | null; muted: string[]; kinds: string[]; why?: string };
 
 const FIELDS: { key: keyof Three; label: string; help: string; money: boolean }[] = [
-  { key: "dailyLossUsd", label: "Daily loss limit", help: "When your account is down this much in a day (closed and open trades together), tome stops and closes everything in that mode. Practice and live are counted apart.", money: true },
+  { key: "dailyLossUsd", label: "Daily loss limit", help: "When your account is down this much in a day (closed and open trades together), tome stops and closes everything.", money: true },
   { key: "maxExposureUsd", label: "Most in open positions", help: "The total value of open positions. A new trade that would go past it is not placed.", money: true },
   { key: "maxRunningStrategies", label: "Strategies running at once", help: "Starting one more than this is refused.", money: false },
 ];
@@ -76,8 +76,7 @@ export function AccountLimits() {
         <div className="card-h"><span className="card-t grow">Account limits</span>{v && <span className="faint small">{v.today.runningStrategies} running</span>}</div>
         {v && (
           <dl className="kv card-b" style={{ borderBottom: "1px solid var(--line-soft)" }}>
-            <DayLine label="Practice" d={v.today.practice} limit={v.limits.dailyLossUsd} />
-            <DayLine label="Live" d={v.today.live} limit={v.limits.dailyLossUsd} />
+            <DayLine label="Today" d={v.today.live} limit={v.limits.dailyLossUsd} />
           </dl>
         )}
         {FIELDS.map((f) => (
@@ -104,7 +103,7 @@ export function AccountLimits() {
       <div className="card">
         <div className="card-h"><span className="card-t">Stop everything</span></div>
         <div className="card-b stack">
-          <p className="muted small" style={{ margin: 0 }}>Stops every running strategy and agent and closes every open position, practice and live, on Hyperliquid and Solana. Your money stays in your own accounts.</p>
+          <p className="muted small" style={{ margin: 0 }}>Stops every running strategy and agent and closes every open position on every venue (each close comes to your device to sign). Your money stays in your own accounts.</p>
           <div className="row" style={{ flexWrap: "wrap" }}>
             <HoldButton onHold={kill}>Hold to stop everything</HoldButton>
           </div>
