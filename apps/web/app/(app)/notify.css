@@ -29,3 +29,16 @@
   .limit-in .input { width: 100%; text-align: left; }
   .mute { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Settings > Account (components/account-card.tsx) */
+.acct-row { align-items: center; }
+.acct-edit { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.acct-handle { display: flex; align-items: center; gap: 6px; }
+.acct-handle .input { width: 200px; box-shadow: inset 0 0 0 1px var(--line); }
+.acct-state { min-height: 18px; }
+.acct-ok { color: var(--good); }
+@media (max-width: 640px) {
+  .acct-row { flex-wrap: wrap; }
+  .acct-edit { align-items: stretch; width: 100%; }
+  .acct-handle .input { flex: 1; width: auto; min-width: 0; }
+}

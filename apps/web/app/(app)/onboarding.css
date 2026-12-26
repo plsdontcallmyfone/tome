@@ -62,3 +62,14 @@
 .ob-check { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
 .ob-check input { width: 18px; height: 18px; accent-color: var(--ob-text); }
 @media (max-width: 640px) { .ob-words { grid-template-columns: repeat(2, 1fr); } .ob-words li { height: 34px; } }
+
+/* the username field: an @ inside the box, then a live line saying whether the name is free */
+.ob-field .ob-handle { position: relative; display: block; font-size: inherit; color: inherit; }
+.ob-field .ob-handle input { width: 100%; box-sizing: border-box; padding-left: 38px; }
+.ob-field .ob-handle .ob-handle__at { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 18px; color: var(--ob-dim); pointer-events: none; }
+.ob-handle-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: -8px; }
+.ob-handle-state { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ob-dim); }
+.ob-handle-state.is-ok { color: #1f7a4d; }
+.ob-handle-state.is-ok::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.ob-handle-state.is-bad { color: #b4372f; }
+.ob-handle-row .ob-link { font-size: 14px; white-space: nowrap; }

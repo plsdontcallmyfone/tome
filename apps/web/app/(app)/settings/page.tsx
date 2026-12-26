@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, usd } from "@/lib/api";
 import { AccountLimits } from "@/components/account-limits";
+import { AccountCard } from "@/components/account-card";
 
 export default function SettingsPage() {
   const [me, setMe] = useState<any>(null);
@@ -15,9 +16,10 @@ export default function SettingsPage() {
   return (
     <div className="page">
       <h1 className="h1">Settings</h1>
-      <p className="sub">Your data, your accounts, your limits.</p>
+      <p className="sub">Your account, your data, your limits.</p>
       {err && <p className="err">{err}</p>}
       <div className="stack">
+        <AccountCard />
         <AccountLimits />
         <div className="card">
           <div className="card-h"><span className="card-t grow">Your data</span><a className="btn small" href="/data" style={{ textDecoration: "none" }}>Open Data</a></div>
