@@ -123,6 +123,9 @@
 .tm-board__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 16px 30px 26px; background: #151517; font-size: 14.5px; color: var(--lb-faint); }
 .tm-board__foot a { color: #fff !important; font-weight: 520; }
 .tm-lb__note { font-size: 15px; color: #55545a; }
+/* the /leaderboard page: only the board, dead centre */
+.tm-lbpage { display: grid; place-items: center; min-height: 100svh; padding: 120px 20px 80px; }
+.tm-lbpage .tm-board { width: 100%; max-width: 560px; }
 @media (max-width: 640px) {
   .tm-board { border-radius: 26px; }
   .tm-board__head { padding: 22px 20px 0; }

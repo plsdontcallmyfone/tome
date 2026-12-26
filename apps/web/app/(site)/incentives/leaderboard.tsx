@@ -56,12 +56,7 @@ export function LeaderboardTable({ board, scope, base, limit }: { board: Board |
       ) : (
         <>
           {podium.length > 0 ? <Podium rows={podium} /> : null}
-          <div className="tm-board__list" style={podium.length ? undefined : { marginTop: 24 }}>
-            {!anyPoints ? (
-              <p className="tm-board__empty">
-                {scope === "current" ? "Nobody has points this week yet." : "Nobody has points yet."} Turn on Teach tome and your first receipts put you on top.
-              </p>
-            ) : null}
+          <div className="tm-board__list" style={podium.length ? undefined : { marginTop: 24, paddingTop: 14 }}>
             {rest.map((r, i) => (
               <Row key={r.username} r={r} rank={anyPoints ? r.rank : podium.length + i + 1} />
             ))}
