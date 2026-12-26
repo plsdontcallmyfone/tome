@@ -45,6 +45,7 @@ import {
 } from "./hl-sign";
 import { SolSecretFormat, formatSolanaSecret, parseSolanaSecret, signSolanaTxBytes, solanaAddress } from "./solana";
 import { checkEvmTx, evmNetworkOfKey, evmTxDigest, serializeSignedEvmTx, type EvmTxFields } from "./evm";
+import { signWithdrawPlan, type SignedWithdrawal, type WithdrawPlan } from "./withdraw";
 
 export const STORAGE_KEY = "tome.vault.v1";
 export const DEFAULT_IDLE_MINUTES = 15;
@@ -153,6 +154,13 @@ export interface Vault {
    * personal_sign signature (0x + 130 hex); Solana keys give an ed25519 signature over the text, base64.
    */
   signChallenge(input: { keyId: string; challenge: string }): Promise<string>;
+  /**
+   * Sign a withdrawal the person typed in the Withdraw or Deposit sheet (withdraw.ts). NOT the trade signer: it
+   * asks for the vault password every time, even while unlocked, so nothing that holds only an unlocked vault (a
+   * trade card, the chat, an agent) can move money. The key must be a full key of the plan's own network
+   * (hyperliquid:mainnet, evm:<chain>, solana:mainnet); a Hyperliquid API wallet cannot withdraw.
+   */
+  signWithdrawal(input: { keyId: string; password: string; plan: WithdrawPlan }): Promise<SignedWithdrawal>;
   /** Lock when the page is going away (pagehide). Pass `document` or `window`. Returns an
    *  unsubscribe. */
   lockOnHide(target: HideTarget | { defaultView: HideTarget | null }): () => void;
@@ -783,6 +791,42 @@ export function createVault(storage: VaultStorage, opts: VaultOptions = {}): Vau
         const sig = signDigestBytes(digest, secret);
         const pad = (h: string) => h.slice(2).padStart(64, "0");
         return `0x${pad(sig.r)}${pad(sig.s)}${sig.v.toString(16)}`;
+      }),
+
+    signWithdrawal: (input) =>
+      run(async () => {
+        checkIdle();
+        const stored = await readStored();
+        if (!stored) throw new VaultError("no_vault");
+        // the password again, every time: a wrong one throws here and nothing is signed
+        const { plain } = await openStored(stored, input.password);
+        let decoded: ReturnType<typeof decodePlain>;
+        try {
+          decoded = decodePlain(plain);
+        } finally {
+          plain.fill(0);
+        }
+        try {
+          const record = decoded.records.find((r) => r.id === input.keyId);
+          const secret = record ? decoded.secrets.get(record.id) : undefined;
+          if (!record || !secret) throw new VaultError("not_found");
+          const plan = input.plan;
+          if (record.kind === "hl_api") {
+            throw new VaultError("bad_input", "This is a Hyperliquid API wallet. It can trade but cannot withdraw; withdraw from the main wallet that made it.");
+          }
+          const want =
+            plan?.chain === "hyperliquid" ? { kind: "evm_pk", network: "hyperliquid:mainnet" }
+            : plan?.chain === "solana" ? { kind: "sol_pk", network: "solana:mainnet" }
+            : { kind: "evm_pk", network: `evm:${String(plan?.chain)}` };
+          if (record.kind !== want.kind || record.network !== want.network) {
+            throw new VaultError("bad_input", `This key was added for ${record.network}, not ${want.network}, so it did not sign.`);
+          }
+          const signed = signWithdrawPlan(plan, secret, record.address);
+          if (session) session.lastActivity = now();
+          return signed;
+        } finally {
+          for (const secret of decoded.secrets.values()) secret.fill(0);
+        }
       }),
 
     lockOnHide: (target) => {

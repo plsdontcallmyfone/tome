@@ -15,6 +15,7 @@ import { chatError } from "./chat-errors.ts";
 import { AttachmentIn, AttachmentError, attachLimits, publicLimits, toBlocks } from "./attachments.ts";
 import { hlStatus } from "./hl.ts";
 import { tradeModeRoutes } from "./trade-mode.ts";
+import { walletConfigRoutes } from "./wallet-config.ts";
 import { ideaRoutes } from "./ideas-routes.ts";
 import { solRoutes } from "./sol-routes.ts";
 import { solStatus } from "./sol.ts";
@@ -259,6 +260,8 @@ const routes: [string, RegExp, Handler][] = [
   ...dataWidgetRoutes(json, body, notify),
   ...tradeWidgetRoutes(json, body, notify),
   ...tradeModeRoutes(json),
+  // public deposit/withdraw settings for the device; no payload ever comes back here (wallet-config.ts)
+  ...walletConfigRoutes(json),
   ...agentRoutes(json, body, notify),
   ...royaltyRoutes(json, body),
   ...coachRoutes(json, body, notify),

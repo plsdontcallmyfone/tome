@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./money.css": "./src/money.css"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -16,6 +17,7 @@
     "react-dom": ">=19"
   },
   "devDependencies": {
+    "@types/qrcode": "^1.5.6",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@types/three": "0.160.0",
@@ -25,6 +27,7 @@
     "vitest": "^3.2.4"
   },
   "dependencies": {
+    "qrcode": "^1.5.4",
     "three": "0.160.0"
   }
 }

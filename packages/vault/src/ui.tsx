@@ -8,6 +8,39 @@ import { isMnemonic } from './mnemonic';
 import { importPhrase } from './phrase-import';
 import { useVault } from './react';
 import type { Vault, VaultStatus } from './vault';
+import {
+  broadcastWithdrawal,
+  checkDestination,
+  maxWithdrawal,
+  quoteWithdrawal,
+  type WalletConfig,
+  type WithdrawAsset,
+  type WithdrawChain,
+  type WithdrawQuote,
+  type WithdrawRequest,
+  type WithdrawResult,
+} from './withdraw';
+
+/**
+ * What the Withdraw and Deposit sheets (@tome/ui-chat WithdrawBackend) call. Built by createVaultUi; everything runs
+ * on this device and talks to the venue directly. tome's server is asked only for the public settings.
+ */
+export interface VaultWithdrawer {
+  /** The public settings (RPC addresses, USDC addresses, Bridge2, fee, minimum), GET /api/wallet-config. */
+  config(): Promise<WalletConfig>;
+  /** Can this device withdraw from `from` on `chain`? Says why not (no key here, an API wallet). */
+  canWithdraw(chain: WithdrawChain, from: string): Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** The most that can leave, read from the chain now (after the fee when it is paid in the same asset). */
+  max(p: { chain: WithdrawChain; asset: WithdrawAsset; from: string }): Promise<string>;
+  /** Review: what will be signed, the fee and what arrives. Signs nothing. */
+  quote(req: WithdrawRequest): Promise<WithdrawQuote>;
+  /** Builds a fresh plan, asks the vault to sign it with `password`, sends it to the venue. */
+  send(req: WithdrawRequest, password: string): Promise<WithdrawResult & { quote: WithdrawQuote }>;
+  /** Arbitrum USDC to Hyperliquid (Bridge2), credited to the same address on Hyperliquid. */
+  moveToHyperliquid(p: { from: string; amount: string; password: string }): Promise<WithdrawResult & { quote: WithdrawQuote }>;
+  /** Is a typed address valid on this chain (EVM checksum, Solana 32 bytes)? Hyperliquid withdraws to an Arbitrum address. */
+  checkDestination(chain: WithdrawChain, to: string): { ok: true } | { ok: false; reason: string };
+}
 
 type Api = <T = any>(path: string, opts?: { body?: unknown }) => Promise<T>;
 
@@ -326,6 +359,20 @@ function Import({
 }
 
 /** The vault screens and helpers for one host: `location` says where this vault lives. */
+/** The vault key that withdraws from `from` on `chain`: a full key of that network, never an API wallet. */
+export function keyForWithdraw(st: VaultStatus | null, chain: WithdrawChain, from: string): { id: string } | { reason: string } {
+  const keys = st?.keys ?? [];
+  const sameA = (a: string, b: string) => (chain === 'solana' ? a === b : a.toLowerCase() === b.toLowerCase());
+  const network = chain === 'hyperliquid' ? 'hyperliquid:mainnet' : chain === 'solana' ? 'solana:mainnet' : `evm:${chain}`;
+  const kind = chain === 'solana' ? 'sol_pk' : 'evm_pk';
+  const k = keys.find(x => x.kind === kind && x.network === network && sameA(x.address, from));
+  if (k) return { id: k.id };
+  if (chain === 'hyperliquid' && keys.some(x => x.kind === 'hl_api' && (sameA(x.address, from) || sameA(x.mainAddress ?? '', from))))
+    return { reason: 'This Hyperliquid account trades here through an API wallet, which cannot withdraw. Withdraw on Hyperliquid with the main wallet.' };
+  if (!st?.exists) return { reason: 'This device has no key vault. Withdraw from the device that holds this wallet.' };
+  return { reason: 'This device does not hold the key for this wallet. Withdraw from the device that holds it.' };
+}
+
 export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api; location: 'extension' | 'web' }) {
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -412,6 +459,42 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
       },
     };
   }
+
+  let walletConfig: Promise<WalletConfig> | null = null;
+  const withdrawer: VaultWithdrawer = {
+    checkDestination: (chain, to) => checkDestination(chain === 'hyperliquid' ? 'arbitrum' : chain, to),
+    config() {
+      const p = (walletConfig ??= api<WalletConfig>('/api/wallet-config'));
+      p.catch(() => { walletConfig = null; });
+      return p;
+    },
+    async canWithdraw(chain, from) {
+      const st = await vault.status();
+      const r = keyForWithdraw(st, chain, from);
+      return 'reason' in r ? { ok: false, reason: r.reason } : { ok: true };
+    },
+    async max(p) {
+      return maxWithdrawal(p, await withdrawer.config());
+    },
+    async quote(req) {
+      return quoteWithdrawal(req, await withdrawer.config());
+    },
+    async send(req, password) {
+      const cfg = await withdrawer.config();
+      const st = await vault.status();
+      const k = keyForWithdraw(st, req.chain, req.from);
+      if ('reason' in k) throw new Error(k.reason);
+      // a fresh plan at the moment of sending (nonce, gas, blockhash), never the one from the review screen
+      const quote = await quoteWithdrawal(req, cfg);
+      const signed = await vault.signWithdrawal({ keyId: k.id, password, plan: quote.plan });
+      const result = await broadcastWithdrawal(signed, cfg);
+      return { ...result, quote };
+    },
+    async moveToHyperliquid({ from, amount, password }) {
+      const cfg = await withdrawer.config();
+      return withdrawer.send({ chain: 'arbitrum', asset: 'USDC', from, to: cfg.hyperliquid.bridge2, amount, purpose: 'hl_deposit' }, password);
+    },
+  };
 
   function KeysSection() {
     const st = useVault(vault);
@@ -575,5 +658,5 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
   }
 
 
-  return { KeysSection, signerFor, register, unregister, registered };
+  return { KeysSection, signerFor, register, unregister, registered, withdrawer };
 }

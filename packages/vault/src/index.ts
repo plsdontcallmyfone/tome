@@ -17,3 +17,28 @@ export { makeMnemonic, isMnemonic, deriveKeys, signTextWithPhrase, PHRASE_VENUES
 export { importPhrase } from "./phrase-import";
 export { parseSolanaTx, solanaAddress, type ParsedSolanaTx } from "./solana";
 export { EVM_NETWORKS, EVM_CHAIN_IDS, checkEvmTx, evmNetworkOfKey, type EvmTxFields, type EvmNetwork } from "./evm";
+export {
+  WITHDRAW_EVM_CHAINS,
+  checkDestination,
+  isSolanaAddress,
+  quoteWithdrawal,
+  maxWithdrawal,
+  broadcastWithdrawal,
+  hlWithdrawable,
+  hlWithdrawAction,
+  hlWithdrawDigest,
+  erc20TransferData,
+  associatedTokenAddress,
+  toRaw,
+  fromRaw,
+  type WalletConfig,
+  type WithdrawChain,
+  type WithdrawEvmChain,
+  type WithdrawAsset,
+  type WithdrawRequest,
+  type WithdrawPlan,
+  type WithdrawQuote,
+  type SignedWithdrawal,
+  type WithdrawResult,
+  type Amount,
+} from "./withdraw";

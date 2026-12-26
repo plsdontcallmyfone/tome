@@ -6,6 +6,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { runtimeConfig } from "@/lib/runtime";
 const PRIVY_CONNECT = "https://auth.privy.io https://*.privy.io https://*.rpc.privy.systems wss://relay.walletconnect.com wss://relay.walletconnect.org https://explorer-api.walletconnect.com";
+// Deposit and withdraw (packages/vault/src/withdraw.ts): the device reads balances from and sends signed withdrawals
+// straight to the venues, never through tome's API. These are the hosts of the config rows hl.exchange_url,
+// hl.info_url, evm.<net>.rpc and sol.public_rpc (migrations 0029, 0036, 0040). An admin who points a row at another
+// host adds it here through TOME_WALLET_CONNECT (space separated origins) at run time.
+const WALLET_CONNECT_DEFAULT = "https://api.hyperliquid.xyz https://arb1.arbitrum.io https://mainnet.base.org https://ethereum-rpc.publicnode.com https://api.mainnet-beta.solana.com";
+const walletConnect = () => `${WALLET_CONNECT_DEFAULT} ${(process.env["TOME_WALLET_CONNECT"] ?? "").trim()}`.trim();
 const PRIVY_FRAMES = "https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org https://challenges.cloudflare.com";
 
 export function cspFor(nonce: string, dev: boolean, API = runtimeConfig().apiBase): string {
@@ -16,7 +22,7 @@ export function cspFor(nonce: string, dev: boolean, API = runtimeConfig().apiBas
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data: https://app.hyperliquid.xyz https://pbs.twimg.com", // market logos and X profile photos
     "font-src 'self'",
-    `connect-src 'self' ${API} ${PRIVY_CONNECT}${dev ? " ws: http://127.0.0.1:* http://localhost:*" : ""}`,
+    `connect-src 'self' ${API} ${PRIVY_CONNECT} ${walletConnect()}${dev ? " ws: http://127.0.0.1:* http://localhost:*" : ""}`,
     `frame-src ${PRIVY_FRAMES}`,
     `child-src ${PRIVY_FRAMES}`,
     "worker-src 'self' blob:",
