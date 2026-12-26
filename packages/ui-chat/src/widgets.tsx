@@ -95,14 +95,14 @@ export function PerpTiles({ coin, quote }: { coin: string; quote?: Quote }) {
   );
 }
 
-type TicketData = { market: string | null; side: "long" | "short" | null; sizeUsd: number | null; leverage: number | null; stopPct: number | null; targetPct: number | null; mode: "practice" | "live" | null; modeNote?: string | null };
+type TicketData = { market: string | null; side: "long" | "short" | null; sizeUsd: number | null; leverage: number | null; stopPct: number | null; targetPct: number | null; ready?: boolean; reason?: string | null };
 
 /**
  * Hyperliquid's own formula for an isolated position: liq = px - side * px * (1/lev - l) / (1 - l * side),
  * with l = 1 / (2 * max leverage). An estimate: the real level moves with fees and funding.
  */
 function liqEstimate(px: number, side: "long" | "short", lev: number, maxLev: number): number | null {
-  if (lev <= 1 && side === "long") return null;      // a 1x long is not liquidated above zero in practice
+  if (lev <= 1 && side === "long") return null;      // a 1x long is not liquidated above zero
   const l = 1 / (2 * maxLev), sgn = side === "long" ? 1 : -1;
   const v = px - (sgn * px * (1 / lev - l)) / (1 - l * sgn);
   return Number.isFinite(v) && v > 0 ? v : null;
@@ -118,10 +118,8 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
   const [lev, setLev] = useState(data.leverage ?? 2);
   const [stop, setStop] = useState(data.stopPct ? String(data.stopPct) : "");
   const [target, setTarget] = useState(data.targetPct ? String(data.targetPct) : "");
-  // the server picked the default (live when a Hyperliquid wallet is on, else practice with modeNote)
-  const [mode, setMode] = useState<"practice" | "live">(data.mode ?? "practice");
   const [perp, setPerp] = useState<Perp | null>(null);
-  const [info, setInfo] = useState<{ slippageBps: { practice: number; live: number }; userMaxLeverage: number | null; maxExposureUsd: number | null } | null>(null);
+  const [info, setInfo] = useState<{ slippageBps: { live: number | null }; userMaxLeverage: number | null; maxExposureUsd: number | null; spendableUsd: number | null; totalUsd: number | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState<{ id: string; request: any } | null>(null);
@@ -145,9 +143,11 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
   const sizeN = Number(size), stopN = stop ? Number(stop) : undefined, targetN = target ? Number(target) : undefined;
   const okSize = Number.isFinite(sizeN) && sizeN > 0;
   const liq = perp && okSize ? liqEstimate(perp.mark, side, lev, perp.maxLeverage) : null;
-  const slip = info ? info.slippageBps[mode] / 100 : null;
+  const slip = info && typeof info.slippageBps?.live === "number" ? info.slippageBps.live / 100 : null;
   // the account limit caps the position's value (margin times leverage), not the margin
   const over = info?.maxExposureUsd != null && okSize && sizeN * lev > info.maxExposureUsd;
+  // the margin comes from what Hyperliquid lets this account use now; unknown (not read) never blocks
+  const short = typeof info?.spendableUsd === "number" && okSize && sizeN > info.spendableUsd;
 
   if (asked) return (
     <div className="stack">
@@ -157,18 +157,17 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
   );
   const ask = async () => {
     setBusy(true); setErr(null);
-    try { setAsked(await api("/api/trades", { body: { venue: "hyperliquid", market, side, sizeUsd: sizeN, leverage: lev, stopPct: stopN, targetPct: targetN, mode } })); }
+    try { setAsked(await api("/api/trades", { body: { venue: "hyperliquid", market, side, sizeUsd: sizeN, leverage: lev, stopPct: stopN, targetPct: targetN } })); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <div className="card ticket">
       <div className="card-h">
         <span className="card-t">Quick trade</span>
-        <span className="faint small grow">Hyperliquid{mode === "live" ? "" : ", practice"}</span>
-        <Seg label="Money" value={mode} onChange={setMode} options={[["practice", "Practice"], ["live", "Live"]] as const} />
+        <span className="faint small grow">Hyperliquid</span>
       </div>
-      {mode === "live" && <div className="trade-real small">Real money on Hyperliquid</div>}
-      {mode === "practice" && data.modeNote && <ModeNote text={data.modeNote} className="ticket-mode" />}
+      <div className="trade-real small">Real money on Hyperliquid</div>
+      {data.ready === false && data.reason && <ModeNote text={data.reason} className="ticket-mode" />}
       <div className="ticket-b">
         <div className="ticket-mkt">
           <input className="input" value={q} placeholder={`Market: ${market}`} aria-label="Search markets" onChange={(e) => setQ(e.target.value)} />
@@ -200,6 +199,7 @@ export function Ticket({ data }: { data: Partial<TicketData> }) {
           <div><span>Max slippage</span><b className="num">{slip === null ? "n/a" : `${slip}%`}</b></div>
           <div title="Estimated with Hyperliquid's formula for an isolated position; fees and funding move it."><span>Est. liquidation</span><b className="num">{liq === null ? "none at this leverage" : price(liq)}</b></div>
         </div>
+        {short && <div className="err">You have {usd(info!.spendableUsd!)} on Hyperliquid. Deposit or size down.</div>}
         {over && <div className="err">This position would be {usd(sizeN * lev)}, above your limit of {usd(info!.maxExposureUsd!)}.</div>}
         {err && <div className="err">{err}</div>}
         <div className="ticket-go">

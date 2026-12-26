@@ -21,7 +21,7 @@ export function CardView({ card }: { card: Card }) {
     case "outcomes": return <Outcomes data={card.data} />;
     case "idea": return <IdeaSaved data={card.data} />;
     case "rules": return <RulesProposal data={card.data} />;
-    case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} cashAfterUsd={card.data.cashAfterUsd} modeNote={card.data.modeNote ?? null} />;
+    case "trade": return <TradeRequest id={card.data.id} initial={card.data.request} cashAfterUsd={card.data.cashAfterUsd} cashVenue={card.data.cashVenue ?? null} />;
     case "account": return <AccountCard data={card.data} />;
     case "choices": return <Choices data={card.data} />;
     case "ticket": return <Ticket data={card.data ?? {}} />;
@@ -51,27 +51,30 @@ export function ErrorCard({ message, onRetry }: { message?: string; onRetry?: ()
 
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** my_account: practice USDC, open positions, waiting trades and keys, every figure from the tool's result. */
+/** my_account: the balance across the user's wallets, open positions, waiting trades and keys, every figure from the tool's result. */
 function AccountCard({ data }: { data: any }) {
-  const p = data?.practice ?? {};
   const positions: any[] = data?.positions ?? [];
   const waiting: any[] = data?.waiting ?? [];
   const keys: any[] = data?.keys ?? [];
+  const balances: any[] = data?.balances ?? [];
   const posName = (x: any) => (String(x.market).startsWith("outcome:") ? String(x.market) : x.venue === "solana" || x.venue === "evm" ? shortAddr(String(x.market)) : String(x.market));
   return (
     <div className="card account-card">
-      <div className="card-h"><span className="card-t grow">{data?.name ? `${data.name}'s account` : "Your account"}</span><span className="faint small">Practice USDC</span></div>
-      <div className="tiles three account-tiles">
-        <div><span>Cash</span><b className="num">{fin(p.cashUsd) ? usd(p.cashUsd) : "n/a"}</b></div>
-        <div><span>In positions</span><b className="num">{fin(p.inPositionsUsd) ? usd(p.inPositionsUsd) : "n/a"}</b></div>
-        <div><span>Equity</span><b className="num">{fin(p.equityUsd) ? usd(p.equityUsd) : "n/a"}</b></div>
+      <div className="card-h"><span className="card-t grow">{data?.name ? `${data.name}'s account` : "Your account"}</span><span className="faint small">Balance</span><b className="num">{fin(data?.cashUsd) ? usd(data.cashUsd) : "n/a"}</b></div>
+      <div className="card-b brief-sec">
+        <div className="brief-k">Wallets</div>
+        {balances.length === 0 ? <div className="faint small">No wallet is switched on yet.</div> : balances.map((b) => (
+          <div key={`${b.venue}:${b.network}:${b.address}`} className="row small account-row">
+            <span className="grow" style={{ minWidth: 0 }}>{b.name}<span className="faint"> {shortAddr(String(b.address))}{fin(b.spendableUsd) ? `, ${usd(b.spendableUsd)} to trade` : ""}</span></span>
+            {fin(b.usd) ? <span className="num">{usd(b.usd)}</span> : <span className="faint">{b.error ? "not read" : "n/a"}</span>}
+          </div>
+        ))}
       </div>
-      {fin(p.unpriced) && p.unpriced > 0 ? <div className="card-b faint small">{p.unpriced === 1 ? "1 position has" : `${p.unpriced} positions have`} no price right now, so equity is not shown.</div> : null}
       <div className="card-b brief-sec">
         <div className="brief-k">Open positions</div>
         {positions.length === 0 ? <div className="faint small">None.</div> : positions.slice(0, 8).map((x) => (
           <div key={x.id} className="row small account-row">
-            <span className="grow" style={{ minWidth: 0 }}>{posName(x)} {x.side}<span className="faint"> {x.mode}{fin(x.sizeUsd) ? `, ${usd(x.sizeUsd)}` : ""}</span></span>
+            <span className="grow" style={{ minWidth: 0 }}>{posName(x)} {x.side}<span className="faint">{fin(x.sizeUsd) ? `, ${usd(x.sizeUsd)}` : ""}</span></span>
             {fin(x.pnlUsd) ? <span className={`num ${x.pnlUsd >= 0 ? "pos" : "neg"}`}>{x.pnlUsd >= 0 ? "+" : ""}{usd(x.pnlUsd)}</span> : <span className="faint">no price</span>}
           </div>
         ))}
@@ -80,12 +83,12 @@ function AccountCard({ data }: { data: any }) {
       {waiting.length > 0 ? (
         <div className="card-b brief-sec">
           <div className="brief-k">Waiting for you</div>
-          {waiting.map((w) => <div key={w.id} className="row small"><span className="grow">{w.summary}</span><span className={`chip ${w.awaitingSignature ? "warn" : ""}`}>{w.awaitingSignature ? "Needs a signature" : w.mode === "live" ? "Live" : "Practice"}</span></div>)}
+          {waiting.map((w) => <div key={w.id} className="row small"><span className="grow">{w.summary}</span><span className={`chip ${w.awaitingSignature ? "warn" : ""}`}>{w.awaitingSignature ? "Needs a signature" : "Needs your answer"}</span></div>)}
         </div>
       ) : null}
       <div className="card-b brief-sec">
-        <div className="brief-k">Live trading</div>
-        <div className="small">{data?.live?.possible ? `Keys switched on: ${keys.map((k) => `${k.label} (${keyNetworkLabel(String(k.network))})`).join(", ")}.` : <span className="faint">No trading key is switched on, so only practice works.</span>}</div>
+        <div className="brief-k">Trading keys</div>
+        <div className="small">{data?.live?.possible ? `Keys switched on: ${keys.map((k) => `${k.label} (${keyNetworkLabel(String(k.network))})`).join(", ")}.` : <span className="faint">No trading key is switched on. Turn one on in Keys to trade.</span>}</div>
       </div>
       <div className="actions-row"><a className="btn small" {...webLink("/portfolio")}>Portfolio</a>{!data?.live?.possible ? <a className="btn small" {...webLink("/keys")}>Keys</a> : null}</div>
     </div>
@@ -322,15 +325,15 @@ export const UNIT: Record<string, string> = { price: "usd", funding: "pct_per_ho
 /** The strategy chain: Signal -> Trigger -> Action, live from the engine once it runs. */
 export function Strategy({ id, initial }: { id: string; initial?: any }) {
   const [s, setS] = useState<any>(null);
-  // null until the user picks: then the server's default (live when a wallet is on for every venue it trades on)
-  const [picked, setMode] = useState<"practice" | "alerts" | "live" | null>(null);
+  // null until the user picks: then the server's default (live when a wallet is on for every venue it trades on, else alerts)
+  const [picked, setMode] = useState<"alerts" | "live" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = async () => { try { setS(await api(`/api/strategies/${id}`)); } catch (e) { setErr((e as Error).message); } };
   const st0 = s?.strategy;
-  const mode: "practice" | "alerts" | "live" = picked
-    ?? (st0 && st0.status !== "draft" && (st0.mode === "live" || st0.mode === "alerts" || st0.mode === "practice") ? st0.mode : s?.defaultMode?.mode ?? "practice");
-  const modeReason: string | null = !picked && mode === "practice" ? s?.defaultMode?.reason ?? null : null;
+  const mode: "alerts" | "live" = picked
+    ?? (st0 && st0.status !== "draft" && (st0.mode === "live" || st0.mode === "alerts") ? st0.mode : s?.defaultMode?.mode === "live" ? "live" : "alerts");
+  const modeReason: string | null = !picked && mode !== "live" ? s?.defaultMode?.reason ?? null : null;
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [id]);
   // wide enough (the web chat): draw the graph; narrow (the panel, a phone): the chain
   const box = useRef<HTMLDivElement>(null);
@@ -345,7 +348,7 @@ export function Strategy({ id, initial }: { id: string; initial?: any }) {
   const status: string = s?.strategy?.status ?? "draft";
   const running = status === "running";
   const ev = s?.lastEval;
-  const filled = (s?.orders ?? []).filter((o: any) => o.status === "filled" || o.status === "practice");
+  const filled = (s?.orders ?? []).filter((o: any) => o.status === "filled");
   const start = async () => {
     setBusy(true); setErr(null);
     try { await api(`/api/strategies/${id}/start`, { body: { mode } }); await load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -384,7 +387,7 @@ export function Strategy({ id, initial }: { id: string; initial?: any }) {
         {draft.actions.map((a: any, i: number) => (
           <div key={a.id}>
             <div className="node">
-              <div className="node-k"><span className="grow">Action</span>{filled[i] ? <span className={`chip ${filled[i].status === "filled" ? "good" : "info"}`}>{filled[i].status === "filled" ? "Filled" : "Practice fill"}</span> : running ? <span className="chip">Waiting</span> : null}</div>
+              <div className="node-k"><span className="grow">Action</span>{filled[i] ? <span className="chip good">Filled</span> : running ? <span className="chip">Waiting</span> : null}</div>
               <div className="node-v">{a.label}</div>
               <dl className="kv" style={{ marginTop: 8 }}>
                 <dt>Margin</dt><dd>{"usd" in a.size ? usd(a.size.usd) : `${a.size.pctOfBudget}% of budget`}</dd>
@@ -402,7 +405,7 @@ export function Strategy({ id, initial }: { id: string; initial?: any }) {
             <thead><tr><th>Position</th><th className="r">Entry</th><th className="r">Exit</th><th className="r">Result</th></tr></thead>
             <tbody>{s.positions.map((p: any) => (
               <tr key={p.id}>
-                <td>{p.side} {Number(p.size)} {p.market} <span className="faint small">{p.mode}</span></td>
+                <td>{p.side} {Number(p.size)} {p.market}</td>
                 <td className="r">{price(Number(p.entry_px))}</td>
                 <td className="r">{p.exit_px ? price(Number(p.exit_px)) : <span className="faint">open</span>}</td>
                 <td className={`r ${Number(p.pnl_usd) >= 0 ? "pos" : "neg"}`}>{p.pnl_usd !== null ? usd(Number(p.pnl_usd)) : ""}</td>
@@ -417,10 +420,10 @@ export function Strategy({ id, initial }: { id: string; initial?: any }) {
         ) : status === "draft" || status === "stopped" ? (
           <>
             <div className="seg" role="group" aria-label="Mode">
-              {(["practice", "alerts", "live"] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "practice" ? "Practice" : m === "alerts" ? "Alerts only" : "Live"}</button>)}
+              {(["alerts", "live"] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "alerts" ? "Alerts only" : "Live"}</button>)}
             </div>
             <button className="btn primary" disabled={busy} onClick={start}>Start</button>
-            <span className="faint small grow hint">{mode === "practice" ? "Pretend money at real prices." : mode === "alerts" ? "Tells you when it would trade." : "Real money from your own wallet. Asks before every trade."}</span>
+            <span className="faint small grow hint">{mode === "alerts" ? "Tells you when it would trade." : "Real money from your own wallet. Asks you before every trade."}</span>
             {modeReason && <ModeNote text={modeReason} className="wide" />}
           </>
         ) : <span className="faint small">This strategy finished.</span>}
@@ -569,7 +572,7 @@ export interface TradeSigner {
    */
   sign: (sign: any, summary: string[]) => Promise<Record<string, unknown>>;
 }
-/** Default: no signer. Practice requests work everywhere; live ones need a host that provides one. */
+/** Default: no signer. Every trade is live and needs a host that provides one. */
 export const SignerContext = createContext<TradeSigner | null>(null);
 
 const keyShort = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}..${a.slice(-2)}` : a);
@@ -580,14 +583,14 @@ const keyShort = (a: string) => (a.length > 10 ? `${a.slice(0, 4)}..${a.slice(-2
  * API directly (no chat turn, no model). It keeps reading the request, so one answered somewhere else
  * (another tab, the extension) or expired updates here too. Every figure comes from the stored request.
  *
- * Practice: Approve fills at once. Live: Approve asks the API for the payload, the signer signs it on this
- * device ("Signing"), the card posts it back ("Sending"), then shows the fill. With no signer, or one that
- * is not ready, the card says why and never calls approve for a live request.
+ * Approve asks the API for the payload, the signer signs it on this device ("Signing"), the card posts it back
+ * ("Sending"), then shows the fill. With no signer, or one that is not ready, the card says why and never calls
+ * approve.
  */
-/** cashAfterUsd: practice USDC left after this request, as the server worked it out. cashUsd: the practice cash
- *  now, when the host has it and the server gave no figure (a strategy's request): the card then works out the
- *  same sum the chat tool does (cash minus the margin minus the quoted fee). */
-export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd: givenAfter, cashUsd, modeNote }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null; cashUsd?: number | null; modeNote?: string | null }) {
+/** cashAfterUsd: what is left to trade with on the venue after this request, as the server worked it out (cashVenue
+ *  names the venue). cashUsd: what the venue has to trade with now, when the host has it and the server gave no
+ *  figure (a strategy's request): the card then works out the same sum (that minus the spend minus the quoted fee). */
+export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashAfterUsd: givenAfter, cashUsd, cashVenue }: { id: string; initial?: any; onSettled?: (status: string) => void; signer?: TradeSigner | null; cashAfterUsd?: number | null; cashUsd?: number | null; cashVenue?: string | null }) {
   const ctxSigner = useContext(SignerContext);
   const signer = signerProp === undefined ? ctxSigner : signerProp;
   const [t, setT] = useState<any>(initial ?? null);
@@ -609,7 +612,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
     return () => { clearInterval(p); clearInterval(c); };
   }, [id, open]);
   useEffect(() => { if (status && !open) onSettled?.(status); }, [status, open]);
-  // a fill or a close moves the practice cash: the headers read it again
+  // a fill or a close moves the balance: the headers read it again
   useEffect(() => { if (status === "executed") refreshBalance(); }, [status]);
   if (!t) return err ? <div className="card card-b err">{err}</div> : null;
 
@@ -624,21 +627,19 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
   const unit = outcome ? "shares" : sol ? (o.symbol ? String(o.symbol) : "tokens") : name;
   const netName = outcome ? `${networkLabel("hyperliquid", o.network)} prediction market`
     : o.venue === "evm" || o.venue === "solana" ? networkLabel(o.venue, o.network)
-    : o.mode === "live" ? networkLabel("hyperliquid", o.network) : null;
+    : networkLabel("hyperliquid", o.network);
   // live on a mainnet: one plain line that says real money moves
-  const realMoney = realMoneyLine(o.venue ?? "hyperliquid", o.network, o.mode);
+  const realMoney = realMoneyLine(o.venue ?? "hyperliquid", o.network, "live");
   // safety checks a venue ran before asking (Solana tokens through Jupiter): each one named, its value, pass or fail
   const checks: any[] = Array.isArray(qt.checks) ? qt.checks : Array.isArray(qt.safety?.checks) ? qt.safety.checks : [];
   const left = new Date(t.expiresAt).getTime() - (now + skew.current);
   const total = new Date(t.expiresAt).getTime() - new Date(t.createdAt).getTime();
-  const live = o.mode === "live";
   // approved and prepared, but no device has signed it yet (this one failed to, or another one approved)
   const unsigned = status === "approved" && t.awaitingSignature === true && busy === null;
   const sending = busy === "approve" || busy === "signing" || busy === "sending" || (status === "approved" && !unsigned);
   const keyAddress: string | null = t.keyAddress ?? o.key_address ?? null;
   // why this device cannot sign a live request, or null when it can
-  const cannotSign = !live ? null
-    : !signer || (keyAddress && signer.holds && !signer.holds(keyAddress)) ? `This device does not hold the key${keyAddress ? ` for ${keyShort(keyAddress)}` : ""}`
+  const cannotSign = !signer || (keyAddress && signer.holds && !signer.holds(keyAddress)) ? `This device does not hold the key${keyAddress ? ` for ${keyShort(keyAddress)}` : ""}`
     : !signer.ready ? signer.lockedReason ?? "Unlock your key vault to approve"
     : null;
   const act = async (what: "approve" | "reject") => {
@@ -663,7 +664,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
   const chip = status === "pending" ? (left > 0 ? <span className="chip warn">{t.urgent ? "Needs your signature" : "Waiting for you"}</span> : <span className="chip">Expired</span>)
     : unsigned ? <span className="chip warn">Needs a signature</span>
     : status === "approved" ? <span className="chip info">{busy === "signing" ? "Signing" : "Sending"}</span>
-    : status === "executed" ? <span className="chip good">{isClose ? "Closed" : res.status === "practice" ? "Practice fill" : "Filled"}</span>
+    : status === "executed" ? <span className="chip good">{isClose ? "Closed" : "Filled"}</span>
     : status === "failed" ? <span className="chip bad">Not placed</span>
     : status === "rejected" ? <span className="chip">Rejected</span> : <span className="chip">Expired</span>;
   return (
@@ -672,12 +673,11 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
         <CoinMark market={logoCoin(o.market) ? o.market : o.symbol} className="trade-logo" fallback={<span className="trade-logo letter" aria-hidden>{(outcome ? "?" : name.replace(/^[a-z]+:/, "")).slice(0, 1).toUpperCase()}</span>} />
         <div className="grow trade-who">
           <span className="trade-t">{title}</span>
-          <span className="trade-from">{o.mode === "live" ? <b>Live</b> : "Practice"}, {from[0]!.toLowerCase() + from.slice(1)}</span>
+          <span className="trade-from">{from}</span>
         </div>
         {chip}
       </div>
       {realMoney && <div className="trade-real small">{realMoney}</div>}
-      {!live && !isClose && modeNote && <ModeNote text={modeNote} />}
       <div className="trade-hero">
         {isClose ? (
           <>
@@ -705,15 +705,14 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
         {qt.est_slippage_bps != null && <div><dt>Estimated slippage</dt><dd>{bps(Number(qt.est_slippage_bps))}</dd></div>}
         {o.max_slippage_bps != null && qt.est_slippage_bps == null && <div><dt>Slippage limit</dt><dd>{bps(Number(o.max_slippage_bps))}</dd></div>}
         {qt.est_fee_usd != null && <div><dt>Estimated fee</dt><dd>{usd(Number(qt.est_fee_usd), 4)}{qt.fee_note ? <span className="faint"> ({qt.fee_note})</span> : null}</dd></div>}
-        {!isClose && !live && fin(cashAfterUsd) && (status === "pending" || status === "approved") && <div><dt>Cash after</dt><dd>{usd(cashAfterUsd)}<span className="faint"> practice USDC</span></dd></div>}
+        {!isClose && fin(cashAfterUsd) && (status === "pending" || status === "approved") && <div><dt>Cash after</dt><dd>{usd(cashAfterUsd)}{cashVenue ? <span className="faint"> on {cashVenue}</span> : null}</dd></div>}
         {qt.route && <div><dt>Route</dt><dd>{typeof qt.route === "string" ? qt.route : String(qt.route?.label ?? qt.route?.name ?? "")}</dd></div>}
       </dl>
       {checks.length > 0 && <SafetyChecks checks={checks} />}
       <div className="trade-plan" title={t.plan}>{t.plan}</div>
       {!isClose && (ex.stop_pct != null || ex.target_pct != null) && status === "pending" && left > 0 && (
         <div className="trade-note faint small">
-          {!live ? `Approving also approves the ${exitsWord} above. ${exitsWord === "stop and target" ? "They act" : "It acts"} without asking again.`
-            : sol ? "Stops and targets on Solana only fire while a device holding this key is open."
+          {sol ? "Stops and targets on Solana only fire while a device holding this key is open."
             : ex.on_venue ? `Approving also places the ${exitsWord} above on Hyperliquid, so ${exitsWord === "stop and target" ? "they fire" : "it fires"} with this device off.`
             : `The ${exitsWord} above ${exitsWord === "stop and target" ? "are" : "is"} not placed on Hyperliquid: ${exitsWord === "stop and target" ? "they only fire" : "it only fires"} while a device holding this key is open.`}
         </div>
@@ -741,7 +740,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
           <span className="trade-done">
             {isClose
               ? <>Closed{res.fill_px != null ? <> at <strong className="num">{price(Number(res.fill_px))}</strong></> : null}{res.pnl_usd != null ? <>, <span className={Number(res.pnl_usd) >= 0 ? "pos" : "neg"}>{usd(Number(res.pnl_usd))}</span></> : null}.</>
-              : <>{res.status === "practice" ? "Practice fill" : "Filled"}: <strong className="num">{Number(res.fill_sz)} {unit}</strong> at <strong className="num">{price(Number(res.fill_px))}</strong>.</>}
+              : <>Filled: <strong className="num">{Number(res.fill_sz)} {unit}</strong> at <strong className="num">{price(Number(res.fill_px))}</strong>.</>}
             {t.latencyMs != null && <span className="faint"> Order sent <span className="num">{t.latencyMs} ms</span> after you approved.</span>}
           </span>
         ) : status === "failed" ? (
@@ -760,7 +759,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
 
 /**
  * After a fill: Set stop, Take profit and Close half send a short message as the user (tome then proposes
- * it); Close closes the position directly (practice at once; live becomes a close request shown here).
+ * it); Close asks the API to close the position, which becomes a close request shown here for the device to sign.
  * Only while the position is still open; the message chips only inside a chat.
  */
 function FollowUps({ positionId, name, side }: { positionId: string; name: string; side: string | null }) {
@@ -807,16 +806,15 @@ function FollowUps({ positionId, name, side }: { positionId: string; name: strin
 }
 
 /**
- * Why a trade, ticket or strategy is practice when live is the default (owner 2026-12-25): one plain sentence from
- * the server, with a link to Keys when it ends by pointing there.
+ * Why a venue cannot trade live right now (no key switched on, or the market is not open for live trading): one
+ * plain sentence from the server, with a link to Keys when it points there.
  */
 export function ModeNote({ text, className = "" }: { text: string; className?: string }) {
-  const keys = /Keys\.?$/.test(text.trim());
-  const body = keys ? text.trim().replace(/\s*Turn (one|it) on in Keys\.?$/, "") : text;
+  const keys = /\bKeys\b/.test(text);
   return (
     <div className={`mode-note small ${className}`.trim()} role="note">
-      <span>{body}</span>
-      {keys && <> <a {...webLink("/keys")}>{/Turn it on/.test(text) ? "Turn it on in Keys" : "Turn one on in Keys"}</a>.</>}
+      <span>{text}</span>
+      {keys && <> <a {...webLink("/keys")}>Open Keys</a></>}
     </div>
   );
 }

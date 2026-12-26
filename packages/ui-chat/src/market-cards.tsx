@@ -160,7 +160,6 @@ function OutcomeDetail({ m, network, back }: { m: OutcomeView; network: string; 
   }, [m.id, network, range]);
   const q = splitQuestion(live.question), yes = live.sides[0], no = live.sides[1], v = sidePx(yes);
   const prev = yes?.prevDayPx, move = v !== null && prev ? (v - prev) * 100 : null;
-  // no mode in the message: tome uses live when a Hyperliquid wallet is switched on, else practice and says why
   const buy = (s: OutcomeSideView) => send?.(`I want to buy ${s.name} on "${live.question}" (${s.market}, ${network}).`);
   return (
     <div className="wx-pane in">
@@ -314,7 +313,7 @@ function TraderTrades({ r, venue, period, back }: { r: TraderRow; venue: string;
 // ---- portfolio
 
 type Held = { id: string; market: string; side: string; size: number | null; entryPx: number | null; markPx: number | null; unrealisedUsd: number | null; openedAt: string };
-type Portfolio = { mode: "practice" | "live"; realisedUsd: number; unrealisedUsd: number | null; closed: number; points: [number, number][]; open: Held[]; activity: any[]; wallets?: { name: string; usd: number | null }[] | null };
+type Portfolio = { realisedUsd: number; unrealisedUsd: number | null; closed: number; points: [number, number][]; open: Held[]; activity: any[]; wallets?: { name: string; usd: number | null }[] | null };
 const SLICES = ["#ee7b00", "#e8b93a", "#a568f9", "#6fa82a", "#f1424e", "#ed50a7", "#4181ff"];
 /** What a position is worth now, or null when it cannot be priced. */
 const worth = (p: Held) => (p.size === null || p.markPx === null ? null : Math.abs(p.size) * p.markPx);
@@ -327,23 +326,21 @@ export function slices(open: Held[]): { market: string; usd: number; share: numb
 const mktName = (m: string) => (m.startsWith("outcome:") ? `Prediction ${m.split(":")[1]} ${m.split(":")[2]}` : plain(m).length > 20 ? short(m) : plain(m));
 
 export function PortfolioCard({ data }: { data: Portfolio }) {
-  const [mode, setMode] = useState(data.mode);
   const [p, setP] = useState<Portfolio>(data);
   const [tab, setTab] = useState<"held" | "activity">("held");
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let on = true;
-    const load = () => api<Portfolio>(`/api/portfolio?mode=${mode}`).then((r) => { if (on) { setP(r); setErr(null); } }).catch((e) => { if (on) setErr((e as Error).message); });
+    const load = () => api<Portfolio>("/api/portfolio").then((r) => { if (on) { setP(r); setErr(null); } }).catch((e) => { if (on) setErr((e as Error).message); });
     void load(); const t = setInterval(load, 15_000);
     return () => { on = false; clearInterval(t); };
-  }, [mode]);
-  // while the other mode loads, never show one mode's figures under the other's name
-  const ready = p.mode === mode && Array.isArray(p.open);
+  }, []);
+  const ready = Array.isArray(p.open);
   const parts = useMemo(() => (ready ? slices(p.open) : []), [p, ready]);
   const total = ready && p.unrealisedUsd !== null ? p.realisedUsd + p.unrealisedUsd : null;
   return (
     <div className="card wx">
-      <Head icon={<PieIcon />} title="Portfolio" caption={mode === "practice" ? "Practice money" : "Live positions"}><Seg label="Mode" value={mode} onChange={setMode} options={[["practice", "Practice"], ["live", "Live"]] as const} /></Head>
+      <Head icon={<PieIcon />} title="Portfolio" caption="Your positions" />
       {err && <div className="wx-note err">{err}</div>}
       {!ready ? <div className="wx-note">{err ? "" : "Loading."}</div> : (
         <>
@@ -355,7 +352,7 @@ export function PortfolioCard({ data }: { data: Portfolio }) {
           <div className="wx-tiles">
             <div><span>Open</span><b className={`num ${!p.unrealisedUsd ? "" : p.unrealisedUsd > 0 ? "pos" : "neg"}`}>{p.unrealisedUsd === null ? "n/a" : signed(p.unrealisedUsd)}</b></div>
             <div><span>{p.closed} closed</span><b className={`num ${!p.realisedUsd ? "" : p.realisedUsd > 0 ? "pos" : "neg"}`}>{p.closed === 0 ? "none yet" : signed(p.realisedUsd)}</b></div>
-            {mode === "live" && Array.isArray(data.wallets) && (
+            {Array.isArray(data.wallets) && (
               <div><span>In your wallets</span><b className="num">{data.wallets.length === 0 ? "no wallet on" : data.wallets.every((w) => typeof w.usd === "number") ? usd(data.wallets.reduce((a, w) => a + (w.usd as number), 0)) : "n/a"}</b></div>
             )}
           </div>
@@ -365,7 +362,7 @@ export function PortfolioCard({ data }: { data: Portfolio }) {
           </div>
           <div className="wx-list">
             {tab === "held"
-              ? p.open.length === 0 ? <div className="wx-note">Nothing open{mode === "practice" ? " in practice" : ""}.</div> : p.open.slice(0, 8).map((h) => {
+              ? p.open.length === 0 ? <div className="wx-note">Nothing open.</div> : p.open.slice(0, 8).map((h) => {
                 const w = worth(h);
                 return <Row key={h.id} lead={h.market.startsWith("outcome:") ? <span className="wx-logo letter"><GlobeIcon /></span> : <CoinLogo coin={h.market} />} meta={`${h.side}, in at ${h.entryPx === null ? "n/a" : price(h.entryPx)}`} label={mktName(h.market)}
                   value={w === null ? "no price" : <Money v={w} />} sub={h.unrealisedUsd === null ? undefined : <span className={h.unrealisedUsd >= 0 ? "pos" : "neg"}>{h.unrealisedUsd >= 0 ? "+" : "-"}{usd(Math.abs(h.unrealisedUsd))}</span>} />;

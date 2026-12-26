@@ -1,6 +1,6 @@
 // The trade request card and the signer (docs/VAULT.md V2), rendered without a browser. A live request can
 // only be approved from a device whose vault can sign it; the card says why not, in plain words, and keeps
-// Approve off. Practice requests need no signer.
+// Approve off. Every request is live (real money).
 import { test, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -48,11 +48,11 @@ test("with a ready signer, from the prop or from SignerContext, a live request c
   expect(approveDisabled(html(request(), null, true))).toBe(true);
 });
 
-test("a practice request behaves as before: no signer needed", () => {
-  const h = html(request({ keyAddress: null }, { mode: "practice", key_address: null }));
-  expect(approveDisabled(h)).toBe(false);
-  expect(h).toContain("Approving also approves the stop and target above. They act without asking again.");
-  expect(h).not.toContain("device");
+test("cash after shows the venue's spendable less the spend, named by venue", () => {
+  const h = renderToStaticMarkup(createElement(TradeRequest, { id: "r1", initial: request(), signer: signer(), cashAfterUsd: 80, cashVenue: "Hyperliquid" }));
+  expect(h).toContain("Cash after");
+  expect(h).toContain("on Hyperliquid");
+  expect(h).not.toMatch(/practice/i);
 });
 
 test("Solana says before approving that its exits need a device; an approved request nobody signed can be signed here", () => {
@@ -63,7 +63,7 @@ test("Solana says before approving that its exits need a device; an approved req
   expect(waiting).toContain(">Sign and send<");
   expect(approveDisabled(waiting)).toBe(false);
   expect(approveDisabled(html(request({ status: "approved", awaitingSignature: true })))).toBe(true);
-  // a practice request being filled still shows Sending
-  expect(html(request({ status: "approved", keyAddress: null }, { mode: "practice" }))).toContain(">Sending<");
+  // a request being sent shows Sending
+  expect(html(request({ status: "approved" }), signer())).toContain(">Sending<");
   expect(html(request({ urgent: true, kind: "close" }), signer())).toContain("Needs your signature");
 });
