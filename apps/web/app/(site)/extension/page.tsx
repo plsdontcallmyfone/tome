@@ -55,7 +55,7 @@ export default function ExtensionPage() {
       <Block id="start" title="Getting started">
         <Steps
           items={[
-            { title: "Create your account", body: <>Sign up in the <a href={APP_URL} className="underline underline-offset-4">web app</a> with a name and a recovery phrase. Your trading accounts are created on every venue at once.</> },
+            { title: "Create your account", body: <>Sign up in the <a href={APP_URL} className="underline underline-offset-4">web app</a> with a username and a recovery phrase. Your trading accounts are created on every venue at once.</> },
             { title: "Add the extension", body: "Install it from the Chrome Web Store and pin it, then open the side panel from the toolbar." },
             { title: "Connect", body: "Press Connect in the panel and approve it in the web app. The panel signs in to the same account." },
             { title: "Ask about the page", body: "Open a post or a chart and ask what you would trade. Practice USDC is there if you want to try it at real prices first." },
