@@ -4,29 +4,50 @@
 // the user's own, across all their strategies (daily loss, open exposure, running strategies); a limit
 // the user has not set falls back to the config default, which may be "none".
 //
-// Practice and live are kept apart: practice results never stop live trading and the other way round.
-// "Today" is the UTC day. Daily P&L = realised today + unrealised on what is open now.
+// Every trade is live (owner 2026-12-26). "Today" is the UTC day. Daily P&L = realised today + unrealised on what is open now.
 import type { Limits } from "@tome/core";
 import { one, q, config } from "@tome/db";
 import { closeOrAsk, type TradeNotify } from "./request.ts";
 import { pnlUsd } from "./sizing.ts";
 import { markFor } from "./sol.ts";
-import { checkCash } from "./practice-cash.ts";
 
-export type Mode = "practice" | "live";
+/** A trade bigger than what the user can spend on its venue right now. The message is what the user reads. */
+export class FundsError extends Error {
+  haveUsd: number;
+  needUsd: number;
+  venueName: string;
+  constructor(haveUsd: number, needUsd: number, venueName: string) {
+    super(`You have ${usdText(haveUsd)} on ${venueName}. Deposit or size down.`);
+    this.haveUsd = haveUsd;
+    this.needUsd = needUsd;
+    this.venueName = venueName;
+  }
+}
+
+const usdText = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Refuse a trade that needs more than the user can spend on its venue (Hyperliquid withdrawable, Solana USDC, EVM
+ * USDC on that chain). When the balance could not be read (`haveUsd` null), nothing is blocked: the venue itself
+ * refuses an order it cannot pay for, and a failed read must never stop a trade.
+ */
+export function checkFunds(x: { haveUsd: number | null; needUsd: number; venueName: string }): void {
+  if (x.haveUsd === null || !Number.isFinite(x.haveUsd)) return;
+  if (x.haveUsd + 1e-9 < x.needUsd) throw new FundsError(x.haveUsd, x.needUsd, x.venueName);
+}
 
 /**
  * Reject trade requests that are still waiting: unanswered ones, and approved ones whose payload no device
  * has signed yet (stop everything, a stopped strategy or agent). Returns how many. An urgent close is left
  * alone: it is itself the consequence of a stop, and a device may be signing it right now.
  */
-export async function cancelRequests(scope: { userId?: string; strategyId?: string; agentId?: string; mode?: Mode }, reason: string): Promise<number> {
+export async function cancelRequests(scope: { userId?: string; strategyId?: string; agentId?: string }, reason: string): Promise<number> {
   const rows = await q(
-    `update trade_requests set status = 'rejected', decided_at = now(), result = $5
+    `update trade_requests set status = 'rejected', decided_at = now(), result = $4
       where (status = 'pending' or (status = 'approved' and prepared is not null and submitted_at is null)) and not urgent
         and ($1::uuid is null or user_id = $1) and ($2::uuid is null or strategy_id = $2)
-        and ($3::uuid is null or agent_id = $3) and ($4::text is null or "order"->>'mode' = $4) returning id`,
-    [scope.userId ?? null, scope.strategyId ?? null, scope.agentId ?? null, scope.mode ?? null, JSON.stringify({ ok: false, reason })],
+        and ($3::uuid is null or agent_id = $3) returning id`,
+    [scope.userId ?? null, scope.strategyId ?? null, scope.agentId ?? null, JSON.stringify({ ok: false, reason })],
   );
   return rows.length;
 }
@@ -86,13 +107,13 @@ export async function setAccountLimits(userId: string, l: Partial<AccountLimits>
 export interface DayPnl { realisedUsd: number; unrealisedUsd: number; totalUsd: number; exposureUsd: number; open: number; unpriced: number }
 
 /**
- * Today's P&L and open exposure for one strategy or for a user's whole account in one mode.
+ * Today's P&L and open exposure for one strategy or for a user's whole account (live positions only).
  * A position whose price cannot be read right now is counted in `unpriced` and left out of unrealised.
  */
-export async function dayPnl(scope: { strategyId: string } | { userId: string; mode: Mode }): Promise<DayPnl> {
+export async function dayPnl(scope: { strategyId: string } | { userId: string }): Promise<DayPnl> {
   // account scope goes through the position's account, so one-off trades (no strategy) count too
-  const where = "strategyId" in scope ? "p.strategy_id = $1" : "a.user_id = $1 and p.mode = $2";
-  const args = "strategyId" in scope ? [scope.strategyId] : [scope.userId, scope.mode];
+  const where = "strategyId" in scope ? "p.strategy_id = $1" : "a.user_id = $1 and p.mode = 'live'";
+  const args = "strategyId" in scope ? [scope.strategyId] : [scope.userId];
   const realised = await one<{ s: string | null }>(
     `select sum(p.pnl_usd) as s from positions p join accounts a on a.id = p.account_id
       where ${where} and p.closed_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`,
@@ -115,7 +136,7 @@ export async function budgetUsed(strategyId: string): Promise<number> {
   return Number(r?.s ?? 0);
 }
 
-export interface OpenCheck { strategyId?: string; userId: string; mode: Mode; limits: Limits; usd: number; leverage: number; /** practice: the venue fee the open will also pay from practice USDC */ feeUsd?: number; notify?: TradeNotify }
+export interface OpenCheck { strategyId?: string; userId: string; limits: Limits; usd: number; leverage: number; notify?: TradeNotify }
 
 /** Throws a LimitError when opening `usd` of margin at `leverage` would break a strategy or account limit. */
 export async function guardOpen(x: OpenCheck): Promise<void> {
@@ -133,25 +154,23 @@ export async function guardOpen(x: OpenCheck): Promise<void> {
     const n = await runningStrategies(x.userId);
     if (n > A.maxRunningStrategies) throw new LimitError(`you have ${n} strategies running, above your limit of ${A.maxRunningStrategies}`, "account");
   }
-  // practice opens are paid from the practice USDC balance: refuse one it cannot cover before anything is asked or filled
-  if (x.mode === "practice") await checkCash(x.userId, x.usd + (x.feeUsd ?? 0));
   if (A.dailyLossUsd === null && A.maxExposureUsd === null) return;
-  const d = await dayPnl({ userId: x.userId, mode: x.mode });
-  if (A.dailyLossUsd !== null && d.totalUsd <= -A.dailyLossUsd) throw new LimitError(`your ${x.mode} account is down ${money(d.totalUsd)} today, at your daily loss limit of ${money(A.dailyLossUsd)}`, "account", "account_daily_loss");
+  const d = await dayPnl({ userId: x.userId });
+  if (A.dailyLossUsd !== null && d.totalUsd <= -A.dailyLossUsd) throw new LimitError(`your account is down ${money(d.totalUsd)} today, at your daily loss limit of ${money(A.dailyLossUsd)}`, "account", "account_daily_loss");
   const notional = x.usd * x.leverage;
-  if (A.maxExposureUsd !== null && d.exposureUsd + notional > A.maxExposureUsd + 1e-9) throw new LimitError(`this would bring your open ${x.mode} positions to ${money(d.exposureUsd + notional)}, above your limit of ${money(A.maxExposureUsd)}`, "account");
+  if (A.maxExposureUsd !== null && d.exposureUsd + notional > A.maxExposureUsd + 1e-9) throw new LimitError(`this would bring your open positions to ${money(d.exposureUsd + notional)}, above your limit of ${money(A.maxExposureUsd)}`, "account");
 }
 
 /**
- * guardOpen, plus the consequence of an account loss breach: everything in that mode is stopped and
- * closed before the refusal is returned. The LimitError carries what was closed in `killed`.
+ * guardOpen, plus the consequence of an account loss breach: everything is stopped (open positions become
+ * urgent close requests) before the refusal is returned. The LimitError carries what was closed in `killed`.
  */
 export async function guardOpenOrKill(x: OpenCheck): Promise<void> {
   try {
     await guardOpen(x);
   } catch (e) {
     if (e instanceof LimitError && e.breach === "account_daily_loss") {
-      (e as LimitError & { killed?: KillResult }).killed = await killAll(x.userId, { mode: x.mode, reason: "account daily loss limit", notify: x.notify });
+      (e as LimitError & { killed?: KillResult }).killed = await killAll(x.userId, { reason: "account daily loss limit", notify: x.notify });
     }
     throw e;
   }
@@ -178,26 +197,21 @@ export interface KillResult {
 }
 
 /**
- * Stop everything for a user: every running strategy (optionally only one mode), their agents, every
- * waiting request, and every open position. Strategies, agents and requests stop at once, on the server.
- * Practice positions close at once. A live position can only be closed by a signature from the user's
- * device, so each becomes an urgent close request; `needsSignature` says how many are waiting for one.
+ * Stop everything for a user: every running strategy, their agents, every waiting request, and every open
+ * position. Strategies, agents and requests stop at once, on the server. A position can only be closed by a
+ * signature from the user's device, so each becomes an urgent close request; `needsSignature` says how many
+ * are waiting for one.
  */
-export async function killAll(userId: string, opts: { mode?: Mode; reason?: string; notify?: TradeNotify } = {}): Promise<KillResult> {
+export async function killAll(userId: string, opts: { reason?: string; notify?: TradeNotify } = {}): Promise<KillResult> {
   const reason = opts.reason ?? "stopped by you";
-  const stopped = await q<{ id: string }>(
-    `update strategies set status = 'stopped', stopped_at = now() where user_id = $1 and status = 'running' and ($2::text is null or mode = $2) returning id`,
-    [userId, opts.mode ?? null],
-  );
-  // agents have their own mode (practice or live): a stop limited to one mode halts the agents in that mode
-  const halted = await q("update agents set status = 'halted', halted_reason = $3 where user_id = $1 and status = 'running' and ($2::text is null or mode = $2) returning id", [userId, opts.mode ?? null, opts.reason ?? "stopped by the account"]);
+  const stopped = await q<{ id: string }>("update strategies set status = 'stopped', stopped_at = now() where user_id = $1 and status = 'running' returning id", [userId]);
+  const halted = await q("update agents set status = 'halted', halted_reason = $2 where user_id = $1 and status = 'running' returning id", [userId, opts.reason ?? "stopped by the account"]);
   const open = await q<any>(
-    `select p.*, a.user_id from positions p join accounts a on a.id = p.account_id
-      where a.user_id = $1 and p.closed_at is null and ($2::text is null or p.mode = $2)`,
-    [userId, opts.mode ?? null],
+    "select p.*, a.user_id from positions p join accounts a on a.id = p.account_id where a.user_id = $1 and p.closed_at is null",
+    [userId],
   );
   // a request still waiting for an answer or a signature dies with the stop: nothing may open after "stop everything"
-  const cancelled = await cancelRequests({ userId, mode: opts.mode }, "everything was stopped");
+  const cancelled = await cancelRequests({ userId }, "everything was stopped");
   const r = await closeOrAsk(open, reason, { notify: opts.notify, plan: `Everything was stopped (${reason}). This position is still open on the venue, and only a device that holds its key can sign the close.` });
   return { strategiesStopped: stopped.length, agentsHalted: halted.length, requestsCancelled: cancelled, closed: r.closed, failed: r.failed, needsSignature: r.asked.length, signRequests: r.asked.map((t) => t.id) };
 }

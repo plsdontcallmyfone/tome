@@ -12,7 +12,7 @@
 //      has no key and needs none to build or simulate) simulates cleanly on mainnet (sigVerify off, blockhash
 //      replaced), with Jupiter's program succeeding and at least the minimum out arriving in that wallet's token
 //      account: the prepared transaction would execute as built.
-//   3. The caps (per trade, per day) and the rug checks refuse at request time; practice fills from Jupiter quotes.
+//   3. The caps (per trade, per day) and the rug checks refuse at request time.
 // Run: TOME_DATABASE_URL=postgres:///tome_test npx vitest run test/jupiter.it.test.ts
 import { test, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { Keypair, PublicKey, VersionedTransaction } from "@solana/web3.js";
@@ -56,8 +56,8 @@ let device: Keypair;
 const buy = (over: Partial<Action> = {}): Action => ({
   id: `j-${Math.random().toString(36).slice(2)}`, venue: "solana", network: "mainnet", kind: "buy", market: TSLAX, size: { usd: 2 }, stopPct: 10, label: "Buy TSLAx with $2", ...over,
 });
-const ask = (mode: "live" | "practice", over: Partial<Action> = {}) =>
-  requestTrade({ userId, source: "chat", mode, action: buy(over), limits, plan: "Small TSLAx buy on Solana mainnet." });
+const ask = (_mode: "live", over: Partial<Action> = {}) =>
+  requestTrade({ userId, source: "chat", action: buy(over), limits, plan: "Small TSLAx buy on Solana mainnet." });
 const approve = async (id: string) => {
   const r = await approveTrade(id, userId);
   if (!needsSignature(r)) throw new Error(`expected a payload to sign, got ${r.status}: ${JSON.stringify((r as TradeView).result)}`);
@@ -190,7 +190,7 @@ test("no tome caps: a large buy and a busy day are asked (the user's own limits 
   expect(r.order).toMatchObject({ network: "mainnet", size_usd: 1000 });
   // the user's own per-trade limit (the strategy or one-off limits) still refuses
   await expect(ask("live", { size: { usd: 11 } })).rejects.toThrow(/per-trade limit/);
-  await expect(ask("practice", { market: FAKE_TSLAX })).rejects.toThrow(/^tome will not buy TSLAx \(VPaS\.\.\.pump\): .*Jupiter flags it as suspicious/);
+  await expect(ask("live", { market: FAKE_TSLAX })).rejects.toThrow(/^tome will not buy TSLAx \(VPaS\.\.\.pump\): .*Jupiter flags it as suspicious/);
   await one("update config set value = 'false'::jsonb where key = 'sol.mainnet_enabled' returning key");
   try {
     await expect(ask("live")).rejects.toThrow(/Solana is switched off/);
@@ -207,27 +207,19 @@ test("a Solana buy that leaves the network out goes to mainnet through Jupiter",
   expect(r.order).toMatchObject({ plugin: "jupiter", venue: "solana", network: "mainnet", account_id: accountId });
 }, 120_000);
 
-test("practice: fills at the Jupiter quote with no network writes, marks from Price v3, closes at a Jupiter sell quote", async () => {
-  const r = await ask("practice");
-  const done = (await approveTrade(r.id, userId)) as TradeView;
-  expect(done.result?.reason ?? null).toBeNull();
-  expect(done.status).toBe("executed");
-  const pos = await one<any>("select * from positions where id = $1", [done.result.positionId]);
-  expect(pos).toMatchObject({ mode: "practice", venue: "solana", network: "mainnet", market: TSLAX });
-  expect(Number(pos.size)).toBeGreaterThan(0);
-  expect(Number(pos.stop_px)).toBeCloseTo(Number(pos.entry_px) * 0.9, 6);
+test("a held position is marked from Price v3, and the server never closes it itself (only the device can sign)", async () => {
+  const r = await ask("live");
+  const entry = Number(r.quote.px);
+  const pos = await one<any>(
+    `insert into positions (account_id, mode, venue, network, market, side, entry_px, size, stop_px, margin_usd) values ($1,'live','solana','mainnet',$2,'long',$3,0.004,$4,$5) returning *`,
+    [accountId, TSLAX, entry, entry * 0.9, entry * 0.004],
+  );
   const m = await markFor(pos);
-  expect(m / Number(pos.entry_px)).toBeGreaterThan(0.9);
-  expect(m / Number(pos.entry_px)).toBeLessThan(1.1);
-  const note = await closePosition(pos, "test close");
-  expect(note).toMatch(/^closed XsDo\.\.\.HzoB \(test close\) at \$[\d.]+, [+-]\$\d+\.\d\d$/);
-  const closed = await one<any>("select closed_at, exit_px, pnl_usd from positions where id = $1", [pos.id]);
-  expect(closed.closed_at).not.toBeNull();
-  // practice USDC: the spend went out on the open and cost + P&L came back on the close (no platform fee unless an account collects it)
-  const l = await q<any>("select kind, amount_usd::float8 as amt from practice_ledger where user_id = $1 and position_id = $2 order by id", [userId, pos.id]);
-  expect(l.map((x) => x.kind)).toEqual(["open", "close"]);
-  expect(l[0].amt).toBe(-Number(pos.cost_usd));
-  expect(l[1].amt).toBeCloseTo(Math.max(0, Number(pos.cost_usd) + Number(closed.pnl_usd)), 5);
+  expect(m / entry).toBeGreaterThan(0.9);
+  expect(m / entry).toBeLessThan(1.1);
+  expect(await closePosition(pos, "test close")).toMatch(/not possible: it needs a signature from a device that holds the key/);
+  expect((await one<any>("select closed_at from positions where id = $1", [pos.id])).closed_at).toBeNull();
+  await q("update positions set closed_at = now(), exit_px = entry_px, pnl_usd = 0 where id = $1", [pos.id]);
 }, 120_000);
 
 test("live close: a held position becomes a sell to SOL the device signs; verify accepts the signed copy", async () => {

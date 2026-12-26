@@ -119,27 +119,6 @@ describe.skipIf(!hasAnvil)("EVM through Uniswap v3 on anvil forks", () => {
     expect(qb.feeTier).toBe(3000); // the dust tiers are dropped
   }, 60_000);
 
-  test("practice: a quote-only fill and close, no key", async () => {
-    const { userId } = await setup("sepolia");
-    const sep = await evmNet("sepolia");
-    const r = await requestTrade({ userId, source: "chat", mode: "practice", action: buy("sepolia", sep.usdc, 10), limits, plan: "practice buy" });
-    expect(r.order).toMatchObject({ venue: "evm", network: "sepolia", plugin: "uniswap", mode: "practice" });
-    const done = (await approveTrade(r.id, userId)) as TradeView;
-    expect(done.status).toBe("executed");
-    const pos = await one<any>("select * from positions where id = $1", [done.result.positionId]);
-    expect(pos).toMatchObject({ venue: "evm", network: "sepolia", mode: "practice" });
-    expect(await markFor(pos)).toBeGreaterThan(0);
-    const c = await requestClose({ userId, source: "chat", positionIds: [pos.id], reason: "test", plan: "close" });
-    const closed = (await approveTrade(c!.id, userId)) as TradeView;
-    expect(closed.status).toBe("executed");
-    const after = await one<any>("select closed_at, pnl_usd from positions where id = $1", [pos.id]);
-    expect(after.closed_at).not.toBeNull();
-    // practice USDC: $10 out on the open, cost + P&L back on the close; the pool fee is inside the quote, so no fee rows
-    const l = await q<any>("select kind, amount_usd::float8 as amt from practice_ledger where user_id = $1 and position_id = $2 order by id", [userId, pos.id]);
-    expect(l.map((x) => x.kind)).toEqual(["open", "close"]);
-    expect(l[0].amt).toBe(-10);
-    expect(l[1].amt).toBeCloseTo(Math.max(0, 10 + Number(after.pnl_usd)), 5);
-  }, 90_000);
 
   for (const network of ["sepolia", "base-sepolia"] as const) {
     test(`${network}: buy USDC with ETH, refuse a wrong signer and a tampered tx, then sell it back through the approve`, async () => {

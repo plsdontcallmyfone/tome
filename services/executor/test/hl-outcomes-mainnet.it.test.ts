@@ -24,7 +24,7 @@ let spotUsdcOverride: number | null = null;
 const YES = "outcome:9001:yes";
 const limits: Limits = { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 5, maxRuns: 1 };
 const buy = (market: string, usd = 10, over: Partial<Action> = {}): Action => ({ id: `m-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", network: "mainnet", kind: "buy", market, size: { usd }, label: `Buy ${market}`, ...over });
-const ask = (mode: "practice" | "live", a: Action) => requestTrade({ userId, source: "chat", mode, action: a, limits, plan: "The market looks mispriced." });
+const ask = (_mode: "live", a: Action) => requestTrade({ userId, source: "chat", action: a, limits, plan: "The market looks mispriced." });
 const approveSign = async (id: string) => { const r = await approveTrade(id, userId); if (!needsSignature(r)) throw new Error(`expected a payload to sign, got ${r.status}: ${JSON.stringify((r as TradeView).result)}`); return r as SignRequest; };
 const deviceSign = async (r: SignRequest): Promise<{ signature: Signature }> => {
   const s = r.sign as any;
@@ -101,9 +101,7 @@ test("no tome cap: a large buy is asked and prepared (the user's own limits stil
 test("a buy that leaves the network out goes to mainnet", async () => {
   const { network: _n, ...noNet } = buy(YES, 10);
   const r = await ask("live", noNet as Action);
-  expect(r.order).toMatchObject({ plugin: "hl-outcomes", network: "mainnet", account_id: accountId });
-  const p = await ask("practice", { ...(noNet as Action), id: "m-practice" });
-  expect(p.order).toMatchObject({ network: "mainnet", mode: "practice" });
+  expect(r.order).toMatchObject({ plugin: "hl-outcomes", network: "mainnet", mode: "live", account_id: accountId });
 });
 
 test("live mainnet buy: prepared for mainnet, a testnet-hash signature is refused, the mainnet one fills, the position records mainnet", async () => {
@@ -151,10 +149,13 @@ test("live mainnet buy: prepared for mainnet, a testnet-hash signature is refuse
 }, 30_000);
 
 test("settlement checks each position on its own network", async () => {
-  // a testnet practice position and a mainnet one on the same outcome id: two different markets
-  const t = (await approveTrade((await ask("practice", buy("outcome:9002:yes", 10, { network: "testnet" }))).id, userId)) as TradeView;
-  const m = (await approveTrade((await ask("practice", buy("outcome:9002:yes", 10))).id, userId)) as TradeView;
-  expect([t.status, m.status]).toEqual(["executed", "executed"]);
+  // a testnet position and a mainnet one on the same outcome id: two different markets
+  for (const network of ["testnet", "mainnet"]) {
+    await q(
+      `insert into positions (account_id, mode, venue, network, market, side, entry_px, size, margin_usd) values ($1,'live','hyperliquid',$2,'outcome:9002:yes','long',0.5,10,5)`,
+      [accountId, network],
+    );
+  }
   expect((await positions()).map((x) => x.network).sort()).toEqual(["mainnet", "testnet"]);
   mainnet.state.settled[9002] = 1;
   const settled = (await settleOutcomePositions()).filter((s) => s.userId === userId);

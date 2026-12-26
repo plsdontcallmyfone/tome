@@ -1,28 +1,39 @@
-// Limits and kill-all against real Postgres (tome_test) and live Hyperliquid prices, practice mode.
+// Limits and kill-all against real Postgres (tome_test) and live Hyperliquid prices. Every trade is live: an open
+// here is the limit check plus the position a signed fill would record (nothing is signed or sent).
 // Run: TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/executor test
 import { test, expect, beforeAll, beforeEach } from "vitest";
 import { q, one } from "@tome/db";
 import type { Action, Limits } from "@tome/core";
-import { execute, applyHlClose, guardOpen, LimitError, getAccountLimits, setAccountLimits, killAll, dayPnl, budgetUsed, startRefusal } from "../src/index.ts";
+import { applyHlClose, guardOpen, guardOpenOrKill, usdOf, markFor, LimitError, getAccountLimits, setAccountLimits, killAll, dayPnl, budgetUsed, startRefusal } from "../src/index.ts";
 
 let userId = "";
 const limits = (over: Partial<Limits> = {}): Limits => ({ budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 3, maxRuns: 5, ...over });
 const open = (usd = 20, leverage = 2): Action => ({ id: "a", venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd }, leverage, label: `Long ETH ${leverage}x with $${usd}` });
 
-async function strategy(l: Limits, mode = "practice", status = "running") {
+let accountId = "";
+async function strategy(l: Limits, mode = "live", status = "running") {
   const draft = { name: "t", thesis: "test", signals: [], triggers: [], actions: [open()], limits: l, checkEverySecs: 30 };
   return (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,$3,$4) returning id", [userId, JSON.stringify(draft), mode, status]))!.id;
 }
-const run = (strategyId: string, l: Limits, a = open()) => execute({ strategyId, userId, mode: "practice", action: a, limits: l });
+/** An open: the limits are checked, then the position a signed fill records. */
+async function run(strategyId: string, l: Limits, a = open()) {
+  const usd = usdOf(a, l), lev = a.leverage ?? 1;
+  await guardOpenOrKill({ strategyId, userId, limits: l, usd, leverage: lev });
+  const px = await markFor({ venue: "hyperliquid", market: a.market, size: 1 });
+  await q(
+    `insert into positions (strategy_id, account_id, mode, venue, network, market, side, entry_px, size, margin_usd)
+     values ($1,$2,'live','hyperliquid','testnet',$3,'long',$4,$5,$6)`,
+    [strategyId, accountId, a.market, px, (usd * lev) / px, usd],
+  );
+  return { ok: true };
+}
 async function refusal(p: Promise<unknown>): Promise<LimitError> {
   try { await p; } catch (e) { expect(e).toBeInstanceOf(LimitError); return e as LimitError; }
   throw new Error("expected a limit refusal");
 }
 /** A position closed today with a given result, to stand in for an earlier loss. */
-async function closedToday(strategyId: string, pnl: number, mode = "practice") {
-  const acct = (await one<{ id: string }>(
-    `insert into accounts (user_id, venue, network, address) values ($1,'hyperliquid','testnet','practice')
-     on conflict (user_id, venue, network, address) do update set address = excluded.address returning id`, [userId]))!.id;
+async function closedToday(strategyId: string, pnl: number, mode = "live") {
+  const acct = accountId;
   await q(
     `insert into positions (strategy_id, account_id, mode, venue, market, side, entry_px, size, closed_at, exit_px, pnl_usd, margin_usd)
      values ($1,$2,$3,'hyperliquid','ETH','long',100,1,now(),$4,$5,50)`,
@@ -36,12 +47,16 @@ beforeAll(() => {
 beforeEach(async () => {
   // a fresh user per test, so one test's losses and running strategies never reach another
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`g${Date.now()}${Math.floor(Math.random() * 1e6)}`]))!.id;
+  // a registered signer that is on (public data only), so a stop can ask the device for the close
+  const address = `0x${Math.floor(Math.random() * 1e15).toString(16).padStart(40, "0")}`;
+  const keyId = (await one<{ id: string }>("insert into trade_keys (user_id, kind, label, network, address, location, enabled) values ($1,'evm_pk','Test key','hyperliquid:testnet',$2,'web',true) returning id", [userId, address]))!.id;
+  accountId = (await one<{ id: string }>("insert into accounts (user_id, venue, network, address, agent_address, trade_key_id) values ($1,'hyperliquid','testnet',$2,$2,$3) returning id", [userId, address, keyId]))!.id;
 });
 
 test("budget: a second open that would put more than the budget at work is refused", async () => {
   const l = limits({ budgetUsd: 30, maxPerTradeUsd: 20 });
   const s = await strategy(l);
-  expect((await run(s, l)).status).toBe("practice");
+  expect((await run(s, l)).ok).toBe(true);
   expect(await budgetUsed(s)).toBeCloseTo(20, 6);
   const e = await refusal(run(s, l));
   expect(e.scope).toBe("strategy");
@@ -81,45 +96,40 @@ test("account limits: defaults from config, the user's own values win, exposure 
   expect((await refusal(run(s, l, open(10, 1)))).message).toMatch(/2 strategies running, above your limit of 1/);
 }, 30_000);
 
-test("account daily loss: the open is refused and everything in that mode is stopped and closed; live is untouched", async () => {
+test("account daily loss: the open is refused, everything is stopped and each open position asks the device for its close", async () => {
   const l = limits();
   const a = await strategy(l), b = await strategy(l);
-  const live = await strategy(l, "live");
   expect((await run(a, l)).ok).toBe(true);
-  expect((await run(b, l)).ok).toBe(true);
-  await closedToday(a, -100);
+  expect((await run(b, l, { ...open(), market: "BTC", label: "Long BTC" })).ok).toBe(true);
   await setAccountLimits(userId, { dailyLossUsd: 50 });
-  // the practice loss does not count against live trading
-  await guardOpen({ strategyId: live, userId, mode: "live", limits: l, usd: 20, leverage: 2 });
+  await guardOpen({ strategyId: a, userId, limits: l, usd: 5, leverage: 1 });
+  await closedToday(a, -100);
   const e = (await refusal(run(a, l))) as LimitError & { killed?: any };
   expect(e.breach).toBe("account_daily_loss");
+  expect(e.message).toMatch(/your account is down/);
   expect(e.killed.strategiesStopped).toBe(2);
-  expect(e.killed.closed.length).toBe(2);
-  expect((await q("select 1 from positions p join strategies s on s.id = p.strategy_id where s.user_id = $1 and p.closed_at is null", [userId])).length).toBe(0);
+  expect(e.killed.closed).toEqual([]);
+  expect(e.killed.needsSignature).toBe(2);
   const st = await q<{ id: string; status: string }>("select id, status from strategies where user_id = $1", [userId]);
-  expect(st.find((x) => x.id === live)!.status).toBe("running");
   expect(st.filter((x) => x.status === "stopped").length).toBe(2);
 }, 60_000);
 
-test("kill-all stops every running strategy, halts agents and closes every open position", async () => {
+test("kill-all stops every running strategy, halts agents and asks the device to close every open position", async () => {
   const l = limits();
   const a = await strategy(l), b = await strategy(l);
   await run(a, l);
   await run(b, l, { ...open(), market: "BTC", label: "Long BTC" });
   await q("insert into agents (user_id, name, mandate, risk, status) values ($1,'t','test','{}','running')", [userId]);
-  const d = await dayPnl({ userId, mode: "practice" });
+  const d = await dayPnl({ userId });
   expect(d.open).toBe(2);
   expect(d.exposureUsd).toBeGreaterThan(70);
   const r = await killAll(userId);
   expect(r.strategiesStopped).toBe(2);
   expect(r.agentsHalted).toBe(1);
-  expect(r.closed.length).toBe(2);
+  expect(r.closed).toEqual([]);
   expect(r.failed).toEqual([]);
-  expect(r.needsSignature).toBe(0); // practice positions close at once; only live ones wait for a device
-  expect((await dayPnl({ userId, mode: "practice" })).open).toBe(0);
-  // realised P&L of the two closes is what the day now shows
-  const sum = await one<{ s: string }>("select sum(p.pnl_usd) as s from positions p join strategies s on s.id = p.strategy_id where s.user_id = $1", [userId]);
-  expect((await dayPnl({ userId, mode: "practice" })).realisedUsd).toBeCloseTo(Number(sum!.s), 6);
+  expect(r.needsSignature).toBe(2); // only the device can sign a close
+  expect((await dayPnl({ userId })).open).toBe(2);
 }, 60_000);
 
 test("a partial close on Hyperliquid closes only what filled and keeps the rest open", async () => {

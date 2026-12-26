@@ -25,7 +25,10 @@ let device: { vault: ReturnType<typeof createVault>; keyId: string; address: str
 const YES = "outcome:9001:yes", NO = "outcome:9001:no";
 const limits: Limits = { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 5, maxRuns: 1 };
 const buy = (market: string, usd = 10, over: Partial<Action> = {}): Action => ({ id: `o-${Math.random().toString(36).slice(2)}`, venue: "hyperliquid", kind: "buy", market, size: { usd }, label: `Buy ${market}`, network: "testnet", ...over });
-const ask = (mode: "practice" | "live", a: Action) => requestTrade({ userId, source: "chat", mode, action: a, limits, plan: "The market looks mispriced." });
+const ask = (_mode: "live", a: Action) => requestTrade({ userId, source: "chat", action: a, limits, plan: "The market looks mispriced." });
+/** A position the device already bought (as a signed fill records it). */
+const held = (market: string, entry = 0.6, size = 16) =>
+  q("insert into positions (account_id, mode, venue, network, market, side, entry_px, size, margin_usd) values ($1,'live','hyperliquid','testnet',$2,'long',$3,$4,$5)", [accountId, market, entry, size, entry * size]);
 const approveSign = async (id: string) => { const r = await approveTrade(id, userId); if (!needsSignature(r)) throw new Error(`expected a payload to sign, got ${r.status}: ${JSON.stringify((r as TradeView).result)}`); return r as SignRequest; };
 /** The device: the real vault signs exactly what the server prepared. */
 const deviceSign = async (r: SignRequest, v = device): Promise<{ signature: Signature }> => {
@@ -80,48 +83,15 @@ test("finding markets on the fake: question text, both sides with prices, ended 
   expect(d.books.no.asks[0]!.px).toBeGreaterThan(0.65);
 });
 
-test("practice buy and sell: fills at the mid with practice slippage, whole shares, nothing sent to the exchange", async () => {
-  const before = fake.posts.length;
-  const r = await ask("practice", buy(YES, 10));
-  expect(r.order).toMatchObject({ venue: "hyperliquid", network: "testnet", mode: "practice", market: YES, side: "long", leverage: 1, asset_index: 100_090_010, sz_decimals: 0, side_name: "Yes", key_address: null });
-  expect(r.order.plugin).toBe("hl-outcomes");
-  expect(r.quote.px).toBe(0.62);
-  expect(r.exits.on_venue).toBe(false);
-  const done = (await approveTrade(r.id, userId)) as TradeView;
-  expect(done.status).toBe("executed");
-  const slip = Number(await config("hl.practice_slippage_bps"));
-  const entry = roundOutcomePrice(0.62 * (1 + slip / 10_000));
-  const shares = outcomeShares(10, entry);
-  expect(shares).toBe(16);
-  const [p] = await positions();
-  expect(p).toMatchObject({ mode: "practice", venue: "hyperliquid", market: YES, side: "long", network: "testnet", closed_at: null });
-  expect(Number(p.entry_px)).toBeCloseTo(entry, 9);
-  expect(Number(p.size)).toBe(16);
-  expect(await markFor(p)).toBe(0.62);
-
-  // sell = close the position: a practice close happens on approve
-  fake.state.outcomes.find((o) => o.outcome === 9001)!.yes = 0.7;
-  const c = await requestClose({ userId, source: "chat", positionIds: [p.id], reason: "closed early", plan: "Take the gain." });
-  expect(c!.order).toMatchObject({ plugin: "hl-outcomes", network: "testnet", market: YES });
-  const closed = (await approveTrade(c!.id, userId)) as TradeView;
-  expect(closed.status).toBe("executed");
-  const exit = roundOutcomePrice(0.7 * (1 - slip / 10_000));
-  const [after] = await positions();
-  expect(Number(after.exit_px)).toBeCloseTo(exit, 9);
-  expect(Number(after.pnl_usd)).toBeCloseTo((exit - entry) * 16, 6);
-  expect(fake.posts.length).toBe(before);
-  fake.state.outcomes.find((o) => o.outcome === 9001)!.yes = 0.62;
-});
-
 test("refusals: no shorts, no other network, no leverage, ended markets, below the minimum", async () => {
-  await expect(ask("practice", buy(YES, 10, { side: "short" }))).rejects.toThrow(/no shorts/);
-  await expect(ask("practice", buy(YES, 10, { network: "devnet" }))).rejects.toThrow(/testnet or mainnet/);
-  await expect(ask("practice", buy(YES, 10, { leverage: 3 }))).rejects.toThrow(/no leverage/);
-  await expect(ask("practice", buy("outcome:9003:yes", 10))).rejects.toThrow(/has ended/);
-  await expect(ask("practice", buy("outcome:424242:yes", 10))).rejects.toThrow(/no outcome market 424242/);
+  await expect(ask("live", buy(YES, 10, { side: "short" }))).rejects.toThrow(/no shorts/);
+  await expect(ask("live", buy(YES, 10, { network: "devnet" }))).rejects.toThrow(/testnet or mainnet/);
+  await expect(ask("live", buy(YES, 10, { leverage: 3 }))).rejects.toThrow(/no leverage/);
+  await expect(ask("live", buy("outcome:9003:yes", 10))).rejects.toThrow(/has ended/);
+  await expect(ask("live", buy("outcome:424242:yes", 10))).rejects.toThrow(/no outcome market 424242/);
   const least = Number(await config("hl.outcome_min_usd"));
-  await expect(ask("practice", buy(YES, least / 2))).rejects.toThrow(/at least/);
-  await expect(ask("practice", buy(YES, 10, { kind: "sell" }))).rejects.toThrow(/close it instead/);
+  await expect(ask("live", buy(YES, least / 2))).rejects.toThrow(/at least/);
+  await expect(ask("live", buy(YES, 10, { kind: "sell" }))).rejects.toThrow(/close it instead/);
 });
 
 test("live buy: request, approve, prepare, the vault signs, verify, submit; the exchange got exactly the prepared action", async () => {
@@ -217,10 +187,9 @@ test("a live stop or target cannot close by itself: it becomes an urgent close r
   expect((await positions())[0].closed_at).toBeNull();
 });
 
-test("settlement closes Yes at settleFraction and No at 1 - settleFraction, practice and live, with P&L", async () => {
-  const yes = (await approveTrade((await ask("practice", buy("outcome:9002:yes", 10))).id, userId)) as TradeView;
-  const no = (await approveTrade((await ask("practice", buy("outcome:9002:no", 10))).id, userId)) as TradeView;
-  expect([yes.status, no.status]).toEqual(["executed", "executed"]);
+test("settlement closes Yes at settleFraction and No at 1 - settleFraction, with P&L", async () => {
+  await held("outcome:9002:yes");
+  await held("outcome:9002:no", 0.38, 26);
   const live = await liveBuy("outcome:9002:no", 10);
   // a close request still waiting when the market settles is cancelled: the shares were paid out
   const waiting = await requestClose({ userId, source: "chat", positionIds: [live.id], reason: "closed early", plan: "Out." });
@@ -238,13 +207,12 @@ test("settlement closes Yes at settleFraction and No at 1 - settleFraction, prac
     expect(Number(r.pnl_usd)).toBeCloseTo((pays - Number(r.entry_px)) * Number(r.size), 6);
   }
   expect(Number(rows.find((r) => r.market === "outcome:9002:yes")!.pnl_usd)).toBeGreaterThan(0);
-  expect(Number(rows.find((r) => r.mode === "live")!.pnl_usd)).toBeLessThan(0);
+  expect(Number(rows.find((r) => r.id === live.id)!.pnl_usd)).toBeLessThan(0);
   expect((await one<any>("select status from trade_requests where id = $1", [waiting!.id])).status).toBe("rejected");
 
   // a split settlement: No pays 1 - f
   fake.state.settled[9002] = 0.25;
-  const p = (await approveTrade((await ask("practice", buy("outcome:9001:no", 10))).id, userId)) as TradeView;
-  expect(p.status).toBe("executed");
+  await held("outcome:9001:no", 0.38, 26);
   fake.state.settled[9001] = 0.25;
   await settleOutcomePositions();
   const n = (await positions()).find((r) => r.market === "outcome:9001:no")!;

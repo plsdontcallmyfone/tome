@@ -1,27 +1,26 @@
-// Which money a new trade uses when nobody said (owner 2026-12-25: "enough practice"; Live by default).
+// Whether a venue is ready for a live trade (owner 2026-12-26: every trade is live, there is no other money).
 //
-// The rule, one venue and network at a time:
-//   live      when the venue's network is a mainnet, its admin kill switch is on, and the user has a registered
-//             signer for it that is switched on (liveAccount(), the same account a live trade would use);
-//   practice  otherwise, with one plain sentence saying why and pointing at Keys when a key would fix it.
-// This only picks a default. Every live trade still goes through requestTrade (limits), the user's approval and
-// their device's signature; nothing here signs, prepares or moves anything.
+// Ready, one venue and network at a time, when the venue's network is a mainnet, its admin kill switch is on, and
+// the user has a registered signer for it that is switched on (liveAccount(), the same account a live trade would
+// use). Otherwise one plain sentence says why: a key to turn on in Keys, or a market not open for live trading yet.
+// This only reads. Every live trade still goes through requestTrade (limits), the user's approval and their
+// device's signature; nothing here signs, prepares or moves anything.
 import { config } from "@tome/db";
 import { KeyError, liveAccount } from "./live-account.ts";
 import { isMainnet } from "./mainnet.ts";
 
-export type TradeMode = "practice" | "live";
 export type ModeVenue = "hyperliquid" | "solana" | "evm";
 
-export interface ModeChoice {
-  mode: TradeMode;
+export interface VenueReady {
   venue: ModeVenue;
   network: string;
   /** the venue as people say it: Hyperliquid, Solana, Arbitrum, Base, Ethereum */
   name: string;
-  /** why it is practice, in one sentence; null when live */
+  /** true when a live trade can be asked for here right now */
+  ready: boolean;
+  /** why it is not ready, in one sentence; null when ready */
   reason: string | null;
-  /** true when switching a key on in Keys would make it live */
+  /** true when switching a key on in Keys would make it ready */
   fixInKeys: boolean;
 }
 
@@ -38,54 +37,52 @@ export async function defaultNetworkFor(venue: ModeVenue): Promise<string> {
   return typeof v === "string" && v ? v : FALLBACK[venue];
 }
 
-export const practiceBecause = {
-  noKey: (name: string) => `Practice, because no wallet is switched on for ${name}. Turn one on in Keys.`,
-  keyOff: (name: string) => `Practice, because your ${name} wallet is switched off. Turn it on in Keys.`,
-  switchedOff: (name: string) => `Practice, because live trading on ${name} is switched off right now.`,
-  notMainnet: (name: string) => `Practice, because live trades on ${name} run on mainnet only.`,
+export const notReadyBecause = {
+  noKey: (name: string) => `Turn on a trading key for ${name} on the Keys page.`,
+  keyOff: (name: string) => `Your ${name} key is switched off. Turn on a trading key on the Keys page.`,
+  notOpen: (name: string) => `This market isn't open for live trading yet: live trading on ${name} is switched off right now.`,
+  notMainnet: (name: string) => `This market isn't open for live trading yet: live trades on ${name} run on mainnet only.`,
 };
 
-/** The default mode for one venue (and network; left out, the venue's default network). Never throws for a missing key. */
-export async function defaultModeFor(userId: string, venue: ModeVenue, network?: string | null): Promise<ModeChoice> {
+/** Whether one venue (and network; left out, the venue's default network) is ready for a live trade. Never throws for a missing key. */
+export async function venueReady(userId: string, venue: ModeVenue, network?: string | null): Promise<VenueReady> {
   const net = network || (await defaultNetworkFor(venue));
   const name = venueName(venue, net);
-  const practice = (reason: string, fixInKeys: boolean): ModeChoice => ({ mode: "practice", venue, network: net, name, reason, fixInKeys });
-  if (!(await isMainnet(venue, net))) return practice(practiceBecause.notMainnet(name), false);
+  const no = (reason: string, fixInKeys: boolean): VenueReady => ({ venue, network: net, name, ready: false, reason, fixInKeys });
+  if (!(await isMainnet(venue, net))) return no(notReadyBecause.notMainnet(name), false);
   const on = (await config<boolean>(SWITCH[venue]).catch(() => false)) === true;
-  if (!on) return practice(practiceBecause.switchedOff(name), false);
+  if (!on) return no(notReadyBecause.notOpen(name), false);
   let acct: any = null;
   try { acct = await liveAccount(userId, venue, net); } catch (e) {
-    if (e instanceof KeyError) return practice(practiceBecause.keyOff(name), true);
+    if (e instanceof KeyError) return no(notReadyBecause.keyOff(name), true);
     throw e;
   }
-  if (!acct) return practice(practiceBecause.noKey(name), true);
-  return { mode: "live", venue, network: net, name, reason: null, fixInKeys: false };
+  if (!acct) return no(notReadyBecause.noKey(name), true);
+  return { venue, network: net, name, ready: true, reason: null, fixInKeys: false };
 }
 
-/** The default for every venue at its default network, and the one mode a page opens on: live when any venue is live. */
-export async function defaultModes(userId: string): Promise<{ mode: TradeMode; reason: string | null; venues: Record<ModeVenue, ModeChoice> }> {
-  const [hyperliquid, solana, evm] = await Promise.all((["hyperliquid", "solana", "evm"] as const).map((v) => defaultModeFor(userId, v)));
-  const venues = { hyperliquid: hyperliquid!, solana: solana!, evm: evm! };
-  const live = Object.values(venues).some((c) => c.mode === "live");
-  return { mode: live ? "live" : "practice", reason: live ? null : (venues.hyperliquid.reason), venues };
+/** Readiness of every venue at its default network. */
+export async function readyVenues(userId: string): Promise<Record<ModeVenue, VenueReady>> {
+  const [hyperliquid, solana, evm] = await Promise.all((["hyperliquid", "solana", "evm"] as const).map((v) => venueReady(userId, v)));
+  return { hyperliquid: hyperliquid!, solana: solana!, evm: evm! };
 }
 
 /**
- * The default mode a strategy starts in: live only when every venue and network its actions trade on is live by
- * the rule above; otherwise practice, with the reason of the first venue that is not. A strategy with no actions
- * (a watch) only alerts.
+ * The mode a strategy's Start control opens on: live when every venue and network its actions trade on is ready;
+ * otherwise alerts, with the reason of the first venue that is not. A strategy with no actions (a watch) only alerts.
+ * Live never fills on its own: every order it wants becomes a trade request the user approves.
  */
-export async function defaultModeForDraft(userId: string, draft: { actions?: { venue: string; network?: string | null }[]; watch?: boolean }): Promise<{ mode: TradeMode | "alerts"; reason: string | null }> {
+export async function defaultModeForDraft(userId: string, draft: { actions?: { venue: string; network?: string | null }[]; watch?: boolean }): Promise<{ mode: "alerts" | "live"; reason: string | null }> {
   const actions = draft.actions ?? [];
   if (draft.watch || actions.length === 0) return { mode: "alerts", reason: null };
   const seen = new Set<string>();
   for (const a of actions) {
-    if (a.venue !== "hyperliquid" && a.venue !== "solana" && a.venue !== "evm") return { mode: "practice", reason: `Practice, because tome cannot trade ${a.venue} live.` };
+    if (a.venue !== "hyperliquid" && a.venue !== "solana" && a.venue !== "evm") return { mode: "alerts", reason: `tome cannot trade ${a.venue} live.` };
     const key = `${a.venue}:${a.network ?? ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const c = await defaultModeFor(userId, a.venue, a.network ?? null);
-    if (c.mode !== "live") return { mode: "practice", reason: c.reason };
+    const c = await venueReady(userId, a.venue, a.network ?? null);
+    if (!c.ready) return { mode: "alerts", reason: c.reason };
   }
   return { mode: "live", reason: null };
 }
