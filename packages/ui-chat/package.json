@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./money.css": "./src/money.css"
   },
   "scripts": {
     "typecheck": "tsc -p .",

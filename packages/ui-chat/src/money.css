@@ -1,0 +1,61 @@
+/* Deposit and Withdraw sheets (money.tsx, deposit.tsx, withdraw.tsx). Same tokens as styles.css; no new colours. */
+.mny-back { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, #000 32%, transparent); }
+.mny { width: 100%; max-width: 460px; max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 18px 20px; background: var(--raised); color: var(--text); border-radius: 16px; box-shadow: 0 0 0 1px var(--line-soft); outline: none; font-family: var(--font-sans); }
+.mny-h { display: flex; align-items: center; justify-content: space-between; }
+.mny-h h2 { margin: 0; font-size: 17px; font-weight: 550; }
+.mny-x { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--faint); cursor: pointer; transition: background-color 0.2s ease; }
+.mny-x:hover { background: var(--hover); color: var(--text); }
+.mny-x:focus-visible, .mny-src-r:focus-visible, .mny .btn:focus-visible, .mny .input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.mny-sub { font-size: 12.5px; color: var(--faint); line-height: 1.4; }
+.mny-sub.bad, .mny-err { color: var(--bad); }
+.mny-err { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--bad-soft); }
+.mny-faint { color: var(--faint); font-weight: 450; }
+.mny-total { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; background: var(--panel); }
+.mny-big { font-size: 28px; font-weight: 550; line-height: 1.15; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.mny-big.mny-wait { font-size: 15px; font-weight: 500; color: var(--dim); padding: 6px 0; }
+.mny-ok { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--good); }
+.mny-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--mute); }
+.mny-dot.good { background: var(--good); }
+.mny-intro { margin: 0; font-size: 13.5px; color: var(--dim); }
+.mny-addr { display: flex; gap: 14px; padding: 12px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line-soft); }
+.mny-qr { flex: none; width: 128px; height: 128px; padding: 8px; border-radius: 10px; background: #ffffff; box-shadow: 0 0 0 1px var(--line-soft); }
+.mny-qr img { display: block; width: 112px; height: 112px; }
+.mny-addr-b { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.mny-addr-t { font-size: 14px; font-weight: 550; }
+.mny-addr-v { font-size: 13px; color: var(--text); word-break: break-all; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.mny-empty { font-size: 13px; color: var(--dim); padding: 12px; border-radius: 10px; background: var(--panel); }
+.mny-move { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--panel); }
+.mny-move.col { flex-direction: column; align-items: stretch; gap: 10px; }
+.mny-move-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mny-link { font-size: 13px; font-weight: 500; color: var(--info); text-decoration: none; }
+.mny-link:hover { text-decoration: underline; }
+.mny-form { display: flex; flex-direction: column; gap: 10px; }
+.mny-field { display: flex; flex-direction: column; gap: 6px; }
+.mny-field > span { font-size: 13px; font-weight: 500; color: var(--dim); }
+.mny-field .input { width: 100%; height: 38px; font-size: 14px; }
+.mny-amt { display: flex; align-items: center; gap: 8px; }
+.mny-amt .input { flex: 1; min-width: 0; }
+.mny-unit { font-size: 13px; color: var(--faint); min-width: 36px; }
+.mny-amt .btn { height: 38px; }
+.mny-row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.mny-row-end .btn { height: 38px; padding: 0 16px; font-size: 14px; }
+.mny-src { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 12px; background: var(--panel); max-height: 300px; overflow-y: auto; }
+.mny-src-r { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 0.2s ease; }
+.mny-src-r:hover { background: var(--hover); }
+.mny-src-r.on { background: var(--raised); box-shadow: 0 0 0 1.5px var(--accent); }
+.mny-src-l { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 12.5px; }
+.mny-src-n { font-size: 14px; font-weight: 500; }
+.mny-src-a { font-size: 14px; font-weight: 500; white-space: nowrap; }
+.mny-dl { margin: 0; display: flex; flex-direction: column; border-radius: 12px; background: var(--panel); padding: 4px 12px; }
+.mny-dl > div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-soft); }
+.mny-dl > div:first-child { border-top: 0; }
+.mny-dl dt { font-size: 13px; color: var(--faint); }
+.mny-dl dd { margin: 0; font-size: 14px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mny-dl .mny-strong dd { font-size: 16px; font-weight: 550; }
+.mny-dl .mny-strong dt { color: var(--text); font-weight: 500; }
+.mny-note { font-size: 12px; }
+@media (max-width: 420px) {
+  .mny-back { align-items: flex-end; padding: 0; }
+  .mny { max-width: none; border-radius: 16px 16px 0 0; max-height: 92vh; }
+  .mny-addr { flex-direction: column; }
+}

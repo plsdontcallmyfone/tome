@@ -10,6 +10,7 @@ import { useVault } from './react';
 import type { Vault, VaultStatus } from './vault';
 import {
   broadcastWithdrawal,
+  checkDestination,
   maxWithdrawal,
   quoteWithdrawal,
   type WalletConfig,
@@ -37,6 +38,8 @@ export interface VaultWithdrawer {
   send(req: WithdrawRequest, password: string): Promise<WithdrawResult & { quote: WithdrawQuote }>;
   /** Arbitrum USDC to Hyperliquid (Bridge2), credited to the same address on Hyperliquid. */
   moveToHyperliquid(p: { from: string; amount: string; password: string }): Promise<WithdrawResult & { quote: WithdrawQuote }>;
+  /** Is a typed address valid on this chain (EVM checksum, Solana 32 bytes)? Hyperliquid withdraws to an Arbitrum address. */
+  checkDestination(chain: WithdrawChain, to: string): { ok: true } | { ok: false; reason: string };
 }
 
 type Api = <T = any>(path: string, opts?: { body?: unknown }) => Promise<T>;
@@ -459,6 +462,7 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
 
   let walletConfig: Promise<WalletConfig> | null = null;
   const withdrawer: VaultWithdrawer = {
+    checkDestination: (chain, to) => checkDestination(chain === 'hyperliquid' ? 'arbitrum' : chain, to),
     config() {
       const p = (walletConfig ??= api<WalletConfig>('/api/wallet-config'));
       p.catch(() => { walletConfig = null; });

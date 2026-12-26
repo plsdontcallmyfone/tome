@@ -9,4 +9,4 @@ export const vault = createVault(chromeStorage());
 // closing the panel locks it: nothing stays unlocked in a page nobody is looking at
 vault.lockOnHide(document);
 
-export const { KeysSection, signerFor } = createVaultUi({ vault, api, location: 'extension' });
+export const { KeysSection, signerFor, withdrawer } = createVaultUi({ vault, api, location: 'extension' });
