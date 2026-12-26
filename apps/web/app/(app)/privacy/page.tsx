@@ -97,7 +97,7 @@ export default function PrivacyPage() {
 
           <section id="keys">
             <h2>Keys and signing</h2>
-            <p><b>tome&apos;s server never receives a private key.</b> Keys you use to trade live in a password-locked vault on your own device: in the extension, or in your browser on the website. The vault locks itself when idle. Our server knows only public data (each key&apos;s address and network), prepares the exact order, checks that your registered key signed exactly that, and relays it. No route accepts a secret: a request that looks like it carries a private key is refused. There is no transfer or withdraw payload.</p>
+            <p><b>tome&apos;s server never receives a private key.</b> Keys you use to trade live in a password-locked vault on your own device: in the extension, or in your browser on the website. The vault locks itself when idle. Our server knows only public data (each key&apos;s address and network), prepares the exact order, checks that your registered key signed exactly that, and relays it. No route accepts a secret: a request that looks like it carries a private key is refused. Deposits go straight to your own addresses. A withdrawal is built, signed and sent by your own device directly to the network; it never passes through our server.</p>
             <p>If you forget your vault password or clear your browser storage, we cannot recover your keys.</p>
           </section>
 

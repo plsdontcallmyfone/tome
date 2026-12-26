@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   CashPill,
+  FundsSheets,
+  openFunds,
   Composer,
   Hello,
   Logo,
@@ -61,7 +63,7 @@ import {
   tidyHostAccess,
 } from './sites';
 import { runBrowserTool, targetTab } from './tools';
-import { KeysSection, signerFor, vault } from './vault';
+import { KeysSection, signerFor, vault, withdrawer } from './vault';
 
 type View = 'chat' | 'settings';
 const CHAT_KEY = 'tome:panel-chat';
@@ -185,7 +187,8 @@ export function App() {
                 <PanelIcon />
               </button>
               <span className="brand">
-                <CashPill view={tradeMode} />
+                <CashPill view={tradeMode} onClick={() => openFunds('deposit')} />
+                <FundsSheets view={tradeMode} backend={withdrawer} />
               </span>
               <a
                 className="icon-btn"

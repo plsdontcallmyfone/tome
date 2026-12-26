@@ -10,9 +10,9 @@ import { Onboarding, clearDraft, readDraft, type Addresses, type WalletActions }
 import { api, configure, devUser, setDevUser, setTokenGetter } from "@/lib/api";
 import { Notifications } from "@/components/notifications";
 import { PendingTrades } from "@/components/pending-trades";
-import { CashPill, Logo, PixelField, SignerContext, TomeFace, useTradeMode } from "@tome/ui-chat";
+import { CashPill, FundsSheets, openFunds, Logo, PixelField, SignerContext, TomeFace, useTradeMode } from "@tome/ui-chat";
 import { useVault } from "@tome/vault/react";
-import { signerFor, vault } from "@/lib/vault";
+import { signerFor, vault, withdrawer } from "@/lib/vault";
 import { PrivyOn } from "@/components/privy-on";
 
 // The sidebar shows the four places people work in. Everything else is one click away under the name at
@@ -102,7 +102,8 @@ function Side({ who, onSignOut }: { who: string; onSignOut: () => void }) {
   const { view } = useTradeMode();
   return (
     <aside className="side">
-      <div className="brand"><Logo live /><Notifications /><CashPill view={view} className="brand-cash" /></div>
+      <div className="brand"><Logo live /><Notifications /><CashPill view={view} className="brand-cash" onClick={() => openFunds("deposit")} /></div>
+      <FundsSheets view={view} backend={withdrawer} />
       <nav className="nav">
         {NAV.map((n) => <Link key={n.href} href={n.href} aria-current={cur(n.href)}>{n.label}</Link>)}
         {MORE.map((n) => <Link key={n.href} href={n.href} className="nav-more" aria-current={cur(n.href)}>{n.label}</Link>)}

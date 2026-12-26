@@ -93,7 +93,7 @@
   .pf-acts .chip { min-width: 0; margin-left: 46px; }
 }
 
-/* the wallets as read now; .pf-funds holds Deposit and Withdraw once they are wired */
+/* the wallets as read now, with Deposit and Withdraw */
 .pf-funds { display: flex; gap: 8px; }
 .pf-funds:empty { display: none; }
 .pf-wallet { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line-soft, #eee); }

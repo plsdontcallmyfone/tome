@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, price, usd } from "@/lib/api";
-import { CoinMark, isAddress, marketName, useTradeMode, type TradeModeView, type LiveWallet } from "@tome/ui-chat";
+import { CoinMark, openFunds, isAddress, marketName, useTradeMode, type TradeModeView, type LiveWallet } from "@tome/ui-chat";
 import { PnlLine, ago, signed } from "@/components/strategy-side";
 import "../workflow.css";
 import "./portfolio.css";
@@ -66,8 +66,10 @@ function Overview({ b, wallets }: { b: Book; wallets: TradeModeView | null }) {
         </div>
       </div>
       <div className="pf-card pf-split">
-        {/* Deposit and Withdraw go here (wired by the lead with the deposit and withdraw sheets) */}
-        <div className="pf-funds" data-slot="funds" />
+        <div className="pf-funds">
+          <button type="button" className="btn primary" onClick={() => openFunds("deposit")}>Deposit</button>
+          <button type="button" className="btn" onClick={() => openFunds("withdraw")}>Withdraw</button>
+        </div>
         <Wallets view={wallets} />
         <div className="pf-line"><span>Open result</span><b className={`num ${tone(b.unrealisedUsd)}`}>{b.open.length === 0 ? "nothing open" : b.unrealisedUsd === null ? "no price for some" : gain(b.unrealisedUsd)}</b></div>
         <div className="pf-line"><span>Closed result</span><b className={`num ${tone(b.realisedUsd)}`}>{b.closed === 0 ? "none closed" : gain(b.realisedUsd)}</b></div>

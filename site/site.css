@@ -1,6 +1,7 @@
 /* tome tokens, shared by the web app and the extension side panel. They match the main web repo
    (danishseal/tome; values in docs/STYLE.md): flat grey fills on a near-white page, no borders or shadows,
    BDO Grotesk at 450 / 500 / 550, colour only in the logo, tags and charts. Light is the default. */
+@import "./money.css"; /* Deposit and Withdraw sheets */
 
 :root {
   --page: #fcfcfc;

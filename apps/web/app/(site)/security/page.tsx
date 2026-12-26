@@ -46,7 +46,7 @@ export default function SecurityPage() {
           <li><strong>Exits on the exchange.</strong> On Hyperliquid, the stop and target from an approved trade rest on the exchange, so they fire with your computer off.</li>
           <li><strong>Stop everything.</strong> One button stops your strategies and agents and cancels waiting requests at once.</li>
           <li><strong>Real money, only when you approve.</strong> Every trade runs on mainnet (Hyperliquid, Solana, Arbitrum, Base and Ethereum), only when you approve each one and your device signs it. You can set your own limits on top.</li>
-          <li><strong>No withdraw button.</strong> tome has no transfer or withdraw function for your funds.</li>
+          <li><strong>Withdrawals stay on your device.</strong> You withdraw to an address you type; your device signs it and sends it straight to the network. tome&apos;s server never sees it and can never move your funds.</li>
         </ul>
       </Block>
 

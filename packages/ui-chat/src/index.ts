@@ -17,3 +17,4 @@ export * from "./networks";
 export * from "./money";
 export * from "./deposit";
 export * from "./withdraw";
+export * from "./funds";

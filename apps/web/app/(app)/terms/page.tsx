@@ -79,7 +79,7 @@ export default function TermsPage() {
 
           <section id="custody">
             <h2>No custody</h2>
-            <p>tome never holds your funds or your private keys. Our server never receives a private key, holds no key that can move your money, and has no transfer or withdraw function. If you lose your vault password or your device, we cannot recover your keys or your funds.</p>
+            <p>tome never holds your funds or your private keys. Our server never receives a private key, holds no key that can move your money, and never moves your funds. Deposits go to your own addresses, and a withdrawal is signed and sent by your own device, to an address you type. If you lose your vault password or your device, we cannot recover your keys or your funds.</p>
           </section>
 
           <section id="agents">

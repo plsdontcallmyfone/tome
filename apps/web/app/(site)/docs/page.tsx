@@ -168,7 +168,7 @@ export default function DocsPage() {
             <ul>
               <li>Each key has its own on and off switch in Keys. A key that is off is never asked to sign.</li>
               <li>The model never builds a transaction. A fixed executor checks your limits and prepares the order; your device signs it.</li>
-              <li>There is no transfer or withdraw payload in tome at all.</li>
+              <li>The server has no transfer or withdraw payload. A withdrawal is signed on your device and sent straight to the network.</li>
               <li>Account limits in Settings: a daily loss limit, the most you can have in open positions, and how many strategies run at once.</li>
               <li>Stop everything is one held button in Settings: every strategy and agent stops, and each open position comes to your device as a close to sign.</li>
             </ul>
