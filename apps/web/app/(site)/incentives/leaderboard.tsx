@@ -1,65 +1,133 @@
-// The rewards leaderboard as a table: rank, username (with the X handle only when its owner chose to show it),
-// points and payout. Every figure comes from GET /api/incentives/leaderboard; payouts are the real paid sum,
-// which is $0.00 for everyone until the first pool is paid. No rows are ever made up for an empty week.
-import type { Leaderboard as Board } from "./program";
+// The rewards leaderboard: a dark card with the top three on a lit podium and everyone else listed below.
+// Every figure comes from GET /api/incentives/leaderboard: points are counted receipts by weight, payouts the real
+// paid sum ($0.00 for everyone until the first pool is paid). The podium shows only once someone has points, so a
+// tie at zero is never dressed up as first, second and third.
+import type { Leaderboard as Board, LeaderRow } from "./program";
 
 const pts = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
 
-export function LeaderboardTable({ board, scope, base, limit }: { board: Board | null; scope: "current" | "all"; base: string; limit?: number }) {
-  const rows = board ? (limit ? board.rows.slice(0, limit) : board.rows) : [];
+// avatar tints: the podium colours first, then the rest of the set, picked from the username so a person keeps theirs
+const TINTS = ["#f2e26b", "#8fe39a", "#9aa6f2", "#f6b98c", "#f3a6c8", "#8fd8e6"];
+const PODIUM = ["#8fe39a", "#9aa6f2", "#f2e26b"]; // 1st, 2nd, 3rd
+// FNV-1a over the username, so neighbours rarely share a colour and a person always gets the same one
+const tint = (name: string) => {
+  let h = 0x811c9dc5;
+  for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return TINTS[h % TINTS.length];
+};
+const initials = (name: string) => {
+  const parts = name.replace(/[0-9]+$/, "").split("_").filter(Boolean);
+  return ((parts[0]?.[0] ?? name[0] ?? "?") + (parts[1]?.[0] ?? "")).slice(0, 2);
+};
+
+function Avatar({ name, c }: { name: string; c?: string }) {
   return (
-    <div className="tm-lb">
-      <div className="tm-lb__bar">
-        <div className="tm-lb__tabs" role="tablist" aria-label="Period">
-          <a role="tab" aria-selected={scope === "current"} href={`${base}#leaderboard`} className={scope === "current" ? "is-on" : undefined}>This week</a>
-          <a role="tab" aria-selected={scope === "all"} href={`${base}?week=all#leaderboard`} className={scope === "all" ? "is-on" : undefined}>All time</a>
-        </div>
-        {board ? (
-          <p className="tm-lb__sum">
-            {board.people.toLocaleString("en-US")} {board.people === 1 ? "person" : "people"}, {pts(board.totalPoints)} points, {usd(board.paidUsd)} paid
-          </p>
-        ) : null}
+    <span className="tm-board__ava" style={{ "--c": c ?? tint(name) } as React.CSSProperties} aria-hidden>
+      {initials(name)}
+    </span>
+  );
+}
+
+export function LeaderboardTable({ board, scope, base, limit }: { board: Board | null; scope: "current" | "all"; base: string; limit?: number }) {
+  const rows = board?.rows ?? [];
+  const anyPoints = rows.some((r) => r.points > 0);
+  const podium = anyPoints ? rows.slice(0, 3).filter((r) => r.points > 0) : [];
+  const rest = rows.slice(podium.length, limit ? Math.max(limit, podium.length) : undefined);
+  const label = scope === "current" ? "This week" : "All time";
+  return (
+    <div className="tm-board">
+      <div className="tm-board__head">
+        <h3 className="tm-board__title">Leaderboard</h3>
+        <details className="tm-board__period">
+          <summary>
+            {label}
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </summary>
+          <div className="tm-board__menu">
+            <a href={`${base}#leaderboard`} aria-current={scope === "current"}>This week</a>
+            <a href={`${base}?week=all#leaderboard`} aria-current={scope === "all"}>All time</a>
+          </div>
+        </details>
       </div>
+
       {!board ? (
-        <p className="tm-lb__empty">The leaderboard is not available right now. It is read live from tome&apos;s server; try again in a moment.</p>
-      ) : board.rows.length === 0 ? (
-        <p className="tm-lb__empty">
-          {scope === "current" ? "Nobody has points this week yet." : "Nobody has points yet."} Turn on Teach tome and the first receipts put you on the board.
-        </p>
+        <p className="tm-board__empty">The leaderboard is not available right now. It is read live from tome&apos;s server; try again in a moment.</p>
       ) : (
-        <table className="tm-lb__table">
-          <thead>
-            <tr>
-              <th scope="col" className="tm-lb__rank">Rank</th>
-              <th scope="col">User</th>
-              <th scope="col" className="tm-lb__num">Points</th>
-              <th scope="col" className="tm-lb__num">Payout</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.username} className={r.you ? "is-you" : undefined}>
-                <td className="tm-lb__rank">{r.rank}</td>
-                <td>
-                  <span className="tm-lb__user">@{r.username}</span>
-                  {r.x ? (
-                    <a className="tm-lb__x" href={`https://x.com/${r.x}`} target="_blank" rel="noopener noreferrer nofollow">
-                      <XMark /> {r.x}
-                    </a>
-                  ) : null}
-                  {r.you ? <span className="tm-lb__you">You</span> : null}
-                </td>
-                <td className="tm-lb__num">{pts(r.points)}</td>
-                <td className="tm-lb__num tm-lb__pay">{usd(r.payoutUsd)}</td>
-              </tr>
+        <>
+          {podium.length > 0 ? <Podium rows={podium} /> : null}
+          <div className="tm-board__list" style={podium.length ? undefined : { marginTop: 24 }}>
+            {!anyPoints ? (
+              <p className="tm-board__empty">
+                {scope === "current" ? "Nobody has points this week yet." : "Nobody has points yet."} Turn on Teach tome and your first receipts put you on top.
+              </p>
+            ) : null}
+            {rest.map((r, i) => (
+              <Row key={r.username} r={r} rank={anyPoints ? r.rank : podium.length + i + 1} />
             ))}
-          </tbody>
-        </table>
+          </div>
+          <div className="tm-board__foot">
+            <span>
+              {board.people.toLocaleString("en-US")} {board.people === 1 ? "person" : "people"}, {pts(board.totalPoints)} points, {usd(board.paidUsd)} paid
+            </span>
+            {limit && rows.length > limit ? (
+              <a href={scope === "all" ? "/leaderboard?week=all" : "/leaderboard"}>See all {board.people.toLocaleString("en-US")}</a>
+            ) : null}
+          </div>
+        </>
       )}
-      {board && limit && board.rows.length > limit ? (
-        <a className="tm-lb__more" href={scope === "all" ? "/leaderboard?week=all" : "/leaderboard"}>See all {board.people.toLocaleString("en-US")}</a>
-      ) : null}
+    </div>
+  );
+}
+
+function Podium({ rows }: { rows: LeaderRow[] }) {
+  // shown left to right as second, first, third
+  const order = [rows[1], rows[0], rows[2]];
+  return (
+    <div className="tm-board__stage">
+      {order.map((r, i) => {
+        const place = [2, 1, 3][i]!;
+        if (!r) return <div key={place} className="tm-board__spot" data-place={place} />;
+        const c = PODIUM[place - 1]!;
+        return (
+          <div key={r.username} className="tm-board__spot" data-place={place} style={{ "--c": c } as React.CSSProperties}>
+            <span className="tm-board__cone" aria-hidden />
+            <Avatar name={r.username} c={c} />
+            <span className="tm-board__name">
+              @{r.username}
+              {r.x ? (
+                <a className="tm-board__xh" href={`https://x.com/${r.x}`} target="_blank" rel="noopener noreferrer nofollow" title={`@${r.x} on X`} aria-label={`@${r.x} on X`}><XMark /></a>
+              ) : null}
+            </span>
+            <span className="tm-board__pts">{pts(r.points)} points</span>
+            <span className="tm-board__place">{r.rank}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Row({ r, rank }: { r: LeaderRow; rank: number }) {
+  return (
+    <div className={r.you ? "tm-board__row is-you" : "tm-board__row"}>
+      <span className="tm-board__rank">{rank}</span>
+      <Avatar name={r.username} />
+      <span className="tm-board__who">
+        <b>@{r.username}</b>
+        {r.x || r.you ? (
+          <span>
+            {r.x ? (
+              <a href={`https://x.com/${r.x}`} target="_blank" rel="noopener noreferrer nofollow"><XMark /> {r.x}</a>
+            ) : null}
+            {r.you ? <em className="tm-board__you" style={{ fontStyle: "normal" }}>You</em> : null}
+          </span>
+        ) : null}
+      </span>
+      <span className="tm-board__score">
+        <b>{pts(r.points)} pts</b>
+        <span>{usd(r.payoutUsd)}</span>
+      </span>
     </div>
   );
 }
