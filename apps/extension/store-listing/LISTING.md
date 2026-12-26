@@ -8,9 +8,9 @@ the owner approves before submitting. Screenshots: `screenshots/` (1280x800, rea
 
 **Name:** tome
 
-**Summary** (132 characters at most; this is 102):
+**Summary** (132 characters at most; this is 115):
 
-> Chat about markets beside any page. tome reads the page when you allow it and asks before every trade.
+> Say the trade beside any page. tome reads the page when you allow it, drafts the order and asks before every trade.
 
 **Category:** Productivity (alternative: Tools)
 
@@ -18,21 +18,23 @@ the owner approves before submitting. Screenshots: `screenshots/` (1280x800, rea
 
 **Description:**
 
-> tome is a chat for trade ideas that sits in Chrome's side panel, next to the page you are reading.
+> tome is a chat for trading that lives in Chrome's side panel, next to the page you are reading.
 >
-> Ask about the market and get live prices, charts and funding in the chat. Ask about the page you are on, and tome reads it for you, after you allow that site. Nothing is read until you say yes, and you can take a site back at any time in Settings.
+> Say the trade in plain words. Ask about a coin, a stock or a prediction market and the answer comes back as live prices, charts, funding and news right in the chat. tome drafts the trade with its size, stop and target and puts it in front of you. Nothing happens until you press Approve.
 >
-> Turn an idea into a plan. tome drafts the trade with its size, stop and target, and puts it in front of you. It never trades on its own: every trade waits for your approval.
+> Trade where you already are. Crypto and stock perps and prediction markets on Hyperliquid, Solana tokens through Jupiter, and tokens on Arbitrum, Base and Ethereum through Uniswap, all from your own wallets.
 >
-> Your keys stay on your device. Live trades are signed by a password-locked vault inside the extension when you press Approve. tome's server prepares the order and checks the signature, and never receives a private key.
+> Ask about the page you are on. After you allow a site, tome reads it and answers from what is there: a chart, a token page, an article, a pair on a DEX screener. Nothing is read on a site you have not allowed, and you can take a site back at any time in Settings.
 >
-> Explore follows the links on a page you allowed and shows you, in the panel, exactly what text tome takes in from each one.
+> Turn an idea into a strategy. Describe a setup once and tome watches for it, then asks you when it is time to act.
 >
-> Practice mode lets you try everything without real money.
+> Your keys stay on your device. Live trades are signed by a password-locked vault inside the extension when you press Approve. tome's server prepares the order and checks the signature, and never receives a private key. Practice mode, with practice USDC at real prices, is one switch away.
 >
-> Privacy and fields: tome never reads or types into password fields or other private inputs, and it is told never to type passwords, seed phrases or keys.
+> Rewards, only if you opt in. Turn on Teach tome and the extension can share how you research on the sites you allowed: where your cursor rests (price, chart or order form), the page path and title with addresses removed, the pairs you look at and how long you stay. It never sends what you type, field values, page text, cookies or anything from other sites. The panel shows when it is collecting, with a Pause button, and you can withdraw at any time. Contributors share a weekly reward pool by their share of the week. Details at /incentives on the tome site.
 >
-> Open it from the toolbar icon or with Ctrl+Shift+Y (Control+Shift+Y on Mac). Sign in by connecting this browser to your tome account on the web, or with an access key.
+> Private by design: tome never reads or types into password fields or other private inputs, and never types passwords, seed phrases or keys.
+>
+> Open it from the toolbar icon or with Ctrl+Shift+Y (Control+Shift+Y on Mac). Sign in by connecting this browser to your tome account, or with an access key.
 
 **Screenshots** (in this order):
 1. `1-start.png`: the panel beside a page
