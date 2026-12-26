@@ -113,9 +113,20 @@ export const config = {
         { from: path.join(ROOT_PATH, 'THIRD-PARTY-NOTICES'), to: DIST_ROOT_PATH },
       ],
     }),
+    // Without TOME_COLLECT=1 the rewards companion is not in the build at all: its files are swapped for
+    // stand-ins that collect nothing (collect.off.ts, collect-line.off.tsx, page-capture.off.ts).
+    ...(process.env.TOME_COLLECT === '1'
+      ? []
+      : [
+          new webpack.NormalModuleReplacementPlugin(/[\\/]collect$/, r => { r.request = r.request + '.off'; }),
+          new webpack.NormalModuleReplacementPlugin(/[\\/]collect-line$/, r => { r.request = r.request + '.off'; }),
+          new webpack.NormalModuleReplacementPlugin(/[\\/]page-capture$/, r => { r.request = r.request + '.off'; }),
+        ]),
     new webpack.DefinePlugin({
       TOME_API: JSON.stringify(TOME_API),
       TOME_CONFIG_URL: JSON.stringify(TOME_CONFIG_URL),
+      // the rewards companion (collect.ts, page-capture.ts) ships only when TOME_COLLECT=1; off, the code is left out
+      TOME_COLLECT: JSON.stringify(process.env.TOME_COLLECT === '1'),
     }),
   ],
 };

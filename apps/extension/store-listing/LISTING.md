@@ -1,8 +1,8 @@
-# Chrome Web Store listing: tome 0.1.3
+# Chrome Web Store listing: tome 0.1.4
 
 Everything the store form asks for, ready to paste. Drafted 2026-12-20 from the code and the draft privacy policy;
 the owner approves before submitting. Screenshots: `screenshots/` (1280x800, real data, made by
-`node scripts/store-shots.mjs`). Package: `store/tome-0.1.3.zip` (built by `scripts/build-store.sh`).
+`node scripts/store-shots.mjs`). Package: `store/tome-0.1.4.zip` (built by `scripts/build-store.sh`).
 
 ## Store listing tab
 
@@ -22,7 +22,7 @@ the owner approves before submitting. Screenshots: `screenshots/` (1280x800, rea
 >
 > Trade perps, stocks and prediction markets on Hyperliquid, plus tokens on Solana, Arbitrum, Base and Ethereum, from your own wallets. Your keys stay in a locked vault on your device.
 >
-> On sites you allow, tome can read the page and answer from it. Opt in to Teach tome to earn weekly rewards: it shares where your cursor rests and which pairs you look at on those sites, never what you type. Pause or withdraw at any time.
+> On sites you allow, tome can read the page and answer from it. Nothing is read anywhere else, and you can take a site back at any time.
 
 **Screenshots** (in this order):
 1. `1-start.png`: the panel beside a page
@@ -52,7 +52,7 @@ from the TOME face if the form requires one.
 | `sidePanel` | tome is a side panel: the chat opens beside the page from the toolbar icon or the shortcut. |
 | `storage` | Keeps the user's session, the sites they allowed, their open chat and their password-locked key vault on the device. |
 | `tabs` | Knows which tab the user is looking at, so tome reads the right page and the "Sees" line names it. The list of all open tabs is shared with tome only after the user says yes in the chat. |
-| `scripting` | Runs tome's small page scripts (read the page text, click or type when asked, the glow that shows which page tome sees, Explore's cursors, and, only when the user opted in to Teach tome, the rewards program's cursor and page-research sampler) only on sites the user allowed. |
+| `scripting` | Runs tome's small page scripts (read the page text, click or type when asked, the glow that shows which page tome sees, Explore's cursors) only on sites the user allowed. |
 | `activeTab` | Lets tome read and take a screenshot of the tab the user opened tome on, without asking for access to every site. |
 | Optional host permissions (`*://*/*`) | Asked one site at a time, only when the user says yes in the chat ("Always on this site" or "Allow for now"). No site is granted at install, and the user can remove any site in Settings. |
 
@@ -68,21 +68,13 @@ from the TOME face if the form requires one.
 | Authentication information | Yes | tome's access token for the user's account (stored on the device; the server keeps only its hash). Private keys never leave the device. |
 | Personal communications | Yes | The user's chat messages with tome. |
 | Location | No | |
-| Web history | Yes | The address of a page the user asked tome to use. With Teach tome on (opt in), the site, page path (no query) and title of pages on sites the user allowed, and time on page, for the rewards program. |
-| User activity | Yes | Clicks and typing tome performs on an allowed page when the user asks it to. With Teach tome on (opt in), sampled mouse position (as a share of the window) and the kind of element under it, on sites the user allowed. Never keystrokes or field values. |
-| Website content | Yes | Text and screenshots of pages on sites the user allowed, sent to answer the user's request. With Teach tome on, the trading pairs and tickers written on the page (pattern matches only, never the page text). |
+| Web history | Yes | The address of a page the user asked tome to use. |
+| User activity | Yes | Clicks and typing tome performs on an allowed page when the user asks it to. tome does not record the user's own mouse movement or keystrokes. |
+| Website content | Yes | Text and screenshots of pages on sites the user allowed, sent to answer the user's request. |
 
-**Prominent disclosure (rewards program, DRAFT 2026-12-25, owner to approve).** Chrome asks for an in-product
-disclosure before collecting browsing activity that is not needed for the core feature. The Data page's Teach tome
-consent and the panel's collecting line carry it; this is the text to show at opt-in (and to paste into the listing):
-
-> With Teach tome on, the tome companion collects how you trade on the sites you allowed it to see: sampled
-> mouse position (as a share of the window) and the kind of thing under it (a price, a chart, an order form, a
-> button, a link or text), the site, page path and title, the trading pairs written on the page, and how long the
-> page was in front of you. It never collects keystrokes, what you type in any field, password or private fields,
-> the text of a page, cookies, or anything from a site you did not allow. It is used to train tome and to count
-> your share of the weekly rewards pool. Pause it in the side panel at any time; withdraw on the Data page to stop
-> it for good.
+**Rewards collection:** not in this version. 0.1.4 is built without the rewards companion (the build swaps it for
+stand-ins unless `TOME_COLLECT=1`), so the listing, data answers and privacy policy say nothing about it. Turning it
+on later is a separate update with its own disclosure (text kept in docs/INCENTIVES.md).
 
 **Certifications** (all three are true for tome):
 - I do not sell or transfer user data to third parties, outside of the approved use cases.
@@ -103,4 +95,4 @@ consent and the panel's collecting line carry it; this is the text to show at op
 - [ ] Privy allowed domains include the live web address (`node scripts/privy-check.mjs` says OK)
 - [ ] Privacy policy and terms approved, bracketed items filled, "draft" banner removed
 - [ ] The reviewer can sign in: give them an access key in the "Test instructions" field (make one on the Keys page of your account), with "Open tome, choose Use an access key, paste it"
-- [ ] `store/tome-0.1.3.zip` is the one built with the current server and the pointer (`scripts/build-store.sh`)
+- [ ] `store/tome-0.1.4.zip` is the one built with the current server and the pointer (`scripts/build-store.sh`)

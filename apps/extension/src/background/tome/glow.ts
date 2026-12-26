@@ -4,6 +4,8 @@
 import { type CaptureOpts, pageCapture } from '@shared/tome/page-capture';
 import { GLOW_PORT, pageGlow } from '@shared/tome/page-glow';
 
+declare const TOME_COLLECT: boolean;
+
 // stop needs no real options; the shape is the function's
 const STOP: CaptureOpts = {
   sampleMs: 0,
@@ -28,7 +30,8 @@ export function initGlow() {
           .executeScript({ target: { tabId }, func: pageGlow, args: ['off'] })
           .catch(() => {});
       // the companion's capture ends with the panel: listeners removed, anything kept is dropped unsent
-      for (const tabId of capture)
+      if (TOME_COLLECT)
+        for (const tabId of capture)
         chrome.scripting
           .executeScript({ target: { tabId }, func: pageCapture, args: ['stop', STOP] })
           .catch(() => {});
