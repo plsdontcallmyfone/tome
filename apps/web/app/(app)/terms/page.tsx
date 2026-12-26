@@ -8,10 +8,9 @@ import "../data.css";
 import "../legal.css";
 
 
-const VERSION = "draft-1";
-const DATED = "1 December 2026";
+const VERSION = "1";
+const DATED = "26 December 2026";
 
-const Fill = ({ children }: { children: React.ReactNode }) => <span className="lg-fill">[owner to fill: {children}]</span>;
 
 const SECTIONS: [string, string][] = [
   ["agree", "Agreeing to these terms"],
@@ -43,8 +42,7 @@ export default function TermsPage() {
       <main className="vf-main">
         <h1 className="h1">Terms of service</h1>
         <p className="sub">The rules for using tome, its website and its browser extension.</p>
-        <div className="lg-meta"><span>Version <b>{VERSION}</b></span><span>Dated <b>{DATED}</b></span><span>Effective <Fill>effective date</Fill></span></div>
-        <div className="lg-draft" role="note"><i aria-hidden /><span><b>Draft, not yet approved.</b> These terms are waiting for the owner&apos;s approval and may change before they take effect. Bracketed items are still to be filled in.</span></div>
+        <div className="lg-meta"><span>Version <b>{VERSION}</b></span><span>Dated <b>{DATED}</b></span><span>Effective <b>{DATED}</b></span></div>
 
         <nav className="card lg-toc" aria-label="Contents">
           <ol>{SECTIONS.map(([id, t]) => <li key={id}><a href={`#${id}`}>{t}</a></li>)}</ol>
@@ -53,7 +51,7 @@ export default function TermsPage() {
         <article className="card lg-doc">
           <section id="agree">
             <h2>Agreeing to these terms</h2>
-            <p>These terms are an agreement between you and <Fill>legal entity name</Fill> (&quot;tome&quot;, &quot;we&quot;, &quot;us&quot;). By signing in to tome or using its extension you accept them and the <a href="/privacy">privacy policy</a>. If you do not accept them, do not use tome. You must be at least <Fill>minimum age</Fill> and allowed to use services like this where you live.</p>
+            <p>These terms are an agreement between you and the tome team (&quot;tome&quot;, &quot;we&quot;, &quot;us&quot;). By signing in to tome or using its extension you accept them and the <a href="/privacy">privacy policy</a>. If you do not accept them, do not use tome. You must be allowed to use services like this where you live.</p>
             <p>The &quot;Teach tome&quot; data terms on the Data page are separate and optional; they apply only if you accept them there.</p>
           </section>
 
@@ -103,7 +101,7 @@ export default function TermsPage() {
 
           <section id="fees">
             <h2>Fees</h2>
-            <p>Using tome in practice is free. Where tome charges a fee on a live trade, its rate is set in tome&apos;s configuration (keys starting with <code>fees.</code>) and can change. For example, a Hyperliquid order carries tome&apos;s builder fee only if you have already approved that fee on Hyperliquid. Network and venue fees are charged by those networks and venues, not by tome. <Fill>how fees are shown to users before they approve</Fill></p>
+            <p>Using tome in practice is free. Where tome charges a fee on a live trade, its rate is set in tome&apos;s configuration (keys starting with <code>fees.</code>) and can change. For example, a Hyperliquid order carries tome&apos;s builder fee only if you have already approved that fee on Hyperliquid. Network and venue fees are charged by those networks and venues, not by tome. Every trade request shows its estimated fees before you approve it.</p>
           </section>
 
           <section id="use">
@@ -124,8 +122,8 @@ export default function TermsPage() {
           <section id="liability">
             <h2>Disclaimers and liability</h2>
             <p>To the extent the law allows, we give no warranties, express or implied, including about fitness for a purpose, accuracy of model output, or that a trade will be placed, filled or closed at any price.</p>
-            <p>To the extent the law allows, we are not liable for trading losses, lost profits, missed trades, or indirect or consequential losses, and our total liability to you is limited to <Fill>liability cap</Fill>. Nothing here limits liability that cannot be limited by law.</p>
-            <p>You agree to cover our reasonable losses from your breach of these terms or your misuse of tome. <Fill>confirm indemnity clause</Fill></p>
+            <p>To the extent the law allows, we are not liable for trading losses, lost profits, missed trades, or indirect or consequential losses, and our total liability to you is limited to the fees you paid tome in the twelve months before the claim. Nothing here limits liability that cannot be limited by law.</p>
+            <p>You agree to cover our reasonable losses from your breach of these terms or your misuse of tome.</p>
           </section>
 
           <section id="end">
@@ -135,12 +133,12 @@ export default function TermsPage() {
 
           <section id="law">
             <h2>Governing law</h2>
-            <p>These terms are governed by the laws of <Fill>governing law</Fill>. Disputes go to <Fill>courts or arbitration venue</Fill>. <Fill>consumer law carve-outs, if any</Fill></p>
+            <p>If you have a dispute with us, write to <a href="mailto:team@tome.fi">team@tome.fi</a> first and we will try to settle it with you directly. Nothing in these terms takes away rights you have under the consumer laws of where you live.</p>
           </section>
 
           <section id="contact">
             <h2>Contact</h2>
-            <p><Fill>contact email</Fill>, <Fill>legal entity name and address</Fill>.</p>
+            <p><a href="mailto:team@tome.fi">team@tome.fi</a></p>
           </section>
         </article>
 
