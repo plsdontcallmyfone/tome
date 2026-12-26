@@ -1,4 +1,4 @@
-// Notifications against real Postgres (tome_test) and a local stand-in for Telegram's bot API (port 12247).
+// Notifications against real Postgres (tome_test) and a local stand-in for Telegram's bot API (port 12239).
 // Run: TOME_DATABASE_URL=postgres:///tome_test pnpm --filter @tome/notify test
 import { test, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import http from "node:http";
@@ -11,7 +11,7 @@ import {
   telegramStatus, telegramLink, telegramUnlink, telegramPollOnce, resetTelegram,
 } from "../src/index.ts";
 
-const PORT = 12247;
+const PORT = 12239;
 const TOKEN = "111:test-token-not-real";
 const sent: { chat_id: string | number; text: string }[] = [];
 let updates: any[] = [];

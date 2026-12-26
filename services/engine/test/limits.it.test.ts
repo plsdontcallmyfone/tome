@@ -85,7 +85,8 @@ test("a firing inside every limit asks the user once (live, to be signed on thei
 test("an account at its daily loss limit has everything stopped and each live position asked to close", async () => {
   const a = await make(), b = await make();
   await held(acct, a.id);
-  await held(acct, b.id);
+  // a different market: closes are grouped per account, market and side, so this one is its own request
+  await held(acct, b.id, { market: "BTC" });
   await setAccountLimits(userId, { dailyLossUsd: 10 });
   await enforceLimits(notify);
   expect(events.some((e) => e.type === "kill")).toBe(false);
