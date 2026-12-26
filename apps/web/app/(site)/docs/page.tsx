@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 };
 
 // Every statement here matches what tome does today (CLAUDE.md "Rules", "Venues", "Trade requests", "Trading keys",
-// "Data receipts and consent", docs/INCENTIVES.md). Figures that live in admin config (limits, fees, the practice
-// balance, username lengths) are not written in; the app shows them where they apply.
+// "Data receipts and consent", docs/INCENTIVES.md). Figures that live in admin config (limits, fees,
+// username lengths) are not written in; the app shows them where they apply.
 const SECTIONS = [
   { id: "start", title: "Getting started" },
   { id: "trading", title: "Chat and trading" },
@@ -56,15 +56,12 @@ export default function DocsPage() {
               </li>
             </ol>
             <p>Then choose where to use tome: the web app, or the Chrome extension.</p>
-            <h3>Practice or live</h3>
+            <h3>Real money, one balance</h3>
             <p>
-              Live is the default. A trade, a strategy start or your portfolio uses live when you have a key switched
-              on for that venue in Keys and the venue is open for live trading. When either is missing, tome uses
-              practice and tells you why in one line.
-            </p>
-            <p>
-              Practice is one USDC balance at real prices, charged each venue&apos;s real fees. It stays one switch
-              away whenever you want to try something first.
+              Every trade uses real money on mainnet. Deposit to your own wallet addresses (the ones made or
+              connected at sign-up) and tome adds what they hold into one balance. A trade needs a key switched on
+              for its venue in Keys and the venue open for live trading; when either is missing, tome says why in
+              one line.
             </p>
             <p>
               Logging back in works with your email code, Google, or your recovery phrase.
@@ -86,7 +83,7 @@ export default function DocsPage() {
             <ol>
               <li>tome checks your limits and a fresh price, then prepares the exact order.</li>
               <li>You read it and press Approve.</li>
-              <li>For a live trade, the vault on your device signs it. Practice fills at once.</li>
+              <li>The vault on your device signs it.</li>
               <li>The server checks that your registered key signed exactly what was prepared, then sends it. A stale or changed order is refused.</li>
             </ol>
             <p>
@@ -116,7 +113,7 @@ export default function DocsPage() {
               <li><strong>Actions</strong> are trades, and a strategy can branch to different actions on different outcomes.</li>
             </ul>
             <p>
-              Start it as alerts only, in practice, or live. Live trades from a strategy still wait for your approval
+              Start it as alerts only, or live. Live trades from a strategy still wait for your approval
               and your device&apos;s signature. A strategy can carry its own budget, a daily loss that stops it and an
               end date, and every change is kept as a revision you can go back to.
             </p>
@@ -173,7 +170,7 @@ export default function DocsPage() {
               <li>The model never builds a transaction. A fixed executor checks your limits and prepares the order; your device signs it.</li>
               <li>There is no transfer or withdraw payload in tome at all.</li>
               <li>Account limits in Settings: a daily loss limit, the most you can have in open positions, and how many strategies run at once.</li>
-              <li>Stop everything is one held button in Settings: every strategy and agent stops, practice positions close at once, and each live position comes to your device as a close to sign.</li>
+              <li>Stop everything is one held button in Settings: every strategy and agent stops, and each open position comes to your device as a close to sign.</li>
             </ul>
             <p>More on the <a href="/security">Security</a> page.</p>
           </section>

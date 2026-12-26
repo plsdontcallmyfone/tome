@@ -168,7 +168,7 @@ export default function RoyaltiesPage() {
       <div className="card">
         <div className="card-h"><span className="card-t">What your trading paid</span></div>
         {!data ? null : data.history.length === 0 ? (
-          <div className="empty small">No royalty passes yet. One runs after your live positions close; practice trades never pay.</div>
+          <div className="empty small">No royalty passes yet. One runs after your positions close.</div>
         ) : (
           <div style={{ overflowX: "auto" }}>
             <table className="tbl">

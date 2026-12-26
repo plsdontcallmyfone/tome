@@ -3,7 +3,6 @@
 // their own. Nothing here invents a cause: an unknown message is shown as it came, tidied.
 
 const RULES: [RegExp, string][] = [
-  [/PracticeCashError|not enough practice (usdc|cash)/i, "Not enough practice USDC for this trade. Make it smaller, or reset practice cash in Portfolio."],
   [/fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|socket hang up|network ?error/i, "tome could not reach the market data just now. It tries again on the next check."],
   [/\b429\b|rate.?limit|too many requests/i, "The market data service asked tome to slow down. It tries again shortly."],
   [/\b5\d\d\b.*(hyperliquid|info)|hyperliquid.*\b5\d\d\b/i, "Hyperliquid did not answer properly just now. It tries again on the next check."],
@@ -34,7 +33,6 @@ export function statusWord(status: string, kind: "order" | "request"): { text: s
     case "sent": return { text: "Sent", tone: "warn" };
     case "executed": return { text: "Done", tone: "good" };
     case "filled": return { text: "Filled", tone: "good" };
-    case "practice": return { text: "Practice fill", tone: "info" };
     case "rejected": return { text: "Turned down", tone: "" };
     case "expired": return { text: "Not answered in time", tone: "" };
     case "cancelled": case "canceled": return { text: "Cancelled", tone: "" };

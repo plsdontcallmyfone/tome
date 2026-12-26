@@ -196,7 +196,7 @@ async function open(width, height, user = USER) {
 {
   const me = await getJson("/api/me", USER2);
   const draft = { name: "ETH above zero", thesis: "long ETH", signals: [{ id: "p", kind: "price", label: "ETH price", params: { market: "ETH" } }], triggers: [{ id: "t", signal: "p", op: "gt", value: 0, label: "ETH above $0" }], actions: [{ id: "a", venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd: 5 }, leverage: 1, label: "Long ETH" }], limits: { budgetUsd: 5, maxPerTradeUsd: 5, maxLeverage: 1, maxRuns: 1 } };
-  const sql = `insert into strategies (user_id, draft, mode, status) values ('${me.user.id}', '${JSON.stringify(draft).replace(/'/g, "''")}', 'practice', 'stopped') returning id`;
+  const sql = `insert into strategies (user_id, draft, mode, status) values ('${me.user.id}', '${JSON.stringify(draft).replace(/'/g, "''")}', 'alerts', 'stopped') returning id`;
   const sid = execFileSync("psql", ["-qtA", process.env.DB ?? "tome_test_att", "-c", sql]).toString().trim().split("\n")[0];
   const { ctx, page } = await open(1280, 900, USER2);
   await page.goto(WEB + `/strategies/${sid}`, { waitUntil: "load" });

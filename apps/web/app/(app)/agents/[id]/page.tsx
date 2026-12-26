@@ -51,7 +51,7 @@ export default function AgentPage() {
       <div className="row" style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
         <div className="grow" style={{ minWidth: 220 }}>
           <h1 className="h1">{a.name}</h1>
-          <p className="sub" style={{ marginBottom: 12 }}>{a.markets.join(", ")} on {a.venue === "solana" ? "Solana" : "Hyperliquid"}, {a.mode === "practice" ? "practice money at real prices" : "live"}</p>
+          <p className="sub" style={{ marginBottom: 12 }}>{a.markets.join(", ")} on {a.venue === "solana" ? "Solana" : "Hyperliquid"}, {a.mode === "live" ? "live, asks you before every trade" : "alerts only"}</p>
         </div>
         <div className="head-actions">
           <AgentStatus status={a.status} mode={a.mode} />

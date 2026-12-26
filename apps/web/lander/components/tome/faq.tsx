@@ -1,7 +1,7 @@
 "use client";
 // Landing FAQ, just before the closing call to action. Styles: .sp-faq* in tome.css (from the original template).
 // Every answer states what tome does today (CLAUDE.md "Rules", "Venues", "Trade requests"); no figures that live in
-// admin config (the practice balance, fees) are written here.
+// admin config (fees, limits) are written here.
 import { useState } from "react";
 import { APP_URL } from "./home-content";
 import { TomeButton } from "./TomeButton";
@@ -32,15 +32,15 @@ const QA: { q: string; a: string[] }[] = [
     ],
   },
   {
-    q: "Can I try it without real money?",
+    q: "Is it real money?",
     a: [
-      "Yes. Every account also has practice USDC at real prices, with each venue's real fees. tome trades live once a wallet is switched on, and practice stays one switch away.",
+      "Yes. Every trade uses your own wallets on mainnet. Deposit to your own addresses and tome adds them into one balance. Nothing is placed until you approve it, and your device signs it.",
     ],
   },
   {
     q: "What is a strategy?",
     a: [
-      "An idea turned into a plan: a signal to watch, a trigger, and the trade to make when it fires. Run it in practice, as alerts only, or live, where each trade still waits for your approval.",
+      "An idea turned into a plan: a signal to watch, a trigger, and the trade to make when it fires. Run it as alerts only, or live, where each trade still waits for your approval.",
     ],
   },
   {
@@ -58,7 +58,7 @@ export function Faq() {
       <div className="tm-faq__wrap">
         <div className="tm-faq__aside">
           <h2 className="sp-h2">Questions</h2>
-          <p className="sp-small">Still unsure? Open tome and ask it. Practice costs nothing.</p>
+          <p className="sp-small">Still unsure? Open tome and ask it. Asking costs nothing.</p>
           <TomeButton href={APP_URL}>Open tome</TomeButton>
         </div>
         <div className="tm-faq__main">

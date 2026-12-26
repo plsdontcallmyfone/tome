@@ -67,7 +67,7 @@ for (const v of [{ name: "trade-cards", width: 1440 }, { name: "trade-cards-dark
       const first = page.locator(".asks-panel .card.trade").first();
       const approve = first.getByRole("button", { name: "Approve" });
       await approve.click();
-      await first.locator("text=/Practice fill|was not placed|price moved/").first().waitFor({ timeout: 15_000 });
+      await first.locator("text=/Filled|was not placed|price moved/").first().waitFor({ timeout: 15_000 });
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(OUT, `${v.name}-strip-approved.png`) });
       console.log("approved from the strip:", JSON.stringify((await first.innerText()).replace(/\s+/g, " ").slice(0, 300)));

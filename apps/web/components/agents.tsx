@@ -31,7 +31,7 @@ export function AgentForm({ agent, defaults, onSaved, onCancel }: { agent?: any;
   const [brief, setBrief] = useState(agent?.brief ?? "");
   const [markets, setMarkets] = useState((agent?.markets ?? []).join(", "));
   const [venue, setVenue] = useState<"hyperliquid" | "solana">(agent?.venue ?? "hyperliquid");
-  const [mode, setMode] = useState<"practice" | "live">(agent?.mode ?? "practice");
+  const [mode, setMode] = useState<"alerts" | "live">(agent?.mode === "live" ? "live" : "alerts");
   const [budget, setBudget] = useState(agent ? String(agent.budgetUsd) : "");
   const [lev, setLev] = useState(agent ? String(agent.maxLeverage) : "3");
   const [perTrade, setPerTrade] = useState(agent ? String(agent.risk.perTradePct) : "");
@@ -78,10 +78,10 @@ export function AgentForm({ agent, defaults, onSaved, onCancel }: { agent?: any;
         </div>
         <div className="field"><span>Money</span>
           <div className="seg" role="group" aria-label="Mode">
-            <button type="button" aria-pressed={mode === "practice"} onClick={() => setMode("practice")}>Practice</button>
+            <button type="button" aria-pressed={mode === "alerts"} onClick={() => setMode("alerts")}>Alerts only</button>
             <button type="button" aria-pressed={mode === "live"} onClick={() => setMode("live")}>Live</button>
           </div>
-          <span className="hint">{mode === "practice" ? "Pretend money at real prices." : "Your connected account. It must be connected before the agent can start."}</span>
+          <span className="hint">{mode === "alerts" ? "Tells you what it would trade. Never trades." : "Real money from your own wallet. Asks you before every trade."}</span>
         </div>
         <label className="field"><span>Max leverage</span><input className="input" inputMode="decimal" value={venue === "solana" ? "1" : lev} disabled={venue === "solana"} onChange={(e) => setLev(e.target.value)} /></label>
         <label className="field"><span>Risk per trade, % of budget</span><input className="input" inputMode="decimal" value={perTrade} onChange={(e) => setPerTrade(e.target.value)} placeholder={`${d.risk.perTradePct} (default)`} /></label>
