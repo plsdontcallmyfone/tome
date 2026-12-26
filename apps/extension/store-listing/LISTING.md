@@ -18,23 +18,11 @@ the owner approves before submitting. Screenshots: `screenshots/` (1280x800, rea
 
 **Description:**
 
-> tome is a chat for trading that lives in Chrome's side panel, next to the page you are reading.
+> tome is a trading chat in Chrome's side panel. Say the trade in plain words and tome drafts it with size, stop and target. Nothing happens until you approve.
 >
-> Say the trade in plain words. Ask about a coin, a stock or a prediction market and the answer comes back as live prices, charts, funding and news right in the chat. tome drafts the trade with its size, stop and target and puts it in front of you. Nothing happens until you press Approve.
+> Trade perps, stocks and prediction markets on Hyperliquid, plus tokens on Solana, Arbitrum, Base and Ethereum, from your own wallets. Your keys stay in a locked vault on your device.
 >
-> Trade where you already are. Crypto and stock perps and prediction markets on Hyperliquid, Solana tokens through Jupiter, and tokens on Arbitrum, Base and Ethereum through Uniswap, all from your own wallets.
->
-> Ask about the page you are on. After you allow a site, tome reads it and answers from what is there: a chart, a token page, an article, a pair on a DEX screener. Nothing is read on a site you have not allowed, and you can take a site back at any time in Settings.
->
-> Turn an idea into a strategy. Describe a setup once and tome watches for it, then asks you when it is time to act.
->
-> Your keys stay on your device. Live trades are signed by a password-locked vault inside the extension when you press Approve. tome's server prepares the order and checks the signature, and never receives a private key. Practice mode, with practice USDC at real prices, is one switch away.
->
-> Rewards, only if you opt in. Turn on Teach tome and the extension can share how you research on the sites you allowed: where your cursor rests (price, chart or order form), the page path and title with addresses removed, the pairs you look at and how long you stay. It never sends what you type, field values, page text, cookies or anything from other sites. The panel shows when it is collecting, with a Pause button, and you can withdraw at any time. Contributors share a weekly reward pool by their share of the week. Details at /incentives on the tome site.
->
-> Private by design: tome never reads or types into password fields or other private inputs, and never types passwords, seed phrases or keys.
->
-> Open it from the toolbar icon or with Ctrl+Shift+Y (Control+Shift+Y on Mac). Sign in by connecting this browser to your tome account, or with an access key.
+> On sites you allow, tome can read the page and answer from it. Opt in to Teach tome to earn weekly rewards: it shares where your cursor rests and which pairs you look at on those sites, never what you type. Pause or withdraw at any time.
 
 **Screenshots** (in this order):
 1. `1-start.png`: the panel beside a page
