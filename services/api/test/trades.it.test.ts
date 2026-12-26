@@ -1,5 +1,6 @@
-// Trade requests through the API (docs/KEYS.md N5), against tome_test with live Hyperliquid prices in practice
-// mode: the chat tool only asks, the routes answer, and the request reaches the bell like any other notice.
+// Trade requests through the API (docs/KEYS.md N5), against tome_test with live Hyperliquid mainnet prices: the chat
+// tool only asks, the routes answer (approve returns a payload for the device to sign; nobody signs here, so nothing
+// is sent), and the request reaches the bell like any other notice.
 // The last test calls the live model once (like the other chat tests here); the rest call no model.
 import { test, expect, beforeAll } from "vitest";
 import { q, one } from "@tome/db";
@@ -8,6 +9,7 @@ import { runTool, setToolNotify, TOOL_DEFS } from "../src/tools.ts";
 import { tradeRoutes } from "../src/trade-routes.ts";
 import { chatTurn, ensureChat } from "../src/chat.ts";
 import { manifest } from "@tome/model";
+import { addLiveHlKey } from "./live-key.ts";
 
 let userId = "", otherId = "", chatId = "";
 const live: any[] = [];
@@ -26,7 +28,7 @@ async function call(method: string, path: string, as = userId): Promise<{ code: 
   throw new Error(`no route ${method} ${path}`);
 }
 const orders = async (u = userId) => (await one<{ n: number }>("select count(*)::int as n from orders o join accounts a on a.id = o.account_id where a.user_id = $1", [u]))!.n;
-const trade = (over: Record<string, unknown> = {}) => ({ venue: "hyperliquid", market: "ETH", side: "long", sizeUsd: 20, leverage: 2, stopPct: 10, targetPct: 25, mode: "practice", plan: "ETH is holding above its morning low. Long 2x with a 10% stop on the position.", ...over });
+const trade = (over: Record<string, unknown> = {}) => ({ venue: "hyperliquid", market: "ETH", side: "long", sizeUsd: 20, leverage: 2, stopPct: 10, targetPct: 25, plan: "ETH is holding above its morning low. Long 2x with a 10% stop on the position.", ...over });
 
 beforeAll(async () => {
   if (!process.env.TOME_DATABASE_URL?.includes("tome_test")) throw new Error("set TOME_DATABASE_URL=postgres:///tome_test");
@@ -34,6 +36,7 @@ beforeAll(async () => {
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`tr${Date.now()}`]))!.id;
   otherId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`to${Date.now()}`]))!.id;
   chatId = await ensureChat(userId);
+  await addLiveHlKey(userId);
   setToolNotify(notify);
 });
 
@@ -54,15 +57,15 @@ test("propose_trade makes a request and a card, and nothing trades", async () =>
   expect(out.card).toMatchObject({ kind: "trade", data: { id: r.requestId } });
   const row = await one<any>("select * from trade_requests where id = $1", [r.requestId]);
   expect(row).toMatchObject({ source: "chat", chat_id: chatId, kind: "open", status: "pending", strategy_id: null });
-  expect(row.order).toMatchObject({ venue: "hyperliquid", mode: "practice", market: "ETH", side: "long", size_usd: 20, leverage: 2 });
+  expect(row.order).toMatchObject({ venue: "hyperliquid", mode: "live", network: "mainnet", market: "ETH", side: "long", size_usd: 20, leverage: 2 });
   expect(row.exits).toMatchObject({ stop_pct: 10, target_pct: 25 });
   expect(await orders()).toBe(0);
   // the request reaches the bell (stored, kind trade) and the live stream
   await flushNotifications();
   expect(live.some((e) => e.type === "trade_request" && e.requestId === r.requestId)).toBe(true);
   const n = await one<any>("select kind, title, body from notifications where user_id = $1 order by id desc limit 1", [userId]);
-  expect(n).toMatchObject({ kind: "trade", title: "Approve this practice trade?" });
-  expect(n.body).toMatch(/Long ETH 2x with \$20 margin \(practice\)/);
+  expect(n).toMatchObject({ kind: "trade", title: "Approve this trade?" });
+  expect(n.body).toMatch(/Long ETH 2x with \$20 margin/);
   // bad input and impossible trades are errors the model is told about, with no request made
   expect((await runTool("propose_trade", trade({ leverage: 5000 }), { userId, chatId })).isError).toBe(true);
   const none = await runTool("propose_trade", trade({ market: "NOTAMARKET123" }), { userId, chatId });
@@ -71,7 +74,7 @@ test("propose_trade makes a request and a card, and nothing trades", async () =>
   expect((await runTool("propose_trade", trade({ venue: "solana", side: "short" }), { userId, chatId })).isError).toBe(true);
 }, 60_000);
 
-test("routes: list own pending, approve executes with a latency, reject, and nobody else can answer", async () => {
+test("routes: list own pending, approve prepares a payload to sign, reject, and nobody else can answer", async () => {
   const list = await call("GET", "/api/trades?status=pending");
   expect(list.code).toBe(200);
   expect(list.body.trades.length).toBe(1);
@@ -84,28 +87,24 @@ test("routes: list own pending, approve executes with a latency, reject, and nob
 
   const done = await call("POST", `/api/trades/${id}/approve`);
   expect(done.code).toBe(200);
-  expect(done.body.status, JSON.stringify(done.body.result)).toBe("executed");
-  expect(done.body.latencyMs).toBeGreaterThanOrEqual(0);
-  expect(done.body.result.fill_px).toBeGreaterThan(100);
-  expect(await orders()).toBe(1);
-  // approving again is safe
-  expect((await call("POST", `/api/trades/${id}/approve`)).body.status).toBe("executed");
-  expect(await orders()).toBe(1);
-  expect((await call("GET", `/api/trades/${id}`)).body).toMatchObject({ status: "executed", latencyMs: done.body.latencyMs });
-  await flushNotifications();
-  expect(live.some((e) => e.type === "trade_update" && e.requestId === id && e.status === "executed")).toBe(true);
-  expect((await one<any>("select title from notifications where user_id = $1 order by id desc limit 1", [userId])).title).toBe("Practice trade");
+  expect(done.body.status, JSON.stringify(done.body)).toBe("sign");
+  expect(done.body.sign).toMatchObject({ venue: "hyperliquid", network: "mainnet" });
+  expect(done.body.trade).toMatchObject({ id, status: "approved", awaitingSignature: true });
+  // nothing is sent until a device signs; approving again prepares a fresh payload, still nothing sent
+  expect((await call("POST", `/api/trades/${id}/approve`)).body.status).toBe("sign");
+  expect(await orders()).toBe(0);
+  await call("POST", `/api/trades/${id}/reject`);
 
   const second = (await runTool("propose_trade", trade({ sizeUsd: 12 }), { userId, chatId })).result as any;
   expect((await call("POST", `/api/trades/${second.requestId}/reject`)).body.status).toBe("rejected");
   expect((await call("POST", `/api/trades/${second.requestId}/approve`)).body.status).toBe("rejected");
-  expect(await orders()).toBe(1);
+  expect(await orders()).toBe(0);
   await q("update positions set closed_at = now(), exit_px = entry_px, pnl_usd = 0 where account_id in (select id from accounts where user_id = $1) and closed_at is null", [userId]);
 }, 60_000);
 
 test("notices: a request and its expiry are kept, a state change is only pushed live", () => {
   expect(describeEvent({ type: "trade_request", kind: "open", mode: "live", detail: "Long ETH" })).toMatchObject({ kind: "trade", title: "Approve this trade?" });
-  expect(describeEvent({ type: "trade_request", kind: "close", mode: "practice", name: "Carry", detail: "Close ETH long" })).toMatchObject({ kind: "trade", title: "Approve this close?", body: "Carry: Close ETH long" });
+  expect(describeEvent({ type: "trade_request", kind: "close", mode: "live", name: "Carry", detail: "Close ETH long" })).toMatchObject({ kind: "trade", title: "Approve this close?", body: "Carry: Close ETH long" });
   expect(describeEvent({ type: "trade_expired", detail: "x" })).toMatchObject({ kind: "rejected", title: "Trade request expired" });
   expect(describeEvent({ type: "trade_update", status: "executed" })).toBeNull();
 });
@@ -114,12 +113,12 @@ test("live model: asked for a trade, tome states a plan, asks once with a card, 
   const chat = await ensureChat(userId);
   const events: { ev: string; data: any }[] = [];
   const before = await orders();
-  await chatTurn(userId, chat, "Open a practice long on ETH now: $20 margin, 2x leverage, 10% stop on the position. No strategy, just this one trade.", ((ev: string, data: unknown) => { events.push({ ev, data }); }) as any);
+  await chatTurn(userId, chat, "Open a long on ETH now: $20 margin, 2x leverage, 10% stop on the position. No strategy, just this one trade.", ((ev: string, data: unknown) => { events.push({ ev, data }); }) as any);
   const cards = events.filter((e) => e.ev === "card" && e.data.kind === "trade");
   expect(cards.length, JSON.stringify(events.filter((e) => e.ev !== "text").slice(-6))).toBe(1);
   const req = await one<any>("select * from trade_requests where id = $1", [cards[0]!.data.data.id]);
   expect(req).toMatchObject({ source: "chat", status: "pending", chat_id: chat });
-  expect(req.order).toMatchObject({ market: "ETH", side: "long", size_usd: 20, leverage: 2, mode: "practice" });
+  expect(req.order).toMatchObject({ market: "ETH", side: "long", size_usd: 20, leverage: 2, mode: "live" });
   expect(req.exits.stop_pct).toBe(10);
   expect(req.plan.length).toBeGreaterThan(10);
   expect(await orders()).toBe(before);

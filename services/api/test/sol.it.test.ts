@@ -14,7 +14,7 @@ import fs from "node:fs";
 import os from "node:os";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { q, one } from "@tome/db";
-import { execute, closeStrategyPositions, markFor, solClient, requestTrade, requestClose, approveTrade, submitTrade, killAll, getTrade, needsSignature, KEY_OFF, SOL_EXITS_NOTICE, SubmitError, type SignRequest, type SolSign, type TradeView } from "@tome/executor";
+import { execute, solClient, requestTrade, requestClose, approveTrade, submitTrade, killAll, getTrade, needsSignature, KEY_OFF, SOL_EXITS_NOTICE, SubmitError, type SignRequest, type SolSign, type TradeView } from "@tome/executor";
 import { DEVNET } from "@tome/sol";
 import { tradeKeyRoutes } from "../src/trade-keys.ts";
 import { solRoutes } from "../src/sol-routes.ts";
@@ -30,7 +30,7 @@ const limits = { maxPerTradeUsd: 50, maxLeverage: 1, budgetUsd: 100, maxRuns: 5 
 const buy = (usd: number) => ({ id: "a1", venue: "solana", network: "devnet", kind: "buy", market: DEVNET.testMint, size: { usd }, stopPct: 50, targetPct: 100, label: "buy test token" }) as any;
 const json = (res: any, code: number, body: unknown) => { res.code = code; res.body = body; };
 const routes = [...tradeKeyRoutes(json, async (req: any) => req.payload ?? {}), ...solRoutes(json, async (req: any) => req.payload ?? {})];
-let userId = "", practiceId = "", keyId = "", positionId = "";
+let userId = "", keyId = "", positionId = "";
 let solNetworkWas: unknown = "mainnet";
 const events: any[] = [];
 const notify = (_u: string, e: any) => events.push(e);
@@ -58,7 +58,6 @@ beforeAll(async () => {
   userId = (await one<{ id: string }>("insert into users (username) values ($1) returning id", [`sol_${Date.now().toString(36)}`]))!.id;
   solNetworkWas = (await one<{ value: unknown }>("select value from config where key = 'sol.network'"))?.value ?? "mainnet";
   await q("update config set value = '\"devnet\"' where key = 'sol.network'");
-  practiceId = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','running') returning id", [userId, JSON.stringify({ name: "sol test", actions: [buy(2)], limits })]))!.id;
   await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: deployer.publicKey, toPubkey: wallet.publicKey, lamports: 0.1 * SOL })), [deployer]);
 }, 120_000);
 
@@ -67,23 +66,6 @@ afterAll(async () => {
   const bal = await conn.getBalance(wallet.publicKey);
   if (bal > 10_000) await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: deployer.publicKey, lamports: bal - 5_000 })), [wallet]).catch(() => {});
 }, 120_000);
-
-test("practice: buy at the pool quote, mark, close (no key involved)", async () => {
-  const r = await execute({ strategyId: practiceId, userId, mode: "practice", action: buy(2), limits });
-  expect(r.ok, r.detail).toBe(true);
-  expect(r.status).toBe("practice");
-  const p = await one<any>("select * from positions where id = $1", [r.positionId]);
-  expect(p.venue).toBe("solana");
-  expect(Number(p.entry_px) * Number(p.size)).toBeCloseTo(2, 1); // about $2 of tokens
-  const mark = await markFor(p);
-  expect(mark).toBeGreaterThan(0);
-  expect(Math.abs(mark / Number(p.entry_px) - 1)).toBeLessThan(0.05);
-  const c = await closeStrategyPositions({ strategyId: practiceId, userId }, "test");
-  expect(c.detail).toMatch(/closed/);
-  const closed = await one<any>("select closed_at, pnl_usd from positions where id = $1", [r.positionId]);
-  expect(closed.closed_at).not.toBeNull();
-  expect(Math.abs(Number(closed.pnl_usd))).toBeLessThan(0.2);
-}, 60_000);
 
 test("no signer: status says so, nothing live can be asked, and the server cannot sign by itself", async () => {
   expect(await solStatus(userId)).toMatchObject({ connected: false, ready: false, why: "Add a Solana key to your device vault and switch it on before trading live." });

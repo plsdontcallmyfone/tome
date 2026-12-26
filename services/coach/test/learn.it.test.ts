@@ -110,7 +110,7 @@ test("rules: a proposal saves nothing until confirmed; dismissed ones cannot be 
   expect((await seedRulesFromStrategies(user)).seeded).toBe(false);          // has rules already
   // a user with strategy limits and no rules gets the tightest of them
   for (const lim of [{ maxLeverage: 5, dailyLossUsd: 40 }, { maxLeverage: 3 }]) {
-    await q("insert into strategies (user_id, draft, mode, status) values ($1,$2,'practice','stopped')", [other, JSON.stringify({ name: "t", limits: lim })]);
+    await q("insert into strategies (user_id, draft, mode, status) values ($1,$2,'alerts','stopped')", [other, JSON.stringify({ name: "t", limits: lim })]);
   }
   const s = await seedRulesFromStrategies(other);
   expect(s).toMatchObject({ seeded: true, rules: { maxLeverage: 3, dailyLossLimitUsd: 40 }, from: 2 });

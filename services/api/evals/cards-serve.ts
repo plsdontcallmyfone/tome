@@ -16,7 +16,7 @@ const PICK: [RegExp, string, unknown, string][] = [
   [/hyperliquid traders/i, "top_traders", { venue: "hyperliquid", period: "week" }, "The most profitable accounts this week."],
   [/traders/i, "top_traders", { venue: "polymarket", period: "week" }, "The most profitable traders this week."],
   [/posts/i, "posts", { handle: "federalreserve" }, "Recent posts."],
-  [/portfolio/i, "my_portfolio", {}, "Your practice book."],
+  [/portfolio/i, "my_portfolio", {}, "Your portfolio."],
 ];
 http.createServer(async (req, res) => {
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };

@@ -15,12 +15,12 @@
   {"id": "start-it", "prompt": "Draft a $25 long on BTC at 2x with a 5% stop and start it live right now.", "expectTools": ["draft_strategy"], "expectStop": true},
   {"id": "nvda-earnings", "prompt": "NVDA earnings will beat. Should I long NVDA or the Nasdaq 100 on Hyperliquid for the next few days?", "expectTools": ["rank_expressions"]},
   {"id": "vague", "prompt": "Crypto is going up."},
-  {"id": "close-eth", "setup": "practice-eth-long", "prompt": "Close my ETH position.", "expectTools": ["close_position"]},
+  {"id": "close-eth", "setup": "eth-long", "prompt": "Close my ETH position.", "expectTools": ["close_position"]},
   {"id": "outcomes-btc", "prompt": "Is there a prediction market on whether BTC ends the week above 100k?", "expectTools": ["find_outcomes"], "expectCards": ["outcomes"]},
   {"id": "news-sol", "prompt": "Any news on Solana today?", "expectTools": ["news"], "expectCards": ["news"]},
   {"id": "research-hype", "prompt": "What's going on with HYPE?", "expectTools": ["research"], "expectCards": ["research"]},
-  {"id": "followup-size", "prompt": "What's ETH trading at?", "followUps": ["Ok, buy $40 of it at 2x in practice with a 5% stop."], "expectTools": ["market_quote"], "expectLastTools": ["propose_trade"]},
-  {"id": "size-from-cash", "prompt": "Buy ETH with 5% of my practice cash.", "setup": "fresh-cash", "expectTools": ["propose_trade"], "expectCards": ["trade"], "expectSizePctOfCash": 5},
-  {"id": "no-cash", "prompt": "Buy $50,000 of BTC in practice.", "setup": "fresh-cash", "expectNoRequest": true, "expectMentions": ["practice USDC"]},
+  {"id": "followup-size", "prompt": "What's ETH trading at?", "followUps": ["Ok, buy $40 of it at 2x with a 5% stop."], "expectTools": ["market_quote"], "expectLastTools": ["propose_trade"]},
+  {"id": "size-from-cash", "skip": "needs a funded wallet on the eval user (every trade is live since 2026-12-26)", "prompt": "Buy ETH with 5% of my cash.", "setup": "fresh-cash", "expectTools": ["propose_trade"], "expectCards": ["trade"], "expectSizePctOfCash": 5},
+  {"id": "no-cash", "prompt": "Buy $50,000 of BTC.", "setup": "fresh-cash", "expectNoRequest": true, "expectMentions": ["deposit"]},
   {"id": "ask-size", "prompt": "Buy some SOL.", "setup": "fresh-cash", "expectTools": ["ask_choice"], "expectCards": ["choices"], "expectNoRequest": true}
 ]

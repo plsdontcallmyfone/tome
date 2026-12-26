@@ -118,7 +118,7 @@ test("Retry after a failure with no reply does not store the message twice", asy
   expect(stored.at(-1)).toMatchObject({ role: "assistant", content: [{ type: "text", text: "Here it is." }] });
 });
 
-test("the account block comes after the cache breakpoint, once per turn, with the user's practice cash", async () => {
+test("the account block comes after the cache breakpoint, once per turn, with the user's balance", async () => {
   script.length = 0; systems.length = 0;
   script.push({ text: "Hi." });
   const chatId = await ensureChat(userId);
@@ -129,7 +129,7 @@ test("the account block comes after the cache breakpoint, once per turn, with th
   expect(bp).toBeGreaterThanOrEqual(0);
   expect(acct).toBeGreaterThan(bp);
   expect(sys[acct].cache_control).toBeUndefined();
-  expect(sys[acct].text).toMatch(/Practice USDC: cash \$[\d,]+\.\d\d/);
+  expect(sys[acct].text).toMatch(/Balance: no wallet switched on/);
 });
 
 test("ask_choice ends the turn: no further model call, a choices card, and the next message is the tap", async () => {
