@@ -124,8 +124,58 @@
 .tm-board__foot a { color: #fff !important; font-weight: 520; }
 .tm-lb__note { font-size: 15px; color: #55545a; }
 /* the /leaderboard page: only the board, dead centre */
-.tm-lbpage { display: grid; place-items: center; min-height: 100svh; padding: 120px 20px 80px; }
-.tm-lbpage .tm-board { width: 100%; max-width: 560px; }
+.tm-lbpage { padding: 132px 20px 96px; }
+.tm-lbw { max-width: 1160px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+.tm-lbw__head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 8px; }
+.tm-lbw__head p { max-width: 560px; font-size: 19px; line-height: 1.45; color: #55545a; }
+.tm-lbw__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tm-lbw__stats > div { display: flex; flex-direction: column; gap: 4px; padding: 20px 22px; border-radius: 22px; background: var(--grey); min-width: 0; }
+.tm-lbw__stats span { font-size: 14.5px; color: #6b6a70; font-weight: 500; }
+.tm-lbw__stats b { font-size: 26px; font-weight: 560; letter-spacing: -0.02em; color: #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tm-lbw__stats em { font-style: normal; font-size: 14px; color: #6b6a70; min-height: 1.3em; }
+.tm-board--wide .tm-board__head { justify-content: center; padding-top: 26px; }
+.tm-lbw__tabs { display: inline-flex; gap: 2px; padding: 4px; border-radius: 100px; background: #2a2a2e; }
+.tm-lbw__tabs a { padding: 9px 18px; border-radius: 100px; font-size: 15px; font-weight: 520; color: rgba(255,255,255,0.56) !important; }
+.tm-lbw__tabs a[aria-selected="true"] { background: #fff; color: #0c0c0e !important; }
+.tm-board--wide .tm-board__stage { max-width: 760px; margin-left: auto; margin-right: auto; width: 100%; }
+.tm-lbw__table { padding: 8px 0 14px; }
+.tm-lbw__tr { display: grid; grid-template-columns: 70px minmax(0, 2.2fr) minmax(0, 1.3fr) 110px 100px 110px; align-items: center; gap: 16px; padding: 12px 34px; font-size: 17px; }
+.tm-lbw__tr + .tm-lbw__tr { border-top: 1px solid rgba(255,255,255,0.06); }
+.tm-lbw__tr.is-you { background: rgba(255,255,255,0.06); }
+.tm-lbw__th { padding-top: 16px; padding-bottom: 12px; font-size: 13.5px; font-weight: 500; color: rgba(255,255,255,0.4); }
+.tm-lbw__tr .r { text-align: right; }
+.tm-lbw__tr .soft { color: rgba(255,255,255,0.56); }
+.tm-lbw__rank { color: #fff; font-size: 18px; }
+.tm-lbw__who { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.tm-lbw__who .tm-board__ava { width: 42px; height: 42px; font-size: 15px; }
+.tm-lbw__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.tm-lbw__x { min-width: 0; font-size: 15px; color: rgba(255,255,255,0.56); }
+.tm-lbw__x a { display: inline-flex; align-items: center; gap: 5px; }
+.tm-lbw__x i { font-style: normal; color: rgba(255,255,255,0.3); }
+.tm-lbw__how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tm-lbw__how > div { padding: 24px 24px 26px; border-radius: 22px; background: var(--grey); display: flex; flex-direction: column; gap: 10px; }
+.tm-lbw__how h3 { font-size: 20px; font-weight: 560; letter-spacing: -0.01em; }
+.tm-lbw__how p { font-size: 15.5px; line-height: 1.5; color: #3b3b3f; }
+.tm-lbw__how ul { display: flex; flex-direction: column; gap: 8px; }
+.tm-lbw__how li { display: flex; justify-content: space-between; gap: 12px; font-size: 15.5px; color: #3b3b3f; }
+.tm-lbw__how li b { font-weight: 560; color: #000; }
+@media (max-width: 900px) {
+  .tm-lbw__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tm-lbw__how { grid-template-columns: 1fr; }
+  .tm-lbw__tr { grid-template-columns: 34px minmax(0, 1fr) 64px 64px; gap: 10px; padding: 12px 18px; font-size: 15.5px; }
+  .tm-lbw__tr > :nth-child(3), .tm-lbw__tr > :nth-child(6) { display: none; }
+  .tm-lbw__who .tm-board__ava { width: 34px; height: 34px; font-size: 13px; }
+}
+@media (max-width: 640px) {
+  .tm-lbpage { padding-top: 104px; }
+  .tm-lbw__head p { font-size: 16.5px; }
+  .tm-lbw__stats b { font-size: 20px; }
+  .tm-lbw__stats > div { padding: 16px 16px; border-radius: 18px; }
+  .tm-lbw__stats b { white-space: normal; line-height: 1.15; }
+  .tm-lbw__tr { grid-template-columns: 26px minmax(0, 1fr) 56px; padding: 12px 16px; }
+  .tm-lbw__tr > :nth-child(5) { display: none; }
+  .tm-lbw__who { gap: 10px; }
+}
 @media (max-width: 640px) {
   .tm-board { border-radius: 26px; }
   .tm-board__head { padding: 22px 20px 0; }

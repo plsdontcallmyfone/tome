@@ -21,7 +21,7 @@ const initials = (name: string) => {
   return ((parts[0]?.[0] ?? name[0] ?? "?") + (parts[1]?.[0] ?? "")).slice(0, 2);
 };
 
-function Avatar({ name, c }: { name: string; c?: string }) {
+export function Avatar({ name, c }: { name: string; c?: string }) {
   return (
     <span className="tm-board__ava" style={{ "--c": c ?? tint(name) } as React.CSSProperties} aria-hidden>
       {initials(name)}
@@ -75,7 +75,7 @@ export function LeaderboardTable({ board, scope, base, limit }: { board: Board |
   );
 }
 
-function Podium({ rows }: { rows: LeaderRow[] }) {
+export function Podium({ rows }: { rows: LeaderRow[] }) {
   // shown left to right as second, first, third
   const order = [rows[1], rows[0], rows[2]];
   return (
@@ -127,7 +127,7 @@ function Row({ r, rank }: { r: LeaderRow; rank: number }) {
   );
 }
 
-function XMark() {
+export function XMark() {
   return (
     <svg viewBox="0 0 24 24" width="12" height="12" aria-label="X" role="img">
       <path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
