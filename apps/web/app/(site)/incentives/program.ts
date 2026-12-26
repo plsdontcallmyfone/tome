@@ -36,3 +36,25 @@ export const KIND_NAMES: Record<string, string> = {
   decision: "Decisions",
   feedback: "Feedback",
 };
+
+export interface LeaderRow { rank: number; username: string; x: string | null; points: number; payoutUsd: number; you?: true }
+export interface Leaderboard {
+  scope: "current" | "all";
+  week: { start: string; end: string } | null;
+  rows: LeaderRow[];
+  people: number;
+  totalPoints: number;
+  paidUsd: number;
+}
+
+/** The public leaderboard (GET /api/incentives/leaderboard), or null when the API cannot be reached. */
+export async function leaderboard(scope: "current" | "all"): Promise<Leaderboard | null> {
+  try {
+    const r = await fetch(`${runtimeConfig().apiBase}/api/incentives/leaderboard?week=${scope}`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return null;
+    const j = (await r.json()) as Leaderboard;
+    return j && Array.isArray(j.rows) ? j : null;
+  } catch {
+    return null;
+  }
+}

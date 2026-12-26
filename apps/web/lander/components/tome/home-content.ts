@@ -11,7 +11,8 @@ export const EXTENSION_URL = "";
 export type NavRow = { icon: NavIcon; title: string; body: string; href: string };
 export type NavIcon =
   | "chat" | "page" | "check" | "wallet" | "signal" | "trigger" | "action" | "list" | "explore" | "file"
-  | "sync" | "teach" | "receipt" | "steps" | "gem" | "vault" | "sign" | "limits" | "data";
+  | "sync" | "teach" | "receipt" | "steps" | "gem" | "vault" | "sign" | "limits" | "data"
+  | "trophy" | "book" | "start" | "agent" | "help";
 
 /** The picture card on the right of an island. */
 export type NavCard = { tag: string; title: string; image: string; href: string };
@@ -60,6 +61,7 @@ export const navLinks: NavLink[] = [
       { icon: "teach", title: "How it works", body: "Install the companion, opt in, trade as usual.", href: "/incentives#how" },
       { icon: "data", title: "What is collected", body: "Cursor and page research, on sites you allowed.", href: "/incentives#collected" },
       { icon: "receipt", title: "Public receipts", body: "Proof it was counted, with no content in it.", href: "/incentives#trust" },
+      { icon: "trophy", title: "Leaderboard", body: "Points and payouts by username, this week and all time.", href: "/leaderboard" },
       { icon: "gem", title: "Live trading data", body: "Why we think it is the data that matters most.", href: "/incentives/live-trading-data" },
     ],
     card: { tag: "Weekly pool", title: "Get paid for how you trade", image: "/site/nav/rewards.webp", href: "/incentives" },
@@ -75,6 +77,17 @@ export const navLinks: NavLink[] = [
     ],
     card: { tag: "How it works", title: "Your keys never leave your device", image: "/site/nav/security.webp", href: "/security" },
   },
+  {
+    label: "Docs",
+    href: "/docs",
+    rows: [
+      { icon: "start", title: "Getting started", body: "Sign up, pick a username, set up your wallets.", href: "/docs#start" },
+      { icon: "chat", title: "Chat and trading", body: "Say the trade, approve it, your device signs it.", href: "/docs#trading" },
+      { icon: "agent", title: "Strategies and agents", body: "Signal, trigger, action, and agents you brief.", href: "/docs#strategies" },
+      { icon: "help", title: "Rewards and points", body: "How points are counted and what pays out.", href: "/docs#rewards" },
+    ],
+    card: { tag: "Docs", title: "How tome works, start to finish", image: "/site/detail-workflow.webp", href: "/docs" },
+  },
 ];
 
 export const footerColumns = [
@@ -85,7 +98,9 @@ export const footerColumns = [
       { label: "tome for Chrome", href: "/extension" },
       { label: "Strategies", href: "/#strategies" },
       { label: "Rewards", href: "/incentives" },
+      { label: "Leaderboard", href: "/leaderboard" },
       { label: "Security", href: "/security" },
+      { label: "Docs", href: "/docs" },
     ],
   },
   {

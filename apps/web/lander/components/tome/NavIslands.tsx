@@ -2,7 +2,7 @@
 
 import {
   Bell, Check, Compass, Database, FileText, Fingerprint, Gem, GraduationCap, KeyRound, LayoutGrid,
-  MessageCircle, PanelRight, Radio, ReceiptText, RefreshCw, ShieldCheck, Wallet, Workflow, Zap,
+  MessageCircle, PanelRight, Radio, ReceiptText, RefreshCw, ShieldCheck, Wallet, Workflow, Zap, Trophy, BookOpen, Rocket, Bot, CircleHelp,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +13,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   chat: MessageCircle, page: PanelRight, check: Check, wallet: Wallet, signal: Radio, trigger: Bell, action: Zap,
   list: LayoutGrid, explore: Compass, file: FileText, sync: RefreshCw, teach: GraduationCap, receipt: ReceiptText,
   steps: Workflow, gem: Gem, vault: KeyRound, sign: Fingerprint, limits: ShieldCheck, data: Database,
+  trophy: Trophy, book: BookOpen, start: Rocket, agent: Bot, help: CircleHelp,
 };
 
 /** How long the island waits before closing, so a pointer that slips off for a moment does not lose it. */

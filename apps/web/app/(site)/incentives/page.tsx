@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { APP_URL, EXTENSION_URL } from "@lander/components/tome/home-content";
 import { Block, Facts, Steps, SubPage } from "@lander/components/tome/subpage";
-import { KIND_NAMES, programState, weekLabel, type ProgramState } from "./program";
+import { KIND_NAMES, leaderboard, programState, weekLabel, type ProgramState } from "./program";
+import { LeaderboardTable } from "./leaderboard";
 
 export const metadata: Metadata = {
   title: "tome incentives",
@@ -9,8 +10,9 @@ export const metadata: Metadata = {
     "Install the tome companion, opt in, and trade as you normally would. Every contribution gets a public receipt, and a weekly pool is split by each person's share.",
 };
 
-export default async function IncentivesPage() {
-  const state = await programState();
+export default async function IncentivesPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const scope = (await searchParams).week === "all" ? "all" : "current";
+  const [state, board] = await Promise.all([programState(), leaderboard(scope)]);
   return (
     <SubPage
       title="Trade as usual. Get paid for it."
@@ -24,6 +26,14 @@ export default async function IncentivesPage() {
     >
       <Block id="state" title="This week">
         <ProgramPanel state={state} />
+      </Block>
+
+      <Block id="leaderboard" title="Leaderboard">
+        <LeaderboardTable board={board} scope={scope} base="/incentives" limit={10} />
+        <p className="tm-lb__note">
+          Points are your counted receipts, each weighted by its kind. Payouts are what has actually been paid, and no pool
+          has been paid yet. Show your X handle here from Settings in the app.
+        </p>
       </Block>
 
       <Block id="how" title="How it works">

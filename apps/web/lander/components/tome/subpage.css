@@ -72,3 +72,30 @@
   .tm-essay { margin-top: 48px; padding-top: 32px; font-size: 17.5px; }
   .tm-essay h2 { font-size: 23px; }
 }
+
+/* The rewards leaderboard (app/(site)/incentives/leaderboard.tsx) */
+.tm-lb { display: flex; flex-direction: column; background: var(--grey); border-radius: 22px; overflow: hidden; }
+.tm-lb__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 14px 16px 14px 14px; border-bottom: 1px solid #e2e1e5; }
+.tm-lb__tabs { display: inline-flex; gap: 2px; padding: 3px; background: #e7e6ea; border-radius: 100px; }
+.tm-block__body .tm-lb__tabs a, .tm-lb__tabs a { padding: 7px 14px; border-radius: 100px; font-size: 14.5px; font-weight: 520; color: #55545a; text-decoration: none; }
+.tm-lb__tabs a.is-on { background: #fff; color: #000; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.tm-lb__sum { font-size: 14.5px; color: #6b6a70; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tm-lb__empty { padding: 26px 24px 28px; font-size: 16px; line-height: 1.5; color: #3b3b3f; }
+.tm-lb__table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+.tm-lb__table th { padding: 12px 24px 10px; text-align: left; font-size: 14px; font-weight: 500; color: #6b6a70; }
+.tm-lb__table td { padding: 14px 24px; border-top: 1px solid #e2e1e5; font-weight: 520; color: #000; }
+.tm-lb__table tr.is-you td { background: var(--pink-light); }
+.tm-lb__rank { width: 72px; color: #6b6a70; }
+td.tm-lb__rank { color: #6b6a70; font-weight: 560; }
+.tm-lb__num { text-align: right !important; white-space: nowrap; }
+.tm-lb__pay { color: #55545a !important; }
+.tm-lb__user { font-weight: 600; }
+.tm-block__body .tm-lb__x, .tm-lb__x { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; padding: 2px 8px; border-radius: 100px; background: #fff; font-size: 13.5px; font-weight: 500; color: #3b3b3f; text-decoration: none; vertical-align: 1px; }
+.tm-lb__you { margin-left: 8px; font-size: 13.5px; font-weight: 600; color: #000; }
+.tm-block__body .tm-lb__more, .tm-lb__more { padding: 14px 24px 16px; border-top: 1px solid #e2e1e5; font-size: 15px; font-weight: 520; }
+.tm-lb__note { font-size: 15px; color: #55545a; }
+@media (max-width: 640px) {
+  .tm-lb__table th, .tm-lb__table td { padding-left: 14px; padding-right: 14px; }
+  .tm-lb__rank { width: 44px; }
+  .tm-lb__x { display: flex; width: fit-content; margin: 6px 0 0; }
+}
