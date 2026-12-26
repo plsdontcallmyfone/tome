@@ -157,6 +157,18 @@ function Why({ text }: { text: string }) {
 const amt = (n: number, unit: string) => (unit === "USD" || unit === "USDC" ? `${usd(n)}${unit === "USDC" ? " USDC" : ""}` : `${n.toLocaleString("en-US", { maximumFractionDigits: n >= 1 ? 4 : 6 })} ${unit}`);
 const addrShort = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
 
+// Chain marks: the coin icons tome shows everywhere (Hyperliquid's), and Base's own mark (public/site/venues/marks).
+const chainMark = (w: LiveWallet): string | null => {
+  if (w.venue === "hyperliquid") return "https://app.hyperliquid.xyz/coins/HYPE.svg";
+  if (w.venue === "solana") return "https://app.hyperliquid.xyz/coins/SOL.svg";
+  if (w.network === "arbitrum") return "https://app.hyperliquid.xyz/coins/ARB.svg";
+  if (w.network === "base") return "/site/venues/marks/base.svg";
+  if (w.network === "ethereum") return "https://app.hyperliquid.xyz/coins/ETH.svg";
+  return null;
+};
+// a wallet line's token: dollar lines (a perps account) read as USDC
+const lineCoin = (unit: string) => (unit === "USD" || unit === "usd" ? "USDC" : unit);
+
 /** What the live wallets hold, read from each venue now. A wallet that could not be read says so and has no figure. */
 function Wallets({ view }: { view: TradeModeView | null }) {
   if (!view) return <p className="pf-small">Reading your wallets.</p>;
@@ -166,8 +178,19 @@ function Wallets({ view }: { view: TradeModeView | null }) {
       <div className="pf-line"><span>In your wallets</span><b className="num" data-testid="pf-live-total">{view.totalUsd === null ? "not all readable" : usd(view.totalUsd)}</b></div>
       {view.balances.map((w: LiveWallet) => (
         <div key={`${w.venue}:${w.network}:${w.address}`} className="pf-wallet">
-          <div className="pf-line"><span>{w.name} <span className="pf-addr" title={w.address}>{addrShort(w.address)}</span></span><b className="num">{w.usd === null ? "n/a" : usd(w.usd)}</b></div>
-          {w.lines.map((l) => <div key={l.label} className="pf-line pf-sub"><span>{l.label}</span><span className="num">{amt(l.amount, l.unit)}</span></div>)}
+          <div className="pf-line pf-whead">
+            <span className="pf-wname">
+              {chainMark(w) ? <img className="pf-chain" src={chainMark(w)!} alt="" width={22} height={22} /> : <span className="pf-chain" />}
+              <span>{w.name}<span className="pf-addr" title={w.address}>{addrShort(w.address)}</span></span>
+            </span>
+            <b className="num">{w.usd === null ? "n/a" : usd(w.usd)}</b>
+          </div>
+          {w.lines.map((l) => (
+            <div key={l.label} className="pf-line pf-sub">
+              <span className="pf-tok"><CoinMark market={lineCoin(l.unit)} className="pf-coin" fallback={<span className="pf-coin" />} />{l.label}</span>
+              <span className="num">{amt(l.amount, l.unit)}</span>
+            </div>
+          ))}
           {w.error && <p className="pf-small">{w.error}</p>}
         </div>
       ))}

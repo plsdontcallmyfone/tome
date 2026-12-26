@@ -3,6 +3,17 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 
+// the server checks the agent with a schema; its messages read like "brief: String must contain at least 10 character(s)"
+const FIELD: Record<string, string> = { name: "The name", brief: "The brief", markets: "Markets", budgetUsd: "The budget", maxLeverage: "Max leverage" };
+function friendly(m: string): string {
+  const x = m.match(/^(\w+)(?:\.\w+)*: (.+)$/);
+  if (!x) return m;
+  const field = FIELD[x[1]!] ?? x[1]!;
+  const min = x[2]!.match(/at least (\d+) character/); if (min) return `${field} needs at least ${min[1]} characters.`;
+  const max = x[2]!.match(/at most (\d+) character/); if (max) return `${field} can be at most ${max[1]} characters.`;
+  return `${field}: ${x[2]!.replace(/^String /, "")}`;
+}
+
 export function AgentStatus({ status, mode }: { status: string; mode: string }) {
   if (status === "running") return <span className="chip good">Running, {mode}</span>;
   if (status === "halted") return <span className="chip bad">Halted</span>;
@@ -34,6 +45,7 @@ export function AgentForm({ agent, defaults, onSaved, onCancel }: { agent?: any;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (brief.trim().length < 10) { setErr("Say a little more in the brief: what it trades, when it should act and how careful to be."); return; }
     setBusy(true); setErr(null);
     try {
       const m = numOrUndef(mins), r = numOrUndef(royalty);
@@ -45,7 +57,7 @@ export function AgentForm({ agent, defaults, onSaved, onCancel }: { agent?: any;
       };
       const out = await api<{ id: string }>(agent ? `/api/agents/${agent.id}` : "/api/agents", { body });
       onSaved(out.id);
-    } catch (e2) { setErr((e2 as Error).message); } finally { setBusy(false); }
+    } catch (e2) { setErr(friendly((e2 as Error).message)); } finally { setBusy(false); }
   };
   const d = defaults;
   return (
@@ -55,7 +67,7 @@ export function AgentForm({ agent, defaults, onSaved, onCancel }: { agent?: any;
         <label className="field"><span>Name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required /></label>
         <label className="field"><span>Markets</span><input className="input" value={markets} onChange={(e) => setMarkets(e.target.value)} placeholder={venue === "solana" ? "token addresses, comma separated" : "ETH, SOL, NVDA"} required /></label>
         <label className="field"><span>Budget, USD</span><input className="input" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} required /></label>
-        <label className="field wide"><span>Brief: what it should do, in your own words</span>
+        <label className="field wide"><span>Brief: what it should do, in your own words <em className="hint">a sentence or two: what it trades, when it acts, how careful to be</em></span>
           <textarea className="input" value={brief} onChange={(e) => setBrief(e.target.value)} minLength={10} maxLength={2000} required placeholder="For example: trade ETH and SOL with the trend on the 4 hour chart, only when funding is not against me. Small sizes. Skip days with FOMC or CPI." />
         </label>
         <div className="field"><span>Venue</span>
