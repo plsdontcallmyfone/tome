@@ -282,6 +282,7 @@ Use `TOME_SETTLE=0 TOME_AGENTS=0` for API instances started by tests (the settle
   author USDC payout from escrow is NOT built. Attestor key `~/.config/tome/devnet/attestor.json` needs devnet SOL.
 - Ops: `services/api/src/ops.ts` (request limits, model spend ledger + daily cap, admin routes; first admin from
   `TOME_ADMIN`). Every limit and fee is a config row; edits go through `/api/admin/config` and are audited.
+- 2026-12-27: tome-prod-2 (64.95.10.163) backed up to ~/backups/tome-prod-2-2026-12-27/ (box tarball with deploy/.env + secrets, fresh dump tome-20261226T231231Z.sql.gz also in ~/Backups/tome/dumps, RESTORE.md). Owner decided to delete BitLaunch boxes when not in use; the API delete was blocked by the permission check, so the box is STILL RUNNING until the owner approves. Rebuild with deploy/move.sh, then carry over deploy/.env values from the tarball (see RESTORE.md).
 - Deploy kit: `deploy/` + docs/DEPLOY.md. Running in production since 2026-12-20 on 64.95.10.163 (see the server move row above; the 2026-12-01 box is gone).
 - Full test run: `TOME_DATABASE_URL=postgres:///tome_test TOME_SETTLE=0 TOME_AGENTS=0 pnpm -r --workspace-concurrency=1 test`
   (live Hyperliquid, devnet and model calls; run serially or Hyperliquid rate-limits).
