@@ -92,9 +92,10 @@ function XRow() {
           <div style={{ fontWeight: 500 }}>X</div>
           <div className="muted small">
             {x?.linked ? <>Connected as <b>@{x.username}</b>.</> : "Connect your X account to put your handle beside your username on the leaderboard. tome reads only your handle."}
+            {!on && x ? <> Local test mode has no X sign-in.</> : null}
           </div>
         </div>
-        {on && x ? <XButtons x={x} onChange={setX} onError={setErr} /> : x ? <span className="muted small">Not available in local test mode.</span> : null}
+        {on && x ? <XButtons x={x} onChange={setX} onError={setErr} /> : x ? <button className={x.linked ? "btn small" : "btn small primary"} disabled title="Local test mode has no X sign-in">{x.linked ? "Disconnect" : "Connect X"}</button> : null}
       </div>
       {x?.linked ? (
         <div className="setting acct-row">

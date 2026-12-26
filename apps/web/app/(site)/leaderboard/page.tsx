@@ -22,7 +22,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         </span>
       }
     >
-      <Block id="leaderboard" title={scope === "all" ? "All time" : "This week"}>
+      <Block id="leaderboard" title="Standings">
         <LeaderboardTable board={board} scope={scope} base="/leaderboard" />
         <p className="tm-lb__note">
           Your username is how you appear here; change it in Settings. Connect X in Settings and switch on &ldquo;Show my X on the leaderboard&rdquo; to put your handle next to it. Nothing else about you is shown.
