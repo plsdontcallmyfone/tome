@@ -50,11 +50,21 @@ export function Header({ intro = false }: { intro?: boolean }) {
     };
   }, [pathname]);
 
+  // Past the top, the header gets a background so page text never runs under the links.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>("[data-header-scroll]");
+    const read = () => setScrolled((root ? root.scrollTop : window.scrollY) > 24);
+    read();
+    (root ?? window).addEventListener("scroll", read, { passive: true });
+    return () => (root ?? window).removeEventListener("scroll", read);
+  }, []);
+
   const isCurrent = (href: string) => href === pathname || (pathname === "/" && href === `/#${section}`);
 
   return (
     <>
-      <header className="sp-header">
+      <header className={`sp-header${scrolled ? " is-scrolled" : ""}`}>
         <div className="sp-nav-wrap" data-intro={intro ? "header" : undefined}>
           <Link href="/" className="sp-logo" aria-label="Tome">
             <TomeLogo alive />
