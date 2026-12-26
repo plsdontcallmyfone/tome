@@ -152,7 +152,8 @@ test("a live ticket goes to Hyperliquid mainnet: refused on a network the venue 
   // on mainnet the executor's own refusal stands: no registered key, no request (an old client's mode field is ignored)
   const r = await call(OTHER, "POST", "/api/trades", ticket({ mode: "practice" }));
   expect(r.status).toBe(400);
-  expect(await count("trade_requests where user_id = $1", [otherId])).toBe(0);
+  // a refusal is kept as a failed row for the record; nothing is waiting
+  expect(await count("trade_requests where user_id = $1 and status in ('pending','approved','executed')", [otherId])).toBe(0);
   expect(await orders()).toBe(0);
 }, 30_000);
 
@@ -304,6 +305,8 @@ test("portfolio: live on mainnet only, sums match the seeded positions, one-off 
   expect(u.json.open).toHaveLength(3);
   expect(u.json.open.find((o: any) => o.market === "NOTAMARKET123")).toMatchObject({ markPx: null, unrealisedUsd: null });
   // somebody else sees none of it
-  expect((await call(OTHER, "GET", "/api/portfolio")).json).toMatchObject({ realisedUsd: 0, closed: 0, open: [], activity: [] });
+  const theirs = (await call(OTHER, "GET", "/api/portfolio")).json;
+  expect(theirs).toMatchObject({ realisedUsd: 0, closed: 0, open: [] });
+  expect(theirs.activity.some((a: any) => a.strategyId === strat)).toBe(false);
   expect((await call(null, "GET", "/api/portfolio")).status).toBe(401);
 }, 60_000);

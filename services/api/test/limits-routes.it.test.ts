@@ -48,9 +48,9 @@ test("kill: stops everything, asks to close each live position, tells the user, 
   const limits = { budgetUsd: 100, maxPerTradeUsd: 50, maxLeverage: 3, maxRuns: 1 };
   const action = { id: "a", venue: "hyperliquid", kind: "open", market: "ETH", side: "long", size: { usd: 20 }, leverage: 2, label: "Long ETH" } as const;
   const draft = { name: "t", thesis: "t", signals: [], triggers: [], actions: [action], limits, checkEverySecs: 30 };
-  for (let i = 0; i < 2; i++) {
+  for (const market of ["ETH", "BTC"]) {
     const s = (await one<{ id: string }>("insert into strategies (user_id, draft, mode, status) values ($1,$2,'live','running') returning id", [userId, JSON.stringify(draft)]))!.id;
-    await q("insert into positions (account_id, strategy_id, mode, venue, network, market, side, entry_px, size, margin_usd) values ($1,$2,'live','hyperliquid','mainnet','ETH','long',3000,0.01,15)", [acct, s]);
+    await q("insert into positions (account_id, strategy_id, mode, venue, network, market, side, entry_px, size, margin_usd) values ($1,$2,'live','hyperliquid','mainnet',$3,'long',3000,0.01,15)", [acct, s, market]);
   }
   expect((await call("GET", "/api/limits")).body.today.live.open).toBe(2);
   const k = await call("POST", "/api/kill");
@@ -65,9 +65,12 @@ test("kill: stops everything, asks to close each live position, tells the user, 
   expect(live.some((e) => e.type === "kill")).toBe(true);
   expect(live.some((e) => e.type === "notification" && e.notification.kind === "kill")).toBe(true);
   const list = await call("GET", "/api/notifications?limit=10");
-  expect(list.body.unread).toBe(1);
-  expect(list.body.rows[0]).toMatchObject({ kind: "kill", title: "Everything stopped", body: k.body.detail });
-  expect((await call("POST", "/api/notifications/read", { ids: [String(list.body.rows[0].id)] })).body.unread).toBe(0);
+  // the kill notice, and one close request per position for the device to sign
+  expect(list.body.unread).toBe(3);
+  expect(list.body.rows.filter((r: any) => r.title === "Approve this close?")).toHaveLength(2);
+  const killRow = list.body.rows.find((r: any) => r.kind === "kill");
+  expect(killRow).toMatchObject({ kind: "kill", title: "Everything stopped", body: k.body.detail });
+  expect((await call("POST", "/api/notifications/read", { ids: [String(killRow.id)] })).body.unread).toBe(2);
   // a second kill has nothing to do and says so plainly
   expect((await call("POST", "/api/kill")).body.detail).toMatch(/^Stopped 0 strategies\./);
 }, 60_000);
