@@ -1,8 +1,8 @@
-# Chrome Web Store listing: tome 0.1.5
+# Chrome Web Store listing: tome 0.1.6
 
 Everything the store form asks for, ready to paste. Drafted 2026-12-20 from the code and the draft privacy policy;
 the owner approves before submitting. Screenshots: `screenshots/` (1280x800, real data, made by
-`node scripts/store-shots.mjs`). Package: `store/tome-0.1.5.zip` (built by `scripts/build-store.sh`).
+`node scripts/store-shots.mjs`). Package: `store/tome-0.1.6.zip` (built by `scripts/build-store.sh`).
 
 ## Store listing tab
 
@@ -72,7 +72,7 @@ from the TOME face if the form requires one.
 | User activity | Yes | Clicks and typing tome performs on an allowed page when the user asks it to. tome does not record the user's own mouse movement or keystrokes. |
 | Website content | Yes | Text and screenshots of pages on sites the user allowed, sent to answer the user's request. |
 
-**Rewards collection:** not in this version. 0.1.5 is built without the rewards companion (the build swaps it for
+**Rewards collection:** not in this version. 0.1.6 is built without the rewards companion (the build swaps it for
 stand-ins unless `TOME_COLLECT=1`), so the listing, data answers and privacy policy say nothing about it. Turning it
 on later is a separate update with its own disclosure (text kept in docs/INCENTIVES.md).
 
@@ -95,4 +95,4 @@ on later is a separate update with its own disclosure (text kept in docs/INCENTI
 - [ ] Privy allowed domains include the live web address (`node scripts/privy-check.mjs` says OK)
 - [ ] Privacy policy and terms approved, bracketed items filled, "draft" banner removed
 - [ ] The reviewer can sign in: give them an access key in the "Test instructions" field (make one on the Keys page of your account), with "Open tome, choose Use an access key, paste it"
-- [ ] `store/tome-0.1.5.zip` is the one built with the current server and the pointer (`scripts/build-store.sh`)
+- [ ] `store/tome-0.1.6.zip` is the one built with the current server and the pointer (`scripts/build-store.sh`)
