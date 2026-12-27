@@ -13,6 +13,11 @@ import {
   checkDestination,
   maxWithdrawal,
   quoteWithdrawal,
+  quoteHlDeposit,
+  assertCctpPlanMatches,
+  waitForEvmReceipt,
+  type HlDepositQuote,
+  type WithdrawEvmChain,
   type WalletConfig,
   type WithdrawAsset,
   type WithdrawChain,
@@ -36,8 +41,13 @@ export interface VaultWithdrawer {
   quote(req: WithdrawRequest): Promise<WithdrawQuote>;
   /** Builds a fresh plan, asks the vault to sign it with `password`, sends it to the venue. */
   send(req: WithdrawRequest, password: string): Promise<WithdrawResult & { quote: WithdrawQuote }>;
-  /** Arbitrum USDC to Hyperliquid (Bridge2), credited to the same address on Hyperliquid. */
-  moveToHyperliquid(p: { from: string; amount: string; password: string }): Promise<WithdrawResult & { quote: WithdrawQuote }>;
+  /** Which chains a USDC move to Hyperliquid can start from now: every chain with cctp settings, or Arbitrum on Bridge2. */
+  moveChains(): Promise<WithdrawEvmChain[]>;
+  /** What a move costs and how long it takes (fee, network fee, ETA, whether an approval comes first). Signs nothing. */
+  quoteMove(p: { chain?: WithdrawEvmChain; from: string; amount: string }): Promise<HlDepositQuote>;
+  /** USDC on `chain` (default Arbitrum) to the same address on Hyperliquid: Circle CCTP (hl.deposit_route 'cctp',
+   *  approve if needed, then the burn) or the legacy Bridge2 transfer ('bridge2', Arbitrum only). */
+  moveToHyperliquid(p: { chain?: WithdrawEvmChain; from: string; amount: string; password: string }): Promise<WithdrawResult & { quote: WithdrawQuote; approval?: WithdrawResult }>;
   /** Is a typed address valid on this chain (EVM checksum, Solana 32 bytes)? Hyperliquid withdraws to an Arbitrum address. */
   checkDestination(chain: WithdrawChain, to: string): { ok: true } | { ok: false; reason: string };
 }
@@ -359,6 +369,11 @@ function Import({
 }
 
 /** The vault screens and helpers for one host: `location` says where this vault lives. */
+/** hl.deposit_route, with a server that has no cctp settings yet falling back to Bridge2. */
+function routeOf(cfg: WalletConfig): 'cctp' | 'bridge2' {
+  return cfg.hyperliquid.depositRoute === 'bridge2' || !cfg.cctp ? 'bridge2' : 'cctp';
+}
+
 /** The vault key that withdraws from `from` on `chain`: a full key of that network, never an API wallet. */
 export function keyForWithdraw(st: VaultStatus | null, chain: WithdrawChain, from: string): { id: string } | { reason: string } {
   const keys = st?.keys ?? [];
@@ -490,9 +505,45 @@ export function createVaultUi({ vault, api, location }: { vault: Vault; api: Api
       const result = await broadcastWithdrawal(signed, cfg);
       return { ...result, quote };
     },
-    async moveToHyperliquid({ from, amount, password }) {
+    async moveChains() {
       const cfg = await withdrawer.config();
-      return withdrawer.send({ chain: 'arbitrum', asset: 'USDC', from, to: cfg.hyperliquid.bridge2, amount, purpose: 'hl_deposit' }, password);
+      if (routeOf(cfg) === 'bridge2') return ['arbitrum'];
+      return (['arbitrum', 'base', 'ethereum'] as const).filter(c => !!cfg.cctp?.chains?.[c]);
+    },
+    async quoteMove({ chain = 'arbitrum', from, amount }) {
+      const cfg = await withdrawer.config();
+      if (routeOf(cfg) === 'bridge2') {
+        if (chain !== 'arbitrum') throw new Error('Moves to Hyperliquid go from Arbitrum only right now.');
+        const q = await quoteWithdrawal({ chain: 'arbitrum', asset: 'USDC', from, to: cfg.hyperliquid.bridge2, amount, purpose: 'hl_deposit' }, cfg);
+        return { ...q, route: 'bridge2', step: 'transfer', etaSecs: null };
+      }
+      return quoteHlDeposit({ chain, from, amount }, cfg);
+    },
+    async moveToHyperliquid({ chain = 'arbitrum', from, amount, password }) {
+      const cfg = await withdrawer.config();
+      if (routeOf(cfg) === 'bridge2') {
+        if (chain !== 'arbitrum') throw new Error('Moves to Hyperliquid go from Arbitrum only right now.');
+        return withdrawer.send({ chain: 'arbitrum', asset: 'USDC', from, to: cfg.hyperliquid.bridge2, amount, purpose: 'hl_deposit' }, password);
+      }
+      const st = await vault.status();
+      const k = keyForWithdraw(st, chain, from);
+      if ('reason' in k) throw new Error(k.reason);
+      // step 1, only when the allowance is short: approve exactly the amount, wait until it is mined
+      let quote = await quoteHlDeposit({ chain, from, amount }, cfg);
+      let approval: WithdrawResult | undefined;
+      if (quote.plan.kind === 'evm_approve') {
+        assertCctpPlanMatches(quote.plan, cfg);
+        const signed = await vault.signWithdrawal({ keyId: k.id, password, plan: quote.plan });
+        approval = await broadcastWithdrawal(signed, cfg);
+        if (signed.kind === 'evm') await waitForEvmReceipt(signed.rpc, signed.hash);
+        quote = await quoteHlDeposit({ chain, from, amount }, cfg);
+        if (quote.plan.kind !== 'evm_cctp_burn') throw new Error('The approval has not shown up on chain yet. Try the move again in a minute.');
+      }
+      // step 2: the CCTP burn, credited to this same address on Hyperliquid
+      assertCctpPlanMatches(quote.plan, cfg);
+      const signed = await vault.signWithdrawal({ keyId: k.id, password, plan: quote.plan });
+      const result = await broadcastWithdrawal(signed, cfg);
+      return { ...result, quote, ...(approval ? { approval } : {}) };
     },
   };
 

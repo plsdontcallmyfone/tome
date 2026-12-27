@@ -19,15 +19,22 @@ export interface MoneyQuote {
   notes: string[];
 }
 export interface MoneyResult { id: string; url: string; status: string }
+export type MoneyEvmChain = "arbitrum" | "base" | "ethereum";
+/** A move to Hyperliquid: which route, whether an approval comes first, Circle's average attestation time. */
+export interface MoneyMoveQuote extends MoneyQuote { route: "cctp" | "bridge2"; step: "approve" | "burn" | "transfer"; etaSecs: number | null }
 
 /** What the sheets call. The shape of VaultWithdrawer in @tome/vault/ui, so the host passes that object as is. */
 export interface MoneyBackend {
-  config(): Promise<{ hyperliquid: { minDepositUsdc: number; withdrawFeeUsd: number; bridge2: string } }>;
+  config(): Promise<{ hyperliquid: { minDepositUsdc: number; withdrawFeeUsd: number; bridge2: string; depositRoute?: "cctp" | "bridge2" } }>;
   canWithdraw(chain: MoneyChain, from: string): Promise<{ ok: true } | { ok: false; reason: string }>;
   max(p: { chain: MoneyChain; asset: MoneyAsset; from: string }): Promise<string>;
   quote(req: MoneyRequest): Promise<MoneyQuote>;
   send(req: MoneyRequest, password: string): Promise<MoneyResult>;
-  moveToHyperliquid(p: { from: string; amount: string; password: string }): Promise<MoneyResult>;
+  /** the chains a USDC move to Hyperliquid can start from (CCTP: Arbitrum, Base, Ethereum; Bridge2: Arbitrum) */
+  moveChains?(): Promise<MoneyEvmChain[]>;
+  /** fee, network fee, ETA of a move to Hyperliquid; signs nothing */
+  quoteMove?(p: { chain?: MoneyEvmChain; from: string; amount: string }): Promise<MoneyMoveQuote>;
+  moveToHyperliquid(p: { chain?: MoneyEvmChain; from: string; amount: string; password: string }): Promise<MoneyResult & { approval?: MoneyResult }>;
   /** checks a typed address for a chain: { ok } or { ok: false, reason } */
   checkDestination(chain: MoneyChain, to: string): { ok: true } | { ok: false; reason: string };
 }

@@ -1,6 +1,7 @@
 // GET /api/wallet-config: the public settings a device needs to deposit and withdraw on its own (plan Parts 2 and 3).
-// RPC addresses, USDC addresses, explorers, Hyperliquid's Bridge2, its minimum deposit and withdrawal fee. Every value
-// is a config row (migrations 0029, 0036, 0040), admin-editable. Nothing here is secret, and nothing is received:
+// RPC addresses, USDC addresses, explorers, Hyperliquid's Bridge2, its minimum deposit and withdrawal fee, and the
+// Circle CCTP V2 route into Hyperliquid (hl.deposit_route, cctp.*; sources in migration 0041). Every value is a config
+// row (migrations 0029, 0036, 0040, 0041), admin-editable. Nothing here is secret, and nothing is received:
 // the device builds, signs and sends withdrawals straight to the venue; tome's server never sees the payload
 // (packages/vault/src/withdraw.ts). The server's own Solana RPC (TOME_SOL_MAINNET_RPC) is never given out.
 import type http from "node:http";
@@ -21,6 +22,29 @@ export async function walletConfig() {
       }] as const),
     ),
   );
+  const route = await c<string>("hl.deposit_route").catch(() => "bridge2");
+  // a server without migration 0041 gives no cctp block, and the device then moves by Bridge2
+  const cctp = await (async () => {
+    const cctpChains = Object.fromEntries(
+      await Promise.all(
+        NETS.map(async (n) => [n, {
+          domain: Number(await c<number>(`cctp.${n}.domain`)),
+          tokenMessenger: await c<string>(`cctp.${n}.token_messenger`),
+          etaSecs: Number(await c<number>(`cctp.${n}.eta_secs`)),
+        }] as const),
+      ),
+    );
+    return {
+      feeApi: await c<string>("cctp.fee_api"),
+      finalityThreshold: Number(await c<number>("cctp.finality_threshold")),
+      feeBufferPct: Number(await c<number>("cctp.fee_buffer_pct")),
+      forwardFeeLevel: await c<string>("cctp.forward_fee_level"),
+      hypercoreDomain: Number(await c<number>("cctp.hypercore.domain")),
+      forwarder: await c<string>("cctp.hypercore.forwarder"),
+      destinationDex: Number(await c<number>("cctp.hypercore.destination_dex")),
+      chains: cctpChains,
+    };
+  })().catch(() => undefined);
   return {
     hyperliquid: {
       exchangeUrl: await c<string>("hl.exchange_url"),
@@ -30,7 +54,10 @@ export async function walletConfig() {
       withdrawFeeUsd: Number(await c<number>("hl.withdraw_fee_usd")),
       signatureChainId: await c<string>("hl.signature_chain_id"),
       explorer: await c<string>("hl.explorer"),
+      depositRoute: route === "bridge2" ? "bridge2" : "cctp",
+      activationFeeUsdc: await c<number>("hl.activation_fee_usdc").then(Number).catch(() => null),
     },
+    ...(cctp ? { cctp } : {}),
     evm,
     solana: { rpc: await c<string>("sol.public_rpc"), usdcMint: await c<string>("sol.usdc_mint"), explorer: await c<string>("sol.explorer") },
   };
