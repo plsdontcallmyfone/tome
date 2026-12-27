@@ -11,6 +11,8 @@ import { TomeLogo } from "./TomeFace";
  * Site header: logo on the left, links in the middle, the app button on the right.
  * `intro` hands the fade-in to the hero's opening animation; pages without the hero leave it off.
  */
+const X_URL = "https://x.com/tomedotfi";
+
 export function Header({ intro = false }: { intro?: boolean }) {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState("");
@@ -71,6 +73,7 @@ export function Header({ intro = false }: { intro?: boolean }) {
           </Link>
           <NavIslands isCurrent={isCurrent} pathname={pathname} />
           <div className="sp-nav-cta" data-intro={intro ? "header-cta" : undefined}>
+            <a className="sp-nav-x" href={X_URL} target="_blank" rel="noopener noreferrer" aria-label="tome on X"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg></a>
             <a href={APP_URL}>Open tome</a>
           </div>
           <button
@@ -100,6 +103,7 @@ export function Header({ intro = false }: { intro?: boolean }) {
               </a>
             ))}
           </div>
+          <a className="sp-menu__x" href={X_URL} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>Follow tome on X</a>
           <a className="sp-menu__cta" href={APP_URL} tabIndex={open ? 0 : -1}>
             Open tome
           </a>

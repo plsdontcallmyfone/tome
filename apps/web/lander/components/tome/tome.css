@@ -64,6 +64,8 @@
 @media (prefers-reduced-motion: reduce) { .sp-island, .sp-nav__item.is-open .sp-island { transition: none; } }
 .sp-nav-cta a { display: flex; align-items: center; justify-content: center; height: 46px; padding: 0 22px; background: #000; color: #fff; border-radius: 300px; font-size: 1rem; white-space: nowrap; transition: opacity 0.1s linear; }
 .sp-nav-cta a:hover { opacity: 0.8; }
+.sp-nav-cta { display: flex; align-items: center; gap: 8px; }
+.sp-nav-cta a.sp-nav-x { width: 46px; padding: 0; background: rgba(0, 0, 0, 0.06); color: #000; }
 
 .sp-burger { display: none; position: relative; width: 42px; height: 42px; border-radius: 50%; background: #000; flex: none; }
 .sp-burger span { position: absolute; left: 11px; top: 50%; width: 20px; height: 1.5px; margin-top: -0.75px; background: #fff; transition: transform 0.25s ease; }
@@ -339,6 +341,7 @@
   .sp-menu__box { width: calc(100% - 40px); margin: 0 auto 10px; background: var(--grey, #f2f1f3); border-radius: 20px; }
   .sp-menu__box a { display: flex; align-items: center; height: 62px; padding-left: 24px; font-size: 20px; line-height: 1.2; }
   .sp-menu__box a + a { border-top: 1px solid #dce4e5; }
+  .sp-menu__x { display: flex; align-items: center; justify-content: center; gap: 10px; width: calc(100% - 40px); height: 62px; margin: 0 auto 10px; background: var(--grey, #f2f1f3); color: #000; border-radius: 300px; font-size: 20px; }
   .sp-menu__cta { display: flex; align-items: center; justify-content: center; width: calc(100% - 40px); height: 62px; margin: 0 auto; background: #000; color: #fff; border-radius: 300px; font-size: 20px; }
 
   .sp-intro__box { width: 200px; height: 200px; }
@@ -470,6 +473,7 @@
 html[data-header-tone="dark"] .sp-header, html[data-header-tone="dark"] .sp-logo { color: #fff; }
 html[data-header-tone="dark"] .sp-nav__item.is-open .sp-nav__pill, html[data-header-tone="dark"] .sp-nav:not(.has-island) .sp-nav__pill[data-current] { background: rgba(255, 255, 255, 0.12); box-shadow: none; }
 html[data-header-tone="dark"] .sp-nav-cta a { background: #fff; color: #000; }
+html[data-header-tone="dark"] .sp-nav-cta a.sp-nav-x { background: rgba(255, 255, 255, 0.14); color: #fff; }
 html[data-header-tone="dark"] .sp-burger { background: #fff; }
 html[data-header-tone="dark"] .sp-burger span { background: #000; }
 
