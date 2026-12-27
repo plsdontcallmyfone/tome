@@ -663,7 +663,6 @@ export async function quoteHlDeposit(p: { chain: WithdrawEvmChain; from: string;
   notes.push(step === "approve"
     ? `Two transactions: first you allow Circle's CCTP contract to take exactly ${fromRaw(amount, decimals)} USDC, then the move itself, which has its own small ${words[chain]} network fee.`
     : `Circle burns the USDC on ${words[chain]} and mints it on HyperEVM, where it is credited to this same address on Hyperliquid${cc.destinationDex === HYPERCORE_DEX.spot ? " (spot balance)" : " (perps balance)"}.`);
-  notes.push(`Circle attests a fast transfer from ${words[chain]} in about ${src.etaSecs} seconds on average; Hyperliquid credits it right after.`);
   const act = cfg.hyperliquid.activationFeeUsdc;
   if (typeof act === "number" && act > 0) notes.push(`A new Hyperliquid account pays a one-time ${act} USDC fee on its first withdrawal or transfer out, not on this deposit.`);
   return {
