@@ -23,7 +23,7 @@ export type Emit = (event: "text" | "card" | "status" | "done" | "error" | "tool
 /** strategyId: the chat was opened from that strategy's page, so the model is given its current draft to revise. */
 /** retry: the user pressed Retry after a failed turn; their message is not stored a second time. */
 /** attachments: photos and files the user attached, already checked (attachments.ts toBlocks). */
-export interface TurnOpts { client: boolean; signal?: AbortSignal; strategyId?: string; retry?: boolean; attachments?: AttachBlock[] }
+export interface TurnOpts { client: boolean; /** the caller is the extension: no prediction markets (surface.ts) */ ext?: boolean; signal?: AbortSignal; strategyId?: string; retry?: boolean; attachments?: AttachBlock[] }
 
 /** One context line for a chat opened from a strategy's page; null when the strategy is not this user's. */
 export async function strategyContext(userId: string, strategyId: string): Promise<string | null> {
@@ -221,7 +221,7 @@ async function runLoop(userId: string, chatId: string, emit: Emit, opts: TurnOpt
     const server: ToolResult[] = await Promise.all(
       serverUses.map(async (u) => {
         try {
-          const out = await runTool(u.name, u.input, { userId, chatId });
+          const out = await runTool(u.name, u.input, { userId, chatId, ext: Boolean(opts.ext || opts.client) });
           if (out.card) emit("card", out.card satisfies Card);
           return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out.result), is_error: out.isError ?? false } as ToolResult;
         } catch (e) {

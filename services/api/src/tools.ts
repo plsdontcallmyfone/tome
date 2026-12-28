@@ -1,6 +1,7 @@
 // Tools the chat model can call. Every figure the model shows comes from one of these (no invented
 // numbers); every strategy it proposes goes through StrategyDraft validation before the user sees it.
 import Anthropic from "@anthropic-ai/sdk";
+import { EXT_HIDDEN_TOOLS, EXT_NO_PM, mentionsPredictionMarket, stripPredictionMarkets } from "./surface.ts";
 import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { StrategyDraft, Signal, CatalystType } from "@tome/core";
@@ -21,7 +22,7 @@ let toolNotify: ((userId: string, event: Record<string, unknown>) => void) | und
 export function setToolNotify(n: typeof toolNotify) { toolNotify = n; }
 
 export type Card = { kind: string; data: unknown };
-export interface ToolCtx { userId: string; chatId: string }
+export interface ToolCtx { userId: string; chatId: string; /** the extension asked: prediction markets are refused (surface.ts) */ ext?: boolean }
 export interface ToolOutput { result: unknown; card?: Card; isError?: boolean }
 
 const QuoteInput = z.object({ markets: z.array(z.string()).min(1).max(12) });
@@ -210,6 +211,14 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
 ];
 
 export async function runTool(name: string, input: unknown, ctx: ToolCtx): Promise<ToolOutput> {
+  if (!ctx.ext) return runAnyTool(name, input, ctx);
+  // the Chrome Web Store allows no prediction markets in an extension: none are read, shown or traded there
+  if (EXT_HIDDEN_TOOLS.has(name) || mentionsPredictionMarket(input)) return { result: { error: EXT_NO_PM }, isError: true };
+  const out = await runAnyTool(name, input, ctx);
+  return { ...out, result: stripPredictionMarkets(out.result), ...(out.card ? { card: stripPredictionMarkets(out.card) } : {}) };
+}
+
+async function runAnyTool(name: string, input: unknown, ctx: ToolCtx): Promise<ToolOutput> {
   switch (name) {
     case "market_quote": {
       const p = QuoteInput.safeParse(input);

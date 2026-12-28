@@ -2,6 +2,7 @@
 // extension, runs the browser tools the server asks for (then posts the results so the turn continues),
 // plus the thread and composer views.
 import { LogoMark } from "./logo";
+import { predictionMarketsOn } from "./surface";
 import { TomeFace, tomeFace } from "./face";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -71,7 +72,7 @@ export function cardFrom(name: string, input: any, result: any): Card | null {
     case "ask_choice": return ok && Array.isArray(result.options) ? { kind: "choices", data: { question: result.question, options: result.options, allowCustom: Boolean(result.allowCustom) } } : null;
     case "close_position": return result.requestId ? { kind: "trade", data: { id: result.requestId } } : null;
     case "find_outcomes": {
-      if (!ok || !Array.isArray(result.markets)) return null;
+      if (!ok || !Array.isArray(result.markets) || !predictionMarketsOn()) return null;
       // the network the search ran on: stored with the result since tome-1.2, else the tool's input (testnet when left out)
       const network = result.network ?? input?.network ?? "testnet";
       return { kind: "outcomes", data: { network, markets: result.markets.map((m: any) => ({ ...m, sides: (m.sides ?? []).map((s: any) => ({ ...s, mid: s.price, side: String(s.market).endsWith(":yes") ? "yes" : "no" })) })) } };

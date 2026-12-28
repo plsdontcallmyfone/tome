@@ -8,10 +8,21 @@ import { Ticket, Watch } from "./widgets";
 import { useChatActions } from "./chat-actions";
 import { refreshBalance } from "./cash";
 import { CoinMark, logoCoin } from "./coin";
+import { predictionMarketsOn, isPredictionMarket } from "./surface";
 
 export type Card = { kind: string; data: any };
 
+/** A card about a prediction market: the outcomes list, Polymarket traders, a polymarket signal, a trade on an outcome. */
+function hidesPredictionMarket(card: Card): boolean {
+  const d = card.data ?? {};
+  if (card.kind === "outcomes") return true;
+  if (card.kind === "traders" && d.venue === "polymarket") return true;
+  if (card.kind === "signal" && d.signal?.kind === "polymarket") return true;
+  return isPredictionMarket(d.request?.order?.market ?? d.market);
+}
+
 export function CardView({ card }: { card: Card }) {
+  if (!predictionMarketsOn() && hidesPredictionMarket(card)) return null;
   switch (card.kind) {
     case "quotes": return <Quotes rows={card.data} />;
     case "expressions": return <Expressions data={card.data} />;
@@ -615,6 +626,7 @@ export function TradeRequest({ id, initial, onSettled, signer: signerProp, cashA
   // a fill or a close moves the balance: the headers read it again
   useEffect(() => { if (status === "executed") refreshBalance(); }, [status]);
   if (!t) return err ? <div className="card card-b err">{err}</div> : null;
+  if (!predictionMarketsOn() && isPredictionMarket(t.order?.market)) return null;
 
   const o = t.order ?? {}, qt = t.quote ?? {}, ex = t.exits ?? {}, res = t.result ?? {};
   const spend = Number(o.size_usd), fee = Number(qt.est_fee_usd ?? 0);

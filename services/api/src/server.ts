@@ -22,6 +22,7 @@ import { solStatus } from "./sol.ts";
 import { limitsRoutes } from "./limits-routes.ts";
 import { tradeRoutes } from "./trade-routes.ts";
 import { outcomeRoutes } from "./outcome-routes.ts";
+import { isExtension, blockedPath, mentionsPredictionMarket, EXT_NO_PM, stripPredictionMarkets, markExtensionRes, toExtension } from "./surface.ts";
 import { evmRoutes } from "./evm-routes.ts";
 import { jupiterRoutes } from "./jupiter-routes.ts";
 import { strategyRoutes, spendOf, startFundsRefusal } from "./strategy-routes.ts";
@@ -64,10 +65,15 @@ setToolNotify(notify);
 
 function json(res: http.ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json" });
-  res.end(JSON.stringify(body));
+  // a reply to the extension carries no prediction market rows (surface.ts)
+  res.end(JSON.stringify(toExtension(res) ? stripPredictionMarkets(body) : body));
 }
 class BodyTooLarge extends Error {}
+const PRE_READ = Symbol("tome.body");
 async function body(req: http.IncomingMessage, max = 200_000): Promise<any> {
+  // already read by the extension gate below: answer what it read (or its error) once
+  const pre = (req as any)[PRE_READ] as { v?: unknown; e?: unknown } | undefined;
+  if (pre) { if ("e" in pre) throw pre.e; return pre.v; }
   // listeners, not for-await: leaving a for-await early destroys the socket, and the 413 could not be sent
   const s = await new Promise<string>((resolve, reject) => {
     let acc = "", over = false;
@@ -147,7 +153,7 @@ const routes: [string, RegExp, Handler][] = [
     if (!b.chatId) await q("update chats set title = $2 where id = $1", [chatId, (b.message.trim() || attachments.map((a) => a.title).join(", ")).slice(0, 80)]);
     const emit = sse(res);
     emit("chat", { chatId });
-    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, signal: abortOnClose(res), strategyId: b.strategyId, retry: b.retry, attachments }); }
+    try { await chatTurn(c.userId, chatId, b.message, emit as any, { client: b.clientTools ?? false, ext: Boolean((c as any).ext), signal: abortOnClose(res), strategyId: b.strategyId, retry: b.retry, attachments }); }
     catch (e) { emit("error", chatError(e, notify)); }
     res.end();
   }],
@@ -156,7 +162,7 @@ const routes: [string, RegExp, Handler][] = [
     const b = ClientResults.parse(await body(req, 8_000_000));
     const emit = sse(res);
     emit("chat", { chatId: m[1] });
-    try { await resumeTurn(c.userId, m[1]!, b, emit as any, { client: true, signal: abortOnClose(res) }); }
+    try { await resumeTurn(c.userId, m[1]!, b, emit as any, { client: true, ext: Boolean((c as any).ext), signal: abortOnClose(res) }); }
     catch (e) { emit("error", chatError(e, notify)); }
     res.end();
   }],
@@ -306,6 +312,21 @@ const server = http.createServer(async (req, res) => {
       if (!m || req.method !== method) continue;
       const caller = await authenticate(req);
       if (!caller) return json(res, 401, { error: "sign in first" });
+      // the extension gets no prediction markets (Chrome Web Store policy): no outcome reads, no Polymarket, no outcome trades
+      if (isExtension(req, caller)) {
+        caller.ext = true;
+        markExtensionRes(res);
+        if (blockedPath(url)) return json(res, 403, { error: EXT_NO_PM });
+        const t = url.pathname.match(/^\/api\/trades\/([0-9a-f-]{36})\/(approve|submit)$/);
+        if (t && await one("select 1 from trade_requests where id = $1 and user_id = $2 and \"order\"::text ~* '\"outcome:'", [t[1], caller.userId])) return json(res, 403, { error: EXT_NO_PM });
+        // a body naming a prediction market is refused before any handler sees it; chat text is the model's to answer (tools refuse there)
+        if (req.method === "POST" && !url.pathname.startsWith("/api/chat")) {
+          let pre: { v?: unknown; e?: unknown };
+          try { pre = { v: await body(req) }; } catch (e) { pre = { e }; }
+          (req as any)[PRE_READ] = pre;
+          if ("v" in pre && mentionsPredictionMarket(pre.v)) return json(res, 403, { error: EXT_NO_PM });
+        }
+      }
       // per-user request limits (config limits.chat_per_min, limits.api_per_min)
       const lim = await requestLimits();
       const isChat = url.pathname.startsWith("/api/chat") && url.pathname !== "/api/chat/limits";

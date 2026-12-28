@@ -29,7 +29,7 @@ export interface Manifest {
   note?: string;
 }
 
-export const CURRENT = process.env.TOME_MODEL_VERSION ?? "tome-1.4";
+export const CURRENT = process.env.TOME_MODEL_VERSION ?? "tome-1.5";
 
 let cached: (Manifest & { prompts: { chat: string; distill: string; judge: string; browser: string }; hash: string }) | null = null;
 export function manifest() {

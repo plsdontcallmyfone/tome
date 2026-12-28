@@ -26,7 +26,7 @@ export const PRIVY_APP_ID = privyEnv().appId;
 const jwks = PRIVY_APP_ID ? createRemoteJWKSet(new URL(`https://api.privy.io/v1/apps/${PRIVY_APP_ID}/jwks.json`), { timeoutDuration: 5000 }) : null;
 
 /** tokenId is set when the caller came in with a tome access token rather than a web sign-in. */
-export interface Caller { userId: string; privyDid: string | null; tokenId?: string }
+export interface Caller { userId: string; privyDid: string | null; tokenId?: string; /** set by the server for the extension (surface.ts) */ ext?: boolean }
 
 export async function authenticate(req: IncomingMessage): Promise<Caller | null> {
   const h = req.headers.authorization;

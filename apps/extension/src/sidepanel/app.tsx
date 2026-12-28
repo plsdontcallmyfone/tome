@@ -74,7 +74,7 @@ const pageStarter = (tab: SeenTab | null) =>
     ? `What is ${tab.host} saying here, and is there a trade in it?`
     : 'What is this page saying, and is there a trade in it?';
 const EXAMPLES = [
-  'What are prediction markets saying about the next Fed decision?',
+  'How would I trade the next Fed decision?',
   'Turn what I selected into an idea and save it',
   'What is the fastest way to trade what this page is about?',
 ];

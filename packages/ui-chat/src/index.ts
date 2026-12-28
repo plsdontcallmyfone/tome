@@ -18,3 +18,4 @@ export * from "./money";
 export * from "./deposit";
 export * from "./withdraw";
 export * from "./funds";
+export * from "./surface";
