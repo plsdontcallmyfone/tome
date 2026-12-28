@@ -1,6 +1,6 @@
 "use client";
-// Privacy policy (DRAFT, not yet approved by the owner). Public, no sign-in: "/privacy" is in PUBLIC in
-// components/shell.tsx. Every statement here traces to the code and repo docs as of 2026-12-01 (CLAUDE.md
+// Privacy policy. Public, no sign-in: "/privacy" is in PUBLIC in
+// components/shell.tsx. Every statement here traces to the code and repo docs as of 2026-12-28 (CLAUDE.md
 // sections Rules, Trading keys, Trade requests, Venues, Data receipts and consent; docs/DATA.md;
 // apps/extension/CLAUDE.md; the "Teach tome" text seeded in packages/db/migrations/0017). Admin-editable values
 // are named by their config key, never copied. Text marked "owner to fill" is a placeholder for the owner.
@@ -9,8 +9,8 @@ import "../data.css";
 import "../legal.css";
 
 
-const VERSION = "1";
-const DATED = "26 December 2026";
+const VERSION = "2";
+const DATED = "28 December 2026";
 
 
 const SECTIONS: [string, string][] = [
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         <article className="card lg-doc">
           <section id="who">
             <h2>Who runs tome</h2>
-            <p>tome is run by the tome team (&quot;tome&quot;, &quot;we&quot;, &quot;us&quot;). For anything about your data, write to <a href="mailto:team@tome.fi">team@tome.fi</a>. We act as the controller of the personal data described here.</p>
+            <p>tome is run by the tome team (&quot;tome&quot;, &quot;we&quot;, &quot;us&quot;). For anything about your data, contact us through <a href="https://github.com/plsdontcallmyfone/tome/issues">tome&apos;s support page</a>. We act as the controller of the personal data described here.</p>
             <p>tome is a chat for trade ideas. It turns an idea into a strategy, asks you before every trade, and has your own device sign each live trade. This policy covers the website, the API behind it and the tome Chrome extension.</p>
           </section>
 
@@ -57,13 +57,14 @@ export default function PrivacyPage() {
             <h2>What we collect</h2>
             <h3>Your account</h3>
             <ul>
-              <li><b>Sign-in.</b> On the website you sign in with Google (or email) through Privy. Our server stores your Privy user id and the public address of any wallet you connect. It does not store your email address; Privy holds it as part of your sign-in.</li>
-              <li><b>Username.</b> The username you pick at sign-up (or one tome suggests), and when you last changed it.</li><li><b>X account,</b> only if you connect it in Settings: your X id and handle, when you linked it, and whether you chose to show it on the leaderboard.</li><li><b>Access tokens.</b> When you connect the extension or make an access key, the token is shown once and our server keeps only its sha256 hash, with a label, its kind and when it was last used. You can revoke one at any time on the Keys page.</li>
+              <li><b>Sign-in.</b> On the website you sign in with an email code, a wallet you already have, or a recovery phrase tome makes in your browser, through Privy. The phrase itself never leaves your browser. Our server stores your Privy user id and the public address of any wallet you connect. It does not store your email address; Privy holds it as part of your sign-in.</li>
+              <li><b>Username.</b> The username you pick at sign-up (or one tome suggests), and when you last changed it. Older accounts may also hold the name given at sign-up.</li><li><b>X account,</b> only if you connect it in Settings: your X id and handle, when you linked it, and whether you chose to show it on the leaderboard.</li><li><b>Access tokens.</b> When you connect the extension or make an access key, the token is shown once and our server keeps only its sha256 hash, with a label, its kind and when it was last used. You can revoke one at any time on the Keys page.</li>
               <li><b>Settings and limits</b> you choose, such as your own trading rules and account limits, and your Telegram chat id if you connect Telegram.</li>
             </ul>
             <h3>What you do in tome</h3>
             <ul>
               <li><b>Chats.</b> Your messages, tome&apos;s answers, and the results of tools used during a chat. In the extension that can include page text and screenshots you allowed tome to read (see below); they are stored as part of that chat.</li>
+              <li><b>Files you attach.</b> Photos, PDFs and text files you add to a message, with their file names. They are stored as part of that chat and sent to the model provider to answer you.</li>
               <li><b>Ideas</b> you save or publish, with their scores, paper trades and lineage.</li>
               <li><b>Strategies and agents</b> you create, their revisions, evaluations and activity.</li>
               <li><b>Trade requests, trades and positions:</b> what tome proposed, whether you approved, rejected or let it expire, the prepared order, the fill, and the resulting position and profit or loss. For live trades this includes the public address of the key that signed.</li>
@@ -130,12 +131,13 @@ export default function PrivacyPage() {
             <h2>Who receives data</h2>
             <p>We share data only with the services needed to do what you ask. Each receives only what its part requires.</p>
             <ul>
-              <li><b>OpenRouter</b> and the model providers behind it: your chat messages, the page content you allowed the extension to read, and the context tome adds (for example market data or your positions) are sent to Anthropic&apos;s Claude to answer you. Idea text is also sent to the judge models that score ideas: Anthropic Claude, Google Gemini and DeepSeek, through OpenRouter. The current models are listed in tome&apos;s model version file and may change. Text embeddings are computed on our own server.</li>
-              <li><b>Privy</b> handles sign-in and the wallets it creates for you, under its own privacy policy.</li>
+              <li><b>OpenRouter</b> and the model providers behind it: your chat messages, the files you attach, the page content you allowed the extension to read, and the context tome adds (for example market data or your positions) are sent to Anthropic&apos;s Claude to answer you. Idea text is also sent to the judge models that score ideas: Anthropic Claude, Google Gemini and DeepSeek, through OpenRouter. The current models are listed in tome&apos;s model version file and may change. Text embeddings are computed on our own server.</li>
+              <li><b>Privy</b> handles sign-in, under its own privacy policy.</li>
               <li><b>Hyperliquid:</b> the signed orders you approve, and public account reads for the addresses you trade with or link to the coach.</li>
               <li><b>Solana RPC providers:</b> signed transactions you approve and public account reads. Devnet uses the RPC set in the server&apos;s configuration; mainnet uses the RPC provider set there too.</li>
               <li><b>Jupiter:</b> for Solana mainnet swaps, the tokens, amount and your public address, to quote and build the swap.</li>
               <li><b>EVM RPC endpoints</b> and Uniswap contracts: for EVM swaps, the signed transactions you approve and public reads. Endpoints are set per network in config <code>evm.&lt;network&gt;.rpc</code>.</li>
+              <li><b>Circle:</b> if you move USDC to Hyperliquid from Arbitrum, Base or Ethereum, the transfer goes through Circle&apos;s contracts, which see the amount and your public address. Your device also asks Circle for its current fee.</li>
               <li><b>Apify,</b> when X posts are used as a strategy signal and the operator has it switched on: the search query only, never your account.</li>
               <li><b>Telegram,</b> only if you connect it: the text of the notifications you asked for (for example a trade waiting for approval).</li>
               <li><b>Public receipts:</b> Solana devnet memos, and the DATA Foundation&apos;s Trace registry once tome has access. Both receive metadata only (next section).</li>
@@ -173,12 +175,12 @@ export default function PrivacyPage() {
               <li>Teach tome: withdraw on the Data page (receipts stay public, marked withdrawn).</li>
               <li>Extension data: sign out, remove allowed sites, or uninstall the extension.</li>
             </ul>
-            <p><b>Deleting your whole account</b> (including chats, ideas, strategies and trade history) is by request: write to <a href="mailto:team@tome.fi">team@tome.fi</a> from the email you sign in with, and we will delete it within 14 days. Public receipts and anything recorded on a blockchain cannot be erased; receipts are marked withdrawn instead. We may keep records we are legally required to keep.</p>
+            <p><b>Deleting your whole account</b> (including chats, ideas, strategies and trade history) is by request: ask through <a href="https://github.com/plsdontcallmyfone/tome/issues">tome&apos;s support page</a>, and we will delete it within 14 days of confirming the account is yours. That page is public, so give only your username there, never an email address, an access key or a private key. Public receipts and anything recorded on a blockchain cannot be erased; receipts are marked withdrawn instead. We may keep records we are legally required to keep.</p>
           </section>
 
           <section id="rights">
             <h2>Your choices and rights</h2>
-            <p>Depending on where you live, you may have the right to access, correct, export or delete your data, to object to or restrict its use, and to withdraw consent. Write to <a href="mailto:team@tome.fi">team@tome.fi</a>. You may also complain to your data protection authority.</p>
+            <p>Depending on where you live, you may have the right to access, correct, export or delete your data, to object to or restrict its use, and to withdraw consent. Contact us through <a href="https://github.com/plsdontcallmyfone/tome/issues">tome&apos;s support page</a>. You may also complain to your data protection authority.</p>
           </section>
 
           <section id="security">
@@ -189,7 +191,7 @@ export default function PrivacyPage() {
           <section id="changes">
             <h2>Changes and contact</h2>
             <p>Each version of this policy has a version name and date. If we change how your data is used, we will tell you in the app before the change applies. A change to the Teach tome terms asks you again; nothing carries over to a new version without your say.</p>
-            <p>Contact: <a href="mailto:team@tome.fi">team@tome.fi</a>.</p>
+            <p>Contact: <a href="https://github.com/plsdontcallmyfone/tome/issues">tome&apos;s support page</a>.</p>
           </section>
         </article>
 

@@ -132,12 +132,12 @@ export default function TermsPage() {
 
           <section id="law">
             <h2>Governing law</h2>
-            <p>If you have a dispute with us, write to <a href="mailto:team@tome.fi">team@tome.fi</a> first and we will try to settle it with you directly. Nothing in these terms takes away rights you have under the consumer laws of where you live.</p>
+            <p>If you have a dispute with us, contact us through <a href="https://github.com/plsdontcallmyfone/tome/issues">tome&apos;s support page</a> first and we will try to settle it with you directly. Nothing in these terms takes away rights you have under the consumer laws of where you live.</p>
           </section>
 
           <section id="contact">
             <h2>Contact</h2>
-            <p><a href="mailto:team@tome.fi">team@tome.fi</a></p>
+            <p><a href="https://github.com/plsdontcallmyfone/tome/issues">tome&apos;s support page</a></p>
           </section>
         </article>
 

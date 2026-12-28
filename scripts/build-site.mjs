@@ -21,8 +21,8 @@ const tsxDir = dirname(createRequire(join(root, 'services/api/package.json')).re
 const esbuild = createRequire(join(tsxDir, 'package.json'))('esbuild');
 
 const pages = [
-  { name: 'privacy', title: 'Privacy policy (draft) | tome' },
-  { name: 'terms', title: 'Terms of service (draft) | tome' },
+  { name: 'privacy', title: 'Privacy policy | tome' },
+  { name: 'terms', title: 'Terms of service | tome' },
 ];
 
 mkdirSync(tmp, { recursive: true });
